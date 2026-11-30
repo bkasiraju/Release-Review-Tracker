@@ -3834,3 +3834,6 @@ html body .topbar-right .pl-gs:empty{display:none}
 .pl-more-l{animation:none}.pl-more:hover,.pl-more:focus-visible{animation:none}
 @keyframes pl-more-flash{0%,100%{background:#fff3cd;box-shadow:0 1px 4px rgba(122,75,0,.25)}50%{background:#ffe08a;box-shadow:0 0 0 3px rgba(245,158,11,.18),0 1px 4px rgba(122,75,0,.25)}}
 @media (prefers-reduced-motion:reduce){.pl-more{animation:none}}
+/* Planner toolbar buttons: compact size, one rule for all five */
+html body .heading-actions :is(#pl-refresh-gus,#pl-leaves,#pl-save,#pl-commit,#pl-present,[data-deck=download]){height:30px!important;min-height:30px!important;padding:0 10px!important;border-radius:8px!important;font-size:12px!important;gap:5px}
+html body .heading-actions :is(#pl-refresh-gus,#pl-leaves,#pl-save,#pl-commit,#pl-present,[data-deck=download]) svg{width:14px!important;height:14px!important}
