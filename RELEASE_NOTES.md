@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r136 (folded)
+
+- Fix: saving "Expanded table columns" with Quality Lead ticked failed with "Invalid column settings" because the server's column whitelist did not include it. Quality Lead is now a supported review-table column (avatar and name, "Unassigned" when empty) that can be ticked and reordered. Not checked in a browser.
+
 ### 8.0.0-GA r135 (folded)
 
 - GUS epic **Quality Lead** (secondary owner and reviewer; Development Lead stays the primary owner): new optional "Quality lead" in Create epic; a "Quality Lead" Planner grid column (on by default, with column filter) that syncs to GUS `Quality_Lead__c`, plus optional Design Lead, Performance Lead, TPM Lead and Product Owner columns chosen from Columns; two-way pull of GUS changes; shown in the Priority board, saved epics table and epic cards when its column is enabled; shown as "QL · name" under Development Lead on the review dashboard, the epic drawer, and the Epic/AI Summary Updates files. Role changes are not itemised in the audit log; planner CSV import/export does not include them. New backend test. The GUS write was not verified against live GUS and nothing was checked in a browser.
