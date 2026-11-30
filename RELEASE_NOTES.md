@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r155 (folded)
+
+- Release planner toolbar: Present and Download deck now use the same button style as Leaves & on-call and Pull from GUS (36px height, 14px padding, rounded 10px, indigo outline, same hover and focus). Save to GUS keeps its green emphasis.
+
 ### 8.0.0-GA r154 (folded)
 
 - Present slides, AI Summary tab: Planned outcome and Next now show as a single line, with the heading on the left and the text beside it; the text only wraps onto a second line when it is too long. Achieved and Pending / Gaps are unchanged.
