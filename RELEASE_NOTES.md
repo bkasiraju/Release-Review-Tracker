@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r188 (folded)
+
+- "Team onboarding" renamed "Onboard Team" and moved to the top bar (next to the theme toggle and Back to Hub) so it sits in the same place on every page.
+
 ### 8.0.0-GA r187 (folded)
 
 - Layout polish: the planner title/menu bar and grid are one continuous card; Planner and Review share the same card borders and spacing; the Edit / Data / View and Updates / Notify / View menu buttons are identical (34px, same border, radius and font) and match the header buttons.
