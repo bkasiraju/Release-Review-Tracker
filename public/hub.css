@@ -4000,6 +4000,6 @@ html body #table-card,html body .pl-fs .pl-grid-wrap{border-color:#d8e2ec}
 html body .dashboard-bar{margin-bottom:12px}
 html body[data-hub=plan] .pl-hdr #pl-tools .tbm-bar{position:relative}
 html body[data-hub=plan] .pl-hdr .tbm-bar>.tbm-anchor{position:absolute!important;right:0;top:0;gap:0}
-html body .topbar-right button.tm-open{box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:34px!important;width:auto!important;padding:0 12px!important;border:1px solid #c9d6e3;border-radius:8px;background:#fff;color:#16325c;font-size:13px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer}
-html body .topbar-right button.tm-open svg{width:16px;height:16px;flex:none}
+html body .topbar-right button.tm-open{box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:28px!important;min-height:0!important;width:auto!important;padding:0 10px!important;border:1px solid #d6d6d6;border-radius:7px;background:#fff;color:#16325c;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer}
+html body .topbar-right button.tm-open svg{width:14px;height:14px;flex:none}
 html body .topbar-right button.tm-open:hover{background:#eef4fb;border-color:#8fb3d9}

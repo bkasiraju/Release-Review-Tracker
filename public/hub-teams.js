@@ -81,10 +81,10 @@ async function open(){editing=null;try{await load();}catch(e){window.toast?.('Te
 window.openTeamsDialog=open;
 /* The ⚙ Teams button is the last control of the page bar (after Refresh), drawn as the same 3D tile as the page icons. */
 let tmBtn=null;
-function addButton(){const bar=document.getElementById('dashboard-controls');if(!bar||!document.querySelector('label.hub-team'))return;
+function addButton(){const top=document.querySelector('.topbar-right');if(!top)return;
  if(!tmBtn){tmBtn=document.createElement('button');tmBtn.type='button';tmBtn.className='tm-open';tmBtn.title='Onboard Team: manage teams and add a team';tmBtn.setAttribute('aria-label','Onboard Team');tmBtn.innerHTML='<svg class="flat-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1"/><circle cx="17" cy="9" r="2.4"/><path d="M17.5 13.8a4 4 0 0 1 3.5 4v1.7"/></svg><span class="tm-t">Onboard Team</span>';tmBtn.onclick=open;}
- const top=document.querySelector('.topbar-right');if(top&&tmBtn.parentNode!==top)top.insertBefore(tmBtn,top.firstChild);}
-window.addEventListener('hub:team',addButton);window.addEventListener('hashchange',()=>setTimeout(addButton,50));document.addEventListener('DOMContentLoaded',()=>{setTimeout(addButton,300);const bar=document.getElementById('dashboard-controls');if(bar)new MutationObserver(addButton).observe(bar,{childList:true,subtree:true});});
+ if(tmBtn.parentNode!==top)top.insertBefore(tmBtn,top.firstChild);}
+window.addEventListener('hub:team',addButton);window.addEventListener('hashchange',()=>setTimeout(addButton,50));document.addEventListener('DOMContentLoaded',()=>{setTimeout(addButton,300);const bar=document.getElementById('dashboard-controls');const tb=document.querySelector('.topbar-right');if(tb)new MutationObserver(()=>{if(tmBtn&&tmBtn.parentNode!==tb)addButton();}).observe(tb,{childList:true});});
 })();
 
 /* Light / dark theme: follows the system setting until the toggle is used; the choice is kept in this browser when it allows it. */

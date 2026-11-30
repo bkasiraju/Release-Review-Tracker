@@ -1,3 +1,7 @@
+### 8.0.0-GA r189 (folded)
+- Onboard Team now appears in the top bar on every page, including Planner (it was only added when the Review dashboard bar existed).
+- Onboard Team is 28px high, matching the theme toggle and Back to Hub.
+
 - Removed the "GUS Apps Hub" footer link; added "For feedback, reach out to Bhanu Kasiraju" at the end of the footer. The 5.0.0-GA golden build is unchanged.
 
 ## 8.0.0-GA · GOLDEN BUILD
