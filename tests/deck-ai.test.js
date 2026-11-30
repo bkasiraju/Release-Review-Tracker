@@ -69,3 +69,11 @@ test('planned outcome is kept only when quoted or drawn from the goal; base show
   const b=aiBase({...eg,progress:{done:3,total:5}});
   assert.equal(b.planned[0].text,eg.goal);assert.equal(b.gapsBase.length,0);
 });
+test('lines carry a 0-99 inference score and basis, and work item numbers are stripped from the text',()=>{
+  const e={name:'Autoscaling',goal:'Scale the cluster',comments:'',workItems:[{id:'W-24068517',subject:'Budget based autoscaling merged',status:'Closed'},{id:'W-24068518',subject:'Subtype logging',status:'In Progress'}]};
+  const ev='EPIC: Autoscaling\nGOAL: Scale the cluster\n- W-24068517 | Budget based autoscaling merged | Closed | DONE\n- W-24068518 | Subtype logging | In Progress | NOT DONE';
+  const r=aiParse(JSON.stringify({accomplishments:[{text:'Budget based autoscaling is merged W-24068517.',workItems:['W-24068517']}],inProgress:[{text:'Subtype logging is in progress.',workItems:['W-24068518']}]}),e,ev);
+  assert.ok(!/W-\d/.test(r.accomplishments[0].text));
+  for(const l of [...r.accomplishments,...r.inProgress]){assert.ok(l.score>=15&&l.score<=99);assert.ok(l.basis);}
+  assert.ok(r.score>=15&&r.score<=99);
+});

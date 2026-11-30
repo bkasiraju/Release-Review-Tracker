@@ -4,6 +4,12 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r114 (folded)
+
+- AI Summarised Updates are now written as TPM program status updates for the leadership team: third person, present tense, facts only from work item titles and statuses and engineer updates. Work item numbers are no longer shown (and are stripped from the text).
+- Every AI-inferred line carries an inference score (0-99%), shown as a small chip and in the hover tooltip with its basis (share of the wording traced to the cited evidence, work items and engineer quote cited, and whether the cited statuses agree with the claim). The "AI inferred" flag shows the average. The score is calculated from the evidence, not self-reported by the AI, and is never 100%.
+- All four quadrants (Planned outcome, Achieved, Gaps, Next) always show in a 2 x 2 layout; the text scales down to fit, and scrolls inside the panel if it still cannot. Saved summaries regenerate once (aiu16).
+
 ### 8.0.0-GA r113 (folded)
 
 - Fixed: the downloaded presentation had no AI Summarised Updates. Three causes: the download read work items the page had not loaded (so saved summaries no longer matched), it never made summaries that were missing, and the offline file ignored the summaries it carried. Download now reads the work items, generates any missing summary first (as the open deck does), stores each under the epic as embedded, and the offline file shows them with their AI / tool flag and generated time. It can take a little longer to start when summaries still need generating.
