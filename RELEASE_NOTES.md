@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r172 (folded)
+
+- Toolbar icons now say what they do: Epic Summary Updates download is a document with a download arrow (no sparkle); AI Summary Updates download is a download arrow with an AI sparkle. Not browser-tested.
+
 ### 8.0.0-GA r171 (folded)
 
 - Planner, Projects panel: tick one or more projects (or the header box for all) and use "Delete selected" to remove them, with their epics, from this team's dashboard after a confirmation. GUS and other teams are untouched.
