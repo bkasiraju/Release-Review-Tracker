@@ -1,3 +1,6 @@
+### 8.0.0-GA r191 (folded)
+- Seamless page flow: removed the hard rules under the top bar, tab strips and control bar; tabs float as soft cards; Planner content aligns to the same page edge; Planning metrics matches the other summary cards.
+
 ### 8.0.0-GA r190 (folded)
 - Warm off-white page background; Planner and Review sections float as white cards with a hairline border and soft shadow. Dark theme unchanged.
 
