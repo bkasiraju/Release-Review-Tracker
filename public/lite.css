@@ -159,8 +159,14 @@ main{padding:20px 24px 16px;max-width:none}.topbar{padding:0 24px;gap:16px}.topb
 .epic-toolbar .button{padding:7px 9px;font-size:11px;min-height:34px}
 .epic-toolbar>.toolbar-spacer{display:block;min-width:0}
 .epic-toolbar>.button,.epic-toolbar>.icon-button{flex:none}
-@media(max-width:1279px){.table-card .epic-toolbar{flex-wrap:wrap}.epic-toolbar .search-box{flex:1 1 180px;width:auto}.epic-toolbar .multi-select{flex:0 1 125px}.epic-toolbar-title{margin-right:auto}}
-@media(max-width:600px){.epic-toolbar-title{flex-basis:100%}.epic-toolbar .search-box{flex-basis:100%}.epic-toolbar .multi-select{flex:1 1 120px}.epic-toolbar .multi-panel{min-width:220px}.epic-toolbar .button{padding:7px 8px}}
+/* One line at every width: action buttons are icon-only (labels stay for screen readers and tooltips). */
+.epic-toolbar .tb-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.epic-toolbar #sync-button .tb-t{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+.epic-toolbar .tb-prog{font-size:11px;font-weight:600;white-space:nowrap}
+.epic-toolbar>.button:not(#sync-button){min-width:34px;justify-content:center}
+.epic-toolbar .search-box{flex:1 1 120px;min-width:90px}
+@media(max-width:600px){.epic-toolbar-title{flex-basis:auto}.epic-toolbar .search-box{flex-basis:90px}.epic-toolbar .multi-select{flex:0 1 105px}}
+@media(max-width:600px){.epic-toolbar .multi-panel{min-width:220px}.epic-toolbar .button{padding:7px 8px}}
 
 .table-card .epic-toolbar .multi-select:has(#health-filter) .multi-panel{left:0;right:auto}
 .table-card .epic-toolbar .multi-select:has(#owner-filter) .multi-panel{left:auto;right:0}
@@ -251,7 +257,6 @@ main{padding-top:22px;padding-bottom:14px}.page-heading{margin-bottom:10px}.subt
 .epic-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px}.epic-meta .team-tag{white-space:nowrap;max-width:none}.notes-chip{display:inline-flex;align-items:center;padding:2px 6px;font-size:10px;line-height:1.4;white-space:nowrap;background:#fff5e6;border:1px solid #e7cda0;border-radius:10px;color:#111;cursor:pointer}
 @media(max-width:760px){.dashboard-bar .release-picker{width:190px;min-width:190px;max-width:190px}.selected-release-summary{margin-top:0}.table-card .epic-toolbar .multi-select{flex:1 1 125px;min-width:120px}.active-filters{padding:7px 10px}}
 @media(prefers-reduced-motion:reduce){#clear-filters:not(.hidden){animation:none}}
-@media(min-width:1280px) and (max-width:1399px){.table-card .epic-toolbar:has(#clear-filters:not(.hidden)){flex-wrap:wrap}}
 .filter-control-loading{display:inline-flex;align-items:center;height:34px;width:125px;flex:0 0 125px;padding:0 9px;border:1px solid #d5dee5;border-radius:6px;font-size:12px;background:#fff;color:#111}.epic-toolbar:has(.multi-select)>.filter-control-loading{display:none}
 .dashboard-bar .review-picker{width:190px;min-width:190px;max-width:190px;flex-shrink:0}
 @media(max-width:600px){.dashboard-bar .view-nav{flex-wrap:wrap;gap:4px 14px;align-self:auto}.filter-control-loading{flex:1 1 125px;min-width:120px;width:auto}}
@@ -425,7 +430,6 @@ main{padding-top:12px}
 
 #epic-table .epic-summary-row>.epic-expand-cell{padding:6px 8px;text-align:center;width:44px}#epic-table .epic-expand-heading{width:44px;min-width:44px}.epic-group-row>th{position:static!important}.epic-group-row>th>button:first-child{width:calc(100% - 112px)}.epic-group-row>th{position:relative!important}.epic-group-row>th>.group-nudge{position:absolute;right:10px;top:4px;width:auto;min-height:28px;padding:4px 8px}.slack-followups{background:#edf5fa;border-color:#9ebfd1}.nudge-lead-card{padding:10px;border:1px solid #cedeea;border-radius:8px;margin:8px 0}.nudge-lead-card>summary{cursor:pointer;font-weight:650;font-size:12px}.nudge-lead-card .source-actions{margin-top:8px}
 
-@media(max-width:1800px){.table-card .epic-toolbar{flex-wrap:wrap}}
 
 /* A single compact strip: all eight tiles share borders, height and icon scale. */
 #overview-panel .health-metrics-strip{display:grid;grid-template-columns:repeat(8,minmax(176px,1fr));gap:8px;align-items:stretch;overflow-x:auto;padding:2px 1px 7px;scrollbar-width:thin}
