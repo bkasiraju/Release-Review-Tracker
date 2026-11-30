@@ -1,3 +1,6 @@
+### 8.0.0-GA r198 (folded)
+- TD view: V2MOM Import pill removed. V2MOM view: release toolbar (Release, Review Month, Lists, Refresh, action icons) removed.
+
 ### 8.0.0-GA r197 (folded)
 - Release picker: "+" removed; release and Review Month pickers size to their content and the calendar icon is fully visible. Project comment badge is smaller. Hourglass names the selected team when it has no data.
 

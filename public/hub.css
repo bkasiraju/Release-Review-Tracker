@@ -4136,3 +4136,6 @@ html body:not(#_):not(#__) .review-picker>svg.flat-i{position:static!important;f
 html body:not(#_):not(#__) .review-picker #review-month-display{white-space:nowrap}
 html body:not(#_):not(#__) .pl-pj-chat{height:18px!important;min-height:0!important;padding:0 6px!important;gap:3px!important;margin-left:6px;font-size:10px!important;line-height:1!important;border-radius:9px!important;box-shadow:none!important}
 html body:not(#_):not(#__) .pl-pj-chat svg{width:10px!important;height:10px!important}
+/* r198: no V2MOM Import on the TD view; no release toolbar (Team/Release/Month/Lists/Refresh/icons) on the V2MOM view */
+html body[data-hub=tds] .gus-links .gus-v2{display:none!important}
+html body[data-hub=status] :is(.release-toolbar,#selected-release-summary){display:none!important}
