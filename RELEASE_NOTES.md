@@ -4,6 +4,11 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r167 (folded)
+
+- Light and dark themes for the whole app (dashboard, planner, sprint, hub pages, drawers, the Present deck). A sun / moon button at the left of the top bar switches theme; the first load follows the system setting, and the choice is remembered in this browser when it allows storage. Dark is produced by inverting the light design with the hue kept, with pictures, avatars and coloured icons turned back so they look normal.
+- Manage teams button now shows a people icon instead of the sun-like gear.
+
 ### 8.0.0-GA r166 (folded)
 
 - Present slides, epic header: the Progress and Risks & blockers tiles are smaller (tighter padding, smaller figures and text), giving the epic title, health / priority / owner line and "Open epic in GUS" more width and spacing. The V2MOM Measure line now sits in a subtle green framed box.

@@ -79,8 +79,20 @@ window.openTeamsDialog=open;
 /* The ⚙ Teams button is the last control of the page bar (after Refresh), drawn as the same 3D tile as the page icons. */
 let tmBtn=null;
 function addButton(){const bar=document.getElementById('dashboard-controls');if(!bar||!document.querySelector('label.hub-team'))return;
- if(!tmBtn){tmBtn=document.createElement('button');tmBtn.type='button';tmBtn.className='tm-open';tmBtn.title='Manage teams — add a team';tmBtn.setAttribute('aria-label','Manage teams');tmBtn.innerHTML='<svg class="flat-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>';tmBtn.onclick=open;}
+ if(!tmBtn){tmBtn=document.createElement('button');tmBtn.type='button';tmBtn.className='tm-open';tmBtn.title='Manage teams — add a team';tmBtn.setAttribute('aria-label','Manage teams');tmBtn.innerHTML='<svg class="flat-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1"/><circle cx="17" cy="9" r="2.4"/><path d="M17.5 13.8a4 4 0 0 1 3.5 4v1.7"/></svg>';tmBtn.onclick=open;}
  const tb=bar.querySelector('.release-toolbar'),host=tb&&tb.getClientRects().length?tb:bar;
  if(tmBtn.parentNode!==host||host.lastElementChild!==tmBtn)host.append(tmBtn);}
 window.addEventListener('hub:team',addButton);window.addEventListener('hashchange',()=>setTimeout(addButton,50));document.addEventListener('DOMContentLoaded',()=>{setTimeout(addButton,300);const bar=document.getElementById('dashboard-controls');if(bar)new MutationObserver(addButton).observe(bar,{childList:true,subtree:true});});
+})();
+
+/* Light / dark theme: follows the system setting until the toggle is used; the choice is kept in this browser when it allows it. */
+(function(){
+ const root=document.documentElement,mq=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');let saved='';
+ try{saved=localStorage.getItem('ri.theme')||'';}catch(_){/* blocked: stays for this session */}
+ const cur=()=>saved||(mq&&mq.matches?'dark':'light');
+ const SUN='<svg class="flat-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>',MOON='<svg class="flat-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>';
+ let btn=null;
+ const apply=()=>{const t=cur();root.dataset.theme=t;if(btn){btn.innerHTML=t==='dark'?SUN:MOON;const l=t==='dark'?'Switch to light theme':'Switch to dark theme';btn.title=l;btn.setAttribute('aria-label',l);}};
+ apply();if(mq&&mq.addEventListener)mq.addEventListener('change',()=>{if(!saved)apply();});
+ document.addEventListener('DOMContentLoaded',()=>{const host=document.querySelector('.topbar-right');if(!host)return;btn=document.createElement('button');btn.type='button';btn.className='theme-toggle';btn.onclick=()=>{saved=cur()==='dark'?'light':'dark';try{localStorage.setItem('ri.theme',saved);}catch(_){/* session only */}apply();};host.insertBefore(btn,host.firstChild);apply();});
 })();

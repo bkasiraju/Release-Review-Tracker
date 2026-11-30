@@ -3861,3 +3861,11 @@ html body .epic-toolbar>:is(.button,.icon-button) svg{width:15px;height:15px}
 /* Flat monochrome icons for dashboard bar and epic toolbar controls */
 html body svg.flat-i{width:16px!important;height:16px!important;flex:none;fill:none!important;stroke:currentColor!important;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 html body .dashboard-bar .review-picker>svg.flat-i{color:#16324a}
+
+/* Theme: dark is the light UI inverted (hue kept), with pictures and colour icons turned back so they look normal */
+html{color-scheme:light}
+html[data-theme=dark]{color-scheme:dark;background:#fff;filter:invert(.93) hue-rotate(180deg)}
+html[data-theme=dark] :is(img,video,canvas,.cfs-icon,.avatar,[class*=avatar],[class*=-av],.ri-hlogo,.rail-button svg){filter:invert(1) hue-rotate(180deg)}
+html body .topbar-right .theme-toggle{height:28px;width:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#fff;border:1px solid #d6d6d6;border-radius:7px;color:#16324a;cursor:pointer;flex:none}
+html body .topbar-right .theme-toggle:hover{background:#f3f6f9;border-color:#b9cfe0}
+html body .topbar-right .theme-toggle:focus-visible{outline:3px solid #95caef;outline-offset:2px}
