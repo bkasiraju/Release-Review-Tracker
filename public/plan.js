@@ -2088,6 +2088,22 @@ async function load(el){
   }catch(e){if(my===P.seq)el.querySelector('#pl-sum').innerHTML=`<div class="empty-state hub-empty"><h3>Could not load the plan</h3><p>${esc(e.message)}</p></div>`;}
   finally{if(my===P.seq)el.classList.remove('pl-loading');}
 }
+// Sideways-scroll cue: when the planner grid is wider than its frame, show a fade and a round arrow on the hidden side (click to scroll that way).
+(function(){
+  let tick=0;const cue={};
+  const mk=side=>{const b=document.createElement('button');b.type='button';b.className='pl-more pl-more-'+side;b.hidden=true;b.setAttribute('aria-label',side==='r'?'More columns to the right: scroll right':'More columns to the left: scroll left');b.title=side==='r'?'More columns to the right':'More columns to the left';b.innerHTML=side==='r'?'&#8250;':'&#8249;';
+    b.onclick=()=>{const w=cue.wrap;if(w)w.scrollBy({left:(side==='r'?1:-1)*Math.max(200,w.clientWidth*.7),behavior:'smooth'});};document.body.appendChild(b);return b;};
+  function update(){
+    tick=0;cue.r=cue.r||mk('r');cue.l=cue.l||mk('l');
+    const w=H.current==='plan'?document.querySelector('.pl-grid-wrap'):null;cue.wrap=w;
+    if(!w){cue.r.hidden=cue.l.hidden=true;return;}
+    const R=w.getBoundingClientRect(),top=Math.max(R.top,0),bot=Math.min(R.bottom,innerHeight),vis=bot-top>40,max=w.scrollWidth-w.clientWidth;
+    const place=(b,on,x)=>{b.hidden=!(on&&vis);if(b.hidden)return;b.style.top=Math.round((top+bot)/2-18)+'px';b.style.left=x+'px';};
+    place(cue.r,max>4&&w.scrollLeft<max-4,Math.round(R.right-42));place(cue.l,w.scrollLeft>4,Math.round(R.left+6));
+  }
+  const q=()=>{if(!tick)tick=requestAnimationFrame(update);};
+  addEventListener('scroll',q,true);addEventListener('resize',q);setInterval(q,700);
+})();
 H.register({id:'plan',label:'Release Planning (Quarterly)',icon:'plan',tone:'green',desc:'Plan projects, epics and effort against team capacity',needsTeam:true,
   stat:()=>({text:'Planned vs available capacity, ABL and BTL'}),
   render(el){
