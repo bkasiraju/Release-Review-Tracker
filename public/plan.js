@@ -611,8 +611,8 @@ const wsNames=w=>wsEngs(w).map(id=>memName(id)||(id===w.engId?w.engName:'')||'En
 const shortProj=n=>{n=n||'';if(/^[^:]{1,30}:/.test(n))return n.split(':')[0].trim();const m=n.match(/^(?:[A-Za-z]{2,6}\s+)?[A-Za-z]?\d+(?:\.\d+)+/);return m?m[0]:(n||'(unnamed project)');};
 const msLabel=(ids,empty)=>{const n=ids.map(memName).filter(Boolean);return n.length?(n.length>1?`${n[0].split(' ')[0]} +${n.length-1}`:n[0]):empty;};
 const roleOpts=(e,k)=>{const r=e.roles&&e.roles[k],cur=r&&r.id||'',mem=allMem();return `<option value="">Unassigned</option>`+mem.map(m=>`<option value="${esc(m.id)}"${m.id===cur?' selected':''}>${esc(m.name)}</option>`).join('')+(cur&&!mem.some(m=>m.id===cur)?`<option value="${esc(cur)}" selected>${esc(r.name||cur)}</option>`:'');};
-const msel=(f,ids,label,empty)=>{const mem=P.members.filter(isEng);
-  return `<div class="cs ms" data-ms="${f}"><button type="button" class="cs-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}" title="${esc(ids.map(memName).join(', '))}"><span>${esc(msLabel(ids,empty))}</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button></div>`;};
+const msel=(f,ids,label,empty,named)=>{const nm=named||msLabel(ids,empty);
+  return `<div class="cs ms" data-ms="${f}"><button type="button" class="cs-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}" title="${esc(named||ids.map(memName).join(', '))}"><span>${esc(nm)}</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button></div>`;};
 const BKEY='ri-board-cols';let memBoard;
 const boardCols=all=>{let v=memBoard;if(v===undefined){try{v=JSON.parse(localStorage.getItem(BKEY));}catch(_){}}const k=Array.isArray(v)?v.filter(x=>all.includes(x)):[];return k.concat(all.filter(x=>!k.includes(x)));};
 const setBoardCols=l=>{memBoard=l;try{localStorage.setItem(BKEY,JSON.stringify(l));}catch(_){}};
@@ -1572,7 +1572,7 @@ function drawPlanner(){
           gus:()=>tdE('gus',e.gusId?`<a class="pl-gus" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener">GUS ↗</a>`:'<em class="pl-draft">Draft</em>'),
           hrp:()=>tdE('hrp',txt('hrp',e.hrp,'HRP method',80,90)),
           v2mom:()=>tdE('v2mom',txt('v2mom',e.v2mom,'CFS V2MOM',80,80)),
-          ...Object.fromEntries(Object.keys(ROLES).map(k=>['r_'+k,()=>tdE('r_'+k,sel('role_'+k,roleOpts(e,k),ROLES[k]))])),
+          ...Object.fromEntries(Object.keys(ROLES).map(k=>['r_'+k,()=>tdE('r_'+k,msel('role_'+k,e.roles&&e.roles[k]&&e.roles[k].id?[e.roles[k].id]:[],ROLES[k],'Unassigned',e.roles&&e.roles[k]&&e.roles[k].id?(memName(e.roles[k].id)||e.roles[k].name||''):''))])),
           pmethod:()=>{const m=(prj0(e)||{}).method||'';return tdE('pmethod',`<span class="pl-pm" title="${esc(m)}">${esc(m||'—')}</span>`);}
         };
         const ci=cols.indexOf('name'),merge=ci>0&&cols[ci-1]==='project'; // no project short form on epic rows: the epic name takes its place at the left
@@ -1732,9 +1732,9 @@ const findE=id=>P.plan.epics.find(e=>e.id===id),findP=id=>P.plan.projects.find(p
 function closeMsPop(){document.querySelectorAll('.pl-mspop').forEach(x=>x.remove());}
 function openMsPop(btn,c){
   closeMsPop();const wd=btn.closest('.ms'),f=wd.dataset.ms;let cur;
-  if(c.w){const e=findE(c.e),w=e&&e.workstreams.find(x=>x.id===c.w);if(!w)return;cur=wsEngs(w);}else if(c.e){const e=findE(c.e);if(!e)return;cur=e.owners||[];}else return;
-  const mem=f==='owners'?P.members.filter(isEng):allMem(),pop=document.createElement('div');pop.className='pl-mspop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label',f==='owners'?'Epic owners':'Workstream owners');
-  pop.innerHTML=`<b>${f==='owners'?'Epic owners':'Workstream owners'}</b><div class="pl-ms-l">${mem.map(m=>`<label><input type="checkbox" value="${esc(m.id)}"${cur.includes(m.id)?' checked':''}> ${esc(m.name)}</label>`).join('')||'<p class="note">No team members</p>'}</div><div class="pl-ms-a"><button type="button" class="button" data-x>Cancel</button><button type="button" class="button primary" data-ok>Save</button></div>`;
+  if(c.w){const e=findE(c.e),w=e&&e.workstreams.find(x=>x.id===c.w);if(!w)return;cur=wsEngs(w);}else if(c.e){const e=findE(c.e);if(!e)return;cur=f.startsWith('role_')?(e.roles&&e.roles[f.slice(5)]?[e.roles[f.slice(5)].id]:[]):e.owners||[];}else return;
+  const role=f.startsWith('role_')?f.slice(5):'',ttl=role?ROLES[role]:f==='owners'?'Epic owners':'Workstream owners',mem=f==='owners'?P.members.filter(isEng):allMem(),pop=document.createElement('div');pop.className='pl-mspop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label',ttl);
+  pop.innerHTML=`<b>${esc(ttl)}</b><div class="pl-ms-l">${mem.map(m=>`<label><input type="checkbox" value="${esc(m.id)}"${cur.includes(m.id)?' checked':''}> ${esc(m.name)}</label>`).join('')||'<p class="note">No team members</p>'}</div><div class="pl-ms-a"><button type="button" class="button" data-x>Cancel</button><button type="button" class="button primary" data-ok>Save</button></div>`;
   H.popHost().appendChild(pop);
   const r=btn.getBoundingClientRect(),h=pop.offsetHeight,w=pop.offsetWidth;
   pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';pop.style.top=(r.top-h-6>=8?r.top-h-6:Math.min(r.bottom+6,innerHeight-h-8))+'px';
@@ -1742,8 +1742,10 @@ function openMsPop(btn,c){
   function end(){pop.remove();document.removeEventListener('mousedown',off,true);document.removeEventListener('keydown',esc_,true);}
   document.addEventListener('mousedown',off,true);document.addEventListener('keydown',esc_,true);
   pop.querySelector('[data-x]').onclick=end;
+  if(role)pop.addEventListener('change',ev=>{if(ev.target.checked)pop.querySelectorAll('input:checked').forEach(i=>{if(i!==ev.target)i.checked=false;});});// one person per role
   pop.querySelector('[data-ok]').onclick=()=>{const ids=[...pop.querySelectorAll('input:checked')].map(i=>i.value);
     if(c.w){const e=findE(c.e),w=e&&e.workstreams.find(x=>x.id===c.w);if(w){w.engIds=ids;w.engId=ids[0]||'';w.engName=memName(ids[0]);w.engNames=ids.map(memName);}}
+    else if(role){const e=findE(c.e);if(e){e.roles=e.roles||{};if(ids[0])e.roles[role]={id:ids[0],name:memName(ids[0])||''};else delete e.roles[role];}}
     else{const e=findE(c.e);if(e){e.owners=ids;e.ownerNames=ids.map(memName);}}
     btn.firstElementChild.textContent=msLabel(ids,f==='owners'?'Owners':'Unassigned');btn.title=ids.map(memName).join(', ');end();drawSummary();queueSave();};
   pop.querySelector('input')?.focus();
