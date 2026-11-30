@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r181 (folded)
+
+- Planned Release Summary headline: removed the duplicate Present and Planning deck buttons (the page header already has Present and Download deck). Only Monthly review deck and AI Plan Summary remain. Not browser-tested.
+
 ### 8.0.0-GA r180 (folded)
 
 - Restores the team picker search and multi-select that the r174 notes described but whose main code was not in the r174 commit: the search box, per-team checkboxes, Clear / Apply, the multi-team label, and the multi-team filtering of the dashboard lists and Audit log. Not browser-tested.
