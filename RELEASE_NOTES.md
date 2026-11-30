@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r125 (folded)
+
+- The report's Gemini prompts control is now a small ✦ icon button (tooltip "Gemini prompts for leadership updates"), as originally asked, instead of a text button.
+
 ### 8.0.0-GA r124 (folded)
 
 - The Gemini prompts moved into the AI summary report page itself (the dashboard icon is removed; the report is generated from the dashboard as before). The report header now has a "✦ Gemini prompts" button (eight copy-ready prompts with the release and team filled in, a facts-only rule, and an option to append every epic with its AI summary) and a "Copy summaries" button that copies all epics and their AI summaries as text. Both work offline from the downloaded file.
