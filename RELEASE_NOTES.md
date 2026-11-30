@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r143 (folded)
+
+- Planner: the "Actions ›" scroll pill has a subtle translucent tinted background, a soft border and a lighter shadow, and turns solid on hover or focus. Not checked in a browser.
+
 ### 8.0.0-GA r142 (folded)
 
 - Planner: the Epic Owner column is now labelled "Development Lead", because it is the GUS Development Lead field (the epic owner). The same name is used in its popup, Group by, sort, column chooser and the "changed in GUS" list. The planner spreadsheet import/export keeps its "Epic Owner" header so existing files still work. Not checked in a browser.
