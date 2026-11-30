@@ -1,3 +1,6 @@
+### 8.0.0-GA r193 (folded)
+- Medium Trackdesk-style polish (Salesforce Sans unchanged): 16px card corners, fainter borders and shadows, roomier sections, pill tabs and text buttons, green primary action, calmer table headers and row lines.
+
 ### 8.0.0-GA r192 (folded)
 - Page background back to the earlier cool off-white (#f5f8fb) with a white top bar; card borders and shadows use cool tones. r191 is tagged best-working-r191.
 

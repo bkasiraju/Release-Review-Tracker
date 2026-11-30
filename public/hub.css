@@ -4031,3 +4031,20 @@ html:not([data-theme="dark"]) body #pl-main>*{margin-left:0!important;margin-rig
 html:not([data-theme="dark"]) body #pl-warn:not(:empty){margin:12px 0 0!important}
 /* r192: back to the earlier cool off-white page with a white top bar */
 html:not([data-theme="dark"]) body .topbar{background:#fff!important;border-bottom:1px solid #e6edf3!important}
+
+/* r193 (medium Trackdesk-style polish, Salesforce Sans unchanged): roomier sections, larger corners, fainter borders and shadows, pill tabs and text buttons, calmer tables */
+html:not([data-theme="dark"]) body:not(#_) :is(.metric,.table-card,.executive-panel,.pl-kbox>h3,.pl-card,.insight-card,.hub-card){border-radius:16px!important;border-color:#e9eff5!important;box-shadow:0 1px 2px rgba(30,50,80,.03),0 8px 24px rgba(30,50,80,.04)!important}
+html:not([data-theme="dark"]) body:not(#_) .pl-fs{border-radius:16px;box-shadow:0 1px 2px rgba(30,50,80,.03),0 8px 24px rgba(30,50,80,.04)}
+html:not([data-theme="dark"]) body:not(#_) .pl-fs .pl-hdr{border-color:#e9eff5!important;border-radius:16px 16px 0 0!important}
+html:not([data-theme="dark"]) body:not(#_) .pl-fs .pl-grid-wrap{border-color:#e9eff5!important;border-radius:0 0 16px 16px!important}
+html:not([data-theme="dark"]) body:not(#_) main{padding-top:28px}
+html:not([data-theme="dark"]) body:not(#_) .metrics,html:not([data-theme="dark"]) body:not(#_) .review-insights{gap:20px!important}
+html:not([data-theme="dark"]) body:not(#_) #pl-main>*+*{margin-top:20px}
+html:not([data-theme="dark"]) body:not(#_) .pl-fs{margin-top:24px}
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-tabs>button,.hub-nav>button){border-radius:999px!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.tbm>.tbm-b,.button:not(.pl-hb-ic):not(.icon-only),.tm-open,.back-home){border-radius:999px!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-hb-ic,#pl-fs-btn,.theme-toggle,#deck-present,#deck-download,#deck-ai-report,#hdr-fs){border-radius:12px!important}
+html:not([data-theme="dark"]) body:not(#_) .button.primary{background:#2e844a!important;border-color:#2e844a!important;color:#fff!important}
+html:not([data-theme="dark"]) body:not(#_) .button.primary:hover{background:#236a3a!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-grid,.table-card table) thead th{background:#f8fafc!important;border-bottom-color:#eef2f6!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-grid,.table-card table) tbody td{border-bottom-color:#f1f4f8!important}
