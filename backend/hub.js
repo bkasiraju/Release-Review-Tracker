@@ -293,10 +293,12 @@ const teamLike = group => cfg.sqlName(cfg.entryByGroup(group));
 const SLACK_PHOTOS = require('./avatars');
 const avatarCache = new Map(); // email -> { url, at }; Slack avatars rarely change, so reuse for 6h across requests
 const AVATAR_TTL = 6 * 3600e3;
-async function slackAvatar(slack, email) {
+async function slackAvatar(slack, email, saved, fresh) {
   if (!email) return null;
   const hit = avatarCache.get(email);
   if (hit && Date.now() - hit.at < AVATAR_TTL) return hit.url;
+  const key = String(email).toLowerCase();
+  if (saved && saved[key]) { avatarCache.set(email, { url: saved[key], at: Date.now() }); return saved[key]; } // cached when the person was first shown, so new teams and members keep their photo
   let url = null;
   try {
     if (!slack || typeof slack.resolveIdentity !== 'function') throw new Error('no slack');
@@ -307,13 +309,15 @@ async function slackAvatar(slack, email) {
       if (!url && typeof slack.getUser === 'function') { const u = await slack.getUser({ user: id }); url = pick((u && (u.user || u).profile) || {}); }
     }
   } catch (_) { /* avatar is optional */ }
-  if (!url) url = SLACK_PHOTOS[String(email).toLowerCase()] || null; // snapshot of Slack profile photos for when the live lookup is unavailable
+  if (url && fresh) fresh[key] = url;
+  if (!url) url = SLACK_PHOTOS[key] || null; // snapshot of Slack profile photos for when the live lookup is unavailable
   if (url) avatarCache.set(email, { url, at: Date.now() });
   return url || null;
 }
 /** Resolve to null instead of waiting past `ms`, so one slow or failing avatar lookup never delays the roster. */
 const within = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
-async function getPeople(sf, slack, group) {
+/** Avatars found live are kept in the shared store (best effort), so a newly onboarded team's people show their photo on every later visit. */
+async function getPeople(sf, slack, group, store) {
   const name = groupOf(group);
   if (!name) return { name: null, people: [] };
   const lead = peopleOf(name);
@@ -335,9 +339,12 @@ async function getPeople(sf, slack, group) {
   const own_ = new Set(lead.filter(i => leaderRank(i) < 0)); // leaders picked for this team in the app: after the roster, before the CFS leaders
   const rest = ordered.filter(u => leaderRank(u.Id) < 0 && !own_.has(u.Id)).sort((a, b) => a.Name.localeCompare(b.Name));
   const list = [...rest, ...ordered.filter(u => own_.has(u.Id)), ...LEADERS.filter(i => byId.has(i)).map(i => byId.get(i))];
-  const people = [];
+  const people = [], fresh = {};
+  let saved = {}, rev;
+  try { const d = store && await within(store.get('settings', 'avatars'), 2500); if (d && d.map && typeof d.map === 'object') { saved = d.map; rev = d.revision; } } catch (_) { /* cache is optional */ }
   for (let k = 0; k < list.length; k += 10)
-    people.push(...await Promise.all(list.slice(k, k + 10).map(async u => ({ id: u.Id, name: u.Name, role: u.Title || '', avatar: (await within(slackAvatar(slack, u.Email), 2500)) || null, alt: null }))));
+    people.push(...await Promise.all(list.slice(k, k + 10).map(async u => ({ id: u.Id, name: u.Name, role: u.Title || '', avatar: (await within(slackAvatar(slack, u.Email, saved, fresh), 2500)) || null, alt: null }))));
+  if (store && Object.keys(fresh).length) { try { await within(store.put('settings', 'avatars', { map: { ...saved, ...fresh } }, rev), 3000); } catch (_) { /* a concurrent save will cover it next time */ } }
   return { name, people };
 }
 

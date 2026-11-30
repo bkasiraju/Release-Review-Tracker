@@ -71,7 +71,7 @@ async function handleRequest(ctx){
       case 'sprint-next':payload=await sprint.getNextSprint(sf,b.teamId,b.sprintId);break;
       case 'sprint-move-next':payload=await sprint.moveToNextSprint(sf,b.teamId,b.sprintId,b.ids);break;
       case 'sprint-history':payload=await sprint.getHistory(sf,b.teamId);break;
-      case 'hub-people':payload=await hub.getPeople(sf,ctx.slack,String(b.group||''));break;
+      case 'hub-people':payload=await hub.getPeople(sf,ctx.slack,String(b.group||''),store);break;
       case 'hub-tests':payload=await hub.getTests(sf,b.teamId);break;
       case 'post-users':payload=await post.searchUsers(sf,b.q);break;
       case 'post-slack':payload=await post.slackTarget(sf,ctx.slack,b.userId);{const sc=require('./slack-channels'),L=await sc.list(sf,store);payload.channels=L.teams.filter(t=>t.channel).map(t=>({teamId:t.teamId,team:t.name,name:t.channel.name||t.channel.id}));payload.canSend=!!payload.slackUserId&&payload.channels.length>0&&!!ctx.slack&&(typeof ctx.slack.postMessage==='function'||typeof ctx.slack.apiCall==='function');}break;

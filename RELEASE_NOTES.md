@@ -1,3 +1,9 @@
+### 8.0.0-GA r208 (folded)
+- Fixed Pull from GUS finding nothing ("No projects or epics on the dashboard are linked to GUS yet") for epics tagged to a planned release: the epic listing used an unescaped `_` in a SOQL LIKE, which excluded every epic. Epics with no project in GUS are listed under "(no project in GUS)" and imported with their user stories as workstreams.
+- Team hub avatars found live are now cached in the shared store, so newly onboarded teams and members keep their photos on later visits.
+- Review release picker also lists the team's GUS planned releases (past, current, future) that are not saved yet; choosing one saves it and fetches its epics.
+- Review header: release controls sit on the same line as the tab.
+
 ### 8.0.0-GA r207 (folded)
 - Review: the epic table filter row now covers every data column that holds text or a dropdown (Epic Status and Review Status added), each under its own header. TEAM selector moved into the top bar, ahead of Onboard Team and Back to Hub.
 

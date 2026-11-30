@@ -4167,9 +4167,9 @@ html body:not(#_):not(#__) .dashboard-bar #pl-back{margin-left:0!important}
 html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum :is(.pl-card,.pl-kbox):not(.collapsed)>h3{background:#eefaf5!important;border-color:#99e3c8!important}
 html:not([data-theme="dark"]) body:not(#_):not(#__) :is(.pl-tabs>button.on,.hub-nav>button.selected){background:#eefaf5!important;border-radius:10px 10px 0 0!important}
 /* r206: Review: TEAM in the header row (same as Planner); release controls on the row below, right-aligned */
-html body:not(#_):not(#__) #dashboard-controls{flex-wrap:wrap!important;row-gap:8px}
+html body:not(#_):not(#__) #dashboard-controls{flex-wrap:nowrap!important;row-gap:0;align-items:center}
 html body:not(#_):not(#__) #dashboard-controls>.hub-team{order:99!important;margin-left:auto}
-html body:not(#_):not(#__) #dashboard-controls>.release-toolbar{order:200!important;flex:0 0 100%!important;justify-content:flex-end!important;margin-left:0!important}
+html body:not(#_):not(#__) #dashboard-controls>.release-toolbar{order:200!important;flex:0 0 auto!important;justify-content:flex-end!important;margin-left:auto!important}
 /* r206: icon-only toolbar buttons keep their border and size; the icons inside are larger */
 html body:not(#_):not(#__) :is(.pl-hb-ic,#deck-present,#deck-download,#deck-ai-report,#hdr-fs,#pl-present,[data-deck=download],[data-ai-plan],#pl-fs-btn)>svg{width:17px!important;height:17px!important;flex:none}
 

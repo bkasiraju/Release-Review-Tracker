@@ -197,6 +197,10 @@ test('listEpics returns the team epics for the add-existing picker',async()=>{
   const r=await plan.listEpics(sf,T);
   assert.deepEqual(r.epics[0],{id:'a3QEE000002pXaH2AU',name:'E1',teamId:'',teamName:'',projectId:'a1PEE00000PRJ0001A',projectName:'M1',method:'meth',programId:PROG,programName:'MQ - 268',releaseId:REL,releaseName:'MQ 268',leadId:ENG,leadName:'Ann',points:12});
 });
+test('listEpics hides only names starting with two underscores (the _ must be escaped in SOQL LIKE)',async()=>{
+  let epicQ='';const sf={async query(q){if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};if(/FROM PPM_Program__c/.test(q))return {records:[]};if(/NOT Name LIKE/.test(q))epicQ=q;return {records:[]};}};
+  await plan.listEpics(sf,T);assert.ok(epicQ.includes("NOT Name LIKE '\\_\\_%'"),epicQ);
+});
 test('epics keep the project GUS has them under, whichever program it sits in',async()=>{
   const row=pg=>({Id:'a3QEE000002pXaH2AU',Name:'E1',Project__c:'a1PEE00000PRJ0009A',Project__r:{Name:'Foreign',Program__c:pg,Program__r:{Name:'X - 268'}},Planned_Release__c:REL,Development_Lead__c:ENG,Planned_Story_Points__c:3});
   const mk=pg=>({async query(q){if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};if(/FROM PPM_Program__c/.test(q))return {records:[{Id:PROG,Name:'MQ - 268'}]};return {records:[row(pg)]};}});
