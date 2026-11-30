@@ -3875,3 +3875,15 @@ html body .topbar-right .theme-toggle:focus-visible{outline:3px solid #95caef;ou
 html body .epic-toolbar button.button.small:not(.hidden):not(:disabled),html body .epic-toolbar button.icon-button:not(.hidden):not(:disabled){border:1px solid #c9d6e2!important;animation:tb-signal 2.6s ease-in-out infinite}
 html body .epic-toolbar button.button.small:hover,html body .epic-toolbar button.icon-button:hover,html body .epic-toolbar button:focus-visible{animation-play-state:paused;border-color:#f0a62b!important;box-shadow:0 0 0 3px rgba(245,166,35,.3)}
 @media (prefers-reduced-motion:reduce){html body .epic-toolbar button.button.small,html body .epic-toolbar button.icon-button{animation:none}}
+
+/* r171: Projects panel: multi-select + bulk delete, larger add / delete buttons that match the dashboard's flat icons. */
+html body .pl-pmenu .pl-ph,html body .pl-pmenu .pl-pchip{grid-template-columns:26px 150px minmax(0,1.4fr) minmax(0,1fr) 150px}
+.pl-pmenu .pl-psel{width:16px;height:16px;margin:0;accent-color:#0b5cab;cursor:pointer}
+.pl-pmenu .pl-pact{justify-content:flex-end;gap:8px}
+html body .pl-pmenu .pl-pbtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid #b9c9d9;border-radius:8px;background:#fff;color:#1d4f73;cursor:pointer}
+html body .pl-pmenu .pl-pbtn:hover{background:#eef5fa;border-color:#7fb0d3}
+html body .pl-pmenu .pl-pbtn-del{color:#a23b36;border-color:#e0b9b6}html body .pl-pmenu .pl-pbtn-del:hover{background:#fdeeed;border-color:#c23934}
+.pl-pmenu .pl-selbar{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #b9cfe0;border-radius:8px;background:#eef5fa;position:sticky;top:0;z-index:2}
+.pl-pmenu .pl-selbar b{margin-right:auto;font-size:12.5px;color:#1d4f73}
+.pl-pmenu .pl-selbar .pl-danger{display:inline-flex;align-items:center;gap:6px;background:#c23934;border-color:#c23934;color:#fff}
+@media(max-width:760px){html body .pl-pmenu .pl-pchip{grid-template-columns:26px 1fr auto}}

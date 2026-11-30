@@ -4,6 +4,13 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r171 (folded)
+
+- Planner, Projects panel: tick one or more projects (or the header box for all) and use "Delete selected" to remove them, with their epics, from this team's dashboard after a confirmation. GUS and other teams are untouched.
+- "Remove shared HRP projects" now deletes every project (and its epics) on this team's dashboard, after a confirmation that shows the counts. Before, it only removed hrp-numbered projects without epics.
+- The Projects panel stays open until you close it with x: deleting a project, confirming or cancelling a dialog no longer closes it.
+- The add-epic and delete buttons in the panel are bigger (32px) and use the flat plus / trash icons of the rest of the dashboard. Not browser-tested.
+
 ### 8.0.0-GA r170 (folded)
 
 - Epic table toolbar buttons (Present, downloads, Slack Nudge, Add month, Columns, Full updates, Expand) have a subtle border that blinks softly amber, like a traffic signal: a 2.6 s ease, no hard flashing; it pauses on hover/focus and is off when the system asks for reduced motion. Not browser-tested.
