@@ -1,4 +1,7 @@
 ### 8.0.0-GA r199 (folded)
+- Hourglass: Caching Services data added (sprints 09a-11a, from GUS team Caching Services) and mapped to the team. Theme toggle moved to the end of the top bar, after Back to Hub.
+
+### 8.0.0-GA r199 (folded)
 - Toolbar menu buttons (Updates / Notify / View, planner Edit / Data / View): shorter (26px) with tighter padding, crisp 1px border, smaller caret, and a subtle idle glow pulse (paused on hover, focus and open; off when the system asks for reduced motion).
 
 ### 8.0.0-GA r198 (folded)

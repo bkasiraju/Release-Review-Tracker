@@ -96,5 +96,5 @@ window.addEventListener('hub:team',addButton);window.addEventListener('hashchang
  let btn=null;
  const apply=()=>{const t=cur();root.dataset.theme=t;if(btn){btn.innerHTML=t==='dark'?SUN:MOON;const l=t==='dark'?'Switch to light theme':'Switch to dark theme';btn.title=l;btn.setAttribute('aria-label',l);}};
  apply();if(mq&&mq.addEventListener)mq.addEventListener('change',()=>{if(!saved)apply();});
- document.addEventListener('DOMContentLoaded',()=>{const host=document.querySelector('.topbar-right');if(!host)return;btn=document.createElement('button');btn.type='button';btn.className='theme-toggle';btn.onclick=()=>{saved=cur()==='dark'?'light':'dark';try{localStorage.setItem('ri.theme',saved);}catch(_){/* session only */}apply();};host.insertBefore(btn,host.firstChild);apply();});
+ document.addEventListener('DOMContentLoaded',()=>{const host=document.querySelector('.topbar-right');if(!host)return;btn=document.createElement('button');btn.type='button';btn.className='theme-toggle';btn.onclick=()=>{saved=cur()==='dark'?'light':'dark';try{localStorage.setItem('ri.theme',saved);}catch(_){/* session only */}apply();};host.appendChild(btn);apply();});
 })();
