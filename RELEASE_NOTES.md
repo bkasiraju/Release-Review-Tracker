@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r176 (folded)
+
+- Every script and stylesheet address now carries the revision, so the browser reloads them on each release. Before, files such as hub.js kept the bare version and an older cached copy could be served, which hid the team picker search and multi-select (r174) in the review dashboard and planner. If you still see the old picker, do one hard refresh (Cmd+Shift+R).
+
 ### 8.0.0-GA r175 (folded)
 
 - Planner, deleting a project (single, multi-select and "Remove all projects"): when the project has epics on this dashboard, the dialog now lists them (up to 6, then "and N more") with a warning to re-validate their release, status and work items first. The remove button stays disabled until you tick "I have re-validated ..."; only then is the project removed from the dashboard. Projects without epics delete as before. The existing GUS-delete acknowledgement is unchanged. Not browser-tested.
