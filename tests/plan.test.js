@@ -316,3 +316,17 @@ test('cleanPlan keeps presenter notes and asks, bounded and typed',()=>{
   const p=plan.cleanPlan({window:{},people:[],projects:[],epics:[],deck:{notes:{e1:'hello','bad key':'x',e2:'  '},asks:[{type:'Decision',q:'Q',d:'D',who:'W'},{type:'zzz',q:'Two'},{q:''}]}});
   assert.deepEqual(p.deck.notes,{e1:'hello'});assert.equal(p.deck.asks.length,2);assert.equal(p.deck.asks[1].type,'Ask');
 });
+test('Quality Lead: kept by cleanPlan, written on create and sync (clear only when asked), read by epicLeads',async()=>{
+  const QA='005EE00000QA0001AA';
+  const c=plan.cleanPlan({epics:[{id:'e1',projectId:'p1',name:'E',roles:{qa:{id:QA,name:'Q Lead'},bogus:{id:QA},design:{id:'nope'}}},{id:'e2',projectId:'p1',name:'F'}]});
+  assert.deepEqual(c.epics[0].roles,{qa:{id:QA,name:'Q Lead'}});assert.equal('roles' in c.epics[1],false); // unknown epics stay "not read from GUS yet"
+  const l=[];await plan.createEpic(sfMock(l),T,{name:'With QA',leadId:ENG,priority:0,releaseId:REL,roles:{qa:QA},project:{gusId:'a1PEE00000PRJ0001A'}});
+  assert.equal(l.find(x=>x[0]==='c'&&x[1]==='ADM_Epic__c')[2].Quality_Lead__c,QA);
+  const log=[],base=sfMock(log),sf={...base,async query(q){if(/FROM ADM_Epic__c/.test(q)&&/WHERE Id =/.test(q))return {records:[{Id:'a0XEE00000EPC0001A'}]};return base.query(q);}};
+  await plan.syncEpics(sf,T,[{gusId:'a0XEE00000EPC0001A',roles:{qa:QA,design:''}},{gusId:'a0XEE00000EPC0001A',name:'Only name'}]);
+  const ups=log.filter(x=>x[0]==='u'&&x[1]==='ADM_Epic__c');
+  assert.equal(ups[0][3].Quality_Lead__c,QA);assert.equal(ups[0][3].Design_Lead__c,null);
+  assert.equal('Quality_Lead__c' in ups[1][3],false); // an epic synced without roles never touches them in GUS
+  const el={...base,async query(q){if(/Quality_Lead__c/.test(q)&&/FROM ADM_Epic__c/.test(q))return {records:[{Id:'a0XEE00000EPC0001A',Development_Lead__c:ENG,Development_Lead__r:{Name:'D'},Quality_Lead__c:QA,Quality_Lead__r:{Name:'Q Lead'}}]};return base.query(q);}};
+  const r=await plan.epicLeads(el,T,['a0XEE00000EPC0001A']);assert.deepEqual(r.roles['a0XEE00000EPC0001A'],{qa:{id:QA,name:'Q Lead'}});
+});

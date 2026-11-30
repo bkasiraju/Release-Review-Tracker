@@ -23,6 +23,12 @@ const wsLine = (e, w) => (e.line === 'BTL' ? 'BTL' : (w.line || e.line));
 const effortOf = (e, includeBtl) => Math.round(e.workstreams.filter(w => includeBtl || wsLine(e, w) === 'ABL').reduce((a, w) => a + w.days, 0) * 100) / 100;
 const days = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n * 100) / 100, 1000) : 0; };
 const gid = v => SF_ID.test(String(v || '')) ? String(v) : '';
+/** Extra GUS epic people fields the planner can carry besides the development lead (the owner). Quality Lead is the secondary owner and reviewer. */
+const ROLE_FIELDS = { qa: ['Quality_Lead__c', 'Quality Lead'], design: ['Design_Lead__c', 'Design Lead'], perf: ['Performance_Lead__c', 'Performance Lead'], tpm: ['TPM_Lead__c', 'TPM Lead'], prod: ['Product_Owner__c', 'Product Owner'] };
+const ROLE_SEL = Object.values(ROLE_FIELDS).map(([f]) => `${f}, ${f.replace(/__c$/, '__r')}.Name`).join(', ');
+const cleanRoles = r => { const out = {}; if (r && typeof r === 'object') for (const k of Object.keys(ROLE_FIELDS)) { const id = gid(r[k] && r[k].id); if (id) out[k] = { id, name: text(r[k].name, 80) }; } return out; };
+/** Roles of one GUS row, shaped like the plan keeps them. */
+const rolesOf = r => { const out = {}; for (const [k, [f]] of Object.entries(ROLE_FIELDS)) { const id = gid(r[f]); if (id) out[k] = { id, name: text(r[f.replace(/__c$/, '__r')] && r[f.replace(/__c$/, '__r')].Name, 80) }; } return out; };
 const lid = (v, i, p) => LOCAL.test(String(v || '')) ? String(v) : p + i;
 const soql = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 const ok = r => r && r.success !== false && !(r.errors && r.errors.length);
@@ -42,6 +48,7 @@ const epicPayload = (e, project, includeBtl, projectId) => {
   if (e.priority != null) fields.Priority__c = e.priority;
   const extra = { Description__c: epicDescription(e, project, includeBtl) };
   if (e.owners && e.owners[0]) { extra.Development_Lead__c = e.owners[0]; extra.OwnerId = e.owners[0]; } // the epic owner is the development lead
+  for (const [k, [f]] of Object.entries(ROLE_FIELDS)) if (e.roles && e.roles[k] && e.roles[k].id) extra[f] = e.roles[k].id; // Quality Lead etc.: only set when the planner has one
   if (e.foreign) return { name: e.name, fields: { Project__c: fields.Project__c }, extra: {} }; // an epic of another team is only tagged to the project
   return e.outcome ? { name: e.name, fields, extra, outcome: e.outcome } : { name: e.name, fields, extra };
 };
@@ -81,7 +88,7 @@ async function liveInSync(sf, plan, includeBtl) {
   const list = plan.epics.filter(e => e.gusId && !e.foreign && (includeBtl || e.line === 'ABL'));
   const rows = new Map();
   for (let i = 0; i < list.length; i += 100) {
-    try { for (const r of (await sf.query(`SELECT Id, Name, Project__c, Planned_Release__c, Planned_Story_Points__c, Priority__c, Development_Lead__c, Description__c FROM ADM_Epic__c WHERE Id IN (${list.slice(i, i + 100).map(x => `'${gid(x.gusId)}'`).join(',')})`)).records || []) rows.set(String(r.Id).slice(0, 15), r); } catch (_) { /* no live data: fall back to the saved fingerprint */ }
+    try { for (const r of (await sf.query(`SELECT Id, Name, Project__c, Planned_Release__c, Planned_Story_Points__c, Priority__c, Development_Lead__c, ${ROLE_SEL}, Description__c FROM ADM_Epic__c WHERE Id IN (${list.slice(i, i + 100).map(x => `'${gid(x.gusId)}'`).join(',')})`)).records || []) rows.set(String(r.Id).slice(0, 15), r); } catch (_) { /* no live data: fall back to the saved fingerprint */ }
   }
   const id15 = v => String(v || '').slice(0, 15);
   for (const e of list) {
@@ -93,6 +100,7 @@ async function liveInSync(sf, plan, includeBtl) {
     if (Math.abs(Number(g.Planned_Story_Points__c || 0) - Number(f.Planned_Story_Points__c || 0)) > 0.001) continue;
     if (f.Priority__c != null && Number(g.Priority__c) !== Number(f.Priority__c)) continue;
     if (x.Development_Lead__c && id15(g.Development_Lead__c) !== id15(x.Development_Lead__c)) continue;
+    if (Object.values(ROLE_FIELDS).some(([f]) => x[f] && id15(g[f]) !== id15(x[f]))) continue;
     if (plainText(String(g.Description__c || '').replace(SMART_RE, '')) !== plainText(String(x.Description__c || '').replace(SMART_RE, ''))) continue;
     same.add(e.id);
   }
@@ -113,6 +121,7 @@ function cleanPlan(input) {
     priority: Number.isFinite(Number(x.priority)) && x.priority !== '' && x.priority != null ? Math.min(Math.max(Math.round(Number(x.priority)), 0), 9999) : null,
     theme: text(x.theme, 80), hrp: text(x.hrp, 80), v2mom: text(x.v2mom, 80), estimate: days(x.estimate), status: STATUS.includes(x.status) ? x.status : '', doc: /^https?:\/\//i.test(String(x.doc || '')) ? text(x.doc, 300) : '', smartGoal: goalText(text(x.smartGoal, 2000)), description: richHtml(x.description), outcome: text(x.outcome, 500).replace(/\s+/g, ' ').trim(),
     actions: (Array.isArray(x.actions) ? x.actions : []).slice(0, 50).map((a, k) => ({ id: lid(a && a.id, k, 'a'), text: text(a && a.text, 300), ownerId: gid(a && a.ownerId), ownerName: text(a && a.ownerName, 80), eta: /^\d{4}-\d\d-\d\d$/.test(String(a && a.eta || '')) ? a.eta : '', done: !!(a && a.done) })).filter(a => a.text),
+    ...(x.roles && typeof x.roles === 'object' ? { roles: cleanRoles(x.roles) } : {}),
     owners: (Array.isArray(x.owners) ? x.owners : []).map(gid).filter(Boolean).slice(0, 12), ownerNames: (Array.isArray(x.ownerNames) ? x.ownerNames : []).slice(0, 12).map(n => text(n, 80)),
     releaseId: gid(x.releaseId), releaseName: text(x.releaseName, 120), gusId: gid(x.gusId), gf: cleanGf(x.gf), foreign: x.foreign === true,
     synced: x.synced && typeof x.synced === 'object' && /^[0-9a-f]{24}$/.test(String(x.synced.hash || '')) ? { hash: x.synced.hash, outcome: text(x.synced.outcome, 500), at: text(x.synced.at, 40), ws: Object.fromEntries(Object.entries(x.synced.ws && typeof x.synced.ws === 'object' ? x.synced.ws : {}).filter(([k, v]) => LOCAL.test(k) && /^[0-9a-f]{24}$/.test(String(v))).slice(0, MAX.workstreams)) } : null,
@@ -447,10 +456,10 @@ async function epicLeads(sf, teamId, ids) {
   planKey(teamId);
   const list = [...new Set((Array.isArray(ids) ? ids : []).map(gid).filter(Boolean))].slice(0, 200);
   if (!list.length) return { leads: {} };
-  const rows = (await sf.query(`SELECT Id, Development_Lead__c, Development_Lead__r.Name, OwnerId, Owner.Name FROM ADM_Epic__c WHERE Id IN (${list.map(i => `'${i}'`).join(',')})`)).records || [];
-  const leads = {};
-  for (const r of rows) { const l = leadOf(r); if (l.leadId) leads[r.Id] = l; }
-  return { leads };
+  const rows = (await sf.query(`SELECT Id, Development_Lead__c, Development_Lead__r.Name, OwnerId, Owner.Name, ${ROLE_SEL} FROM ADM_Epic__c WHERE Id IN (${list.map(i => `'${i}'`).join(',')})`)).records || [];
+  const leads = {}, roles = {};
+  for (const r of rows) { const l = leadOf(r); if (l.leadId) leads[r.Id] = l; roles[r.Id] = rolesOf(r); }
+  return { leads, roles };
 }
 // Workstreams of epics, read back from GUS. Only epics created from the planner can be traced: their workstream stories are titled "WS: <name>" and carry an R<release>_<team>_Workstream theme.
 async function epicWorkstreams(sf, teamId, ids) {
@@ -502,6 +511,7 @@ async function createEpic(sf, teamId, input) {
   if (name.length > EPIC_NAME_MAX) throw new Error(`Epic name is ${name.length} characters; GUS allows at most ${EPIC_NAME_MAX}.`);
   const leadId = gid(input && input.leadId);
   if (!leadId) throw new Error('Select the development lead.');
+  const roleExtra = {}; for (const [k, [fld]] of Object.entries(ROLE_FIELDS)) { const v = gid(input && input.roles && input.roles[k]); if (v) roleExtra[fld] = v; }
   // The planned release is optional at creation; it is tagged in GUS as soon as one is chosen (now or when the plan is committed).
   const relErr = releaseId ? await releaseProblem(sf, teamId, releaseId) : '';
   if (relErr) throw new Error(relErr);
@@ -511,7 +521,7 @@ async function createEpic(sf, teamId, input) {
   const effort = days(input && input.effort), desc = richHtml(input && input.description);
   const hit = ((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Name = '${soql(name)}' AND Team__c = '${teamId}' LIMIT 1`)).records || [])[0];
   if (hit) return { gusId: hit.Id, projectGusId: proj.id, projectCreated: proj.created, created: false };
-  const base = { Name: name, Team__c: teamId, Project__c: proj.id, ...(releaseId ? { Planned_Release__c: releaseId } : {}), Development_Lead__c: leadId, Planned_Story_Points__c: effort, Priority__c: prio, ...(desc ? { Description__c: desc } : {}) };
+  const base = { Name: name, Team__c: teamId, Project__c: proj.id, ...(releaseId ? { Planned_Release__c: releaseId } : {}), Development_Lead__c: leadId, ...roleExtra, Planned_Story_Points__c: effort, Priority__c: prio, ...(desc ? { Description__c: desc } : {}) };
   // The epic owner is the development lead; if GUS refuses that owner, fall back to the default owner.
   let c = await sf.create('ADM_Epic__c', { ...base, OwnerId: leadId }).catch(e => ({ success: false, errors: [String(e && e.message || e)] }));
   if (!ok(c) || !newId(c)) c = await sf.create('ADM_Epic__c', base);
@@ -646,10 +656,10 @@ async function listEpics(sf, teamId) {
 function leadOf(r) { return leadOfImpl(r); }
 const leadOfImpl = r => r.Development_Lead__c ? { leadId: r.Development_Lead__c, leadName: (r.Development_Lead__r && r.Development_Lead__r.Name) || '' }
   : /^005/.test(String(r.OwnerId || '')) ? { leadId: r.OwnerId, leadName: (r.Owner && r.Owner.Name) || '' } : { leadId: '', leadName: '' };
-const EPIC_SEL = 'Id, Name, Team__c, Team__r.Name, Project__c, Project__r.Name, Project__r.V2MOM_Method__c, Project__r.Program__c, Project__r.Program__r.Name, Planned_Release__c, Planned_Release__r.Name, Development_Lead__c, Development_Lead__r.Name, OwnerId, Owner.Name, Planned_Story_Points__c';
+const EPIC_SEL = 'Id, Name, Team__c, Team__r.Name, Project__c, Project__r.Name, Project__r.V2MOM_Method__c, Project__r.Program__c, Project__r.Program__r.Name, Planned_Release__c, Planned_Release__r.Name, Development_Lead__c, Development_Lead__r.Name, OwnerId, Owner.Name, Planned_Story_Points__c, ' + ROLE_SEL;
 // Imported epics follow the GUS hierarchy: they keep the project (and its program) GUS has them under, whichever team's program that is. Only projects created from the dashboard use the team's own program.
 const ownProject = row => row;
-const epicRow = r => ({ id: r.Id, name: r.Name, teamId: r.Team__c || '', teamName: (r.Team__r && r.Team__r.Name) || '', projectId: r.Project__c || '', projectName: (r.Project__r && r.Project__r.Name) || '', method: (r.Project__r && r.Project__r.V2MOM_Method__c) || '', programId: (r.Project__r && r.Project__r.Program__c) || '', programName: (r.Project__r && r.Project__r.Program__r && r.Project__r.Program__r.Name) || '', releaseId: r.Planned_Release__c || '', releaseName: (r.Planned_Release__r && r.Planned_Release__r.Name) || '', ...leadOf(r), points: Number(r.Planned_Story_Points__c) || 0 });
+const epicRow = r => ({ id: r.Id, name: r.Name, teamId: r.Team__c || '', teamName: (r.Team__r && r.Team__r.Name) || '', projectId: r.Project__c || '', projectName: (r.Project__r && r.Project__r.Name) || '', method: (r.Project__r && r.Project__r.V2MOM_Method__c) || '', programId: (r.Project__r && r.Project__r.Program__c) || '', programName: (r.Project__r && r.Project__r.Program__r && r.Project__r.Program__r.Name) || '', releaseId: r.Planned_Release__c || '', releaseName: (r.Planned_Release__r && r.Planned_Release__r.Name) || '', ...leadOf(r), roles: rolesOf(r), points: Number(r.Planned_Story_Points__c) || 0 });
 /** Find one of this team's GUS epics by a work item W-number (its epic), an epic record Id or a GUS link, or part of the epic name, so it can be tagged into a project. */
 async function findEpics(sf, teamId, query) {
   planKey(teamId);
@@ -680,6 +690,7 @@ async function syncEpics(sf, teamId, epics) {
     try {
       if (x.name != null) { const n = text(x.name, 255); if (!n) throw new Error('Epic name cannot be empty.'); if (n.length > EPIC_NAME_MAX) throw new Error(`Epic name is ${n.length} characters; GUS allows at most ${EPIC_NAME_MAX}.`); f.Name = n; }
       if (x.leadId !== undefined) { const l = gid(x.leadId); if (l) { f.Development_Lead__c = l; f.OwnerId = l; } }
+      if (x.roles && typeof x.roles === 'object') for (const [k, [fld]] of Object.entries(ROLE_FIELDS)) if (x.roles[k] !== undefined) f[fld] = gid(x.roles[k]) || null; // '' clears it; absent leaves GUS as it is
       if (x.releaseId !== undefined) f.Planned_Release__c = gid(x.releaseId) || null;
       if (x.effort !== undefined) f.Planned_Story_Points__c = days(x.effort);
       if (x.projectId) {
@@ -997,6 +1008,7 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged) {
       // Richer details (description, development lead); if the org rejects them the epic is still saved with the core fields.
       const extra = { Description__c: epicDescription(e, project, includeBtl === true) };
       if (e.owners && e.owners[0]) { extra.Development_Lead__c = e.owners[0]; extra.OwnerId = e.owners[0]; } // the epic owner is the development lead
+      for (const [k, [f]] of Object.entries(ROLE_FIELDS)) if (e.roles && e.roles[k] && e.roles[k].id) extra[f] = e.roles[k].id;
       if (e.foreign) { delete fields.Planned_Release__c; delete fields.Planned_Story_Points__c; delete fields.Priority__c; for (const k of Object.keys(extra)) delete extra[k]; }
       const attempt = async (fn) => {
         try { const x = await fn({ ...fields, ...extra }); if (x && !ok(x)) throw new Error(plain(errText(x))); return x; }

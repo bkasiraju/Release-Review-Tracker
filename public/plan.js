@@ -16,10 +16,15 @@ function restoreFilters(){const t=H.team&&H.team.Id;if(!t||P.view._team===t)retu
 function saveFilters(){P.view.flag='';P.view.kpi='';const t=H.team&&H.team.Id;if(!t)return;const v={};MF.forEach(k=>{v[k]=P.view[k].slice();});memFilters[t]=v;try{localStorage.setItem(FKEY+t,JSON.stringify(v));}catch(_){}}
 // Grid columns: chooser order = default order; the first GDEF are shown until the user picks their own (saved in this browser).
 const GCOL={project:'Project (Measure)',name:'Epic Name',ws:'Workstream',owners:'Epic Owner',engs:'Workstream Owner(s)',estimate:'Epic Est',days:'WS Est',line:'ATL/BTL',sprint:'Sprint',theme:'Theme',priority:'Priority',status:'Status',release:'Release',wstatus:'WS status',doc:'Doc',gus:'GUS',hrp:'HRP V2MOM method',v2mom:'CFS V2MOM',pmethod:'V2MOM method (project)'};
-const GW={project:112,name:230,ws:200,owners:120,priority:84,estimate:84,status:116,engs:170,days:72,sprint:120,release:150,line:104,theme:130,wstatus:116,doc:150,gus:84,hrp:130,v2mom:130,pmethod:240,act:92};
-const GDEF=['project','name','ws','owners','engs','days','estimate','line','theme','priority'],GKEY='pl-grid-cols';
+for(const k of Object.keys(ROLES))GCOL['r_'+k]=ROLES[k];
+// GUS epic people fields besides the development lead (the owner). Quality Lead is the secondary owner and reviewer; each is a grid column the user can add from Columns.
+const ROLES={qa:'Quality Lead',design:'Design Lead',perf:'Performance Lead',tpm:'TPM Lead',prod:'Product Owner'};
+const roleName=(e,k)=>{const r=e.roles&&e.roles[k];return r&&r.id?(r.name||memName(r.id)||''):'';};
+const GW={r_qa:130,r_design:130,r_perf:130,r_tpm:130,r_prod:130,project:112,name:230,ws:200,owners:120,priority:84,estimate:84,status:116,engs:170,days:72,sprint:120,release:150,line:104,theme:130,wstatus:116,doc:150,gus:84,hrp:130,v2mom:130,pmethod:240,act:92};
+const GDEF=['project','name','ws','owners','r_qa','engs','days','estimate','line','theme','priority'],GKEY='pl-grid-cols';
 let memCols; // in-memory source of truth: localStorage can be blocked inside the GUS Apps frame, so the session always works and storage is best-effort persistence
-const gridCols=()=>{let v=memCols;if(v===undefined){try{v=JSON.parse(localStorage.getItem(GKEY));}catch(_){}}const keep=Array.isArray(v)?v.filter(k=>GCOL[k]):null;if(keep&&keep.length&&!keep.includes('priority')&&!memCols&&!localStorage.getItem(GKEY+'-pri')){keep.splice(Math.max(keep.indexOf('line')+1,keep.length),0,'priority');try{localStorage.setItem(GKEY+'-pri','1');localStorage.setItem(GKEY,JSON.stringify(keep));}catch(_){}}if(!keep||!keep.length)return GDEF.slice();const o=[...new Set(keep)],i=o.indexOf('estimate');if(i>=0&&o[i+1]==='days'){o[i]='days';o[i+1]='estimate';}try{if(!memCols&&!localStorage.getItem(GKEY+'-th')){localStorage.setItem(GKEY+'-th','1');const t=o.indexOf('theme'),pr=o.indexOf('priority');if(t>=0&&pr>=0&&t!==pr-1){o.splice(t,1);o.splice(o.indexOf('priority'),0,'theme');localStorage.setItem(GKEY,JSON.stringify(o));}}}catch(_){}return o;};
+const gridCols=()=>{const o=gridCols0();try{if(memCols===undefined&&!o.includes('r_qa')&&localStorage.getItem(GKEY)&&!localStorage.getItem(GKEY+'-qa')){localStorage.setItem(GKEY+'-qa','1');o.splice(o.includes('owners')?o.indexOf('owners')+1:o.length,0,'r_qa');localStorage.setItem(GKEY,JSON.stringify(o));}}catch(_){}return o;};
+const gridCols0=()=>{let v=memCols;if(v===undefined){try{v=JSON.parse(localStorage.getItem(GKEY));}catch(_){}}const keep=Array.isArray(v)?v.filter(k=>GCOL[k]):null;if(keep&&keep.length&&!keep.includes('priority')&&!memCols&&!localStorage.getItem(GKEY+'-pri')){keep.splice(Math.max(keep.indexOf('line')+1,keep.length),0,'priority');try{localStorage.setItem(GKEY+'-pri','1');localStorage.setItem(GKEY,JSON.stringify(keep));}catch(_){}}if(!keep||!keep.length)return GDEF.slice();const o=[...new Set(keep)],i=o.indexOf('estimate');if(i>=0&&o[i+1]==='days'){o[i]='days';o[i+1]='estimate';}try{if(!memCols&&!localStorage.getItem(GKEY+'-th')){localStorage.setItem(GKEY+'-th','1');const t=o.indexOf('theme'),pr=o.indexOf('priority');if(t>=0&&pr>=0&&t!==pr-1){o.splice(t,1);o.splice(o.indexOf('priority'),0,'theme');localStorage.setItem(GKEY,JSON.stringify(o));}}}catch(_){}return o;};
 const setGridCols=l=>{memCols=l||null;try{if(l)localStorage.setItem(GKEY,JSON.stringify(l));else localStorage.removeItem(GKEY);}catch(_){}};
 const priOpts=v=>{const n=v==null||v===''?0:Number(v),L=[0,1,2,3,4,5];if(!L.includes(n))L.push(n);return L.sort((a,b)=>a-b).map(x=>`<option value="${x}"${x===n?' selected':''}>P${x}</option>`).join('');};
 const relNum=r=>{const m=String(r.name||'').match(/(\d+)\s*$/);return m?Number(m[1]):-1;};
@@ -282,6 +287,7 @@ function newEpicAt(pid){
       atl('s3 pl-cr-new')+
       crField('Priority','required · P0 highest',`<select class="hub-inline" data-pri required>${priOpts(0)}</select>`,'s3 pl-cr-new')+
       crField('Development lead','required · epic owner',`<select class="hub-inline" data-o><option value="" selected>Select a team member…</option>${lead.map(m=>opt(m.id,m.name,false)).join('')}</select>`,'s3 pl-cr-new')+
+      crField('Quality lead','optional · secondary owner and reviewer',`<select class="hub-inline" data-qa><option value="" selected>None</option>${lead.map(m=>opt(m.id,m.name,false)).join('')}</select>`,'s3 pl-cr-new')+
       crField('Planned release','<span data-rnote></span>',`<select class="hub-inline" data-r>${opt('','— None (set after planning) —',!defR)}${rel.map(r=>opt(r.id,r.name,r.id===defR)).join('')}</select>`,'s3')+
       crField('Theme','required',`<input class="hub-inline" type="text" data-th maxlength="80" list="pl-theme-list" placeholder="e.g. Reliability" autocomplete="off" required><datalist id="pl-theme-list">${[...new Set(pl.epics.map(g=>g.theme).filter(Boolean))].sort().map(t=>`<option value="${esc(t)}">`).join('')}</datalist>`,'s6'))+
     crSection('Workstreams <small>optional · each is created in GUS as a story under the epic</small>',
@@ -303,7 +309,7 @@ function newEpicAt(pid){
         // An epic of this team brought into another planned release (e.g. 266 -> 268) is moved there in GUS too, with its Scheduled Build.
         const tr=el.querySelector('[data-r]').value;
         if(tr&&!e.foreign&&tr!==x.releaseId){const a=await call('plan-adopt-epic',{teamId:H.team.Id,epic:{epicId:x.id,releaseId:tr}});e.releaseId=a.releaseId;e.releaseName=a.releaseName;moved=a;}e.priority=x.priority!=null?x.priority:Number(el.querySelector('[data-xp]').value)||0;
-        e.owners=x.leadId?[x.leadId]:[];e.ownerNames=x.leadId?[x.leadName]:[];e.theme=th0;
+        e.owners=x.leadId?[x.leadId]:[];e.ownerNames=x.leadId?[x.leadName]:[];e.roles=x.roles||{};e.theme=th0;
         // GUS keeps the epic's planned points; carry them as one workstream so the epic total (sum of workstreams) still matches and is never overwritten.
         // Stories already on the epic in GUS come in as read-only workstreams (linked by storyId, never written back); without any, the epic's planned points are carried as one placeholder.
         let stories=[];try{stories=((await call('plan-epic-stories',{teamId:H.team.Id,epicId:x.id})).stories)||[];}catch(_){}
@@ -311,16 +317,16 @@ function newEpicAt(pid){
         else e.workstreams=x.points>0?[{id:uid('w'),name:'Planned in GUS',priority:0,engId:'',engName:'',engIds:[],engNames:[],days:x.points,sprint:'',line}].map(w=>(w.priority=e.priority,w)):[];
         msg=`Added GUS epic “${x.name}” to the table${moved?`, moved to ${moved.releaseName}${moved.build?` (build ${moved.build})`:''} in GUS`:''}. ${stories.length?`${stories.length} user stor${stories.length===1?'y':'ies'} already on the epic ${stories.length===1?'was':'were'} brought in as workstreams.`:'It has no user stories in GUS yet: add workstreams here.'}`;
       }else{
-        const name=el.querySelector('[data-n].hub-inline').value.trim(),releaseId=el.querySelector('[data-r]').value,line=el.querySelector('[data-l]').value,leadId=el.querySelector('[data-o]').value,pri=el.querySelector('[data-pri]').value,leadName=(P.members.find(m=>m.id===leadId)||{}).name||'';
+        const name=el.querySelector('[data-n].hub-inline').value.trim(),releaseId=el.querySelector('[data-r]').value,line=el.querySelector('[data-l]').value,leadId=el.querySelector('[data-o]').value,qaId=el.querySelector('[data-qa]').value,pri=el.querySelector('[data-pri]').value,leadName=(P.members.find(m=>m.id===leadId)||{}).name||'';
         if(!name){el.querySelector('[data-n]').focus();throw new Error('Enter the epic name.');}
         if(name.length>EPIC_NAME_MAX){el.querySelector('[data-n]').focus();throw new Error(`Epic name is ${name.length} characters; GUS allows at most ${EPIC_NAME_MAX}. Shorten it by ${name.length-EPIC_NAME_MAX}.`);}
         if(!leadId){el.querySelector('[data-o]').focus();throw new Error('Select the development lead.');}
         const th1=el.querySelector('[data-th]').value.trim();if(!th1){el.querySelector('[data-th]').focus();throw new Error('Enter the theme. It is required for every epic.');}
         if(pri===''||!Number.isFinite(Number(pri))){el.querySelector('[data-pri]').focus();throw new Error('Select the epic priority.');}
         detach();
-        const r=await call('plan-create-epic',{teamId:H.team.Id,epic:{name,releaseId,leadId,priority:Number(pri),description:cleanRich(el.querySelector('[data-desc]').innerHTML),project:{gusId:pr.gusId,name:pr.name,method:pr.method}}});
+        const r=await call('plan-create-epic',{teamId:H.team.Id,epic:{name,releaseId,leadId,roles:qaId?{qa:qaId}:{},priority:Number(pri),description:cleanRich(el.querySelector('[data-desc]').innerHTML),project:{gusId:pr.gusId,name:pr.name,method:pr.method}}});
         pr.gusId=r.projectGusId||pr.gusId;
-        const rr=rel.find(x=>x.id===releaseId);e=newEpic(pr.id);e.name=name;e.gusId=r.gusId;e.releaseId=rr?rr.id:'';e.releaseName=rr?rr.name:'';e.owners=[leadId];e.ownerNames=[leadName];e.line=line;e.priority=Number(pri);e.theme=th1;e.description=r.description||'';
+        const rr=rel.find(x=>x.id===releaseId);e=newEpic(pr.id);e.name=name;e.gusId=r.gusId;e.releaseId=rr?rr.id:'';e.releaseName=rr?rr.name:'';e.owners=[leadId];e.ownerNames=[leadName];e.roles=qaId?{qa:{id:qaId,name:(P.members.find(m=>m.id===qaId)||{}).name||''}}:{};e.line=line;e.priority=Number(pri);e.theme=th1;e.description=r.description||'';
         if(rows.length)e.workstreams=[];else e.workstreams.forEach(w=>{w.line=line;w.priority=e.priority;});
         msg=r.created?`Created epic “${name}” in GUS.`:`Epic “${name}” already existed in GUS and was linked.`;
       }
@@ -575,10 +581,10 @@ const prj0=e=>P.plan.projects.find(p=>p.id===e.projectId)||null;
 const memName=id=>{const m=P.members.find(x=>x.id===id);if(m)return m.name;for(const e of (P.plan&&P.plan.epics)||[]){const i=(e.owners||[]).indexOf(id);if(i>=0&&e.ownerNames&&e.ownerNames[i])return e.ownerNames[i];}return '';}; // an owner who is not on the team roster keeps the name GUS gave
 /** Epics already in the plan with no owner get their development lead (or GUS owner) from GUS, saved to the shared plan without writing back to GUS. */
 async function fillLeads(){
-  const pl=P.plan;if(!pl)return;const need=pl.epics.filter(e=>e.gusId&&!(e.owners&&e.owners.length)&&!e.foreign);if(!need.length)return;
+  const pl=P.plan;if(!pl)return;const need=pl.epics.filter(e=>e.gusId&&!e.foreign&&(!(e.owners&&e.owners.length)||e.roles===undefined));if(!need.length)return;
   const my=P.seq,id=H.team.Id;
   try{const r=await call('plan-epic-leads',{teamId:id,ids:need.map(e=>e.gusId)});if(id!==H.team.Id||P.plan!==pl)return;
-    let n=0;need.forEach(e=>{const l=r.leads&&r.leads[e.gusId];if(l){e.owners=[l.leadId];e.ownerNames=[l.leadName];n++;}});
+    let n=0;need.forEach(e=>{const l=r.leads&&r.leads[e.gusId];if(l&&!(e.owners&&e.owners.length)){e.owners=[l.leadId];e.ownerNames=[l.leadName];n++;}const ro=r.roles&&r.roles[e.gusId];if(e.roles===undefined&&ro){e.roles=ro;n++;}});
     if(n){snapGus();draw();queueSave();}}catch(_){}
 }
 /** Epics created from the planner are the only ones whose workstreams can be traced in GUS ("WS: " title, R<release>_<team>_Workstream theme). Imported GUS epics never are. */
@@ -604,6 +610,7 @@ const wsEngs=w=>w.engIds&&w.engIds.length?w.engIds:(w.engId?[w.engId]:[]);
 const wsNames=w=>wsEngs(w).map(id=>memName(id)||(id===w.engId?w.engName:'')||'Engineer');
 const shortProj=n=>{n=n||'';if(/^[^:]{1,30}:/.test(n))return n.split(':')[0].trim();const m=n.match(/^(?:[A-Za-z]{2,6}\s+)?[A-Za-z]?\d+(?:\.\d+)+/);return m?m[0]:(n||'(unnamed project)');};
 const msLabel=(ids,empty)=>{const n=ids.map(memName).filter(Boolean);return n.length?(n.length>1?`${n[0].split(' ')[0]} +${n.length-1}`:n[0]):empty;};
+const roleOpts=(e,k)=>{const r=e.roles&&e.roles[k],cur=r&&r.id||'',mem=allMem();return `<option value="">Unassigned</option>`+mem.map(m=>`<option value="${esc(m.id)}"${m.id===cur?' selected':''}>${esc(m.name)}</option>`).join('')+(cur&&!mem.some(m=>m.id===cur)?`<option value="${esc(cur)}" selected>${esc(r.name||cur)}</option>`:'');};
 const msel=(f,ids,label,empty)=>{const mem=P.members.filter(isEng);
   return `<div class="cs ms" data-ms="${f}"><button type="button" class="cs-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}" title="${esc(ids.map(memName).join(', '))}"><span>${esc(msLabel(ids,empty))}</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button></div>`;};
 const BKEY='ri-board-cols';let memBoard;
@@ -702,7 +709,8 @@ function drawRps(){
   const epics=all.filter(e=>{const q=F.q.trim().toLowerCase();return (!q||[e.name,epicTheme(e),pn0(e),e.status,...e.workstreams.map(w=>w.name)].some(x=>String(x||'').toLowerCase().includes(q)))&&(!F.project||pn0(e)===F.project)&&(!F.theme||epicTheme(e)===F.theme)&&(!F.line||(F.line==='ABL')===(e.line==='ABL'))&&(!F.pri||String(pr0(e))===F.pri)&&(!F.eng||en0(e).includes(F.eng))&&(!F.status||(e.status||'Planned')===F.status)&&(!F.rel||rn(e)===F.rel);});
   const m=rpsModel(epics),{B}=m,tot=m.abl;
   // Click-to-sort column headings for every summary tab: first click ascending, second descending, third back to the default order.
-  const RS=P.rs||(P.rs={}),SV={project:e=>pn0(e),proj:e=>pn0(e),epic:e=>e.name||'',title:e=>e.name||'',rel:e=>rn(e),line:e=>e.line==='ABL'?0:1,gus:e=>e.gusId?1:0,lead:e=>owners(e),owner:e=>owners(e),pts:e=>epicDays(e),effort:e=>epicDays(e),theme:e=>epicTheme(e),pri:pr0,status:e=>e.status||'Planned',prog:e=>prog(e)};
+  const actR=Object.keys(ROLES).filter(k=>gridCols().includes('r_'+k)); // a GUS people field added as a planner column also shows in the summary
+  const RS=P.rs||(P.rs={}),SV={project:e=>pn0(e),proj:e=>pn0(e),epic:e=>e.name||'',title:e=>e.name||'',rel:e=>rn(e),line:e=>e.line==='ABL'?0:1,gus:e=>e.gusId?1:0,lead:e=>owners(e),owner:e=>owners(e),pts:e=>epicDays(e),effort:e=>epicDays(e),theme:e=>epicTheme(e),pri:pr0,status:e=>e.status||'Planned',prog:e=>prog(e),...Object.fromEntries(Object.keys(ROLES).map(k=>['r_'+k,e=>roleName(e,k)]))};
   const rsCmp=tab=>{const s=RS[tab],f=s&&SV[s.k];if(!f)return null;return (a,b)=>{const x=f(a),y=f(b),c=typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true});return s.dir==='desc'?-c:c;};};
   const rsort=(tab,l)=>{const c=rsCmp(tab);return c?l.slice().sort(c):l.slice();};
   const rsBtn=(tab,k,label)=>{const s=RS[tab],on=s&&s.k===k;return `<button type="button" class="pl-rs${on?' on':''}" data-rsort="${tab}:${k}" title="Sort by ${esc(label)}">${esc(label)}<i aria-hidden="true">${on?(s.dir==='asc'?'▲':'▼'):'↕'}</i></button>`;};
@@ -715,7 +723,7 @@ function drawRps(){
   const prjm=new Map(pl.projects.map(p=>[p.id,p])),saved=epics.filter(e=>e.gusId),lc=pl.lastCommit&&pl.lastCommit.at?new Date(pl.lastCommit.at).toLocaleString():'';
   const owners=e=>(e.ownerNames&&e.ownerNames.length?e.ownerNames:(e.owners||[]).map(memName)).filter(Boolean).join(', ')||'—';
   const GF={line:e=>e.line==='ABL'?'Above the line (ABL)':'Below the line (BTL)',project:pn0,theme:epicTheme,priority:e=>'P'+pr0(e),release:rn,status:e=>e.status||'Planned',owner:owners},gfn=GF[F.group]||null;
-  const savedHtml=`<section class="pl-card pl-saved"><h3>${icon('database','teal')} Saved epics <small>${saved.length} of ${epics.length} in GUS${lc?' · last saved '+esc(lc):''}</small></h3>${epics.length?`<table class="pl-rps-t"><thead><tr>${rsTh('saved','project','Project')}${rsTh('saved','epic','Epic')}${rsTh('saved','rel','Release')}${rsTh('saved','line','ATL/BTL')}${rsTh('saved','gus','GUS')}${rsTh('saved','lead','Development Lead')}${rsTh('saved','pts','Planned Story Points')}</tr></thead><tbody>${(gfn?rsort('saved',epics).sort((a,b)=>String(gfn(a)).localeCompare(String(gfn(b)),undefined,{numeric:true})):rsort('saved',epics)).map((e,i,arr)=>{const p=prjm.get(e.projectId)||{},gh=gfn&&(i===0||gfn(arr[i-1])!==gfn(e))?`<tr class="pl-grp-h"><td colspan="7">${esc(gfn(e))} <small>${arr.filter(x=>gfn(x)===gfn(e)).length}</small></td></tr>`:'';return gh+`<tr><td>${p.gusId?`<a class="pl-gus" href="${H.GUS}PPM_Project__c/${esc(p.gusId)}/view" target="_blank" rel="noopener">${esc(p.name||'project')} ↗</a>`:esc(p.name||'—')}</td><td>${esc(e.name||'(unnamed)')}</td><td>${esc(rn(e))}</td><td>${esc(e.line)}</td><td>${e.gusId?`<a class="pl-gus" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener">Open in GUS ↗</a>`:'<em class="pl-draft">Not saved to GUS</em>'}</td><td>${esc(owners(e))}</td><td>${fmt(epicDays(e))}</td></tr>`;}).join('')}</tbody></table>`:'<p class="note">No epics yet.</p>'}</section>`;
+  const savedHtml=`<section class="pl-card pl-saved"><h3>${icon('database','teal')} Saved epics <small>${saved.length} of ${epics.length} in GUS${lc?' · last saved '+esc(lc):''}</small></h3>${epics.length?`<table class="pl-rps-t"><thead><tr>${rsTh('saved','project','Project')}${rsTh('saved','epic','Epic')}${rsTh('saved','rel','Release')}${rsTh('saved','line','ATL/BTL')}${rsTh('saved','gus','GUS')}${rsTh('saved','lead','Development Lead')}${actR.map(k=>rsTh('saved','r_'+k,ROLES[k])).join('')}${rsTh('saved','pts','Planned Story Points')}</tr></thead><tbody>${(gfn?rsort('saved',epics).sort((a,b)=>String(gfn(a)).localeCompare(String(gfn(b)),undefined,{numeric:true})):rsort('saved',epics)).map((e,i,arr)=>{const p=prjm.get(e.projectId)||{},gh=gfn&&(i===0||gfn(arr[i-1])!==gfn(e))?`<tr class="pl-grp-h"><td colspan="${7+actR.length}">${esc(gfn(e))} <small>${arr.filter(x=>gfn(x)===gfn(e)).length}</small></td></tr>`:'';return gh+`<tr><td>${p.gusId?`<a class="pl-gus" href="${H.GUS}PPM_Project__c/${esc(p.gusId)}/view" target="_blank" rel="noopener">${esc(p.name||'project')} ↗</a>`:esc(p.name||'—')}</td><td>${esc(e.name||'(unnamed)')}</td><td>${esc(rn(e))}</td><td>${esc(e.line)}</td><td>${e.gusId?`<a class="pl-gus" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener">Open in GUS ↗</a>`:'<em class="pl-draft">Not saved to GUS</em>'}</td><td>${esc(owners(e))}</td>${actR.map(k=>`<td>${esc(roleName(e,k)||'—')}</td>`).join('')}<td>${fmt(epicDays(e))}</td></tr>`;}).join('')}</tbody></table>`:'<p class="note">No epics yet.</p>'}</section>`;
   const pts=n=>fmt(n)+'p',ts=m.themes.filter(t=>t.days>0),tcol=n=>col(Math.max(0,m.themes.findIndex(t=>t.name===n)));
   const R=46,C=2*Math.PI*R;let off=0;
   const arcs=ts.map(t=>{const len=t.days/tot*C,a=`<circle class="pl-arc" data-rps="t:${esc(t.name)}" cx="60" cy="60" r="${R}" fill="none" stroke="${tcol(t.name)}" stroke-width="18" stroke-dasharray="${Math.max(0,len-1.2)} ${C-Math.max(0,len-1.2)}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"><title>${esc(t.name)}: ${pts(t.days)}</title></circle>`,ang=(off+len/2)/C*2*Math.PI-Math.PI/2,lb=t.days/tot>=0.04?`<text class="pl-arc-l" x="${(60+R*Math.cos(ang)).toFixed(1)}" y="${(60+R*Math.sin(ang)+2.2).toFixed(1)}" text-anchor="middle">${fmt(t.days)}</text>`:'';off+=len;return a+lb;}).join('');
@@ -731,7 +739,7 @@ function drawRps(){
   const ecard=e=>{const ws=e.workstreams,own=owners(e),th=epicTheme(e);
     return `<button type="button" class="pl-ecard" data-rps="e:${esc(e.id)}"><span class="pl-ec-top"><em class="pl-ec-th" style="--c:${tcol(th)}">${esc(th)}</em><span><em class="pl-ec-p">P${prank(e)}</em><em class="pl-ec-pts">${fmt(epicDays(e))} pts</em></span></span><b class="pl-ec-n">${esc(e.name||'(unnamed)')}</b>
     <span class="pl-ec-ws"><span class="pl-ec-wh"><small>WORKSTREAMS</small><small>${ws.length} ITEM${ws.length===1?'':'S'}</small></span>${ws.slice(0,2).map(w=>`<span class="pl-ec-w"><span>• ${esc(w.name||'(unnamed)')}</span><i>${fmt(w.days||0)}p</i></span>`).join('')}${ws.length>2?`<small class="pl-ec-more">+ ${ws.length-2} more workstreams…</small>`:''}${ws.length?'':'<small class="pl-ec-more">No workstreams yet</small>'}</span>
-    <span class="pl-ec-f"><small>${own==='—'?'Unassigned':esc(own)}</small><u>Open Full Screen ⤢</u></span></button>`;};
+    <span class="pl-ec-f"><small>${own==='—'?'Unassigned':esc(own)}${actR.map(k=>roleName(e,k)?` · ${esc(ROLES[k])}: ${esc(roleName(e,k))}`:'').join('')}</small><u>Open Full Screen ⤢</u></span></button>`;};
   const health=`<section class="pl-card"><h3>${icon('health','green')} Planning health</h3><div class="pl-hm">${hm.map(([l,v,t])=>`<div class="${t||''}"><b>${v}</b><span>${l}</span></div>`).join('')}</div></section>`;
   const SC={'Planned':'#6b7f93','In Progress':'#1b73b3','Completed':'#2e844a','On Hold':'#c67b25'};
   const prog=e=>{const ws=e.workstreams;return ws.length?Math.round(ws.filter(w=>w.status==='Completed').length/ws.length*100):0;};
@@ -744,6 +752,7 @@ function drawRps(){
     prog:['Progress','52px',(e)=>ring(prog(e))],
     effort:['Effort','52px',(e)=>`<span class="pl-br-d">${fmt(epicDays(e))}<i>d</i></span>`],
     owner:['Owner','minmax(110px,1.2fr)',(e)=>{const own=owners(e);return `<span class="pl-br-o" title="${esc(own)}">${own==='—'?'<em>Unassigned</em>':esc(own)}</span>`;}],
+    ...Object.fromEntries(actR.map(k=>['r_'+k,[ROLES[k],'minmax(100px,1fr)',e=>{const n=roleName(e,k);return `<span class="pl-br-o" title="${esc(n)}">${n?esc(n):'<em>—</em>'}</span>`;}]])),
     proj:['Project (Measure)','minmax(70px,.8fr)',(e)=>{const pj=prjm.get(e.projectId)||{};return `<span class="pl-br-j" title="${esc(pj.name||'')}">${esc(pj.short||shortProj(pj.name||'')||'—')}</span>`;}]};
   const bcols=boardCols(Object.keys(BCOLS)),bcss='18px '+bcols.map(k=>BCOLS[k][1]).join(' ');
   const brow=(e,i)=>`<div class="pl-br" draggable="true" data-be="${esc(e.id)}" style="--pc:${projColor(e.projectId)}"><span class="pl-br-g" aria-hidden="true">⋮⋮</span>${bcols.map(k=>BCOLS[k][2](e)).join('')}</div>`;
@@ -796,7 +805,7 @@ function drawRps(){
     let bfrom=null;const bclr=()=>el.querySelectorAll('.pl-bh-over').forEach(x=>x.classList.remove('pl-bh-over'));
     el.addEventListener('dragstart',ev=>{const h=ev.target.closest&&ev.target.closest('[data-bcol]');if(!h)return;bfrom=h.dataset.bcol;ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',bfrom);});
     el.addEventListener('dragover',ev=>{const h=ev.target.closest&&ev.target.closest('[data-bcol]');if(!bfrom||!h)return;ev.preventDefault();bclr();if(h.dataset.bcol!==bfrom)h.classList.add('pl-bh-over');});
-    el.addEventListener('drop',ev=>{const h=ev.target.closest&&ev.target.closest('[data-bcol]');if(!bfrom||!h)return;ev.preventDefault();const to=h.dataset.bcol,l=boardCols(['pri','epic','rel','status','prog','effort','owner','proj']),f=bfrom;bfrom=null;bclr();if(to===f)return;l.splice(l.indexOf(f),1);l.splice(l.indexOf(to),0,f);setBoardCols(l);drawRps();});
+    el.addEventListener('drop',ev=>{const h=ev.target.closest&&ev.target.closest('[data-bcol]');if(!bfrom||!h)return;ev.preventDefault();const to=h.dataset.bcol,l=boardCols([...el.querySelectorAll('[data-bcol]')].map(x=>x.dataset.bcol)),f=bfrom;bfrom=null;bclr();if(to===f)return;l.splice(l.indexOf(f),1);l.splice(l.indexOf(to),0,f);setBoardCols(l);drawRps();});
     el.addEventListener('dragend',()=>{bfrom=null;bclr();drag=null;clr();el.querySelectorAll('.pl-br-drag').forEach(x=>x.classList.remove('pl-br-drag'));});
     el.addEventListener('dragover',ev=>{const r=ev.target.closest&&ev.target.closest('.pl-br');if(!drag||!r||r.dataset.be===drag)return;const d=findE(drag),t=findE(r.dataset.be);if(!d||!t||(d.line==='ABL')!==(t.line==='ABL'))return;ev.preventDefault();clr();r.classList.add('pl-br-over');});
     el.addEventListener('drop',ev=>{const r=ev.target.closest&&ev.target.closest('.pl-br');if(!drag||!r)return;ev.preventDefault();const d=findE(drag),t=findE(r.dataset.be);drag=null;clr();if(!d||!t||d===t||(d.line==='ABL')!==(t.line==='ABL'))return;
@@ -844,7 +853,7 @@ setInterval(gusPoll,60000);document.addEventListener('visibilitychange',()=>{if(
 window.addEventListener('beforeunload',ev=>{if(P.state==='dirty'||P.state==='error'){ev.preventDefault();ev.returnValue='';}});
 // Edits to epics that exist in GUS are written through to GUS after each plan save (administrators only).
 const gusProj=e=>((P.plan&&P.plan.projects||[]).find(p=>p.id===e.projectId)||{}).gusId||'';
-const gusSnap=e=>({name:e.name||'',projectId:gusProj(e),leadId:(e.owners&&e.owners[0])||'',releaseId:e.releaseId||'',effort:Math.round(e.workstreams.reduce((a,w)=>a+(Number(w.days)||0),0)*100)/100});
+const gusSnap=e=>({name:e.name||'',projectId:gusProj(e),leadId:(e.owners&&e.owners[0])||'',releaseId:e.releaseId||'',roles:Object.fromEntries(Object.keys(ROLES).map(k=>[k,(e.roles&&e.roles[k]&&e.roles[k].id)||''])),effort:Math.round(e.workstreams.reduce((a,w)=>a+(Number(w.days)||0),0)*100)/100});
 function snapGus(){P.gsnap=new Map((P.plan?P.plan.epics:[]).filter(e=>e.gusId).map(e=>[e.gusId,JSON.stringify(gusSnap(e))]));}
 /** Move an epic to another project: the dashboard updates now; the GUS write happens in the background sync (workstreams, priority and engineers stay with the epic). */
 function moveEpicDlg(id,opener){
@@ -1080,7 +1089,7 @@ async function refreshFromGus(btn,auto){setGs('run');try{await refreshFromGusRun
 /** What Pull from GUS can sync, per entity. `on` marks the critical fields proposed by default; the rest are offered but unticked. */
 const SYNC_DEF={
   p:{label:'Project',fields:[['pname','Title',1],['pmethod','V2MOM method',1],['pprog','Program',1],['pmove','Move into this team’s program (edits GUS)',1],['plink','Link an unlinked project to its GUS project',1]]},
-  e:{label:'Epic',fields:[['name','Name',1],['project','Project',1],['release','Planned release',1],['eowner','Owner (development lead)',1],['epri','Priority',1],['esmart','SMART goal',0],['edesc','Description',0]]},
+  e:{label:'Epic',fields:[['name','Name',1],['project','Project',1],['release','Planned release',1],['eowner','Owner (development lead)',1],...Object.keys(ROLES).map(k=>['erole_'+k,ROLES[k],1]),['epri','Priority',1],['esmart','SMART goal',0],['edesc','Description',0]]},
   w:{label:'Workstreams (user stories)',fields:[['wname','Name',1],['wdays','Days / points',1],['wown','Owner',1],['wnew','New or linked workstreams',1],['wstat','Status',0]]}};
 /** Identity fields that the dashboard already mirrors with GUS (edits go to GUS): a difference at first sight is a GUS change, so it is pulled. Other fields start from a quiet baseline. */
 const IDENT=new Set(['pname','pmethod','name','project','release']);
@@ -1125,6 +1134,7 @@ async function refreshFromGusRun(btn,auto){
     if(g.name&&g.name!==e.name)ch.push({e,who,f:'name',label:'Epic name',from:e.name||'—',to:g.name,g});
     if(g.projectId&&gusProj(e)!==g.projectId)ch.push({e,who,f:'project',label:'Project',from:pn,to:g.projectName||'—',g});
     if((g.releaseId||'')!==(e.releaseId||''))ch.push({e,who,f:'release',label:'Release',from:rn,to:g.releaseName||'No release',g});
+    if(g.roles)for(const k of Object.keys(ROLES)){const gr=g.roles[k],cr=(e.roles||{})[k];if(k15((gr||{}).id||'')!==k15((cr||{}).id||''))ch.push({e,who,f:'erole_'+k,label:ROLES[k],from:(cr&&(cr.name||memName(cr.id)))||'—',to:(gr&&gr.name)||'—',g});}
     {const le=((e.owners||[]).map(k15));if(g.leadId&&!le.includes(k15(g.leadId)))ch.push({e,who,f:'eowner',label:'Epic owner',from:(e.ownerNames&&e.ownerNames[0])||memName((e.owners||[])[0])||'—',to:g.leadName||g.leadId,g});
      if(g.priority!=null&&e.priority!==g.priority)ch.push({e,who,f:'epri',label:'Priority',from:e.priority==null?'—':'P'+e.priority,to:'P'+g.priority,g});
      const flat=v=>String(v||'').replace(/^\s*SMART Goal:\s*/i,'').replace(/\s+/g,' ').trim();
@@ -1184,6 +1194,7 @@ async function refreshFromGusRun(btn,auto){
       else if(c.f==='pprog'){c.p.programId=g.programId||'';c.p.programName=g.programName||'';}
       else if(c.f==='plink'){c.p.gusId=g.id;c.p.programId=g.programId||'';c.p.programName=g.programName||'';if(g.name&&g.name!==c.p.name){if(!c.p.short||c.p.short===shortProj(c.p.name||''))c.p.short=shortProj(g.name);c.p.name=g.name;}if(g.method&&!c.p.method)c.p.method=g.method;}
       else if(c.f==='eowner'){const m=P.members.find(u=>k15(u.id)===k15(g.leadId));const id=m?m.id:g.leadId,nm=m?m.name:g.leadName;const rest=(e.owners||[]).map((o,k)=>({o,n:(e.ownerNames||[])[k]||memName(o)})).filter(x=>k15(x.o)!==k15(id)).slice(1);e.owners=[id,...rest.map(x=>x.o)];e.ownerNames=[nm,...rest.map(x=>x.n)];}
+      else if(/^erole_/.test(c.f)){const k=c.f.slice(6),gr=(g.roles||{})[k],m=gr&&P.members.find(u=>k15(u.id)===k15(gr.id));e.roles=e.roles||{};if(gr)e.roles[k]={id:m?m.id:gr.id,name:m?m.name:gr.name};else delete e.roles[k];}
       else if(c.f==='epri')e.priority=g.priority;
       else if(c.f==='esmart')e.smartGoal=g.smartGoal||'';
       else if(c.f==='edesc')e.description=g.descriptionHtml||'';
@@ -1211,7 +1222,7 @@ async function refreshFromGusRun(btn,auto){
   const bl=c=>{const K=k15,wsFirst=w=>K((w.engIds&&w.engIds[0])||w.engId||''),isStory=c.w&&c.w.storyId&&!c.w.gusId,
       B={pname:[c.p,'name',()=>c.p.name,()=>c.g.name],pmethod:[c.p,'method',()=>c.p.method,()=>c.g.method],pprog:[c.p,'program',()=>K(c.p.programId),()=>K(c.g.programId)],
          name:[c.e,'name',()=>c.e.name,()=>c.g.name],project:[c.e,'project',()=>K(gusProj(c.e)),()=>K(c.g.projectId)],release:[c.e,'release',()=>c.e.releaseId,()=>c.g.releaseId],
-         eowner:[c.e,'lead',()=>K((c.e.owners||[])[0]),()=>K(c.g.leadId)],epri:[c.e,'priority',()=>String(c.e.priority==null?'':c.e.priority),()=>String(c.g.priority)],
+         eowner:[c.e,'lead',()=>K((c.e.owners||[])[0]),()=>K(c.g.leadId)],...Object.fromEntries(Object.keys(ROLES).map(k=>['erole_'+k,[c.e,'role_'+k,()=>K(((c.e.roles||{})[k]||{}).id),()=>K(((c.g.roles||{})[k]||{}).id)]])),epri:[c.e,'priority',()=>String(c.e.priority==null?'':c.e.priority),()=>String(c.g.priority)],
          esmart:[c.e,'smart',()=>flat0(c.e.smartGoal),()=>flat0(c.g.smartGoal)],edesc:[c.e,'desc',()=>txt0(c.e.description).slice(0,300),()=>txt0(c.g.descriptionHtml).slice(0,300)]};
       if(isStory)Object.assign(B,{wname:[c.w,'name',()=>c.w.name,()=>c.gw.name],wdays:[c.w,'days',()=>String(c.w.days||0),()=>String(c.gw.days)],wown:[c.w,'owner',()=>wsFirst(c.w),()=>K(c.gw.assigneeId)],wstat:[c.w,'status',()=>c.w.status||'',()=>gStat(c.gw.status)]});
       const b=B[c.f];if(!b||(['wname','wdays','wown','wstat'].includes(c.f)&&!isStory))return null;return {base:b[0]&&b[0].gf?b[0].gf['b'+b[1]]:undefined,dash:b[2](),gus:b[3]()};};
@@ -1233,7 +1244,7 @@ async function refreshFromGusRun(btn,auto){
     return 'skip';};
   const rebase=()=>{let d=false;
     for(const p of gp){const g=gprj.get(k15(p.gusId));if(g&&mirrorGf(p,{bname:g.name||'',bmethod:g.method||'',bprogram:k15(g.programId)}))d=true;}
-    for(const e of mine){const g=by.get(e.gusId);if(g&&mirrorGf(e,{bname:g.name||'',bproject:k15(g.projectId),brelease:g.releaseId||'',blead:k15(g.leadId),bpriority:String(g.priority==null?'':g.priority),bsmart:flat0(g.smartGoal),bdesc:txt0(g.descriptionHtml).slice(0,300)}))d=true;}
+    for(const e of mine){const g=by.get(e.gusId);if(g&&mirrorGf(e,{bname:g.name||'',bproject:k15(g.projectId),brelease:g.releaseId||'',blead:k15(g.leadId),...Object.fromEntries(Object.keys(ROLES).map(k=>['brole_'+k,k15(((g.roles||{})[k]||{}).id)])),bpriority:String(g.priority==null?'':g.priority),bsmart:flat0(g.smartGoal),bdesc:txt0(g.descriptionHtml).slice(0,300)}))d=true;}
     bq.forEach(f=>{if(f())d=true;});if(d)queueSave();};
   if(auto){
     const pull=new Set(),push=[];ch.forEach((c,i)=>{const d=dirOf(c);if(d==='pull')pull.add(i);else if(d==='push'&&c.f in FW)push.push(c);});
@@ -1268,7 +1279,7 @@ async function syncGus(){
   const todo=P.plan.epics.filter(e=>e.gusId&&!e.foreign&&P.gsnap.get(e.gusId)!==JSON.stringify(gusSnap(e)));if(!todo.length)return;
   const sent=todo.map(e=>({e,s:gusSnap(e)}));
   try{
-    const r=await call('plan-sync-epics',{teamId:H.team.Id,epics:sent.map(x=>{let was={};try{was=JSON.parse(P.gsnap.get(x.e.gusId)||'{}');}catch(_){}const o={gusId:x.e.gusId,...x.s};if(!x.s.projectId||x.s.projectId===was.projectId)delete o.projectId;return o;})});
+    const r=await call('plan-sync-epics',{teamId:H.team.Id,epics:sent.map(x=>{let was={};try{was=JSON.parse(P.gsnap.get(x.e.gusId)||'{}');}catch(_){}const o={gusId:x.e.gusId,...x.s};if(!x.s.projectId||x.s.projectId===was.projectId)delete o.projectId;const rl={};for(const k of Object.keys(ROLES)){const now=(x.s.roles||{})[k]||'',old=(was.roles||{})[k];if(now!==(old||'')&&!(now===''&&old===undefined))rl[k]=now;}if(Object.keys(rl).length)o.roles=rl;else delete o.roles;return o;})});
     let bad=0;r.results.forEach((x,i)=>{if(x.ok)P.gsnap.set(sent[i].e.gusId,JSON.stringify(sent[i].s));else{bad++;window.toast?.(`GUS did not update “${sent[i].e.name}”: ${x.err}`,true);P.gsnap.set(sent[i].e.gusId,JSON.stringify(sent[i].s));}});
     if(!bad&&sent.length)window.toast?.(`Updated ${sent.length} epic${sent.length>1?'s':''} in GUS.`,false);
   }catch(e){if(/restricted/i.test(e.message))P.noGusSync=true;else window.toast?.('GUS update failed: '+e.message,true);}
@@ -1540,7 +1551,7 @@ function drawPlanner(){
       ws.forEach((w,j)=>{
         const first=j===0,tail=j===ws.length-1;
         const txt=(f,v,ph,max,w2)=>`<input class="hub-inline" type="text" aria-label="${esc(ph)}" data-f="${f}" value="${esc(v||'')}" maxlength="${max}" placeholder="${esc(ph)}" style="width:${w2}px">`;
-        const EPIC_CELLS=['name','owners','line','priority','theme','ws','estimate'],tdE=(k,h)=>first&&EPIC_CELLS.includes(k)?`<td class="c-${k}">${h}</td>`:`<td class="c-${k}"></td>`, // an epic row only carries its name, owner, ATL/BTL, priority and theme; the rest lives on the workstream rows
+        const EPIC_CELLS=['name','owners','line','priority','theme','ws','estimate',...Object.keys(ROLES).map(k=>'r_'+k)],tdE=(k,h)=>first&&EPIC_CELLS.includes(k)?`<td class="c-${k}">${h}</td>`:`<td class="c-${k}"></td>`, // an epic row only carries its name, owner, ATL/BTL, priority and theme; the rest lives on the workstream rows
           tdW=(k,h)=>w?`<td class="c-${k}" data-w="${esc(w.id)}">${h}</td>`:`<td class="c-${k}"></td>`;
         const C={
           project:()=>tdE('project',sel('projectId',pl.projects.map(p=>`<option value="${esc(p.id)}" data-short="${esc(p.short||shortProj(p.name))}"${p.id===e.projectId?' selected':''}>${esc(p.name||'(unnamed project)')}</option>`).join(''),'Project')),
@@ -1561,6 +1572,7 @@ function drawPlanner(){
           gus:()=>tdE('gus',e.gusId?`<a class="pl-gus" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener">GUS ↗</a>`:'<em class="pl-draft">Draft</em>'),
           hrp:()=>tdE('hrp',txt('hrp',e.hrp,'HRP method',80,90)),
           v2mom:()=>tdE('v2mom',txt('v2mom',e.v2mom,'CFS V2MOM',80,80)),
+          ...Object.fromEntries(Object.keys(ROLES).map(k=>['r_'+k,()=>tdE('r_'+k,sel('role_'+k,roleOpts(e,k),ROLES[k]))])),
           pmethod:()=>{const m=(prj0(e)||{}).method||'';return tdE('pmethod',`<span class="pl-pm" title="${esc(m)}">${esc(m||'—')}</span>`);}
         };
         const ci=cols.indexOf('name'),merge=ci>0&&cols[ci-1]==='project'; // no project short form on epic rows: the epic name takes its place at the left
@@ -1672,6 +1684,7 @@ function colText(k,e,p){const ws=e.workstreams||[],sk=n=>skVals(n,e,p).join(' ')
     case 'days':t=ws.map(w=>w.days||'').join(' ');break;case 'estimate':t=String(epicDays(e));break;case 'line':t=sk('line')+(e.line==='ABL'?' above':' below');break;
     case 'priority':t='P'+(e.priority==null?0:e.priority);break;case 'status':t=e.status||'Planned';break;case 'wstatus':t=ws.map(w=>w.status||'').join(' ');break;case 'sprint':t=sk('sprint');break;case 'release':t=sk('release');break;
     case 'theme':t=sk('theme');break;case 'gus':t=e.gusId?'gus saved':'draft';break;case 'doc':t=e.doc||'';break;case 'hrp':t=e.hrp||'';break;case 'v2mom':t=e.v2mom||'';break;case 'pmethod':t=sk('method');break;
+    default:if(/^r_/.test(k))t=roleName(e,k.slice(2));
   }return t.toLowerCase();}
 function skVals(k,e,p){const ws=e.workstreams||[];
   switch(k){
@@ -1754,6 +1767,7 @@ function onInput(ev){
     else w[f]=v;}
   else if(c.e){const e=findE(c.e);if(!e)return;
     if(f==='priority')e.priority=v===''?null:Math.max(0,Math.round(Number(v)));
+    else if(f.startsWith('role_')){const k=f.slice(5);if(ROLES[k]){e.roles=e.roles||{};if(v)e.roles[k]={id:v,name:memName(v)||''};else delete e.roles[k];}}
     else if(f==='doc')e.doc=/^https?:\/\//i.test(v)||v===''?v:e.doc;
     else if(f==='releaseId'){e.releaseId=v;e.releaseName=(P.refs.releases.find(r=>r.id===v)||{}).name||'';}
     else if(f==='projectId'){e.projectId=v;structural=true;}

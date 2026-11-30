@@ -161,9 +161,11 @@ main{padding:20px 24px 16px;max-width:none}.topbar{padding:0 24px;gap:16px}.topb
 .epic-toolbar>.button,.epic-toolbar>.icon-button{flex:none}
 /* One line at every width: action buttons are icon-only (labels stay for screen readers and tooltips). */
 .epic-toolbar .tb-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.epic-toolbar #sync-button .tb-t{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+/* Review & publish is icon-only too; its draft count is a small badge on the icon. */
+.epic-toolbar #sync-button{position:relative}
+.epic-toolbar #sync-button .button-count{position:absolute;top:-7px;right:-7px;min-width:17px;min-height:17px;padding:0 4px;border-radius:999px;background:#c23934;color:#fff;font-size:10px!important;font-weight:700;line-height:17px!important;box-shadow:0 0 0 2px #fff}
 .epic-toolbar .tb-prog{font-size:11px;font-weight:600;white-space:nowrap}
-.epic-toolbar>.button:not(#sync-button){min-width:34px;justify-content:center}
+.epic-toolbar>.button{min-width:34px;justify-content:center}
 .epic-toolbar .search-box{flex:1 1 120px;min-width:90px}
 @media(max-width:600px){.epic-toolbar-title{flex-basis:auto}.epic-toolbar .search-box{flex-basis:90px}.epic-toolbar .multi-select{flex:0 1 105px}}
 @media(max-width:600px){.epic-toolbar .multi-panel{min-width:220px}.epic-toolbar .button{padding:7px 8px}}
@@ -565,3 +567,7 @@ html body :not(svg):not(svg *){font-family:'Salesforce Sans',Arial,sans-serif}
 .cb-list{position:fixed;z-index:2147483647;overflow:auto;box-sizing:border-box;background:#fff;border:1px solid #c9c9c9;border-radius:4px;box-shadow:0 2px 3px rgba(0,0,0,.16);padding:4px 0;font:13px/1.35 'Salesforce Sans',Arial,sans-serif;color:#181818}
 .cb-opt{padding:7px 12px;cursor:pointer;overflow-wrap:anywhere}.cb-opt small{display:block;color:#5c5c5c;font-size:11px}
 .cb-opt:hover,.cb-opt.on{background:#f3f3f3}.cb-opt.on{box-shadow:inset 3px 0 #0176d3}
+
+/* Quality Lead: the secondary owner and reviewer, shown under the Development Lead. */
+.owner-secondary{font-size:10px;line-height:1.3;color:#5a6b7a;margin:1px 0 0 32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.release-manager-row a.button{text-decoration:none;white-space:nowrap}

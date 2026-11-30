@@ -4,6 +4,12 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r135 (folded)
+
+- GUS epic **Quality Lead** (secondary owner and reviewer; Development Lead stays the primary owner): new optional "Quality lead" in Create epic; a "Quality Lead" Planner grid column (on by default, with column filter) that syncs to GUS `Quality_Lead__c`, plus optional Design Lead, Performance Lead, TPM Lead and Product Owner columns chosen from Columns; two-way pull of GUS changes; shown in the Priority board, saved epics table and epic cards when its column is enabled; shown as "QL · name" under Development Lead on the review dashboard, the epic drawer, and the Epic/AI Summary Updates files. Role changes are not itemised in the audit log; planner CSV import/export does not include them. New backend test. The GUS write was not verified against live GUS and nothing was checked in a browser.
+- "Your releases" list: each release has an "Open in GUS" link to its saved GUS planned release or list view (up to 3). Not checked in a browser.
+- Also folded in: Review & publish icon-only button with badge and its aria-label (made outside this session).
+
 ### 8.0.0-GA r134 (folded)
 
 - The AI Summary Updates button now has a sparkle (AI) icon so it is distinguishable from Epic Summary Updates (download arrow). Icon only; not checked in a browser.
