@@ -2092,14 +2092,14 @@ async function load(el){
 // Sideways-scroll cue: when the planner grid is wider than its frame, show a fade and a round arrow on the hidden side (click to scroll that way).
 (function(){
   let tick=0;const cue={};
-  const mk=side=>{const b=document.createElement('button');b.type='button';b.className='pl-more pl-more-'+side;b.hidden=true;b.setAttribute('aria-label',side==='r'?'Actions and more columns to the right: scroll right':'More columns to the left: scroll left');b.title=side==='r'?'Scroll right for more columns and actions: + Epic, + Workstream, Delete':'More columns to the left';b.innerHTML=side==='r'?'<span>Actions</span>&#8250;':'&#8249;';
+  const mk=side=>{const b=document.createElement('button');b.type='button';b.className='pl-more pl-more-'+side;b.hidden=true;b.setAttribute('aria-label',side==='r'?'Slide for actions: more columns to the right: scroll right':'More columns to the left: scroll left');b.title=side==='r'?'Scroll right for more columns and actions: + Epic, + Workstream, Delete':'More columns to the left';b.innerHTML=side==='r'?'<span>Slide for Actions</span>&#8250;':'&#8249;';
     b.onclick=()=>{const w=cue.wrap;if(w)w.scrollBy({left:(side==='r'?1:-1)*Math.max(200,w.clientWidth*.7),behavior:'smooth'});};document.body.appendChild(b);return b;};
   function update(){
     tick=0;cue.r=cue.r||mk('r');cue.l=cue.l||mk('l');
     const w=H.current==='plan'?document.querySelector('.pl-grid-wrap'):null;cue.wrap=w;
     if(!w){cue.r.hidden=cue.l.hidden=true;return;}
     const R=w.getBoundingClientRect(),top=Math.max(R.top,0),bot=Math.min(R.bottom,innerHeight),vis=bot-top>40,max=w.scrollWidth-w.clientWidth;
-    const place=(b,on,x)=>{b.hidden=!(on&&vis);if(b.hidden)return;b.style.top=Math.round((top+bot)/2-18)+'px';b.style.left=x+'px';};
+    const place=(b,on,x)=>{b.hidden=!(on&&vis);if(b.hidden)return;b.style.top=Math.round((top+bot)/2-(b.offsetHeight||28)/2)+'px';b.style.left=x+'px';};
     place(cue.r,max>4&&w.scrollLeft<max-4,Math.round(R.right-(cue.r.offsetWidth||96)-6));place(cue.l,w.scrollLeft>4,Math.round(R.left+6));
   }
   const q=()=>{if(!tick)tick=requestAnimationFrame(update);};
