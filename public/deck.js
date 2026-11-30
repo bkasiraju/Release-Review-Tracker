@@ -56,7 +56,7 @@
 #dk .outcome{border:1px solid var(--line);border-left:6px solid var(--blue);border-radius:8px;background:#f6f9fc;padding:10px 16px;margin:6px 0 10px}#dk .outcome .o-l{font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}#dk .outcome .o-t{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:17px;font-weight:700;line-height:1.35;color:var(--ink);margin-top:2px}
 #dk .months{display:grid;gap:12px;align-items:stretch}#dk .month{border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:0}#dk .month .m-more{font-size:11px;font-weight:700;margin-top:6px}#dk .month .m-l{font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--blue);margin-bottom:6px}#dk .month .m-t{line-height:1.4;color:#222;overflow-wrap:anywhere}#dk .month .lbl{color:var(--navy)}
 #dk .utabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:10px 0 8px}#dk .utab{all:unset;box-sizing:border-box;cursor:pointer;font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);padding:6px 12px;border-bottom:3px solid transparent;margin-bottom:-1px}#dk .utab:hover{color:var(--navy)}#dk .utab.on{color:var(--navy);border-bottom-color:var(--blue)}#dk .utab:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-#dk .upanel[hidden]{display:none}#dk .aiu{overflow:auto;font-size:13.5px}#dk .aiu-head{font-size:1.05em;font-weight:600;line-height:1.35;margin:0 0 6px}#dk .aiu-facts{font-weight:600;margin:0 0 8px}#dk .aiu-grid{display:grid;gap:12px;align-items:stretch}#dk .aiu-c{border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:0}#dk .aiu-c h4{font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--blue);margin-bottom:6px}#dk .aiu-c ul{padding-left:16px;font-size:1em;line-height:1.4;color:#222}#dk .aiu-c li.aiu-none{color:var(--muted);list-style:none;margin-left:-16px}#dk .aiu-c li{margin-bottom:4px;overflow-wrap:anywhere}#dk .aiu-ref{font-size:11px;color:var(--muted);white-space:nowrap}#dk .aiu-ref a{color:var(--blue)}#dk .aiu-meta{display:flex;gap:10px;align-items:center;font-size:11px;color:var(--muted);margin-top:8px}#dk .aiu-meta button{all:unset;cursor:pointer;color:var(--blue);font-weight:700}#dk .aiu-meta button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}#dk .aiu-msg{font-size:13px;color:var(--muted);padding:10px 0}#dk .aiu-msg button{all:unset;cursor:pointer;color:var(--blue);font-weight:700;margin-left:8px}
+#dk .upanel[hidden]{display:none}#dk .aiu{overflow:auto;font-size:13.5px}#dk .aiu-head{font-size:1.05em;font-weight:600;line-height:1.35;margin:0 0 6px}#dk .aiu-facts{font-weight:600;margin:0 0 8px}#dk .aiu-grid{display:grid;gap:12px;align-items:stretch}#dk .aiu-c{border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:0}#dk .aiu-c h4{font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--blue);margin-bottom:6px}#dk .aiu-c ul{padding-left:16px;font-size:1em;line-height:1.4;color:#222}#dk .aiu-c li.aiu-none{color:var(--muted);list-style:none;margin-left:-16px}#dk .aiu-c li{margin-bottom:4px;overflow-wrap:anywhere}#dk .aiu-ref{font-size:11px;color:var(--muted);white-space:nowrap}#dk .aiu-ref a{color:var(--blue)}#dk .aiu-flags{margin:0 0 8px}#dk .aiu-flag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;padding:3px 9px;border-radius:999px;border:1px solid}#dk .aiu-flag.ai{color:#0b5cab;background:#e8f1fb;border-color:#9cc3ea}#dk .aiu-flag.mix{color:#6b4a00;background:#fff4d6;border-color:#e6c670}#dk .aiu-flag.tool,#dk .aiu-flag.wait{color:#444;background:#eef0f2;border-color:#c5cad0}#dk .aiu-tag{font-size:10px;font-weight:700;color:#555;background:#eef0f2;border-radius:4px;padding:0 4px;margin-left:4px}#dk .aiu-meta{display:flex;gap:10px;align-items:center;font-size:11px;color:var(--muted);margin-top:8px}#dk .aiu-meta button{all:unset;cursor:pointer;color:var(--blue);font-weight:700}#dk .aiu-meta button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}#dk .aiu-msg{font-size:13px;color:var(--muted);padding:10px 0}#dk .aiu-msg button{all:unset;cursor:pointer;color:var(--blue);font-weight:700;margin-left:8px}
 #dk .section-label{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;margin:10px 0 6px}
 #dk table.ws{width:100%!important;min-width:0!important;border-collapse:collapse;font-size:13px;table-layout:fixed}#dk table.ws td.wsn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #dk table.ws.wrap td.wsn{white-space:normal;line-height:1.3;overflow:hidden;max-height:2.6em}#dk table.ws.wrap td.wsn span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -230,7 +230,7 @@
 
  /** AI Summarised Updates: executive bullets built from the engineer updates and the epic's work items. Generated once, saved
   *  to the shared cache under a fingerprint of that evidence, and regenerated only when the evidence changes. */
- const AI_VERSION='aiu13',AI_REL='268';
+ const AI_VERSION='aiu14',AI_REL='268';
  const fpOf=e=>{const t=JSON.stringify([AI_VERSION,AI_REL,e.name,e.health,e.goal,e.comments,e.pathToGreen,(e.workItems||[]).map(w=>[w.id,w.subject,w.status,w.days,w.assignee])]);let a=0x811c9dc5,b=5381;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619)>>>0;b=(Math.imul(b,33)+c)>>>0;}return a.toString(36).padStart(7,'0')+b.toString(36).padStart(7,'0');};
  const aiAvailable=()=>{try{return typeof window.AppletAI?.complete==='function'&&window.AppletAI.isAvailable()===true;}catch(_){return false;}};
  const doneWi=w=>isDone(w.status)&&!isNever(w.status);
@@ -266,12 +266,12 @@
  /** Used when nothing the AI wrote can be confirmed: only what GUS itself records (done and active work items), worded as the subject says. */
  function aiFallback(e){
   const subj=w=>String(w.subject||'').replace(/^WS:\s*/i,'').replace(/\s+/g,' ').trim().slice(0,150),wi=(e.workItems||[]).filter(w=>!isNever(w.status));
-  const ok=wi.filter(doneWi).slice(0,4).map(w=>({text:subj(w),quote:'',refs:[String(w.id)]})),wip=wi.filter(w=>!doneWi(w)&&isWip(w.status)).slice(0,3).map(w=>({text:subj(w),quote:'',refs:[String(w.id)]}));
+  const ok=wi.filter(doneWi).slice(0,4).map(w=>({text:subj(w),quote:'',refs:[String(w.id)],tool:1})),wip=wi.filter(w=>!doneWi(w)&&isWip(w.status)).slice(0,3).map(w=>({text:subj(w),quote:'',refs:[String(w.id)],tool:1}));
   if(!ok.length&&!wip.length)throw Error('No engineer update or work item status gives enough to summarise yet.');
   return {accomplishments:ok,inProgress:wip,learnings:[],planForward:[],note:'Built from GUS work item status only: no engineer-stated outcome could be confirmed.'};
  }
  /** Keeps only lines the data backs up; every kept line carries its references (work items and/or an engineer-update quote). */
- function aiParse(out,e,evidence){
+ function aiParse(out,e,evidence,loose){
   const raw=String(out&&(out.text||out.answer||out.message)||out||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
   let v;try{v=JSON.parse(raw);}catch(_){const m=/\{[\s\S]*\}/.exec(raw);try{v=m&&JSON.parse(m[0]);}catch(__){}}
   if(!v||typeof v!=='object')throw Error('The AI response could not be read.');
@@ -284,23 +284,24 @@
     if(!text||text.split(/\s+/).length>34)return null;
     if((text.match(/\d+(?:[.,]\d+)*/g)||[]).some(t=>!known.has(t)&&t!==AI_REL))return null;
     const doneIds=ids.filter(i=>doneWi(wis.get(i)));
-    if(!supported(text,evidence+(doneIds.length?' completed delivered closed':'')))return null;
+    if(!loose&&!supported(text,evidence+(doneIds.length?' completed delivered closed':'')))return null;
+    if(loose&&CLAIM.test(text)&&!CLAIM.test(evidence))return null;
     if(k==='accomplishments'){
      const stated=quoted&&DONEWORD.test(quote)&&!NEG.test(quote);
      if(!doneIds.length&&!stated)return null;
      if(CLAIM.test(text)&&!(quoted&&CLAIM.test(quote)&&!NEG.test(quote)))return null;
     }else if(k==='planned'){
-     if(!quoted){const have=new Set(toks((e.goal||'')+' '+(e.project||'')+' '+(e.name||'')+' '+(e.workItems||[]).map(w=>w.subject).join(' ')+' '+comments)),t=toks(text);if(!t.length||t.filter(w=>!have.has(w)).length/t.length>0.6)return null;}
+     if(!quoted&&!loose){const have=new Set(toks((e.goal||'')+' '+(e.project||'')+' '+(e.name||'')+' '+(e.workItems||[]).map(w=>w.subject).join(' ')+' '+comments)),t=toks(text);if(!t.length||t.filter(w=>!have.has(w)).length/t.length>0.6)return null;}
     }else if(k==='inProgress'){
-     if(DONEWORD.test(text)||(!ids.length&&!quoted))return null;
+     if(DONEWORD.test(text)||(!ids.length&&!quoted&&!loose))return null;
     }else{
-     if(!ids.length&&!quoted)return null;
-     if(k==='learnings'&&!quoted)return null;
+     if(!ids.length&&!quoted&&!loose)return null;
+     if(k==='learnings'&&!quoted&&!loose)return null;
     }
     return {text:text.slice(0,200),quote:quoted?quote.slice(0,200):'',refs:ids.slice(0,4)};
    }).filter(Boolean).slice(0,cap[k]);n+=o[k].length;}
   const hv=String(v.headline||'').replace(/\s+/g,' ').trim();
-  if(hv&&hv.split(/\s+/).length<=40&&(hv.match(/\d+(?:[.,]\d+)*/g)||[]).every(t=>known.has(t)||t===AI_REL)&&supported(hv,evidence)&&!(CLAIM.test(hv)&&!CLAIM.test(evidence))){o.headline=hv.slice(0,260);n++;}
+  if(hv&&hv.split(/\s+/).length<=40&&(hv.match(/\d+(?:[.,]\d+)*/g)||[]).every(t=>known.has(t)||t===AI_REL)&&(loose||supported(hv,evidence))&&!(CLAIM.test(hv)&&!CLAIM.test(evidence))){o.headline=hv.slice(0,260);n++;}
   if(!n)throw Error('Nothing could be confirmed from the work items and updates, so no summary is shown.');
   return o;
  }
@@ -308,7 +309,7 @@
  function aiBase(e){
   const live=(e.workItems||[]).filter(w=>!isNever(w.status)),done=live.filter(doneWi),wip=live.filter(w=>!doneWi(w)&&isWip(w.status));
   const subj=w=>String(w.subject||'').replace(/^WS:\s*/i,'').replace(/\s+/g,' ').trim().slice(0,150),pg=e.progress;
-  const line=w=>({text:subj(w),quote:'',refs:[String(w.id)]});
+  const line=w=>({text:subj(w),quote:'',refs:[String(w.id)],tool:1});
   const facts=[pg&&pg.total?`${pg.done} of ${pg.total} points done`:'',live.length?`${done.length} of ${live.length} work items done`:'',wip.length?`${wip.length} in progress`:''].filter(Boolean).join(' · ');
   const acc=done.slice(0,4).map(line);if(done.length>4)acc.push({text:`+${done.length-4} more done work items`,quote:'',refs:[]});
   const m=parseUpdates(e.comments||'',state&&state.asOf).months[0],eng=m?m.text.split('\n').map(l=>l.replace(/^[\s\-–—•*·]+/,'').trim()).filter(l=>l.length>=15).slice(0,3).map(l=>({text:l.slice(0,170),quote:'',refs:[]})):[];
@@ -332,13 +333,14 @@
  function aiRender(el,r,e){
   const sm=aiView(e,r&&r.summary),wis=new Map((e.workItems||[]).map(w=>[String(w.id),w]));
   const ref=x=>{const w=wis.get(String(x));return w&&w.url?`<a href="${esc(w.url)}" target="_blank" rel="noopener">${esc(x)}</a>`:esc(x);};
-  const li=x=>{const it=typeof x==='string'?{text:x,refs:[]}:x;return `<li${it.none?' class="aiu-none"':''}${it.quote?` title="${esc('Engineer update: “'+it.quote+'”')}"`:''}>${esc(it.text)}${(it.refs||[]).filter(r=>r!=='engineer update').length?` <span class="aiu-ref">${it.refs.filter(r=>r!=='engineer update').map(ref).join(', ')}</span>`:''}</li>`;};
+  const li=x=>{const it=typeof x==='string'?{text:x,refs:[]}:x;return `<li${it.none?' class="aiu-none"':''}${it.quote?` title="${esc('Engineer update: “'+it.quote+'”')}"`:''}>${esc(it.text)}${it.tool?' <span class="aiu-tag tool" title="Listed by the tool from GUS, not written by the AI">tool</span>':''}${(it.refs||[]).filter(r=>r!=='engineer update').length?` <span class="aiu-ref">${it.refs.filter(r=>r!=='engineer update').map(ref).join(', ')}</span>`:''}</li>`;};
   const gaps=[...(sm.inProgress||[]),...(sm.learnings||[])].slice(0,5),gapList=gaps.length?gaps:(sm.gapsBase||[]);
   const ach=sm.accomplishments&&sm.accomplishments.length?sm.accomplishments:[{text:r&&r.summary?'No completed work reported yet':r&&r.pending?'The AI summary is being prepared…':'No completed work items recorded',none:1,refs:[]}];
   const none={text:'None stated in the updates',none:1,refs:[]};
   const cols=[['Planned outcome',sm.planned],['Achieved',ach],['Gaps',gapList],['Next · '+AI_REL,sm.planForward]].map(([h,l])=>[h,l&&l.length?l:[none]]);
   if(cols.every(c=>c[1][0]===none||c[1][0].none)){const pg=e.progress,pct=pg&&pg.total?Math.round(pg.done/pg.total*100):pg&&pg.pct!=null?Math.round(pg.pct):null;return el.innerHTML=`<div class="aiu-msg">No engineer update, planned outcome or work item detail is available for this epic, so there is nothing to summarise.${pct!=null?` GUS shows it ${pct}% complete${e.health?` and ${esc(e.health)}`:''}.`:''} Add a monthly update in GUS and this tab fills in.</div>`;}
-  el.innerHTML=`<div class="aiu-grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">${cols.map(([h,l])=>`<div class="aiu-c"><h4>${esc(h)}</h4><ul>${l.map(li).join('')}</ul></div>`).join('')}</div><div class="aiu-meta"><span>${esc(r&&r.summary&&sm.ai&&!r.summary.fallback&&!r.summary.filled?'AI-inferred from GUS work items and engineer updates'+(r.at?' · '+fmt(r.at):'')+'. No PR or deployment data is used.':r&&r.summary&&r.summary.fallback||r&&r.summary&&r.summary.filled?'Not AI-written: the AI lines could not be confirmed against GUS, so GUS work item titles are listed. Use Refresh to retry.':(r&&r.pending?'AI is condensing this in the background.':'Built from GUS work items and engineer updates only; no PR or deployment data is used.'))}</span>${state.api&&aiAvailable()&&(e.comments||(e.workItems||[]).length)?'<button type="button" data-aiu-re>Refresh</button>':''}</div>`;aiFit(el);
+  const sx=r&&r.summary,kind=sx&&sx.fallback?'tool':sx&&sx.ai!==false&&sx&&sm.ai&&sx.filled?'mixed':sx&&sm.ai?'ai':r&&r.pending?'wait':'tool',badge=kind==='ai'?'<span class="aiu-flag ai" title="Written by the AI from the GUS work items and engineer updates">✦ AI inferred'+(sx.loose?' · lightly checked':'')+'</span>':kind==='mixed'?'<span class="aiu-flag mix" title="Some lines are AI inferred; lines tagged tool are work item titles listed by the tool">✦ AI inferred + tool-listed</span>':kind==='wait'?'<span class="aiu-flag wait">AI is preparing this…</span>':'<span class="aiu-flag tool" title="No AI text is available for this epic yet; this list is built by the tool from GUS">⚙ Tool generated</span>';
+  el.innerHTML=`<div class="aiu-flags">${badge}</div><div class="aiu-grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">${cols.map(([h,l])=>`<div class="aiu-c"><h4>${esc(h)}</h4><ul>${l.map(li).join('')}</ul></div>`).join('')}</div><div class="aiu-meta"><span>${esc(r&&r.summary&&sm.ai&&!r.summary.fallback&&!r.summary.filled?'AI-inferred from GUS work items and engineer updates'+(r.at?' · '+fmt(r.at):'')+'. No PR or deployment data is used.':r&&r.summary&&r.summary.fallback||r&&r.summary&&r.summary.filled?'Not AI-written: the AI lines could not be confirmed against GUS, so GUS work item titles are listed. Use Refresh to retry.':(r&&r.pending?'AI is condensing this in the background.':'Built from GUS work items and engineer updates only; no PR or deployment data is used.'))}</span>${state.api&&aiAvailable()&&(e.comments||(e.workItems||[]).length)?'<button type="button" data-aiu-re>Refresh</button>':''}</div>`;aiFit(el);
  }
  /** One quick request fetches every saved summary, so epics already in the shared cache show at once and nothing is regenerated. */
  const AIU={};/* kept for the whole session so reopening the deck never regenerates */
@@ -370,7 +372,7 @@
    if(!force&&state.api&&id&&!aiPre){try{const r=await state.api('epic-summary-get',{epicId:id,fingerprint:fp});if(r&&r.summary)return cache[e.id]={fp,summary:r.summary,at:r.generatedAt};}catch(_){/* generate instead */}}
    if(!state.api||!aiAvailable())return null;
    say&&say('Summarising the updates and work items…');
-   const ev=aiEvidence(e),out=await window.AppletAI.complete('release-summary',{message:'Summarise this epic for the executive review.\n\n'+ev,systemPromptOverride:AI_SYSTEM}),summary=aiMerge(e,(()=>{try{return aiParse(out,e,ev);}catch(_){return null;}})());
+   const ev=aiEvidence(e),out=await window.AppletAI.complete('release-summary',{message:'Summarise this epic for the executive review.\n\n'+ev,systemPromptOverride:AI_SYSTEM}),summary=aiMerge(e,(()=>{try{return aiParse(out,e,ev);}catch(_){try{const l=aiParse(out,e,ev,true);l.loose=1;return l;}catch(__){return null;}}})());
    cache[e.id]={fp,summary,at:new Date().toISOString()};
    if(id){try{await state.api('epic-summary-save',{epicId:id,fingerprint:fp,summary});}catch(_){/* kept for this session */}}
    return cache[e.id];
