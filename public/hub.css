@@ -3906,3 +3906,9 @@ html body .pl-modal .pl-del-warn{margin:12px 0 0;padding:10px 12px;border:1px so
 
 /* r179: projects without epics are shown at full strength, like the ones with epics */
 html body[data-hub=plan] .pl-grid tr.pl-g-proj[data-ne="0"],html body[data-hub=plan] .pl-grid tr.pl-g-proj[data-ne="0"] :is(td,.pl-ty,.pl-gsum,.pl-pj-mt,.pl-open-gus,.pl-pj-add,.pl-pj-del,.pl-pj-n,svg,button){opacity:1!important}
+
+/* r180: the four deck buttons in the summary headline share one height and sit on one line */
+html body .pl-rv-head{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:12px}
+html body .pl-rv-head .pl-rv-deck{display:inline-flex;flex:0 0 auto;align-items:center;gap:8px;white-space:nowrap}
+html body .pl-rv-deck .button.small{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;min-height:32px;box-sizing:border-box;padding:0 14px;margin:0;line-height:1;font-size:12px;white-space:nowrap}
+html body .pl-rv-deck .button.small svg{width:14px;height:14px;flex:0 0 14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
