@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r113 (folded)
+
+- Fixed: the downloaded presentation had no AI Summarised Updates. Three causes: the download read work items the page had not loaded (so saved summaries no longer matched), it never made summaries that were missing, and the offline file ignored the summaries it carried. Download now reads the work items, generates any missing summary first (as the open deck does), stores each under the epic as embedded, and the offline file shows them with their AI / tool flag and generated time. It can take a little longer to start when summaries still need generating.
+
 ### 8.0.0-GA r112 (folded)
 
 - Fixed: the review presentation would not open in r111 ("Cannot access 'rowOf' before initialization"). The workstream rows are now built before the tabs that use them; a test now renders the review deck with comments and work items so this cannot slip through again.

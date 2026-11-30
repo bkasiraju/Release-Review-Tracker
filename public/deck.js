@@ -384,7 +384,7 @@
  }
  async function aiLoad(e,el,force){
   const cached=state.aiu&&state.aiu[e.id],fp=fpOf(e);
-  if(!force&&cached&&cached.fp===fp)return aiRender(el,cached,e);
+  if(!force&&cached&&(cached.fp===fp||(state.standalone&&cached.summary)))return aiRender(el,cached,e);
   aiRender(el,{pending:!!(e.comments||(e.workItems||[]).length)&&aiAvailable()&&!!state.api},e);
   if(!(e.comments||(e.workItems||[]).length)||!state.api)return;
   try{const r=await aiResolve(e,force);if(r&&el.isConnected)aiRender(el,r,e);}
@@ -466,7 +466,7 @@
   const st=document.createElement('style');st.id='dk-css';st.textContent=CSS;document.head.appendChild(st);
   const d=document.createElement('div');d.id='dk';d.setAttribute('data-nocf','');d.setAttribute('role','dialog');d.setAttribute('aria-label','Epic review presentation');
   d.innerHTML=(state.standalone?'':'')+'<div class="dk-prog" id="dk-prog"></div><div class="dk-stage"></div><div class="dk-flt" id="dk-flt" hidden></div><div class="dk-bar"><button type="button" data-a="prev" title="Previous (←)" aria-label="Previous slide">◀</button><span id="dk-count"></span><button type="button" data-a="next" title="Next (→)" aria-label="Next slide">▶</button><button type="button" data-a="home" title="Go to the first slide (Home)">⌂ Home</button><button type="button" data-a="index" title="Go to the epic list">☰ Epics</button><button type="button" data-a="filter" id="dk-fbtn" title="Show only some epics: by status, owner or theme" aria-expanded="false">⏷ Filter<span class="cnt" id="dk-fcnt" hidden></span></button><button type="button" data-a="clearf" id="dk-fclr" title="Clear all filters (Esc)" hidden>✕ Clear filters</button><button type="button" data-mode="planning" title="Planning view">Planning</button><button type="button" data-mode="review" title="Monthly review view: progress and risks">Monthly review</button>'+(state.standalone?'':'<button type="button" data-a="edit" title="Add presenter notes and asks">Edit notes</button>')+'<button type="button" data-a="print" title="Print or save as PDF">Print</button>'+(state.standalone?'':'<button type="button" data-a="save" title="Download this deck as an HTML file">Download</button>')+(!state.standalone&&state.refresh?'<button type="button" data-a="refresh" title="Re-read the latest data from GUS">Refresh</button><span id="dk-rf" class="dk-rf" role="status"></span>':'')+(!state.standalone&&state.api?'<button type="button" data-a="share" title="Post a summary to Slack (you pick the channel)">Share to Slack</button>':'')+'<button type="button" data-a="full" title="Fullscreen (F)" aria-label="Fullscreen">⛶</button>'+(state.standalone?'':'<button type="button" data-a="close" title="Close (Esc)" aria-label="Close presentation">✕</button>')+'</div>';
-  state.aiu=AIU;document.body.appendChild(d);document.body.style.overflow='hidden';cur=0;wireTabs(d.querySelector('.dk-stage'));
+  if(state.aiu&&state.aiu!==AIU)Object.assign(AIU,state.aiu);state.aiu=AIU;document.body.appendChild(d);document.body.style.overflow='hidden';cur=0;wireTabs(d.querySelector('.dk-stage'));
   d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
    if(a==='home')go(0);else if(a==='index')go(2);else if(a==='filter')toggleFilter();else if(a==='clearf')clearFilters();else if(a==='prev')go(cur-1);else if(a==='next')go(cur+1);else if(a==='close')close();else if(a==='edit'){state.edit=!state.edit;b.classList.toggle('on',state.edit);paint();}else if(a==='print')print();else if(a==='share')share();else if(a==='refresh')refresh(b);else if(b.dataset.askAdd){state.asks.push({type:'Ask',q:'',d:'',who:''});changed();paint();}else if(b.dataset.askDel!=null){state.asks.splice(Number(b.dataset.askDel),1);changed();paint();}else if(a==='save'){b.disabled=true;download(state).catch(err=>alert(err.message)).finally(()=>b.disabled=false);}
    else if(a==='full')document.fullscreenElement?document.exitFullscreen():d.requestFullscreen&&d.requestFullscreen();
@@ -521,7 +521,20 @@
   if(data&&data.flt){data=Object.assign({},data);delete data.flt;}
   let src='';try{src=SRC?await (await fetch(SRC)).text():'';}catch(_){}
   if(!src)throw new Error('The presentation template could not be loaded.');
-  const d=Object.assign({mode:'planning'},data,opts||{},{aiu:(state&&state.aiu)||(data&&data.aiu)||{}},{edit:false,onChange:undefined,prevOverflow:undefined}),json=JSON.stringify(d).replace(/</g,'\\u003c');
+  const d=Object.assign({mode:'planning'},data,opts||{},{edit:false,onChange:undefined,prevOverflow:undefined});
+  // The file carries every epic's AI summary: read the work items and make any missing summary first (as the open deck does), then store each under the fingerprint of the epic as embedded.
+  const api=(opts&&opts.api)||(data&&data.api)||(state&&state.api);
+  if(d.mode==='review'&&api){
+   const prev=state;state=Object.assign({mode:'review',asOf:d.asOf||new Date().toISOString().slice(0,10)},d,{api,aiu:AIU,headless:true});
+   try{await hydrate();aiPrefetch();if(aiPre)await aiPre;
+    if(aiAvailable()){const q=state.epics.filter(e=>e.gusId&&(e.comments||(e.workItems||[]).length));const w=async()=>{for(let e;(e=q.shift());){try{await aiResolve(e,false);}catch(_){/* that epic keeps the tool list */}}};await Promise.all([w(),w(),w()]);}
+   }catch(_){/* the file is still written */}
+   d.epics=state.epics;state=prev;
+  }
+  applyWI(d.epics);
+  const aiu={};for(const e of d.epics||[]){const c=(AIU[e.id]||(state&&state.aiu&&state.aiu[e.id])||(data&&data.aiu&&data.aiu[e.id]));if(c&&c.summary)aiu[e.id]={...c,fp:fpOf(e)};}
+  d.aiu=aiu;delete d.api;delete d.refresh;
+  const json=JSON.stringify(d).replace(/</g,'\\u003c');
   const html='<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(d.team+' — '+d.release+' epic review')+'</title></head><body style="margin:0;background:#1b1f24"><script>'+src.replace(/<\/script/gi,'<\\/script')+'<\/script><script>EpicDeck.open('+json+',{standalone:true});<\/script></body></html>';
   const name=(d.team+'-'+d.release+'-'+(d.mode==='review'?'monthly-review':'epic-review')).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()+'.html';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);return name;
