@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r175 (folded)
+
+- Planner, deleting a project (single, multi-select and "Remove all projects"): when the project has epics on this dashboard, the dialog now lists them (up to 6, then "and N more") with a warning to re-validate their release, status and work items first. The remove button stays disabled until you tick "I have re-validated ..."; only then is the project removed from the dashboard. Projects without epics delete as before. The existing GUS-delete acknowledgement is unchanged. Not browser-tested.
+
 ### 8.0.0-GA r174 (folded)
 
 - Team picker: a search box at the top filters the teams as you type (Enter picks the first match; Esc closes). Clicking a team name still selects that single team. Each team also has a checkbox: tick two or more and press Apply to view them together; the picker then shows e.g. "MQ + MAPS" and Clear / Apply appear at the bottom of the list. A multi-team choice behaves like "All teams" narrowed to the ticked teams: the dashboard release / executive lists and the Audit log are filtered to them. Pages that work on exactly one team (Planner, Bugs, Dependencies, Sprints and so on) still ask you to pick a single team. Not browser-tested.

@@ -1933,14 +1933,19 @@ function delItemDlg(kind,e,w,opener){
       closeModal();draw();queueSave();window.toast?.(msg,false);
     }catch(x){err.textContent=String(x&&x.message||x)+' It was kept on the dashboard.';err.hidden=false;sync();}};
 }
+// Projects with epics: warn first and require an explicit "I have re-validated" tick before anything is removed from the dashboard.
+function revalHtml(eps){const n=eps.length;if(!n)return '';return `<div class="pl-del-warn" role="alert"><b>Re-validate before you remove.</b> ${n===1?'This has 1 epic':`These have ${n} epics`} on this dashboard that will be removed too:<ul>${eps.slice(0,6).map(e=>`<li>${esc(e.name||'Untitled epic')}</li>`).join('')}${n>6?`<li>and ${n-6} more</li>`:''}</ul>Check ${n===1?'its':'their'} release, status and work items first, then confirm below.</div>
+    <label class="pl-del-row"><input type="checkbox" data-revc><span>I have re-validated ${n===1?'this epic':`these ${n} epics`} and want ${n===1?'it':'them'} removed from this dashboard.</span></label>`;}
 // Delete several projects at once from this team's dashboard (with their epics). GUS and other teams are untouched.
 function delProjectsDlg(ids,opener,title){
   const pl=P.plan,set=new Set(ids.filter(id=>findP(id)));if(!set.size)return;
   const nE=pl.epics.filter(e=>set.has(e.projectId)).length;
   const el=openModal(title||'Delete selected projects',`<p>Delete <b>${set.size}</b> project${set.size===1?'':'s'}${nE?` and their <b>${nE}</b> epic${nE===1?'':'s'}`:''} from <b>${esc(H.team.Name||'this team')}</b>'s dashboard?</p>
     <p class="note">Only this team's dashboard is affected: other teams keep shared projects and nothing is deleted in GUS.</p>
+    ${revalHtml(pl.epics.filter(e=>set.has(e.projectId)))}
     <div class="nd-actions"><button type="button" class="button" data-close>Cancel</button><button type="button" class="button primary pl-danger" data-rmgo>Delete ${set.size}</button></div>`,opener);
-  el.querySelector('[data-rmgo]').onclick=()=>{pl.projects=pl.projects.filter(p=>!set.has(p.id));pl.epics=pl.epics.filter(e=>!set.has(e.projectId));pl.hiddenProjects=[...new Set([...(pl.hiddenProjects||[]),...set])];P.sel=new Set();closeModal();draw();queueSave();window.toast?.(`Deleted ${set.size} project${set.size===1?'':'s'} from this dashboard.`);};
+  const rmgo=el.querySelector('[data-rmgo]'),rv=el.querySelector('[data-revc]');if(rv){rmgo.disabled=true;rv.addEventListener('change',()=>{rmgo.disabled=!rv.checked;});}
+  el.querySelector('[data-rmgo]').onclick=()=>{if(rv&&!rv.checked)return;pl.projects=pl.projects.filter(p=>!set.has(p.id));pl.epics=pl.epics.filter(e=>!set.has(e.projectId));pl.hiddenProjects=[...new Set([...(pl.hiddenProjects||[]),...set])];P.sel=new Set();closeModal();draw();queueSave();window.toast?.(`Deleted ${set.size} project${set.size===1?'':'s'} from this dashboard.`);};
 }
 // "Remove shared HRP projects": removes every project (and its epics) from this team's dashboard.
 function rmHrpDlg(opener){
@@ -1954,14 +1959,15 @@ function delProjectDlg(pid,opener){
   const n=pl.epics.filter(e=>e.projectId===pid).length,inGus=!!p.gusId;
   const el=openModal('Delete project',`<p><b>${esc(projLabel(p))}</b></p>
     <p class="note">This removes the project${n?` and its ${n} epic${n===1?'':'s'}`:''} from this dashboard. Anything already in GUS stays in GUS.</p>
+    ${revalHtml(pl.epics.filter(e=>e.projectId===pid))}
     ${inGus?`<label class="pl-del-row"><input type="checkbox" data-gus><span>Also delete this project from GUS</span></label>
     <div data-ack hidden><label class="pl-del-row pl-del-ack"><input type="checkbox" data-ackc><span>I understand this permanently deletes the project in GUS and cannot be undone. GUS only allows it when the project has no epics left.</span></label></div>`:''}
     <p class="pl-del-err" role="alert" hidden></p>
     <div class="nd-actions"><button type="button" class="button" data-close>Cancel</button><button type="button" class="button primary" data-pdel>Remove from dashboard</button></div>`,opener);
-  const gus=el.querySelector('[data-gus]'),ack=el.querySelector('[data-ackc]'),go=el.querySelector("[data-pdel]"),err=el.querySelector('.pl-del-err');
-  const sync=()=>{const g=!!(gus&&gus.checked);el.querySelector('[data-ack]')&&(el.querySelector('[data-ack]').hidden=!g);go.textContent=g?'Delete from dashboard and GUS':'Remove from dashboard';go.disabled=g&&!(ack&&ack.checked);go.classList.toggle('pl-danger',g);};
-  gus&&gus.addEventListener('change',()=>{if(ack)ack.checked=false;sync();});ack&&ack.addEventListener('change',sync);sync();
-  go.onclick=async()=>{err.hidden=true;go.disabled=true;let warn=false,msg=`Removed “${projLabel(p)}” from the dashboard.`;
+  const gus=el.querySelector('[data-gus]'),ack=el.querySelector('[data-ackc]'),rev=el.querySelector('[data-revc]'),go=el.querySelector("[data-pdel]"),err=el.querySelector('.pl-del-err');
+  const sync=()=>{const g=!!(gus&&gus.checked);el.querySelector('[data-ack]')&&(el.querySelector('[data-ack]').hidden=!g);go.textContent=g?'Delete from dashboard and GUS':'Remove from dashboard';go.disabled=(g&&!(ack&&ack.checked))||(!!rev&&!rev.checked);go.classList.toggle('pl-danger',g);};
+  gus&&gus.addEventListener('change',()=>{if(ack)ack.checked=false;sync();});ack&&ack.addEventListener('change',sync);rev&&rev.addEventListener('change',sync);sync();
+  go.onclick=async()=>{if(rev&&!rev.checked)return;err.hidden=true;go.disabled=true;let warn=false,msg=`Removed “${projLabel(p)}” from the dashboard.`;
     try{
       if(gus&&gus.checked){await call('plan-delete-project',{teamId:H.team.Id,project:{gusId:p.gusId}});msg=`Deleted “${projLabel(p)}” from GUS and the dashboard.`;}
       pl.projects=pl.projects.filter(x=>x.id!==pid);pl.epics=pl.epics.filter(e=>e.projectId!==pid);pl.hiddenProjects=[...new Set([...(pl.hiddenProjects||[]),pid])]; // hidden for this team only; other teams keep the shared project
