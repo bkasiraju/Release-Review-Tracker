@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r170 (folded)
+
+- Epic table toolbar buttons (Present, downloads, Slack Nudge, Add month, Columns, Full updates, Expand) have a subtle border that blinks softly amber, like a traffic signal: a 2.6 s ease, no hard flashing; it pauses on hover/focus and is off when the system asks for reduced motion. Not browser-tested.
+
 ### 8.0.0-GA r169 (folded)
 
 - The Epic Summary Updates download button on the dashboard bar now shows a download icon followed by an AI sparkle icon. Not browser-tested.

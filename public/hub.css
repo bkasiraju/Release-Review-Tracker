@@ -3869,3 +3869,9 @@ html[data-theme=dark] :is(img,video,canvas,.cfs-icon,.avatar,[class*=avatar],[cl
 html body .topbar-right .theme-toggle{height:28px;width:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#fff;border:1px solid #d6d6d6;border-radius:7px;color:#16324a;cursor:pointer;flex:none}
 html body .topbar-right .theme-toggle:hover{background:#f3f6f9;border-color:#b9cfe0}
 html body .topbar-right .theme-toggle:focus-visible{outline:3px solid #95caef;outline-offset:2px}
+
+/* r170: epic toolbar buttons get a subtle border that gently blinks amber like a traffic signal: noticeable, not flashy. */
+@keyframes tb-signal{0%,100%{border-color:#c9d6e2;box-shadow:0 0 0 0 rgba(245,166,35,0)}50%{border-color:#f0a62b;box-shadow:0 0 0 3px rgba(245,166,35,.22)}}
+html body .epic-toolbar button.button.small:not(.hidden):not(:disabled),html body .epic-toolbar button.icon-button:not(.hidden):not(:disabled){border:1px solid #c9d6e2!important;animation:tb-signal 2.6s ease-in-out infinite}
+html body .epic-toolbar button.button.small:hover,html body .epic-toolbar button.icon-button:hover,html body .epic-toolbar button:focus-visible{animation-play-state:paused;border-color:#f0a62b!important;box-shadow:0 0 0 3px rgba(245,166,35,.3)}
+@media (prefers-reduced-motion:reduce){html body .epic-toolbar button.button.small,html body .epic-toolbar button.icon-button{animation:none}}
