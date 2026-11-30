@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r148 (folded)
+
+- Review before publishing: an epic that fails with "Append-only updates cannot erase existing history" (a saved draft whose text was cleared for a month that already has text in GUS) now shows what to do and two buttons per affected month: "Discard <month> draft (empty)" (removes the draft only; the GUS update is untouched, then the review is rebuilt) and "Open <month> update" (to type new text). Not checked in a browser.
+
 ### 8.0.0-GA r147 (folded)
 
 - Review dashboard: the epic summary rows now have a separate, sortable "Quality Lead" column next to "Development Lead" (the header goes back to "Development Lead"; the small "QL ·" line under the lead is removed). A blank Quality Lead shows "Unassigned". Existing epics get their Quality Lead on the next Refresh from GUS. Not checked in a browser.
