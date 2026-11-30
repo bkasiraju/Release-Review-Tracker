@@ -1,3 +1,6 @@
+### 8.0.0-GA r194 (folded)
+- Trackdesk design system applied (light theme): green #00b873 accent, ink #39393a / body #4b5563 text, #f8f8f8 page, 22px cards with the Trackdesk shadow, pill buttons with green hover, solid green primary, soft table headers. Salesforce Sans kept; dark theme and status colours unchanged.
+
 ### 8.0.0-GA r193 (folded)
 - Medium Trackdesk-style polish (Salesforce Sans unchanged): 16px card corners, fainter borders and shadows, roomier sections, pill tabs and text buttons, green primary action, calmer table headers and row lines.
 

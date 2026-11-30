@@ -4048,3 +4048,39 @@ html:not([data-theme="dark"]) body:not(#_) .button.primary{background:#2e844a!im
 html:not([data-theme="dark"]) body:not(#_) .button.primary:hover{background:#236a3a!important}
 html:not([data-theme="dark"]) body:not(#_) :is(.pl-grid,.table-card table) thead th{background:#f8fafc!important;border-bottom-color:#eef2f6!important}
 html:not([data-theme="dark"]) body:not(#_) :is(.pl-grid,.table-card table) tbody td{border-bottom-color:#f1f4f8!important}
+
+/* r194: Trackdesk design system, light theme (tokens read from trackdesk.com: green #00b873, ink #39393a, body #4b5563, box #f8f8f8,
+   soft card #f5f5f7, radius .625rem with 22px cards and pill controls, shadow 0 4px 8px / 0 4px 4px at 10%). Font stays Salesforce Sans. */
+html:not([data-theme="dark"]){--td-green:#00b873;--td-green-d:#00a768;--td-green-l:#e6f8f1;--td-ink:#39393a;--td-body:#4b5563;--td-mute:#818181;--td-box:#f8f8f8;--td-soft:#f5f5f7;--td-line:#e5e7eb;--td-sh:0 4px 8px rgba(0,0,0,.06),0 4px 4px rgba(0,0,0,.04)}
+html:not([data-theme="dark"]) body:not(#_),html:not([data-theme="dark"]) body:not(#_) :is(.workspace,main){background:var(--td-box)!important;color:var(--td-body)}
+html:not([data-theme="dark"]) body:not(#_) :is(h1,h2,h3,h4,.metric-value,.epic-title,.hub-tab-label,.tbm-i b){color:var(--td-ink)}
+html:not([data-theme="dark"]) body:not(#_) a:not(.button):not(.back-home):not(.ri-home){color:#047857}
+html:not([data-theme="dark"]) body:not(#_) .topbar{background:#fff!important;border-bottom:1px solid var(--td-line)!important}
+/* cards: white, 22px corners, hairline, Trackdesk shadow */
+html:not([data-theme="dark"]) body:not(#_) :is(.metric,.table-card,.executive-panel,.pl-kbox>h3,.pl-card,.insight-card,.hub-card){background:#fff!important;border:1px solid var(--td-line)!important;border-radius:22px!important;box-shadow:var(--td-sh)!important}
+html:not([data-theme="dark"]) body:not(#_) .pl-card{border-top:1px solid var(--td-line)!important}
+html:not([data-theme="dark"]) body:not(#_) .pl-fs{border-radius:22px;box-shadow:var(--td-sh)}
+html:not([data-theme="dark"]) body:not(#_) .pl-fs .pl-hdr{border-color:var(--td-line)!important;border-radius:22px 22px 0 0!important}
+html:not([data-theme="dark"]) body:not(#_) .pl-fs .pl-grid-wrap{border-color:var(--td-line)!important;border-radius:0 0 22px 22px!important;overflow:clip}
+html:not([data-theme="dark"]) body:not(#_) :is(#pl-warn,.banner,.note){border-radius:16px!important}
+/* tabs: green text, soft green pill when active */
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-tabs>button.on,.hub-nav>button.selected){background:#fff!important;color:var(--td-green-d)!important;border-color:var(--td-line)!important;border-top-color:var(--td-green)!important;box-shadow:var(--td-sh)!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-tabs>button.on,.hub-nav>button.selected) .hub-tab-label{color:var(--td-green-d)}
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-tabs>button:not(.on),.hub-nav>button:not(.selected)):hover{color:var(--td-green-d)!important;background:var(--td-green-l)!important}
+/* buttons: neutral pill; hover turns green; primary is solid green */
+html:not([data-theme="dark"]) body:not(#_) :is(.button,.tbm>.tbm-b,.tm-open,.back-home,.pl-back,#pl-back){background:#fff!important;color:var(--td-ink)!important;border:1px solid #d1d5db!important;box-shadow:none!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.button,.tbm>.tbm-b,.tm-open,.back-home,.pl-back,#pl-back):hover:not(:disabled){border-color:var(--td-green)!important;color:var(--td-green-d)!important;background:var(--td-green-l)!important}
+html:not([data-theme="dark"]) body:not(#_) .button.primary,html:not([data-theme="dark"]) body:not(#_) #pl-commit{background:var(--td-green)!important;border-color:var(--td-green)!important;color:#fff!important}
+html:not([data-theme="dark"]) body:not(#_) .button.primary:hover:not(:disabled),html:not([data-theme="dark"]) body:not(#_) #pl-commit:hover:not(:disabled){background:var(--td-green-d)!important;border-color:var(--td-green-d)!important;color:#fff!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-hb:not(.pl-hb-ic),#pl-refresh-gus,#pl-leaves){color:var(--td-green-d)!important;border:2px solid var(--td-green)!important;background:#fff!important}
+html:not([data-theme="dark"]) body:not(#_) :is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:3px solid #99e3c8!important;outline-offset:2px}
+/* fields */
+html:not([data-theme="dark"]) body:not(#_) :is(select,input[type=search],input[type=text],input[type=date]):not(.pl-cf){border-radius:10px;border-color:#d1d5db}
+html:not([data-theme="dark"]) body:not(#_) :is(select,input):focus{border-color:var(--td-green)!important}
+/* tables: soft header, quiet rows, green hover/selection */
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-grid,.table-card table) thead th{background:var(--td-soft)!important;color:var(--td-ink)!important;border-bottom:1px solid var(--td-line)!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-grid,.table-card table) tbody td{border-bottom:1px solid #f1f1f3!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-grid,.table-card table) tbody tr:hover td{background:var(--td-box)!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.pl-grid,.table-card table) tbody tr.pl-row-on td,html:not([data-theme="dark"]) body:not(#_) .table-card tbody tr.selected td{background:var(--td-green-l)!important}
+html:not([data-theme="dark"]) body:not(#_) .tbm-p{border-radius:16px;border:1px solid var(--td-line);box-shadow:0 8px 24px rgba(0,0,0,.1)}
+html:not([data-theme="dark"]) body:not(#_) .tbm-i:hover{background:var(--td-green-l)}
