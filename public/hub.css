@@ -3979,3 +3979,11 @@ html body .tbm-p .multi-select{height:auto!important;min-height:0!important;padd
 html body .tbm-p>.multi-select{flex:0 0 auto!important;flex-basis:auto!important;height:auto!important;max-height:none!important;align-self:stretch}
 html body .tbm-p .multi-panel{box-sizing:border-box;padding:6px!important}
 html body .tbm-p .multi-panel input[type=search]{box-sizing:border-box;width:100%!important;max-width:100%}
+html body[data-hub=plan] .pl-grid tr.pl-g-proj:not([data-ne="0"]):not(#_),html body[data-hub=plan] .pl-grid tr.pl-g-proj:not([data-ne="0"]):not(#_) :is(td,.pl-ty,.pl-gsum,.pl-pj-mt,.pl-open-gus,.pl-pj-add,.pl-pj-del,.pl-pj-n,svg,button){opacity:1!important}
+html body[data-hub=plan] .pl-grid tr.pl-g-proj[data-ne="0"]:not(:hover):not(.pl-row-on):not(#_){opacity:.5!important}
+html body[data-hub=plan] .pl-grid tr.pl-g-proj[data-ne="0"]:not(#_) :is(td,.pl-ty,.pl-gsum,.pl-pj-mt,.pl-open-gus,.pl-pj-add,.pl-pj-del,.pl-pj-n,svg,button){opacity:1!important}
+html body[data-hub=plan] .pl-grid tr.pl-g-proj[data-ne="0"]:is(:hover,.pl-row-on):not(#_){opacity:1!important}
+html body #dashboard-controls button.tm-open,html body .release-toolbar button.tm-open,html body .dashboard-bar button.tm-open{width:auto!important;min-width:34px;padding:0 12px!important;gap:6px;font-size:13px;line-height:1!important;white-space:nowrap;color:#16325c}
+html body .dashboard-bar button.tm-open svg{width:16px;height:16px;flex:none}
+html body .dashboard-bar .tm-t{display:inline!important;position:static;width:auto;height:auto;clip:auto;clip-path:none;overflow:visible}
+html body .dashboard-bar :is(.pl-back,#pl-back,.hub-team .multi-trigger,.hub-team select,button.tm-open,#team-select,.release-toolbar .button){box-sizing:border-box;height:34px!important;min-height:34px!important;display:inline-flex;align-items:center;font-size:13px;line-height:1.1}

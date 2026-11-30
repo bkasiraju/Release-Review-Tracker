@@ -4,6 +4,11 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r186 (folded)
+
+- Planner: project rows that have epics are shown at full strength; rows without epics are at 50% opacity (full on hover or selection).
+- Team bar: the icon-only teams button is now labelled "Team onboarding", and the team selector, Back to Team Hub and Team onboarding share one 34px height.
+
 ### 8.0.0-GA r185 (folded)
 
 - Planner table header: title on the left, Edit / Data / View menus on the right.
