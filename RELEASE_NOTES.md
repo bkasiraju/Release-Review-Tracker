@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r147 (folded)
+
+- Review dashboard: the epic summary rows now have a separate, sortable "Quality Lead" column next to "Development Lead" (the header goes back to "Development Lead"; the small "QL ·" line under the lead is removed). A blank Quality Lead shows "Unassigned". Existing epics get their Quality Lead on the next Refresh from GUS. Not checked in a browser.
+
 ### 8.0.0-GA r146 (folded)
 
 - Planner: the right-hand scroll pill is smaller (26 px high, tighter padding, thinner outline) and now reads "Slide for Actions ›". Its vertical position follows its actual height. Not checked in a browser.
