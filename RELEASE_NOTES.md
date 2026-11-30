@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r141 (folded)
+
+- Planner: the right-hand scroll cue is now a labelled pill, "Actions ›", whose tooltip names what is at the end (+ Epic, + Workstream, Delete). It shows while the grid can still scroll right. Not checked in a browser.
+
 ### 8.0.0-GA r140 (folded)
 
 - Fix (from review): in the role popup (Quality Lead, Design Lead, Performance Lead, TPM Lead, Product Owner), a current holder who is not on the team roster is now listed as a checked option, and Save with no change no longer writes anything, so it cannot silently clear the role in GUS. Not checked in a browser.

@@ -3830,6 +3830,7 @@ html body .topbar-right .pl-gs:empty{display:none}
 /* Sideways-scroll cue for the planner grid */
 .pl-more{position:fixed;z-index:80;width:36px;height:36px;border-radius:50%;border:1px solid #9db7cd;background:#fff;color:#0b4f7a;font-size:24px;line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(10,50,90,.3);padding:0 0 3px;display:flex;align-items:center;justify-content:center;animation:pl-more-nudge 1.6s ease-in-out 3}
 .pl-more[hidden]{display:none}.pl-more:hover,.pl-more:focus-visible{background:#eaf3fa;outline:2px solid #1b73b3}
+.pl-more-r{width:auto;min-width:36px;border-radius:18px;padding:0 10px 3px 12px;gap:6px}.pl-more-r span{font-size:12px;font-weight:600;letter-spacing:.02em;padding-bottom:3px}
 .pl-more-l{animation:none}
 @keyframes pl-more-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}
 @media (prefers-reduced-motion:reduce){.pl-more{animation:none}}
