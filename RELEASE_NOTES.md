@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r163 (folded)
+
+- Present slides, Monthly review: "AI Summarised Updates" is now the tab each epic opens on (GUS Updates and Workstreams are one click away). The summary loads as soon as the slide is shown, and the slide footer shows the AI note from the start.
+
 ### 8.0.0-GA r162 (folded)
 
 - Present slides, AI Summary tab: the "AI-inferred from GUS work items and engineer updates · date. No PR or deployment data is used. Refresh" note moved out of the body into the slide footer, where it replaces the team / release / source line while the AI tab is open (the normal footer returns on the other tabs). The body gains the freed line for the summary.
