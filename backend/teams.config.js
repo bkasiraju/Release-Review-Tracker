@@ -21,7 +21,7 @@ const TEAMS = [
   { key: 'vegacache', group: 'VegaCache Team', gus: 'VegaCache%', theme: 'VC', themeBy: [['face', 'VC-FACE']],
     leaders: ['AMIT', 'JAYANT', 'AZEEM', 'VENKAT', 'KARTHIK', 'BHANU'], allocLeaders: ['JAYANT'] },
   { key: 'vegastore', group: 'VegaStore Team', gus: 'VegaStore', theme: 'VS', leaders: ['AMIT', 'JAYANT'] },
-  { key: 'caching', group: 'Caching Services Team', gus: 'Caching Services', theme: 'VC', excludeMembersOf: ['vegacache', 'vegastore'], onlyOwnLeaders: true, hourglass: 'Caching', tag: 'CaaS: Cache As A Service', leaders: ['AMIT', 'JAYANT', 'AZEEM', 'VENKAT'] }
+  { key: 'caching', group: 'Caching Services Team', gus: 'Caching Services', theme: 'VC', excludeMembersOf: ['vegacache', 'vegastore'], onlyOwnLeaders: true, hourglass: 'Caching', tag: 'CaaS: Cache As A Service', leaders: ['AMIT', 'JAYANT', 'AZEEM', 'VENKAT', 'BHANU'] }
 ];
 
 // Teams onboarded from the UI (saved in the shared store) are layered on top of the built-in list at runtime.

@@ -1,3 +1,6 @@
+### 8.0.0-GA r205 (folded)
+- Caching Services leaders now also include Bhanu Kasiraju.
+
 ### 8.0.0-GA r204 (folded)
 - Caching Services leaders now include Azeem Mohammad and Venkat Venkatanarayan (with Amit and Jayant).
 
