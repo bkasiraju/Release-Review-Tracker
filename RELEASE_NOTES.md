@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r160 (folded)
+
+- Icons are now consistent: the coloured 3D icons on the epic toolbar (Add month, Columns, Full updates, Expand rows, Expand table, Review & publish) and the dashboard bar (Lists, Refresh, Review month calendar, Teams gear) are replaced with the same flat single-colour line style as Present, Download and AI.
+
 ### 8.0.0-GA r159 (folded)
 
 - Dashboard bar: the Release picker is wider (250–380px, sized to its content) so the selected planned release name shows in full instead of being cut with an ellipsis.

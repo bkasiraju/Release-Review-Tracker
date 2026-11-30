@@ -3858,3 +3858,6 @@ html body .dashboard-bar .heading-actions{gap:6px}
 html body .dashboard-bar :is(.cfs-icon),html body .epic-toolbar>:is(.button,.icon-button) .cfs-icon,html body .dashboard-bar .tm-open .cfs-icon{width:16px!important;height:16px!important;flex:none;filter:none!important;box-shadow:none!important}
 html body .dashboard-bar .review-picker>.cfs-icon{width:16px!important;height:16px!important;border-radius:4px}
 html body .epic-toolbar>:is(.button,.icon-button) svg{width:15px;height:15px}
+/* Flat monochrome icons for dashboard bar and epic toolbar controls */
+html body svg.flat-i{width:16px!important;height:16px!important;flex:none;fill:none!important;stroke:currentColor!important;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html body .dashboard-bar .review-picker>svg.flat-i{color:#16324a}

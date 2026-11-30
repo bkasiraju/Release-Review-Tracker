@@ -79,7 +79,7 @@ window.openTeamsDialog=open;
 /* The ⚙ Teams button is the last control of the page bar (after Refresh), drawn as the same 3D tile as the page icons. */
 let tmBtn=null;
 function addButton(){const bar=document.getElementById('dashboard-controls');if(!bar||!document.querySelector('label.hub-team'))return;
- if(!tmBtn){tmBtn=document.createElement('button');tmBtn.type='button';tmBtn.className='tm-open';tmBtn.title='Manage teams — add a team';tmBtn.setAttribute('aria-label','Manage teams');tmBtn.innerHTML=window.ReviewIcons?window.ReviewIcons.icon('settings','blue'):'⚙';tmBtn.onclick=open;}
+ if(!tmBtn){tmBtn=document.createElement('button');tmBtn.type='button';tmBtn.className='tm-open';tmBtn.title='Manage teams — add a team';tmBtn.setAttribute('aria-label','Manage teams');tmBtn.innerHTML='<svg class="flat-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>';tmBtn.onclick=open;}
  const tb=bar.querySelector('.release-toolbar'),host=tb&&tb.getClientRects().length?tb:bar;
  if(tmBtn.parentNode!==host||host.lastElementChild!==tmBtn)host.append(tmBtn);}
 window.addEventListener('hub:team',addButton);window.addEventListener('hashchange',()=>setTimeout(addButton,50));document.addEventListener('DOMContentLoaded',()=>{setTimeout(addButton,300);const bar=document.getElementById('dashboard-controls');if(bar)new MutationObserver(addButton).observe(bar,{childList:true,subtree:true});});
