@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r134 (folded)
+
+- The AI Summary Updates button now has a sparkle (AI) icon so it is distinguishable from Epic Summary Updates (download arrow). Icon only; not checked in a browser.
+
 ### 8.0.0-GA r133 (folded)
 
 - The "Release epics" toolbar is now a single line at every width: Present, Epic Summary Updates, AI Summary Updates, Slack Nudge (new bell icon), Add month, Columns and Full updates are icon-only (tooltip and screen-reader label keep the names); Review & publish keeps its text and count. While the AI report generates, the button shows its icon with an "n / total" counter. Layout only; not checked in a browser.
