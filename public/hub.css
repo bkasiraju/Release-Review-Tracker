@@ -4126,3 +4126,13 @@ html:not([data-theme="dark"]) body:not(#_):not(#__) :is(.pl-tabs>button:not(.on)
 html:not([data-theme="dark"]) body:not(#_):not(#__) .hub-nav{width:max-content!important;max-width:100%;flex:none}
 html:not([data-theme="dark"]) body:not(#_):not(#__) .hub-nav>button{max-width:none!important;width:auto!important}
 html:not([data-theme="dark"]) body:not(#_):not(#__) .hub-nav>button.selected{padding-right:44px!important}
+/* r197: no "+" in the release picker; pickers size to their content; Review Month icon fully visible */
+html body .release-picker #new-release{display:none!important}
+html body:not(#_):not(#__) .release-picker{width:fit-content!important;min-width:0!important;max-width:min(520px,100%)!important;padding:0 8px!important}
+html body:not(#_):not(#__) .release-picker .multi-select{flex:0 0 auto!important;min-width:0!important}
+html body:not(#_):not(#__) .release-picker .multi-trigger{min-width:0!important;width:auto!important}
+html body:not(#_):not(#__) .review-picker{width:fit-content!important;min-width:0!important;max-width:none!important;padding:0 10px!important;gap:8px;display:inline-flex!important;align-items:center;box-sizing:border-box}
+html body:not(#_):not(#__) .review-picker>svg.flat-i{position:static!important;flex:none;width:16px;height:16px;margin:0}
+html body:not(#_):not(#__) .review-picker #review-month-display{white-space:nowrap}
+html body:not(#_):not(#__) .pl-pj-chat{height:18px!important;min-height:0!important;padding:0 6px!important;gap:3px!important;margin-left:6px;font-size:10px!important;line-height:1!important;border-radius:9px!important;box-shadow:none!important}
+html body:not(#_):not(#__) .pl-pj-chat svg{width:10px!important;height:10px!important}

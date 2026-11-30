@@ -1,3 +1,6 @@
+### 8.0.0-GA r197 (folded)
+- Release picker: "+" removed; release and Review Month pickers size to their content and the calendar icon is fully visible. Project comment badge is smaller. Hourglass names the selected team when it has no data.
+
 ### 8.0.0-GA r196 (folded)
 - Planner: summary cards equal size, theme/method bars sit in one chart card (green ABL, grey BTL), segmented control and tabs restyled as underline tabs flowing with the page; tab label no longer clipped.
 
