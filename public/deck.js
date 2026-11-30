@@ -15,6 +15,7 @@
 #dk .slide-header h2{font-size:30px;font-weight:700;color:var(--navy);letter-spacing:-.3px}
 #dk .crumb{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px}
 #dk .slide-body{padding:28px 56px;height:calc(100% - 84px - 44px)}
+#dk .slide .ft-ai{display:none}#dk .slide[data-tab=ai] .ft-ai{display:flex;margin-top:0}#dk .slide[data-tab=ai] .ft-main{display:none}#dk .slide-footer .aiu-meta{margin-top:0}
 #dk .slide-footer{position:absolute;bottom:0;left:0;right:0;height:44px;padding:0 56px;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--grey);border-top:1px solid var(--line)}
 #dk .accent-bar{position:absolute;top:0;left:0;width:8px;height:100%;background:var(--blue)}
 #dk .title-slide{background:#fff;color:#181818}#dk .title-slide::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--blue)}
@@ -152,7 +153,7 @@
   const E=D.epics,mode=D.mode==='review'?'review':'planning',all=E.flatMap(e=>e.workItems),totalPts=sum(E,e=>e.points);
   const themes=[...new Set(E.map(e=>e.theme||'No theme'))],tcol=t=>THEMES[themes.indexOf(t||'No theme')%THEMES.length];
   const link=(path,id)=>id?`${D.gusUrl}${path}/${id}/view`:'';
-  const footer=()=>`<div class="slide-footer"><span>${esc(D.team)} · ${esc(D.release)} · ${mode==='review'?'Monthly review':'Epic review'} · Source: GUS, as of ${fmt(D.asOf)}${BUILD?' · Build '+esc(BUILD):''}</span><span class="pg"></span></div>`;
+  const footer=()=>`<div class="slide-footer"><span class="ft-main">${esc(D.team)} · ${esc(D.release)} · ${mode==='review'?'Monthly review':'Epic review'} · Source: GUS, as of ${fmt(D.asOf)}${BUILD?' · Build '+esc(BUILD):''}</span><span class="pg"></span></div>`;
   const header=(t,c)=>`<div class="slide-header"><h2>${esc(t)}</h2><span class="crumb">${esc(c)}</span></div>`;
   const hbars=rows=>{const max=Math.max(1,...rows.map(r=>r[1]));return rows.map(([n,v,x,c])=>`<div class="hbar"><div class="nm" title="${esc(n)}">${c?`<span class="dot" style="background:${c}"></span>`:''}${esc(n)}</div><div class="track"><div class="fill" style="width:${(v/max*100).toFixed(1)}%;${c?`background:${c}`:''}"></div></div><div class="val"><b>${v}</b> d · ${x}</div></div>`).join('');};
   const group=(f,top)=>{const m={};E.forEach(e=>{const k=f(e)||'—';(m[k]=m[k]||{d:0,n:0}).d+=e.points||0;m[k].n++;});return Object.entries(m).sort((a,b)=>b[1].d-a[1].d).slice(0,top).map(([k,v])=>[k,Math.round(v.d*10)/10,v.n]);};
@@ -366,7 +367,7 @@
   const sx=r&&r.summary,kind=sx&&sx.fallback?'tool':sx&&sx.ai!==false&&sx&&sm.ai&&sx.filled?'mixed':sx&&sm.ai?'ai':r&&r.pending?'wait':'tool',badge=kind==='ai'?'<span class="aiu-flag ai" title="'+esc((sx.score!=null?'AI inference score '+sx.score+'% (average of the lines below). ':'')+'Written by the AI from the GUS work items and engineer updates')+'">✦ AI inferred'+(sx.score!=null?' · '+sx.score+'%':'')+(sx.loose?' · lightly checked':'')+'</span>':kind==='mixed'?'<span class="aiu-flag mix" title="Some lines are AI inferred; lines tagged tool are work item titles listed by the tool">✦ AI inferred + tool-listed</span>':kind==='wait'?'<span class="aiu-flag wait">AI is preparing this…</span>':'<span class="aiu-flag tool" title="No AI text is available for this epic yet; this list is built by the tool from GUS">⚙ Tool generated</span>';
   const when=r&&r.at&&!isNaN(Date.parse(r.at))?new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(r.at)):'';
   const card=([h,l],row)=>`<div class="aiu-c${row?' row':''}"><h4>${esc(h)}</h4><ul>${l.map(li).join('')}</ul></div>`;
-  el.innerHTML=`<div class="aiu-flags">${badge}${when?`<span class="aiu-when" title="When this summary was generated">${kind==='tool'?'Listed':'Generated'} ${esc(when)}</span>`:''}</div><div class="aiu-stack">${card(cols[0],1)}<div class="aiu-grid" data-l="side">${card(cols[1])}${card(cols[2])}</div>${card(cols[3],1)}</div><div class="aiu-meta"><span>${esc(r&&r.summary&&sm.ai&&!r.summary.fallback&&!r.summary.filled?'AI-inferred from GUS work items and engineer updates'+(r.at?' · '+fmt(r.at):'')+'. No PR or deployment data is used.':r&&r.summary&&r.summary.fallback||r&&r.summary&&r.summary.filled?'Not AI-written: the AI lines could not be confirmed against GUS, so GUS work item titles are listed.'+(r.summary.note&&/AI result/.test(r.summary.note)?' ('+r.summary.note.split('AI result:')[1].trim()+')':'')+' Use Refresh to retry.':(r&&r.pending?'AI is condensing this in the background.':'Built from GUS work items and engineer updates only; no PR or deployment data is used.'))}</span>${state.api&&aiAvailable()&&(e.comments||(e.workItems||[]).length)?'<button type="button" data-aiu-re>Refresh</button>':''}</div>`;aiFit(el);
+  el.innerHTML=`<div class="aiu-flags">${badge}${when?`<span class="aiu-when" title="When this summary was generated">${kind==='tool'?'Listed':'Generated'} ${esc(when)}</span>`:''}</div><div class="aiu-stack">${card(cols[0],1)}<div class="aiu-grid" data-l="side">${card(cols[1])}${card(cols[2])}</div>${card(cols[3],1)}</div>`;{const sl=el.closest('.slide'),ft=sl&&sl.querySelector('.slide-footer');if(ft){let f=ft.querySelector('.ft-ai');if(!f){f=document.createElement('span');f.className='ft-ai aiu-meta';ft.insertBefore(f,ft.querySelector('.pg'));}f.innerHTML=`<span>${esc(r&&r.summary&&sm.ai&&!r.summary.fallback&&!r.summary.filled?'AI-inferred from GUS work items and engineer updates'+(r.at?' · '+fmt(r.at):'')+'. No PR or deployment data is used.':r&&r.summary&&r.summary.fallback||r&&r.summary&&r.summary.filled?'Not AI-written: the AI lines could not be confirmed against GUS, so GUS work item titles are listed.'+(r.summary.note&&/AI result/.test(r.summary.note)?' ('+r.summary.note.split('AI result:')[1].trim()+')':'')+' Use Refresh to retry.':(r&&r.pending?'AI is condensing this in the background.':'Built from GUS work items and engineer updates only; no PR or deployment data is used.'))}</span>${state.api&&aiAvailable()&&(e.comments||(e.workItems||[]).length)?'<button type="button" data-aiu-re>Refresh</button>':''}`;}}aiFit(el);
  }
  /** One quick request fetches every saved summary, so epics already in the shared cache show at once and nothing is regenerated. */
  const AIU={};/* kept for the whole session so reopening the deck never regenerates */
@@ -447,14 +448,14 @@
  /** Tab clicks on the epic slides. The AI panel keeps the height of the GUS updates so nothing below it moves. */
  function wireTabs(st){
   st.addEventListener('click',ev=>{
-   const t=ev.target.closest('[data-utab]'),re=ev.target.closest('[data-aiu-re]'),w=ev.target.closest('[data-uwrap]');if(!w)return;
+   const t=ev.target.closest('[data-utab]'),re=ev.target.closest('[data-aiu-re]'),w=ev.target.closest('[data-uwrap]')||(re&&re.closest('.slide')&&re.closest('.slide').querySelector('[data-uwrap]'));if(!w)return;
    const e=state.epics.find(x=>String(x.id)===w.dataset.uwrap);if(!e)return;
    const ai=w.querySelector('[data-upanel=ai]'),gus=w.querySelector('[data-upanel=gus]');
    if(re)return aiLoad(e,ai,true);
    if(!t)return;const which=t.dataset.utab;
    
    w.querySelectorAll('[data-utab]').forEach(b=>{const on=b.dataset.utab===which;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));});
-   gus.hidden=which!=='gus';ai.hidden=which!=='ai';{const wp=w.querySelector('[data-upanel=ws]');if(wp)wp.hidden=which!=='ws';}if(which==='ai')aiFit(ai);
+   {const sl=w.closest('.slide');if(sl)sl.dataset.tab=which;}gus.hidden=which!=='gus';ai.hidden=which!=='ai';{const wp=w.querySelector('[data-upanel=ws]');if(wp)wp.hidden=which!=='ws';}if(which==='ai')aiFit(ai);
    if(which==='ai'&&!ai.dataset.ready){ai.dataset.ready='1';aiLoad(e,ai,false);}
   });
  }
