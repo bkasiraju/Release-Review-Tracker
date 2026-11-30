@@ -141,6 +141,12 @@ function renderGusLinks(id){
   el.innerHTML=`<div class="gus-menu"><button type="button" class="gus-link primary gus-mbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="gus-menu-list">Open in GUS<svg class="gus-car" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button><div class="gus-mlist" id="gus-menu-list" role="menu" aria-label="Open in GUS" hidden>${mk.length?'<span class="gus-mh" role="presentation">Create</span>'+mk.map(item).join(''):''}${go.length?'<span class="gus-mh" role="presentation">Go to list</span>'+go.map(item).join(''):''}</div></div><button type="button" class="gus-link gus-v2" data-v2mom-open title="Import V2MOM measures from a sheet as GUS projects for this team">V2MOM Import</button>`;
 }
 /** While a report is being made or saved the open page is locked: any other page switch (from whatever code) is refused, the address is put back, and the caller is logged so the cause can be found. */
+/** Header status for any long-running work: const done=H.busy('Writing the AI summary…'); done() or done('Done text'). Several can run; the latest text shows. */
+const BUSY=[];
+H.busy=(text)=>{const j={text},el=()=>document.getElementById('ri-busy'),show=()=>{const e=el();if(!e)return;const l=BUSY[BUSY.length-1];e.hidden=!l;e.classList.remove('done','bad');e.textContent=l?l.text:'';};
+  BUSY.push(j);show();let fin=false;
+  const f=(msg,bad)=>{if(fin)return;fin=true;const i=BUSY.indexOf(j);if(i>=0)BUSY.splice(i,1);show();if(msg){const e=el();if(e&&!BUSY.length){e.hidden=false;e.classList.toggle('bad',!!bad);e.classList.toggle('done',!bad);e.textContent=msg;clearTimeout(H._busyT);H._busyT=setTimeout(()=>{if(!BUSY.length){e.hidden=true;e.textContent='';}},bad?8000:4000);}}};
+  f.set=t=>{j.text=t;show();};return f;};
 H.lockNav=()=>{const L={page:H.current,hash:location.hash};H._lock=L;const t=setTimeout(()=>{if(H._lock===L)H._lock=null;},600000);return()=>{clearTimeout(t);setTimeout(()=>{if(H._lock===L)H._lock=null;},3000);};};
 H.go=(id,opts={})=>{
   if(H._lock&&id!==H._lock.page&&!opts.force){try{const st=new Error('blocked navigation to '+id).stack;console.warn(st);sessionStorage.setItem('cfsNavBlocked',String(st).slice(0,1500));history.replaceState(null,'',H._lock.hash);}catch(_){/* best effort */}return;}

@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r183 (folded)
+
+- Header status: long-running work now shows a status pill in the top bar on every page (AI summaries, Refresh from GUS, Pull from GUS, Save to GUS, deck refresh), with a spinner while running and a short done/failed message after. The AI Plan Summary no longer writes its progress inside the icon button.
+
 ### 8.0.0-GA r182 (folded)
 
 - Planned Release Summary: the headline no longer has deck buttons (Monthly review deck removed). "AI Plan Summary" moved to the page header next to Present and Download deck, and all three are now icon buttons like the review tab (name shown on hover). The AI Plan Summary icon is a bar chart with an AI sparkle. It works from either tab. Not browser-tested.

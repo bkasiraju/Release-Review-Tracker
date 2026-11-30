@@ -466,7 +466,7 @@
  /** Re-reads the latest data through the host (state.refresh) and redraws in place: same slide, same view, and your notes and asks are kept. */
  async function refresh(btn){
   const note=document.getElementById('dk-rf');if(!state.refresh||btn.disabled)return;
-  btn.disabled=true;btn.textContent='Refreshing…';if(note)note.textContent='';
+  btn.disabled=true;btn.textContent='Refreshing…';if(note)note.textContent='';const hb=window.Hub&&Hub.busy?Hub.busy('Refreshing the deck from GUS…'):null;let bad=false;
   try{const nd=await state.refresh();
    if(nd&&nd.epics){const keep={mode:state.mode,edit:state.edit,notes:state.notes,asks:state.asks,api:state.api,refresh:state.refresh,onChange:state.onChange,standalone:state.standalone,prevOverflow:state.prevOverflow};
     const n=nd.epics.length,was=state.epics.length;
@@ -474,8 +474,8 @@
     paint();aiBackground();
     if(note)note.textContent='Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+(n!==was?` · ${n} epics`:'');}
    else if(note)note.textContent='Nothing to update';}
-  catch(x){if(note)note.textContent='Refresh failed: '+((x&&x.message)||'try again').slice(0,80);}
-  finally{btn.disabled=false;btn.textContent='Refresh';}
+  catch(x){bad=true;if(note)note.textContent='Refresh failed: '+((x&&x.message)||'try again').slice(0,80);}
+  finally{if(hb)hb(bad?'Deck refresh failed':'Deck refreshed',bad);btn.disabled=false;btn.textContent='Refresh';}
  }
  const FK=['health','owner','theme'],fval=(e,k)=>k==='health'?(e.health||'No status'):k==='owner'?(e.owner||'Unassigned'):(e.theme||'No theme');
  function filterActive(){const f=state&&state.flt;return !!f&&FK.some(k=>f[k]);}

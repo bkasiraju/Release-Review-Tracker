@@ -92,15 +92,15 @@ function save(name,html){
 
 async function run(d,btn){
   if(!d||!d.epics.length)throw Error('There are no epics in the summary to present.');
-  const label=btn&&btn.innerHTML,say=t=>{if(btn){btn.textContent=t;btn.title=t;}};
-  if(btn)btn.disabled=true;
+  const label=btn&&btn.innerHTML,hb=root.Hub&&root.Hub.busy?root.Hub.busy('Writing the AI summary…'):null,say=t=>{if(hb)hb.set(t);};
+  let ok=false;if(btn)btn.disabled=true;
   const unlock=root.Hub&&root.Hub.lockNav?root.Hub.lockNav():()=>{};
   try{
     const n=await narrative(d,say);say('Building slides…');
     const when=new Intl.DateTimeFormat('en',{dateStyle:'medium'}).format(new Date());
     const name=(d.team+'-'+d.release+'-ai-plan-summary').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()+'.html';
-    save(name,page(d,n,when));return {name,ai:n.ai,note:n.note||''};
-  }finally{unlock();if(btn){btn.disabled=false;btn.innerHTML=label;btn.title='Download the AI summarised plan summary as HTML slides';}}
+    save(name,page(d,n,when));ok=true;return {name,ai:n.ai,note:n.note||''};
+  }finally{unlock();if(hb)hb(ok?'AI plan summary downloaded':'AI plan summary failed',!ok);if(btn){btn.disabled=false;btn.innerHTML=label;}}
 }
 root.PlanAiDeck={run,page,narrative,prompt,parse,fallback};
 })(typeof window!=='undefined'?window:globalThis);

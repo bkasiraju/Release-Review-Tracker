@@ -1153,7 +1153,8 @@ function syncFieldsDialog(btn){
   el.querySelector('[data-sfgo]').onclick=()=>{const o={p:[],e:[],w:[]};el.querySelectorAll('[data-sf]:checked').forEach(x=>{const [k,f]=x.dataset.sf.split(':');o[k].push(f);});
     const prev=JSON.stringify(P.plan.syncFields||null);P.plan.syncFields=o;if(JSON.stringify(o)!==prev)queueSave();closeModal();refreshFromGus(btn,false);};
 }
-async function refreshFromGusRun(btn,auto){
+async function refreshFromGusRun(btn,auto){const hb=auto||!H.busy?null:H.busy('Reading the latest from GUS…');try{return await refreshFromGusRun0(btn,auto);}finally{if(hb)hb();}}
+async function refreshFromGusRun0(btn,auto){
   const pl=P.plan;if(!pl)return;const mine=pl.epics.filter(e=>e.gusId),gp=pl.projects.filter(p=>p.gusId);
   if(!mine.length&&!gp.length){if(!auto)window.toast?.('No projects or epics on the dashboard are linked to GUS yet.',false);return;}
   if(btn){btn.disabled=true;btn.dataset.t=btn.textContent;btn.textContent='Checking GUS…';}
@@ -2120,8 +2121,8 @@ async function openCommit(btl){
     <div class="cm-foot">${it.length&&!bl?`<label class="pl-ack"><input type="checkbox" id="pl-ack"><span>I have reviewed this summary and accept creating/updating the ${it.length} epic${it.length===1?'':'s'} in GUS under the planned release${rels.length===1?'':'s'} shown.</span></label>`:'<span></span>'}<div class="nd-actions"><button type="button" class="button" data-close>${it.length?'Cancel':'Close'}</button>${it.length?'<button type="button" class="button primary" id="pl-confirm" disabled>Accept &amp; create in GUS</button>':''}</div></div>`;
     const ack=el.querySelector('#pl-ack'),cf=el.querySelector('#pl-confirm');if(ack)ack.onchange=()=>{cf.disabled=!ack.checked;};
     el.querySelector('#pl-incl-btl').onchange=ev=>{closeModal();openCommit(ev.target.checked);};
-    if(cf)cf.onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Saving to GUS…';
-      try{const r=await call('plan-commit',{teamId:H.team.Id,confirm:true,includeBtl:!!btl,acknowledged:true});showResult(r);}catch(err){el.querySelector('#pl-mb').insertAdjacentHTML('afterbegin',`<p class="nd-msg error">${esc(err.message)}</p>`);b.disabled=false;b.textContent='Accept & create in GUS';}};
+    if(cf)cf.onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Saving to GUS…';const hb=H.busy('Saving the plan to GUS…');
+      try{const r=await call('plan-commit',{teamId:H.team.Id,confirm:true,includeBtl:!!btl,acknowledged:true});hb('Saved to GUS');showResult(r);}catch(err){hb('Save to GUS failed',true);el.querySelector('#pl-mb').insertAdjacentHTML('afterbegin',`<p class="nd-msg error">${esc(err.message)}</p>`);b.disabled=false;b.textContent='Accept & create in GUS';}};
   }catch(err){el.querySelector('#pl-mb').innerHTML=`<p class="nd-msg error">${esc(err.message)}</p><div class="nd-actions"><button type="button" class="button" data-close>Close</button></div>`;}
 }
 function showResult(r){
