@@ -341,7 +341,9 @@
  function aiFit(el){
   if(!el||el.hidden)return;el.style.fontSize='';el.style.maxHeight='';
   const sl=el.closest('.slide');if(!sl)return;const ft=sl.querySelector('.slide-footer'),limit=(ft?ft.offsetTop:sl.clientHeight)-24,top=()=>{let y=0;for(let n=el;n&&n!==sl;n=n.offsetParent)y+=n.offsetTop;return y;};
-  let px=13.5;while(top()+el.scrollHeight>limit&&px>9){px-=0.5;el.style.fontSize=px+'px';}
+  let px=13.5;el.style.fontSize=px+'px';const fits=()=>top()+el.scrollHeight<=limit;
+  if(fits()){while(px<22&&(el.style.fontSize=(px+0.5)+'px',fits()))px+=0.5;el.style.fontSize=px+'px';} // spare room on the slide: grow the text to use it
+  else while(!fits()&&px>9){px-=0.5;el.style.fontSize=px+'px';}
   const room=limit-top();if(room>80&&el.scrollHeight>room)el.style.maxHeight=room+'px';
  }
  function aiRender(el,r,e){

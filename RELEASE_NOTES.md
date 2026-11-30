@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r116 (folded)
+
+- AI Summarised Updates: the four quadrants now use the spare room on the slide. The text grows (up to 22px) until the summary fills the space above the footer, and still shrinks for long summaries, instead of staying small with white space below.
+
 ### 8.0.0-GA r115 (folded)
 
 - AI Summarised Updates: the inference score now shows only once, on the "AI inferred" flag at the top (hover for what it is based on), not on each line. Lines keep their engineer-quote tooltip.
