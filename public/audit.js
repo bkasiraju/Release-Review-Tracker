@@ -57,8 +57,8 @@ function draw(el){
 }
 
 async function load(el,force){
-  const my=++S.seq,id=H.team.Id;S.team=id;S.loading=true;S.error='';if(force)S.events=[];draw(el);
-  try{const r=await call('audit-log',{teamId:id,days:S.days});if(my!==S.seq)return;S.truncated=!!r.truncated;S.events=r.events||[];S.retention=r.retentionDays||180;S.loadedAt=Date.now();}
+  const my=++S.seq,id=H.team.Id;S.team=H.teamKey();S.loading=true;S.error='';if(force)S.events=[];draw(el);
+  try{const r=await call('audit-log',{teamId:id,days:S.days});if(my!==S.seq)return;S.truncated=!!r.truncated;S.events=(r.events||[]).filter(e=>!H.team.multi||H.team.multi.some(t=>t.Id===e.teamId));S.retention=r.retentionDays||180;S.loadedAt=Date.now();}
   catch(e){if(my!==S.seq)return;S.error=e.message||String(e);}
   S.loading=false;if(el.isConnected&&H.current==='audit')draw(el);
 }
@@ -104,6 +104,6 @@ function wire(el){
 }
 
 H.register({id:'audit',label:'Audit log',icon:'notepad',tone:'violet',desc:'Who changed what, per team',needsTeam:false,
-  render(el){wire(el);if(S.team!==H.team.Id||Date.now()-S.loadedAt>60000||!S.events.length)load(el,S.team!==H.team.Id);else draw(el);}});
+  render(el){wire(el);if(S.team!==H.teamKey()||Date.now()-S.loadedAt>60000||!S.events.length)load(el,S.team!==H.teamKey());else draw(el);}});
 H.__audit={summarize,series,matches};
 })();

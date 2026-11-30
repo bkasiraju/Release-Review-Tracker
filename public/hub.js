@@ -15,7 +15,9 @@ const listeners=new Set();
 
 // ── Team context ────────────────────────────────────────────────────────────
 const keyFor=t=>t.short==='MQ'?/message queue|\bmq\b/i:t.short==='MAPS'?/\bmaps\b|managed async/i:new RegExp(String(t.Name).split(/\s+/)[0].replace(/[^a-z0-9]/gi,''),'i');
-H.teamMatches=name=>H.team.Id==='all'||!name||keyFor(H.team).test(String(name));
+H.teamMatches=name=>!name||(H.team.Id==='all'?!H.team.multi||H.team.multi.some(t=>keyFor(t).test(String(name))):keyFor(H.team).test(String(name)));
+/** Identity of the current team choice, including a multi-team selection (which behaves as "all teams" narrowed to the ticked teams). */
+H.teamKey=()=>H.team.Id+(H.team.multi?':'+H.team.multi.map(t=>t.Id).join(','):'');
 // localStorage first; when the browser blocks it (sandboxed frame) the same preference is kept per user in the backend
 let memDefault=null,storageOk=true;
 try{localStorage.setItem('cfs.probe','1');localStorage.removeItem('cfs.probe');}catch{storageOk=false;}
@@ -42,7 +44,8 @@ H.syncUrl=()=>{
   const h=path+'?'+q.join('&');if(h!==location.hash)history.replaceState(null,'',h);
 };
 H.setTeam=id=>{
-  H.team=H.teams.find(t=>t.Id===id)||ALL;
+  if(Array.isArray(id)){const ts=id.map(i=>H.teams.find(t=>t.Id===i)).filter(Boolean);H.team=ts.length>1?{Id:'all',Name:ts.map(t=>t.short||t.Name).join(', '),short:ts.length>2?(ts[0].short||ts[0].Name)+' + '+(ts.length-1)+' more':ts.map(t=>t.short||t.Name).join(' + '),multi:ts}:ts[0]||ALL;}
+  else H.team=H.teams.find(t=>t.Id===id)||ALL;
   H.syncUrl();
   $('hub-team').value=H.team.Id;H.syncSelects();setCrumb();
   window.dispatchEvent(new Event('hub:team'));
@@ -373,18 +376,24 @@ H.customSelect=sel=>{
   w.className='cs';btn.type='button';btn.className='cs-btn';btn.setAttribute('aria-haspopup','listbox');btn.setAttribute('aria-expanded','false');
   menu.className='cs-menu';menu.setAttribute('role','listbox');menu.tabIndex=-1;
   sel.classList.add('cs-native');sel.tabIndex=-1;sel.setAttribute('aria-hidden','true');sel.after(w);w.append(btn,menu);
-  let act=-1;
+  let act=-1,tq='';const ms=new Set();
   const opts=()=>[...sel.options];
   const sync=()=>{
-    const o=sel.options[sel.selectedIndex];btn.title=o&&o.dataset.short?o.text:'';btn.innerHTML=`<span>${esc(o?(o.dataset.short||o.text):'')}</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>`;
-    menu.innerHTML=opts().map((x,i)=>`<li role="option" data-i="${i}" aria-selected="${i===sel.selectedIndex}" class="${i===sel.selectedIndex?'on':''}"><i aria-hidden="true">${i===sel.selectedIndex?'✓':''}</i><span class="cs-t">${esc(x.text)}</span>${sel.dataset.pref?`<span class="cs-star${x.value===H.defaultTeam()?' on':''}" role="button" data-star="${i}" title="${x.value===H.defaultTeam()?'Default team (click to clear)':'Set as default team'}" aria-label="${x.value===H.defaultTeam()?'Clear default team':'Set '+esc(x.text)+' as default team'}">${x.value===H.defaultTeam()?'★':'☆'}</span>`:''}</li>`).join('');
+    const o=sel.options[sel.selectedIndex];const mt=sel.dataset.pref&&H.team&&H.team.multi;btn.title=mt?H.team.Name:o&&o.dataset.short?o.text:'';btn.innerHTML=`<span>${esc(mt?H.team.short:o?(o.dataset.short||o.text):'')}</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>`;
+    const mu=!!sel.dataset.pref,cur=i=>!(mu&&H.team&&H.team.multi)&&i===sel.selectedIndex;
+    menu.innerHTML=(mu?`<li class="cs-sl" role="presentation"><input type="search" class="cs-search" placeholder="Search teams" aria-label="Search teams" autocomplete="off" value="${esc(tq)}"></li>`:'')+opts().map((x,i)=>`<li role="option" data-i="${i}" aria-selected="${cur(i)}" class="${cur(i)?'on':''}"${mu&&tq&&!x.text.toLowerCase().includes(tq.toLowerCase())?' hidden':''}>${mu&&x.value!=='all'?`<input type="checkbox" class="cs-ck" data-ck="${i}"${ms.has(x.value)?' checked':''} aria-label="Select ${esc(x.text)}" title="Tick several teams, then Apply">`:`<i aria-hidden="true">${cur(i)?'✓':''}</i>`}<span class="cs-t">${esc(x.text)}</span>${sel.dataset.pref?`<span class="cs-star${x.value===H.defaultTeam()?' on':''}" role="button" data-star="${i}" title="${x.value===H.defaultTeam()?'Default team (click to clear)':'Set as default team'}" aria-label="${x.value===H.defaultTeam()?'Clear default team':'Set '+esc(x.text)+' as default team'}">${x.value===H.defaultTeam()?'★':'☆'}</span>`:''}</li>`).join('')+(mu&&ms.size?`<li class="cs-ml" role="presentation"><span>${ms.size} team${ms.size===1?'':'s'} ticked</span><button type="button" class="cs-clear" data-cs-clear>Clear</button><button type="button" class="cs-apply" data-cs-apply>Apply</button></li>`:'');
   };
   const mark=i=>{act=i;const lis=[...menu.querySelectorAll('li[data-i]')];lis.forEach(li=>li.classList.toggle('act',+li.dataset.i===i));const t=lis.find(li=>+li.dataset.i===i);t&&t.scrollIntoView({block:'nearest'});};
-  const open=()=>{w.classList.add('open');btn.setAttribute('aria-expanded','true');mark(sel.selectedIndex);};
+  const open=()=>{w.classList.add('open');btn.setAttribute('aria-expanded','true');if(sel.dataset.pref){ms.clear();(H.team&&H.team.multi||[]).forEach(t=>ms.add(t.Id));tq='';sync();const si=menu.querySelector('.cs-search');if(si)setTimeout(()=>si.focus(),0);}mark(sel.selectedIndex);};
   const close=()=>{w.classList.remove('open');btn.setAttribute('aria-expanded','false');};
   const pick=i=>{if(i<0||!sel.options[i])return;if(sel.selectedIndex!==i){sel.selectedIndex=i;sel.dispatchEvent(new Event('change',{bubbles:true}));}sync();close();btn.focus();};
   btn.onclick=()=>w.classList.contains('open')?close():open();
-  menu.onclick=e=>{const st=e.target.closest('[data-star]');if(st){e.stopPropagation();const o=sel.options[+st.dataset.star];H.setDefaultTeam(o.value);sync();window.toast?.(H.defaultTeam()===o.value?`${o.text} is now your default team`:'Default team cleared');return;}const li=e.target.closest('li');if(li)pick(+li.dataset.i);};
+  menu.onclick=e=>{if(e.target.closest('.cs-sl'))return;const ck=e.target.closest('[data-ck]');if(ck){e.stopPropagation();const v=sel.options[+ck.dataset.ck].value;ck.checked?ms.add(v):ms.delete(v);sync();return;}
+    if(e.target.closest('[data-cs-clear]')){ms.clear();sync();return;}
+    if(e.target.closest('[data-cs-apply]')){const ids=[...ms];close();if(ids.length)H.setTeam(ids);sync();return;}
+    const st=e.target.closest('[data-star]');if(st){e.stopPropagation();const o=sel.options[+st.dataset.star];H.setDefaultTeam(o.value);sync();window.toast?.(H.defaultTeam()===o.value?`${o.text} is now your default team`:'Default team cleared');return;}const li=e.target.closest('li');if(li)pick(+li.dataset.i);};
+  menu.addEventListener('input',e=>{if(!e.target.matches('.cs-search'))return;tq=e.target.value;[...menu.querySelectorAll('li[data-i]')].forEach(li=>{li.hidden=!!tq&&!sel.options[+li.dataset.i].text.toLowerCase().includes(tq.toLowerCase());});});
+  menu.addEventListener('keydown',e=>{if(!e.target.matches('.cs-search'))return;if(e.key==='Escape'){e.stopPropagation();close();btn.focus();}else if(e.key==='Enter'){e.preventDefault();const li=[...menu.querySelectorAll('li[data-i]')].find(x=>!x.hidden);if(li)pick(+li.dataset.i);}else if(e.key==='ArrowDown'||e.key==='Tab'){e.preventDefault();const li=[...menu.querySelectorAll('li[data-i]')].find(x=>!x.hidden);if(li){mark(+li.dataset.i);btn.focus();}}});
   menu.onmousemove=e=>{const li=e.target.closest('li');if(li&&+li.dataset.i!==act)mark(+li.dataset.i);};
   btn.onkeydown=e=>{
     const n=opts().length,isOpen=w.classList.contains('open');
