@@ -374,7 +374,7 @@
    say&&say('Summarising the updates and work items…');
    const ev=aiEvidence(e),out=await window.AppletAI.complete('release-summary',{message:'Summarise this epic for the executive review.\n\n'+ev,systemPromptOverride:AI_SYSTEM}),summary=aiMerge(e,(()=>{try{return aiParse(out,e,ev);}catch(_){try{const l=aiParse(out,e,ev,true);l.loose=1;return l;}catch(__){return null;}}})());
    cache[e.id]={fp,summary,at:new Date().toISOString()};
-   if(id){try{await state.api('epic-summary-save',{epicId:id,fingerprint:fp,summary});}catch(_){/* kept for this session */}}
+   if(id&&!summary.fallback){try{await state.api('epic-summary-save',{epicId:id,fingerprint:fp,summary});}catch(_){/* kept for this session */}}
    return cache[e.id];
   })();
   aiBusy.set(e.id,run);try{return await run;}finally{aiBusy.delete(e.id);}

@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r109 (folded)
+
+- AI Summarised Updates: the shared summary cache (visible to every user) now keeps the AI / tool flag with each summary, so everyone sees the same "AI inferred" or "tool" labels, and tool-generated work item lists are never saved to the shared cache as if they were AI summaries. The first person to open the review for a release generates and saves the summaries for all of its epics in the background (4 at a time for work items, 3 for the AI); everyone after loads them instantly.
+
 ### 8.0.0-GA r108 (folded)
 
 - AI Summarised Updates now carry a flag: "✦ AI inferred" (written by the AI), "✦ AI inferred + tool-listed" (some lines are work item titles listed by the tool, each tagged "tool"), or "⚙ Tool generated" (no AI text available).

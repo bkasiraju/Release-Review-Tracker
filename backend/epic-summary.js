@@ -7,7 +7,7 @@ const LIMITS={accomplishments:4,inProgress:3,learnings:3,planForward:3};
 const line=v=>String(v==null?'':v).replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,200);
 const ref=v=>String(v==null?'':v).replace(/[^A-Za-z0-9 -]/g,'').trim().slice(0,24);
 /** A line is plain text or {text, refs} where refs are the work item numbers (or "engineer update") that back it. */
-const item=v=>typeof v==='string'?{text:line(v),refs:[]}:{text:line(v&&v.text),quote:line(v&&v.quote),refs:(Array.isArray(v&&v.refs)?v.refs:[]).map(ref).filter(Boolean).slice(0,4)};
+const item=v=>typeof v==='string'?{text:line(v),refs:[]}:{text:line(v&&v.text),quote:line(v&&v.quote),refs:(Array.isArray(v&&v.refs)?v.refs:[]).map(ref).filter(Boolean).slice(0,4),...(v&&v.tool?{tool:1}:{})};
 const key=id=>'eas-'+String(id).slice(0,15);
 function clean(s){
   if(!s||typeof s!=='object')throw Error('Summary is missing.');
@@ -17,6 +17,7 @@ function clean(s){
   const hl=line(s.headline);if(hl){out.headline=hl;n++;}
   if(!n)throw Error('Summary is empty.');
   if(s.note)out.note=line(s.note);
+  for(const f of ['loose','filled','fallback'])if(s[f])out[f]=1; // how the text was made, so every user sees the same AI / tool flag
   return out;
 }
 function ids(b){
@@ -36,6 +37,7 @@ async function getMany(service,b){
 }
 async function save(service,b){
   const {id,fp}=ids(b),summary=clean(b.summary);
+  if(summary.fallback)return {saved:false}; // tool-generated lists are never shared as if they were AI summaries
   if(service.readOnly)return {saved:false};
   const old=await service.store.get('settings',key(id)),generatedAt=new Date().toISOString();
   await service.store.put('settings',key(id),{id:key(id),epicSummary:{epicId:id,fingerprint:fp,summary,generatedAt}},old&&old.revision!==undefined?old.revision:null);
