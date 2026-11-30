@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r123 (folded)
+
+- Gemini prompts for leadership updates: a small ✦ icon beside the report buttons opens a list of eight copy-ready prompts (rewrite as email/Slack, generate executive updates, risks and asks, RAG table, one-slide summary, short Slack post, plan forward, leadership Q&A prep). Each fills in the release and team, adds a facts-only rule, and can append the epics on screen (name, health, owner, progress, measure, planned outcome, updates). Copy puts it on the clipboard; an Open Gemini link is included.
+
 ### 8.0.0-GA r122 (folded)
 
 - Report/deck download no longer routes to the Home page: files are saved as a binary download (never opened as a page) and the hub remembers the open page for 20 seconds around a download, so if the download still reloads the app it returns to the same review tab instead of Home.

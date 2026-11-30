@@ -466,6 +466,38 @@ function reviewDeckData(){
 }
 $('deck-present').onclick=()=>{const d=reviewDeckData();if(!d.epics.length)return alert('There are no epics to present.');EpicDeck.open(d,{api:(a,b)=>api(a,b||{}),refresh:async()=>{await fetchEpics($('fetch-button'),true);return reviewDeckData();}});};
 const keepPlace=()=>{try{sessionStorage.setItem('cfsReturn',JSON.stringify({h:location.hash,t:Date.now()}));}catch(_){/* optional */}};
+/** Gemini prompts for leadership updates: a small icon opens the list; each prompt is copied with the release filled in, optionally followed by the epics on screen. */
+const GEMINI_PROMPTS=[
+  ['Rewrite as email / Slack','Rewrite these {release} executive updates into a concise, copy-pasteable email or Slack update tailored for senior engineering leadership.'],
+  ['Generate executive updates','Generate executive updates for {release} ({team}) from the epic information below: a two-line headline, then one short bullet per epic covering what was planned, what is achieved, and what is next.'],
+  ['Risks and asks','From the {release} epic updates below, list only the epics that are At Risk, Blocked or On Hold. For each give the risk in one sentence, the dependency or owner, and the specific ask or decision needed from leadership.'],
+  ['RAG status table','Turn the {release} epic updates below into a table with the columns Epic, Owner, RAG status, Progress, Key outcome and Next step. Keep each cell under 15 words.'],
+  ['One-slide summary','Summarise {release} for a single leadership slide: a headline, three to five highlights, the top risks, and the next milestones. Keep it under 120 words.'],
+  ['Short Slack post','Write a Slack post of at most 100 words announcing the {release} status for {team}. Lead with the overall health, mention the two most important wins and the one biggest risk, and finish with a single clear call to action.'],
+  ['Plan forward','Using the {release} epic updates below, write the plan-forward section for the next review: what each team commits to next, which dependencies could slip it, and what would signal early that it is slipping.'],
+  ['Leadership Q&A prep','Based on the {release} epic updates below, list the ten questions senior engineering leadership is most likely to ask in the review, each with a short answer drawn only from the information provided and a note where the information is missing.']
+];
+const GEMINI_RULES='\n\nRules: use only the facts provided below; do not infer, assume or invent anything. "Closed" does not mean released; say something is deployed only if it is stated. Write in third person, present tense, as a TPM status update. If something is unknown, say so.';
+function geminiEpicBlock(){
+  return reviewDeckData().epics.map((e,i)=>`${i+1}. ${e.name} | Health: ${e.health||'not set'} | Owner: ${e.owner||'n/a'} | Progress: ${Math.round(e.progress.pct||0)}%${e.project?' | Measure: '+e.project:''}${e.goal?'\n   Planned outcome: '+e.goal.slice(0,300):''}${e.comments?'\n   Updates: '+String(e.comments).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,600):''}`).join('\n');
+}
+function openGeminiPrompts(){
+  const r=release()||{},team=(window.Hub&&Hub.team&&(Hub.team.short||Hub.team.Name))||'the team',fill=t=>t.replace(/\{release\}/g,r.name||'the release').replace(/\{team\}/g,team);
+  const dlg=document.createElement('dialog');dlg.setAttribute('aria-label','Gemini prompts for leadership updates');
+  dlg.style.cssText='border:1px solid #c9d2dd;border-radius:10px;padding:16px 18px;width:min(640px,92vw);max-height:80vh;box-shadow:0 8px 30px #0004';
+  dlg.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Gemini prompts for leadership updates</h3><button type="button" class="button small" data-x aria-label="Close">✕</button></div><p style="margin:6px 0 10px;color:#667085">Copy a prompt, then paste it into Gemini. Tick the box to append the epics on screen so Gemini has the facts.</p><label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" data-inc checked> Include the epics currently listed (${reviewDeckData().epics.length})</label><div style="overflow:auto;max-height:50vh">${GEMINI_PROMPTS.map(([t,p],i)=>`<div style="border:1px solid #e1e5ea;border-radius:8px;padding:8px 10px;margin:0 0 8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(t)}</b><button type="button" class="button small" data-copy="${i}">Copy</button></div><div style="color:#475467;font-size:13px;margin-top:4px">${esc(fill(p))}</div></div>`).join('')}</div><div style="margin-top:8px"><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Open Gemini ↗</a></div>`;
+  document.body.appendChild(dlg);const close=()=>{dlg.close();dlg.remove();};
+  dlg.addEventListener('click',async ev=>{
+    if(ev.target.closest('[data-x]')||ev.target===dlg)return close();
+    const b=ev.target.closest('[data-copy]');if(!b)return;
+    const text=fill(GEMINI_PROMPTS[+b.dataset.copy][1])+GEMINI_RULES+(dlg.querySelector('[data-inc]').checked?'\n\nEpics:\n'+geminiEpicBlock():'');
+    try{await navigator.clipboard.writeText(text);b.textContent='Copied ✓';}
+    catch(_){const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;opacity:0';dlg.appendChild(ta);ta.select();try{document.execCommand('copy');b.textContent='Copied ✓';}catch(__){b.textContent='Copy failed';}ta.remove();}
+    setTimeout(()=>{b.textContent='Copy';},1800);
+  });
+  dlg.addEventListener('close',()=>dlg.remove());dlg.showModal();
+}
+$('ai-prompts').onclick=openGeminiPrompts;
 /** Asks how the AI summary report is grouped, then generates it: one slide per epic, or every epic in one table. */
 function askReportLayout(){
   return new Promise(res=>{
