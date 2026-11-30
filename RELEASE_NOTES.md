@@ -1,3 +1,6 @@
+### 8.0.0-GA r201 (folded)
+- Top bar order: connection text, theme toggle, Onboard Team, Back to Hub. Planner (full screen): TEAM, Onboard Team, Back to Team Hub. Hourglass test updated for Caching Services.
+
 ### 8.0.0-GA r199 (folded)
 - Hourglass: Caching Services data added (sprints 09a-11a, from GUS team Caching Services) and mapped to the team. Theme toggle moved to the end of the top bar, after Back to Hub.
 

@@ -4155,3 +4155,11 @@ html body .topbar-right>.theme-toggle{order:2}
 html body .topbar-right>.tm-open{order:3}
 html body .topbar-right>a.back-home{order:4}
 html body:not(#_) .dashboard-bar .tm-open{height:28px;margin:0 6px 0 0;align-self:center}
+html body .dashboard-bar .hub-team{order:1}
+html body .dashboard-bar>.tm-open,html body .dashboard-bar :is(.hub-team,#pl-back)~.tm-open,html body .dashboard-bar .tm-open{order:2}
+html body .dashboard-bar #pl-back{order:3}
+html body:not(#_):not(#__) .dashboard-bar .hub-team{order:99!important}
+html body:not(#_):not(#__) .dashboard-bar .tm-open{order:100!important}
+html body:not(#_):not(#__) .dashboard-bar #pl-back{order:101!important}
+html body:not(#_):not(#__) .dashboard-bar .tm-open{margin:0 8px!important}
+html body:not(#_):not(#__) .dashboard-bar #pl-back{margin-left:0!important}
