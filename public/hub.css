@@ -3844,7 +3844,10 @@ html body .dashboard-bar :is(#manage-button,#fetch-button,.tm-open),html body .e
 html body .epic-toolbar>:is(.button,.icon-button){width:28px;padding:0!important}
 html body .dashboard-bar .tm-open{width:28px;padding:0!important}
 html body .dashboard-bar :is(#manage-button,#fetch-button):hover:not(:disabled),html body .dashboard-bar .tm-open:hover,html body .epic-toolbar>:is(.button,.icon-button):hover:not(:disabled){background:#f3f6f9!important;border-color:#b9cfe0!important}
-html body .dashboard-bar .release-picker{width:170px!important;min-width:170px!important;max-width:170px!important;padding:0 4px!important}
+html body .dashboard-bar .release-picker{width:auto!important;min-width:250px!important;max-width:380px!important;flex:0 0 auto!important;padding:0 4px!important}
+html body .dashboard-bar .release-picker .multi-select{flex:1 1 auto;min-width:150px}
+html body .dashboard-bar .release-picker .multi-trigger{min-width:150px!important;white-space:nowrap}
+html body .dashboard-bar .release-picker :is(.multi-trigger,.multi-trigger span){overflow:visible!important;text-overflow:clip!important;max-width:none!important}
 html body .dashboard-bar .review-picker{width:170px!important;min-width:170px!important;max-width:170px!important;padding:0 8px!important}
 html body .dashboard-bar .release-picker .multi-trigger{height:24px!important;min-height:24px!important;max-height:24px!important;font-size:12px!important;padding:0 6px!important}
 html body .dashboard-bar .release-picker .icon-button{height:22px!important;min-height:22px!important;width:22px;background:transparent!important;border:0!important;box-shadow:none!important}
