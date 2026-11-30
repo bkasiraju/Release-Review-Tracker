@@ -507,7 +507,8 @@ function loadOrbit(){
 }
 async function boot(){
   installCache();loadOrbit();
-  document.addEventListener('click',e=>{const g=e.target.closest('[data-go],[data-page]');if(g){e.preventDefault();const id=g.dataset.go||g.dataset.page;
+  document.addEventListener('click',e=>{const g=e.target.closest('[data-go],[data-page]');if(g){const id=g.dataset.go||g.dataset.page;if(!id)return; // an element with an empty data-go is not a page link
+    e.preventDefault();
     // Release Planning is a workspace of its own: open it full screen in a new browser tab (it renders in place once there)
     if(id==='plan'&&H.current!=='plan'&&!H.standalone){if(!window.open(location.href.split('#')[0]+'#/plan?full&team='+encodeURIComponent(H.team.Id),'_blank'))H.go(id);return;}
     H.go(id);}});

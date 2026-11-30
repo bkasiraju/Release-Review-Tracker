@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r132 (folded)
+
+- Download redirect fixed at its cause: the "Generate" button of the report layout popup carried an empty `data-go` attribute, which the hub's page-link handler read as "go to a page" and sent to Home. The popup button no longer uses that attribute, and the hub ignores any element whose `data-go`/`data-page` is empty. (The page lock from r131 stays as a safety net.)
+
 ### 8.0.0-GA r131 (folded)
 
 - Download redirect: while a report or deck is being generated and saved, the hub locks the open page. Any attempt (from any code) to switch to another page such as Home is refused, the address is restored, and the caller's stack trace is logged to the console (and kept as `cfsNavBlocked` in session storage) so the cause can be identified. The lock is released when the download ends (3 seconds after, 10 minutes at most).
