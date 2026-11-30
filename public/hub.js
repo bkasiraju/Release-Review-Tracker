@@ -107,9 +107,7 @@ let gusEl=null; // keep a handle: the planner re-renders its markup and would ot
 function placeTeam(){
   const bar=$('dashboard-controls'),t=document.querySelector('label.hub-team');if(!bar||!t)return;
   const back=bar.querySelector('#pl-back');
-  const tb=bar.querySelector('.release-toolbar'),rp=tb&&tb.querySelector('.release-picker');
-  /* where the release controls are shown, Team is the first control, before RELEASE */
-  if(rp&&tb.getClientRects().length){if(t.parentNode!==tb||t.nextElementSibling!==rp)tb.insertBefore(t,rp);return;}
+    /* Team sits in the page header (right end of the tab row) on every page, with the release controls on the row below */
   if(back){if(t.parentNode!==bar||t.nextElementSibling!==back)bar.insertBefore(t,back);}
   else if(t.parentNode!==bar||[...bar.children].filter(x=>!x.classList.contains('tm-open')).pop()!==t)bar.append(t); // the ⚙ Teams button (hub-teams.js) always sits last
 }

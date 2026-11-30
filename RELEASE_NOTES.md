@@ -1,3 +1,6 @@
+### 8.0.0-GA r206 (folded)
+- Review: TEAM selector moved to the header row (right end of the tab row, as in Planner); release controls sit on the row below. Icon-only toolbar buttons (present, download, AI summary, full screen) keep their size and border with larger icons.
+
 ### 8.0.0-GA r205 (folded)
 - Caching Services leaders now also include Bhanu Kasiraju.
 
