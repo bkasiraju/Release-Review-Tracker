@@ -4,6 +4,11 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r164 (folded)
+
+- AI Summarised Updates tab: the "AI inferred · n%" and "Generated …" pills moved onto the right end of the tab bar in a smaller font, and the row they used in the body is gone, so the summary gets that space.
+- AI summaries cost: an epic's summary is generated once, saved to the shared store and reused by everyone; it is regenerated only when what the AI actually reads changes (engineer updates, goal, health, path to green, work item id / title / status). Assignee and effort-day changes no longer count as a change, and the review page and the deck no longer disagree about effort days (which could trigger a repeat generation). Every epic is regenerated once after this release because the saved fingerprint changed.
+
 ### 8.0.0-GA r163 (folded)
 
 - Present slides, Monthly review: "AI Summarised Updates" is now the tab each epic opens on (GUS Updates and Workstreams are one click away). The summary loads as soon as the slide is shown, and the slide footer shows the AI note from the start.
