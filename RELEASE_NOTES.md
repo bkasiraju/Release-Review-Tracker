@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r122 (folded)
+
+- Report/deck download no longer routes to the Home page: files are saved as a binary download (never opened as a page) and the hub remembers the open page for 20 seconds around a download, so if the download still reloads the app it returns to the same review tab instead of Home.
+
 ### 8.0.0-GA r121 (folded)
 
 - Generating the AI summary report (and downloading a deck) no longer sends the user to the Home page: the report file is saved without any click or address change reaching the page, and the hub ignores an address-less history event (and keeps the open page when the address has no page in it) instead of falling back to Home. The user stays on the same review tab.

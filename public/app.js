@@ -465,6 +465,7 @@ function reviewDeckData(){
       progress:{pct:e.completion==null?(tot?done/tot*100:0):num(e.completion),done,wip,total:tot,unit:'points'},workItems:[]};})};
 }
 $('deck-present').onclick=()=>{const d=reviewDeckData();if(!d.epics.length)return alert('There are no epics to present.');EpicDeck.open(d,{api:(a,b)=>api(a,b||{}),refresh:async()=>{await fetchEpics($('fetch-button'),true);return reviewDeckData();}});};
+const keepPlace=()=>{try{sessionStorage.setItem('cfsReturn',JSON.stringify({h:location.hash,t:Date.now()}));}catch(_){/* optional */}};
 /** Asks how the AI summary report is grouped, then generates it: one slide per epic, or every epic in one table. */
 function askReportLayout(){
   return new Promise(res=>{
@@ -476,8 +477,8 @@ function askReportLayout(){
     dlg.showModal();
   });
 }
-$('deck-ai-report').onclick=async e=>{const b=e.currentTarget,d=reviewDeckData(),label=b.textContent;if(!d.epics.length)return alert('There are no epics to summarise.');const lay=await askReportLayout();if(!lay)return;b.disabled=true;b.textContent='Generating…';try{await EpicDeck.download(d,{api:(x,y)=>api(x,y||{}),aiReport:lay==='table'?'table':true,progress:(n,t)=>{b.textContent='Generating '+n+' / '+t+'…';}});}catch(err){alert(err.message);}finally{b.disabled=false;b.textContent=label;}};
-$('deck-download').onclick=async e=>{const b=e.currentTarget,d=reviewDeckData();if(!d.epics.length)return alert('There are no epics to present.');b.disabled=true;try{await EpicDeck.download(d,{api:(x,y)=>api(x,y||{})});}catch(err){alert(err.message);}finally{b.disabled=false;}};
+$('deck-ai-report').onclick=async e=>{const b=e.currentTarget,d=reviewDeckData(),label=b.textContent;if(!d.epics.length)return alert('There are no epics to summarise.');const lay=await askReportLayout();if(!lay)return;b.disabled=true;b.textContent='Generating…';keepPlace();try{await EpicDeck.download(d,{api:(x,y)=>api(x,y||{}),aiReport:lay==='table'?'table':true,progress:(n,t)=>{b.textContent='Generating '+n+' / '+t+'…';}});}catch(err){alert(err.message);}finally{b.disabled=false;b.textContent=label;}};
+$('deck-download').onclick=async e=>{const b=e.currentTarget,d=reviewDeckData();if(!d.epics.length)return alert('There are no epics to present.');b.disabled=true;keepPlace();try{await EpicDeck.download(d,{api:(x,y)=>api(x,y||{})});}catch(err){alert(err.message);}finally{b.disabled=false;}};
 $('fetch-button').onclick=()=>fetchEpics();$('sync-button').onclick=syncPreview;
 $('release-select').onchange=()=>{state.releaseIds=[...$('release-select').selectedOptions].map(o=>o.value);state.releaseId=state.releaseIds[0]||'';state.selectionPrefetchNeeded=true;clearFilters();render();};$('group-by').onchange=()=>{state.groupBy=[...$('group-by').selectedOptions].map(o=>o.value);collapsedEpicGroups.clear();renderTable();};$('review-month').value=state.review;$('review-month').min='2000-01';$('review-month').max='2099-12';$('review-month').onclick=()=>{try{$('review-month').showPicker?.();}catch{}};$('review-month').onchange=()=>{if($('review-month').value){state.review=$('review-month').value;if(state.insight?.kind==='missing-month')state.insight.value=state.review;render();}};
 ['search','health-filter','owner-filter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',()=>{if(id==='health-filter')state.healthMetric=null;renderTable();}));$('clear-filters').onclick=clearFilters;$('add-month').onclick=addMonth;$('columns-button').onclick=columns;

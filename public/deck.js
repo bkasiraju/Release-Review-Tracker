@@ -546,7 +546,13 @@
   upd();sel.focus();
  }
  /** Saves the deck as one self-contained HTML file: the same template, with this data filled in. It opens offline with no ReleaseIQ session. */
-/** The grouped report: every epic in one table (a row each) with its metadata and the four AI quadrants, as one standalone page. */
+/** Saves a file without ever navigating: an octet-stream blob is always downloaded (never opened or rendered as a page), and the click never reaches the hub's handlers. */
+ function saveFile(name,text){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));a.download=name;a.rel='noopener';a.style.display='none';a.addEventListener('click',ev=>ev.stopPropagation());
+  try{sessionStorage.setItem('cfsReturn',JSON.stringify({h:location.hash,t:Date.now()}));}catch(_){/* if the page is reloaded by the download, the hub returns to this page */}
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);return name;
+ }
+ /** The grouped report: every epic in one table (a row each) with its metadata and the four AI quadrants, as one standalone page. */
  function aiTablePage(d,aiu,fonts){
   const li=x=>{const it=typeof x==='string'?{text:x}:x;return `<li>${esc(noWid(it.text))}${it.tool?' <i class="t">tool</i>':''}</li>`;};
   const col=l=>`<ul>${(l&&l.length?l:[{text:'None stated in the updates'}]).map(li).join('')}</ul>`;
@@ -582,8 +588,7 @@
    const prev3=state;state=Object.assign({mode:'review',api:null,aiu,standalone:true},d);let fonts='';try{const b64=async f=>{const r=await fetch(new URL(f,document.baseURI).href);if(!r.ok)throw 0;const u=new Uint8Array(await r.arrayBuffer());let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(t);};
     fonts=`@font-face{font-family:'Salesforce Sans';src:url(data:font/woff;base64,${await b64('SalesforceSans-Regular.woff')}) format('woff');font-weight:400 600}@font-face{font-family:'Salesforce Sans';src:url(data:font/woff;base64,${await b64('SalesforceSans-Bold.woff')}) format('woff');font-weight:700 900}`;}catch(_){/* the file then uses a Salesforce Sans already installed on the reader's machine */}
    let page;try{page=aiTablePage(d,aiu,fonts);}finally{state=prev3;}
-   const nm=(d.team+'-'+d.release+'-ai-summary-table').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()+'.html',a=document.createElement('a');
-   a.href=URL.createObjectURL(new Blob([page],{type:'text/html'}));a.download=nm;a.rel='noopener';a.style.display='none';a.addEventListener('click',ev=>ev.stopPropagation());document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);return nm;
+   return saveFile((d.team+'-'+d.release+'-ai-summary-table').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()+'.html',page);
   }
   if(d.aiReport){ // render each epic's four quadrants once, so the single-page file needs no AI or GUS access
    const prev2=state;state=Object.assign({mode:'review',api:null,aiu,standalone:true},d);
@@ -593,7 +598,7 @@
   const json=JSON.stringify(d).replace(/</g,'\\u003c');
   const html='<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(d.team+' — '+d.release+' epic review')+'</title></head><body style="margin:0;background:#1b1f24"><script>'+src.replace(/<\/script/gi,'<\\/script')+'<\/script><script>EpicDeck.open('+json+',{standalone:true});<\/script></body></html>';
   const name=(d.team+'-'+d.release+'-'+(d.aiReport?'ai-summary-report':d.mode==='review'?'monthly-review':'epic-review')).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()+'.html';
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=name;a.rel='noopener';a.style.display='none';a.addEventListener('click',ev=>ev.stopPropagation());document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);return name;
+  return saveFile(name,html);
  }
  root.EpicDeck={open,close,download,aiTablePage,build,flagsFor,summaryText,parseUpdates,aiParse,aiFallback,aiMerge,aiBase,aiView,prepare};
 })(typeof window!=='undefined'?window:globalThis);

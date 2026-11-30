@@ -467,7 +467,7 @@ function soon(id,label,ic,tone,desc){
 }
 
 // ── Boot ────────────────────────────────────────────────────────────────────
-function route(){const id=/^#\/?audit-log(\?|$)/.test(location.hash)?'audit':((location.hash.match(/^#\/([a-z]+)/)||[])[1]==='audit'?'home':(location.hash.match(/^#\/([a-z]+)/)||[])[1]),t=H.hashTeam();let sw=false;if(t&&H.team&&t!==H.team.Id&&(t==='all'||H.teams.some(x=>x.Id===t))){H.team=H.teams.find(x=>x.Id===t)||ALL;$('hub-team').value=H.team.Id;H.syncSelects();sw=true;}H.go(id||H.current||'home',{silent:true});if(sw){window.dispatchEvent(new Event('hub:team'));for(const fn of listeners)fn(H.team);}}
+function route(){try{const x=JSON.parse(sessionStorage.getItem('cfsReturn')||'null');if(x&&Date.now()-x.t<20000&&x.h&&!/^#\/[a-z]/.test(location.hash))history.replaceState(null,'',x.h);}catch(_){/* no saved place */}const id=/^#\/?audit-log(\?|$)/.test(location.hash)?'audit':((location.hash.match(/^#\/([a-z]+)/)||[])[1]==='audit'?'home':(location.hash.match(/^#\/([a-z]+)/)||[])[1]),t=H.hashTeam();let sw=false;if(t&&H.team&&t!==H.team.Id&&(t==='all'||H.teams.some(x=>x.Id===t))){H.team=H.teams.find(x=>x.Id===t)||ALL;$('hub-team').value=H.team.Id;H.syncSelects();sw=true;}H.go(id||H.current||'home',{silent:true});if(sw){window.dispatchEvent(new Event('hub:team'));for(const fn of listeners)fn(H.team);}}
 /** Keep the loading screen up until the first page has stopped changing, so sections do not appear and then jump. */
 const LOAD_T0=performance.now(),MIN_LOAD_MS=0;
 function settle(){
