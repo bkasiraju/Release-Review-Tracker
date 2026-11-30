@@ -4,6 +4,11 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r179 (folded)
+
+- Planned Release Summary: new "AI Plan Summary" button (next to Present, Planning deck and Monthly review deck). It downloads one self-contained HTML slide deck built from the summary as filtered on screen: title, plan at a glance (epics, points, capacity, headroom), priority and theme payload, one slide per theme listing its epics, below-the-line epics, and risks and asks. The AI writes only the short narrative (headline, a line per theme and per epic, risks, asks) from the plan facts; all numbers come from the plan. If AI is unavailable the deck is still produced with plain fact-based sentences. Arrow keys or the buttons move between slides; printing gives one slide per page. Not browser-tested.
+- Release Planner grid: projects/measures without epics are no longer dimmed to half opacity; they show at full strength like the others.
+
 ### 8.0.0-GA r178 (folded)
 
 - Teams dialog, adding a team: "Start without the shared HRP projects" is now ticked by default (untick it to start with the shared HRP projects). Not browser-tested.

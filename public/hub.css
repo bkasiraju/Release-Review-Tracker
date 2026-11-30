@@ -3903,3 +3903,6 @@ html body .pl-modal .pl-del-warn{margin:12px 0 0;padding:10px 12px;border:1px so
 .cs-menu li[hidden]{display:none}
 .cs-menu .cs-ml{position:sticky;bottom:0;background:#fff;border-top:1px solid #e1e8ef;gap:8px;justify-content:flex-end;cursor:default}.cs-menu .cs-ml:hover{background:#fff}.cs-menu .cs-ml span{margin-right:auto;font-size:12px;color:#1d4f73;font-weight:700}
 .cs-menu .cs-ml button{height:28px;padding:0 12px;border-radius:7px;border:1px solid #b9c9d9;background:#fff;color:#1d4f73;font:inherit;font-size:12px;cursor:pointer}.cs-menu .cs-ml .cs-apply{background:#176b91;border-color:#176b91;color:#fff}
+
+/* r179: projects without epics are shown at full strength, like the ones with epics */
+html body[data-hub=plan] .pl-grid tr.pl-g-proj[data-ne="0"],html body[data-hub=plan] .pl-grid tr.pl-g-proj[data-ne="0"] :is(td,.pl-ty,.pl-gsum,.pl-pj-mt,.pl-open-gus,.pl-pj-add,.pl-pj-del,.pl-pj-n,svg,button){opacity:1!important}
