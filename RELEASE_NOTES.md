@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r169 (folded)
+
+- The Epic Summary Updates download button on the dashboard bar now shows a download icon followed by an AI sparkle icon. Not browser-tested.
+
 ### 8.0.0-GA r168 (folded)
 
 - HTTP 429 ("GUS Apps returned HTTP 429") handling: a rate-limited request is now waited out and retried automatically (up to 3 times, honouring Retry-After), the automatic shared refresh pauses for at least a minute after a 429 instead of showing an error toast, and the message is clearer if it still fails. AI summary background work uses 2 parallel workers instead of 3-4 to cut request bursts. Not tested against live GUS Apps rate limiting.
