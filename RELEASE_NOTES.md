@@ -1,3 +1,6 @@
+### 8.0.0-GA r196 (folded)
+- Planner: summary cards equal size, theme/method bars sit in one chart card (green ABL, grey BTL), segmented control and tabs restyled as underline tabs flowing with the page; tab label no longer clipped.
+
 ### 8.0.0-GA r195 (folded)
 - Menu buttons 28px / 12px, Summary and Nudge 24px; table card corners now curve (clipped); Salesforce Sans forced on all controls and menus; menu items are flat rows with a green hover, matching the existing menu UX.
 

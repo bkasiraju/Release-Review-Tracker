@@ -4103,3 +4103,26 @@ html:not([data-theme="dark"]) body:not(#_) .tbm-p button.tbm-i:hover,html:not([d
 html:not([data-theme="dark"]) body:not(#_) .table-card td:has(>.nudge-btn),html:not([data-theme="dark"]) body:not(#_) .table-card :is(div,span):has(>.nudge-btn){display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
 html:not([data-theme="dark"]) body:not(#_):not(#__) .tbm-p button.tbm-i{border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important;color:var(--td-ink)!important;min-height:34px!important}
 html:not([data-theme="dark"]) body:not(#_):not(#__) .tbm-p button.tbm-i:is(:hover,:focus-visible){background:var(--td-green-l)!important;color:var(--td-green-d)!important;border:0!important}
+
+/* r196: Planner summary: equal-size cards, one chart card, underline tabs that sit on the page, green segmented control */
+html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum :is(.pl-kbox>h3,.pl-card>h3){box-sizing:border-box;height:56px!important;min-height:56px!important;padding:0 18px!important;border:1px solid var(--td-line)!important;background:#fff!important;border-radius:22px!important;box-shadow:var(--td-sh)!important;margin:0!important;align-items:center}
+html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum .pl-card:not(.collapsed)>h3{border-color:#99e3c8!important}
+html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum .pl-chart{order:2;grid-column:1/-1;background:#fff;border:1px solid var(--td-line);border-radius:22px;box-shadow:var(--td-sh);padding:6px 20px 14px}
+html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum .pl-chart .pl-bar-row{grid-template-columns:150px 1fr 150px;gap:16px;margin:0;padding:11px 0;border:0;border-bottom:1px solid #f1f1f3;border-radius:0;background:none;font-size:13px;color:var(--td-ink)}
+html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum .pl-chart .pl-bar{height:10px;border-radius:999px;background:var(--td-soft)}
+html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum .pl-chart .pl-bar i{height:100%}
+html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum .pl-chart :is(.pl-bar i.abl,.pl-legend i.abl){background:var(--td-green)}
+html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum .pl-chart :is(.pl-bar i.btl,.pl-legend i.btl){background:#c9ced6}
+html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum .pl-chart .pl-legend{margin:12px 0 0;padding:0;border:0;background:none;font-size:12px;color:var(--td-body)}
+html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum .pl-chart .pl-bar-v{text-align:right;font-variant-numeric:tabular-nums}
+html:not([data-theme="dark"]) body:not(#_):not(#__) .pl-sumby{border:0;background:var(--td-soft);border-radius:999px;padding:3px;gap:2px}
+html:not([data-theme="dark"]) body:not(#_):not(#__) .pl-sumby button{border-radius:999px!important;background:transparent!important;color:var(--td-body)!important;padding:4px 12px;font-size:12px;border:0!important}
+html:not([data-theme="dark"]) body:not(#_):not(#__) .pl-sumby button[aria-pressed=true]{background:var(--td-green)!important;color:#fff!important}
+/* tabs: plain text on a hairline, green underline when active (Planner and Review) */
+html:not([data-theme="dark"]) body:not(#_):not(#__) :is(.pl-tabs,.hub-nav){background:none!important;border:0!important;border-bottom:1px solid var(--td-line)!important;border-radius:0!important;box-shadow:none!important;padding:0!important;gap:4px}
+html:not([data-theme="dark"]) body:not(#_):not(#__) :is(.pl-tabs>button,.hub-nav>button){background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:var(--td-body)!important;padding:10px 14px!important;margin-bottom:-1px;border-bottom:2px solid transparent!important}
+html:not([data-theme="dark"]) body:not(#_):not(#__) :is(.pl-tabs>button.on,.hub-nav>button.selected){color:var(--td-green-d)!important;border-bottom:2px solid var(--td-green)!important;background:transparent!important;box-shadow:none!important;border-top:0!important}
+html:not([data-theme="dark"]) body:not(#_):not(#__) :is(.pl-tabs>button:not(.on),.hub-nav>button:not(.selected)):hover{background:transparent!important;color:var(--td-green-d)!important}
+html:not([data-theme="dark"]) body:not(#_):not(#__) .hub-nav{width:max-content!important;max-width:100%;flex:none}
+html:not([data-theme="dark"]) body:not(#_):not(#__) .hub-nav>button{max-width:none!important;width:auto!important}
+html:not([data-theme="dark"]) body:not(#_):not(#__) .hub-nav>button.selected{padding-right:44px!important}
