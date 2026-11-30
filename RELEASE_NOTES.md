@@ -4,6 +4,12 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r185 (folded)
+
+- Planner table header: title on the left, Edit / Data / View menus on the right.
+- Release Review header: Lists, Refresh and the icon buttons share one height, size and alignment on a single line (Refresh icon restored).
+- Release Review table toolbar: Group by moved into the View menu; the duplicate search, Health and Lead filters were removed from the toolbar.
+
 ### 8.0.0-GA r184 (folded)
 
 - AI Plan Summary deck redesigned for executives: title with KPIs, executive summary (outcomes, effort by theme, priority mix), how it is planned (theme x priority and projects), per-theme slides with epic outcomes, owners, status and points, people and capacity (availability, over-allocation), delivery cadence and status, below the line, and risks, asks and gaps.

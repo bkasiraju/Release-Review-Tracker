@@ -23,11 +23,13 @@ function open(b){
   p.style.top=(r.bottom+6+h>innerHeight&&r.top>h+6?r.top-6-h:r.bottom+6)+'px';
 }
 const items=p=>[...p.querySelectorAll('[role=menuitem]:not(:disabled)')].filter(x=>x.offsetParent!==null);
+let inside=false;
+document.addEventListener('click',e=>{const c=openOne();inside=!!(c&&c.contains(e.target));},true);
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-tbm-b]');
   if(b){const p=b.parentNode.querySelector('.tbm-p');if(p&&p.hidden)open(b);else close(p);return;}
   const cur=openOne();if(!cur)return;
-  if(cur.contains(e.target)){if(e.target.closest('[role=menuitem]'))close(cur);return;}
+  if(inside||cur.contains(e.target)){if(e.target.closest('[role=menuitem]'))close(cur);return;}
   close(cur);
 });
 document.addEventListener('keydown',e=>{
@@ -37,7 +39,7 @@ document.addEventListener('keydown',e=>{
   if(cur&&cur.contains(e.target)&&(e.key==='ArrowDown'||e.key==='ArrowUp')&&e.target.closest('[role=menuitem]')){e.preventDefault();const l=items(cur),i=l.indexOf(e.target.closest('[role=menuitem]')),n=l[(i+(e.key==='ArrowDown'?1:-1)+l.length)%l.length];n&&n.focus();}
 },true);
 const shut=e=>{const c=openOne();if(c&&!(e&&e.target&&e.target.nodeType===1&&c.contains(e.target)))close(c);};
-addEventListener('resize',()=>shut());document.addEventListener('scroll',shut,true);
+addEventListener('resize',()=>shut());document.addEventListener('scroll',e=>{if(!(e.target&&e.target.closest&&e.target.closest('.tbm-p')))shut();},true);
 
 // ── Release Review page ────────────────────────────────────────────────────
 const LBL={'toggle-all-epics':'Expand / collapse all rows','expand-button':'Full screen'};
@@ -61,6 +63,9 @@ function review(){
                menuFrom('Notify',[bar.querySelector('[data-do="slack-followups"]')],'Notify: remind Development Leads in Slack'),
                menuFrom('View',[$('columns-button'),$('toggle-all-epics'),$('expand-button')],'View: columns, expand rows, full screen')];
   {const ref=spacer?spacer.nextSibling:null;menus.forEach(m=>bar.insertBefore(m,ref));}
+  // Group by lives in the View menu; the multi-select is built after load, so move it when it appears.
+  const vp=menus[2].querySelector('.tbm-p'),mv=()=>{const w=bar.querySelector('.multi-select:has(#group-by)');if(w){vp.insertBefore(w,vp.firstChild);return true;}return false;};
+  if(!mv()){const ob=new MutationObserver(()=>{if(mv())ob.disconnect();});ob.observe(bar,{childList:true});}
   // A dot on Updates while there is something to review and publish.
   const sb=$('sync-button'),ub=menus[0].querySelector('[data-tbm-b]');
   if(sb&&ub){const sync=()=>ub.classList.toggle('tbm-dot',!sb.classList.contains('hidden'));new MutationObserver(sync).observe(sb,{attributes:true,attributeFilter:['class']});sync();}
