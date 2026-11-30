@@ -1,3 +1,6 @@
+### 8.0.0-GA r195 (folded)
+- Menu buttons 28px / 12px, Summary and Nudge 24px; table card corners now curve (clipped); Salesforce Sans forced on all controls and menus; menu items are flat rows with a green hover, matching the existing menu UX.
+
 ### 8.0.0-GA r194 (folded)
 - Trackdesk design system applied (light theme): green #00b873 accent, ink #39393a / body #4b5563 text, #f8f8f8 page, 22px cards with the Trackdesk shadow, pill buttons with green hover, solid green primary, soft table headers. Salesforce Sans kept; dark theme and status colours unchanged.
 

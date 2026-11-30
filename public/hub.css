@@ -4084,3 +4084,22 @@ html:not([data-theme="dark"]) body:not(#_) :is(.pl-grid,.table-card table) tbody
 html:not([data-theme="dark"]) body:not(#_) :is(.pl-grid,.table-card table) tbody tr.pl-row-on td,html:not([data-theme="dark"]) body:not(#_) .table-card tbody tr.selected td{background:var(--td-green-l)!important}
 html:not([data-theme="dark"]) body:not(#_) .tbm-p{border-radius:16px;border:1px solid var(--td-line);box-shadow:0 8px 24px rgba(0,0,0,.1)}
 html:not([data-theme="dark"]) body:not(#_) .tbm-i:hover{background:var(--td-green-l)}
+
+/* r195: compact controls, curved table card, Salesforce Sans everywhere, menus match the current UX */
+html body:not(#_) :is(button,input,select,textarea,.tbm-p,.tbm-p *){font-family:"Salesforce Sans",Arial,sans-serif!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.tbm>.tbm-b){height:28px!important;min-height:0!important;padding:0 12px!important;font-size:12px!important;gap:4px!important}
+html:not([data-theme="dark"]) body:not(#_) :is(.tm-open,.back-home,#pl-back,.pl-back){font-size:12px!important}
+html:not([data-theme="dark"]) body:not(#_) .dashboard-bar :is(.hub-team .cs-btn,.hub-team select,.release-picker,.review-picker,button.tm-open,#pl-back,.pl-back,#manage-button,#fetch-button,#team-select){height:28px!important;min-height:0!important;font-size:12px!important}
+html:not([data-theme="dark"]) body:not(#_) .table-card tbody :is(.nudge-btn,.epic-summary-trigger){height:24px!important;min-height:0!important;padding:0 10px!important;font-size:11px!important;border-radius:999px!important}
+html:not([data-theme="dark"]) body:not(#_) .table-card{overflow:clip!important}
+html:not([data-theme="dark"]) body:not(#_) .table-card .table-scroll{border-radius:0 0 22px 22px}
+html:not([data-theme="dark"]) body:not(#_) .table-card :is(.table-footer){border-radius:0 0 22px 22px}
+html:not([data-theme="dark"]) body:not(#_) .tbm-p{padding:6px;border-radius:16px!important}
+html:not([data-theme="dark"]) body:not(#_) .tbm-p .tbm-i{border-radius:10px!important;font-size:12px!important;padding:8px 10px!important}
+html:not([data-theme="dark"]) body:not(#_) .tbm-p .tbm-i b{font-size:12px!important;font-weight:600}
+html:not([data-theme="dark"]) body:not(#_) .tbm-p .tbm-i small{font-size:11px!important;color:var(--td-mute)}
+html:not([data-theme="dark"]) body:not(#_) .tbm-p button.tbm-i{border:0!important;background:transparent!important;box-shadow:none!important;color:var(--td-ink)!important;border-radius:10px!important;height:auto!important;min-height:0!important;text-align:left}
+html:not([data-theme="dark"]) body:not(#_) .tbm-p button.tbm-i:hover,html:not([data-theme="dark"]) body:not(#_) .tbm-p button.tbm-i:focus-visible{background:var(--td-green-l)!important;color:var(--td-green-d)!important}
+html:not([data-theme="dark"]) body:not(#_) .table-card td:has(>.nudge-btn),html:not([data-theme="dark"]) body:not(#_) .table-card :is(div,span):has(>.nudge-btn){display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+html:not([data-theme="dark"]) body:not(#_):not(#__) .tbm-p button.tbm-i{border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important;color:var(--td-ink)!important;min-height:34px!important}
+html:not([data-theme="dark"]) body:not(#_):not(#__) .tbm-p button.tbm-i:is(:hover,:focus-visible){background:var(--td-green-l)!important;color:var(--td-green-d)!important;border:0!important}
