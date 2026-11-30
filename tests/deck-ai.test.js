@@ -83,5 +83,5 @@ test('aiReport table: one page with a row per epic, metadata and the four quadra
   const e=[{id:'1',gusId:'a3Q1',name:'Epic <A>',health:'On Track',owner:'Sam',project:'M1.1 Reliability',hrp:'HRP M1.1',goal:'Cut p99',end:'2026-12-01',progress:{pct:40},workItems:[]},{id:'2',name:'Epic B',health:'',workItems:[]}];
   const h=aiTablePage({team:'T',release:'R',epics:e},{1:{summary:{headline:'h',planned:[{text:'Planned thing'}],accomplishments:[{text:'Did thing'}],inProgress:[{text:'Gap thing'}],learnings:[],planForward:[{text:'Next thing'}],ai:true,score:90},at:'2026-11-30T05:00:00Z'}});
   assert.equal((h.match(/<tr>/g)||[]).length,3);assert.ok(!h.includes('Epic <A>'));
-  for(const t of ['Planned thing','Did thing','Gap thing','Next thing','M1.1 Reliability','HRP M1.1','AI inferred · 90%','Cut p99'])assert.ok(h.includes(t),t);
+  for(const t of ['Planned thing','Did thing','Gap thing','Next thing','M1.1 Reliability','HRP M1.1','AI inferred · 90%','Cut p99','data-c="5"','Salesforce Sans','id="clr"'])assert.ok(h.includes(t),t);
 });

@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r120 (folded)
+
+- Grouped AI summary table: every column header has a filter box (epic/owner/measure, planned outcome, achieved, gaps, next) that narrows the rows as you type, with an "x of y epics" count and a Clear filters button. The page now uses Salesforce Sans only: the font is embedded in the downloaded file so it renders the same on any machine.
+
 ### 8.0.0-GA r119 (folded)
 
 - AI summary report: clicking the button now opens a small popup asking how to group the report. "Per epic" keeps one slide per epic; "Overall grouped" downloads one HTML page with every epic as a row in a single table (epic with health, measure/project, V2MOM method, owner, priority, planned end, progress and AI flag; planned outcome; achieved; gaps; next). Both use the same shared AI summaries.
