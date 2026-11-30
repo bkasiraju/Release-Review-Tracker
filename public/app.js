@@ -195,7 +195,7 @@ function renderMetrics(){
   bindInsightChips();
   const metricCards=[...$('metrics').children],insightCards=[...$('review-insights').children];$('health-metrics-strip').append(metricCards[0],insightCards[2],insightCards[0],metricCards[1],metricCards[2],metricCards[3],metricCards[4],insightCards[1]);
 }
-function releaseInTeam(r){if(!window.Hub||!Hub.hasTeam()||Hub.teamMatches(r.name))return true;const eps=(r.epicIds||[]).map(id=>epic(id)).filter(e=>e&&e.team);return !eps.length||eps.some(e=>Hub.teamMatches(e.team));}
+function releaseInTeam(r){if(!window.Hub||!(Hub.hasTeam()||(Hub.team&&Hub.team.multi))||Hub.teamMatches(r.name))return true;const eps=(r.epicIds||[]).map(id=>epic(id)).filter(e=>e&&e.team);return !eps.length||eps.some(e=>Hub.teamMatches(e.team));}
 function renderOptions(){$('review-month-display').textContent='Review Month: '+monthLabel(state.review);const r=release(),sel=$('release-select'),catalog=releaseChoices(state.releases);releaseAliases=catalog.aliases;catalog.choices=catalog.choices.filter(releaseInTeam);
  const requested=state.releaseIds??(state.releaseId?[state.releaseId]:[]);if(state.releases.length||state.loaded)state.releaseIds=[...new Set(requested.map(id=>releaseAliases.get(id)||id))].filter(id=>catalog.choices.some(r=>r.id===id)).slice(0,5);if(state.releaseIds!==null)state.releaseId=state.releaseIds[0]||'';
  sel.innerHTML=catalog.choices.map(x=>`<option value="${esc(x.id)}" ${(state.releaseIds||[]).includes(x.id)?'selected':''}>${esc(x.label)}</option>`).join('');const releaseMenu=initMulti('release-select','Releases',state.loaded?'Select release':'Loading releases…');

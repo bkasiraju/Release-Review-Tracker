@@ -39,12 +39,15 @@ H.hashTeam=()=>(location.hash.match(/[?&]team=([A-Za-z0-9]+)/)||[])[1]||null;
 H.syncUrl=()=>{
   if(!H.teams||!H.teams.length||H.current==='audit')return; // the hidden audit page keeps its own #audit-log address
   const m=location.hash.match(/^#\/([a-z]+)(?:\/[^?]*)?(?:\?(.*))?$/),id=m?m[1]:(H.current||'home');
-  const path=m?location.hash.split('?')[0]:'#/'+id,q=((m&&m[2])||'').split('&').filter(x=>x&&!/^team=/.test(x));
-  q.push('team='+encodeURIComponent(H.team.Id));
+  const path=m?location.hash.split('?')[0]:'#/'+id,q=((m&&m[2])||'').split('&').filter(x=>x&&!/^teams?=/.test(x));
+  q.push('team='+encodeURIComponent(H.team.Id));if(H.team.multi)q.push('teams='+encodeURIComponent(H.team.multi.map(t=>t.Id).join(',')));
   const h=path+'?'+q.join('&');if(h!==location.hash)history.replaceState(null,'',h);
 };
+/** A team choice from several team ids: a synthetic "all teams" narrowed to the ticked teams (one team when only one is valid). */
+const multiOf=id=>{const ts=id.map(i=>H.teams.find(t=>t.Id===i)).filter(Boolean);return ts.length>1?{Id:'all',Name:ts.map(t=>t.short||t.Name).join(', '),short:ts.length>2?(ts[0].short||ts[0].Name)+' + '+(ts.length-1)+' more':ts.map(t=>t.short||t.Name).join(' + '),multi:ts}:ts[0]||ALL;};
+H.hashTeams=()=>{const m=location.hash.match(/[?&]teams=([A-Za-z0-9,%]+)/);return m?decodeURIComponent(m[1]).split(',').filter(Boolean):[];};
 H.setTeam=id=>{
-  if(Array.isArray(id)){const ts=id.map(i=>H.teams.find(t=>t.Id===i)).filter(Boolean);H.team=ts.length>1?{Id:'all',Name:ts.map(t=>t.short||t.Name).join(', '),short:ts.length>2?(ts[0].short||ts[0].Name)+' + '+(ts.length-1)+' more':ts.map(t=>t.short||t.Name).join(' + '),multi:ts}:ts[0]||ALL;}
+  if(Array.isArray(id))H.team=multiOf(id);
   else H.team=H.teams.find(t=>t.Id===id)||ALL;
   H.syncUrl();
   $('hub-team').value=H.team.Id;H.syncSelects();setCrumb();
@@ -386,7 +389,7 @@ H.customSelect=sel=>{
   const mark=i=>{act=i;const lis=[...menu.querySelectorAll('li[data-i]')];lis.forEach(li=>li.classList.toggle('act',+li.dataset.i===i));const t=lis.find(li=>+li.dataset.i===i);t&&t.scrollIntoView({block:'nearest'});};
   const open=()=>{w.classList.add('open');btn.setAttribute('aria-expanded','true');if(sel.dataset.pref){ms.clear();(H.team&&H.team.multi||[]).forEach(t=>ms.add(t.Id));tq='';sync();const si=menu.querySelector('.cs-search');if(si)setTimeout(()=>si.focus(),0);}mark(sel.selectedIndex);};
   const close=()=>{w.classList.remove('open');btn.setAttribute('aria-expanded','false');};
-  const pick=i=>{if(i<0||!sel.options[i])return;if(sel.selectedIndex!==i){sel.selectedIndex=i;sel.dispatchEvent(new Event('change',{bubbles:true}));}sync();close();btn.focus();};
+  const pick=i=>{if(i<0||!sel.options[i])return;if(sel.dataset.pref&&sel.options[i].value==='all'&&H.team&&H.team.multi){H.setTeam('all');sync();close();btn.focus();return;}if(sel.selectedIndex!==i){sel.selectedIndex=i;sel.dispatchEvent(new Event('change',{bubbles:true}));}sync();close();btn.focus();};
   btn.onclick=()=>w.classList.contains('open')?close():open();
   menu.onclick=e=>{if(e.target.closest('.cs-sl'))return;const ck=e.target.closest('[data-ck]');if(ck){e.stopPropagation();const v=sel.options[+ck.dataset.ck].value;ck.checked?ms.add(v):ms.delete(v);sync();return;}
     if(e.target.closest('[data-cs-clear]')){ms.clear();sync();return;}
@@ -527,7 +530,7 @@ async function boot(){
     const r=await call('hub-teams',{});H.teams=r.teams;H.groups=r.groups||null;
     $('hub-team').innerHTML=[ALL,...H.teams].map(t=>`<option value="${esc(t.Id)}">${esc(t.short||t.Name)}</option>`).join('');
     let saved=null;try{const dflt=await H.loadDefaultTeam();const ht=H.hashTeam();saved=ht&&(ht==='all'||H.teams.some(x=>x.Id===ht))?ht:dflt;}catch{/* ignore */}
-    H.team=saved==='all'?ALL:H.teams.find(t=>t.Id===saved)||H.teams.find(t=>t.Id===r.primaryTeamId)||H.teams[0]||ALL;
+    H.team=saved==='all'?(H.hashTeams().length>1?multiOf(H.hashTeams()):ALL):H.teams.find(t=>t.Id===saved)||H.teams.find(t=>t.Id===r.primaryTeamId)||H.teams[0]||ALL;
     $('hub-team').value=H.team.Id;$('hub-team').dataset.pref='1';H.customSelect($('hub-team'));
   }catch(e){window.toast?.('Team list unavailable: '+e.message,true);}
   window.dispatchEvent(new Event('hub:team'));

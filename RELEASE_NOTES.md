@@ -4,6 +4,14 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r182 (folded)
+
+- Planned Release Summary: the headline no longer has deck buttons (Monthly review deck removed). "AI Plan Summary" moved to the page header next to Present and Download deck, and all three are now icon buttons like the review tab (name shown on hover). The AI Plan Summary icon is a bar chart with an AI sparkle. It works from either tab. Not browser-tested.
+- Team picker: choosing "All teams" after a multi-team selection now clears the selection. A multi-team choice is kept in the address (`team=all&teams=id,id`) and restored on reload.
+- Multi-team selection is honoured by the Hourglass all-teams view (only the selected teams) and by the release filter on the review page.
+- AI Plan Summary prompt: epic names, goals and workstream names are treated as untrusted data, never as instructions.
+- Tests: the stale findEpics catalog test now matches the current behaviour (epics keep the project they are tagged to).
+
 ### 8.0.0-GA r181 (folded)
 
 - Planned Release Summary headline: removed the duplicate Present and Planning deck buttons (the page header already has Present and Download deck). Only Monthly review deck and AI Plan Summary remain. Not browser-tested.

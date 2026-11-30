@@ -3912,3 +3912,8 @@ html body .pl-rv-head{display:flex;flex-wrap:nowrap;align-items:center;justify-c
 html body .pl-rv-head .pl-rv-deck{display:inline-flex;flex:0 0 auto;align-items:center;gap:8px;white-space:nowrap}
 html body .pl-rv-deck .button.small{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;min-height:32px;box-sizing:border-box;padding:0 14px;margin:0;line-height:1;font-size:12px;white-space:nowrap}
 html body .pl-rv-deck .button.small svg{width:14px;height:14px;flex:0 0 14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* r182: Present, Download deck and AI Plan Summary are icon buttons, like the review tab toolbar */
+html body .heading-actions .pl-hb.pl-hb-ic{width:36px;min-width:36px;height:34px;min-height:34px;padding:0;gap:0;justify-content:center}
+html body .heading-actions .pl-hb.pl-hb-ic svg{width:18px;height:18px}
+html body .heading-actions .pl-hb.pl-hb-ic .tb-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
