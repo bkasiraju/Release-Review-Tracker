@@ -467,7 +467,7 @@ function soon(id,label,ic,tone,desc){
 }
 
 // ── Boot ────────────────────────────────────────────────────────────────────
-function route(){const id=/^#\/?audit-log(\?|$)/.test(location.hash)?'audit':((location.hash.match(/^#\/([a-z]+)/)||[])[1]==='audit'?'home':(location.hash.match(/^#\/([a-z]+)/)||[])[1]),t=H.hashTeam();let sw=false;if(t&&H.team&&t!==H.team.Id&&(t==='all'||H.teams.some(x=>x.Id===t))){H.team=H.teams.find(x=>x.Id===t)||ALL;$('hub-team').value=H.team.Id;H.syncSelects();sw=true;}H.go(id||'home',{silent:true});if(sw){window.dispatchEvent(new Event('hub:team'));for(const fn of listeners)fn(H.team);}}
+function route(){const id=/^#\/?audit-log(\?|$)/.test(location.hash)?'audit':((location.hash.match(/^#\/([a-z]+)/)||[])[1]==='audit'?'home':(location.hash.match(/^#\/([a-z]+)/)||[])[1]),t=H.hashTeam();let sw=false;if(t&&H.team&&t!==H.team.Id&&(t==='all'||H.teams.some(x=>x.Id===t))){H.team=H.teams.find(x=>x.Id===t)||ALL;$('hub-team').value=H.team.Id;H.syncSelects();sw=true;}H.go(id||H.current||'home',{silent:true});if(sw){window.dispatchEvent(new Event('hub:team'));for(const fn of listeners)fn(H.team);}}
 /** Keep the loading screen up until the first page has stopped changing, so sections do not appear and then jump. */
 const LOAD_T0=performance.now(),MIN_LOAD_MS=0;
 function settle(){
@@ -505,7 +505,7 @@ async function boot(){
     // Release Planning is a workspace of its own: open it full screen in a new browser tab (it renders in place once there)
     if(id==='plan'&&H.current!=='plan'&&!H.standalone){if(!window.open(location.href.split('#')[0]+'#/plan?full&team='+encodeURIComponent(H.team.Id),'_blank'))H.go(id);return;}
     H.go(id);}});
-  window.addEventListener('popstate',route);
+  window.addEventListener('popstate',()=>{const m=location.hash.match(/^#\/([a-z]+)/);if(!m&&H.current)return;route();}); // an address-less popstate (a file download, a dialog closing) must never navigate away from the open page
   $('hub-team').addEventListener('change',e=>H.setTeam(e.target.value));
   try{
     const r=await call('hub-teams',{});H.teams=r.teams;H.groups=r.groups||null;
