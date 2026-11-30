@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r161 (folded)
+
+- Epic toolbar: Full updates and Expand / Collapse all rows redraw their icon in script every time the table refreshes, which brought back the coloured teal icons; they now redraw the same flat single-colour line icons.
+
 ### 8.0.0-GA r160 (folded)
 
 - Icons are now consistent: the coloured 3D icons on the epic toolbar (Add month, Columns, Full updates, Expand rows, Expand table, Review & publish) and the dashboard bar (Lists, Refresh, Review month calendar, Teams gear) are replaced with the same flat single-colour line style as Present, Download and AI.
