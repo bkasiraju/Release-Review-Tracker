@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r106 (folded)
+
+- Review presentation: a long work item status (for example "Closed - No Fix - Feature Request") now wraps inside the Status column instead of running over the Risks & blockers card and the "Open epic in GUS" link. The full status shows on hover.
+
 ### 8.0.0-GA r105 (folded)
 
 - Planner: expanding or collapsing a project, epic or workstream group no longer flickers or jumps. The rebuilt rows no longer replay their fade-in a moment after the click, and the row under the pointer stays at full opacity instead of dipping and coming back.
