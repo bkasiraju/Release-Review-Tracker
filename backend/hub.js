@@ -50,11 +50,13 @@ async function getMembers(sf, teamId) {
   let members = rows.filter(r => r.Member_Name__r).map(r => ({ id: r.Member_Name__c, name: r.Member_Name__r.Name, role: r.Role__c || '' }));
   // A team can exclude another team's members from its roster and allocation (MQ's GUS roster also lists MAPS engineers); leadership stays.
   const team = ((await sf.query(`SELECT Name FROM ADM_Scrum_Team__c WHERE Id = '${teamId}' LIMIT 1`)).records || [])[0];
-  const entry = team && cfg.entryFor(team.Name), other = entry && entry.excludeMembersOf && cfg.entryByKey(entry.excludeMembersOf);
-  if (other) {
-    const excl = new Set(((await sf.query(`SELECT Member_Name__c FROM ADM_Scrum_Team_Member__c WHERE Scrum_Team__r.Active__c = true AND Scrum_Team__r.${cfg.sqlName(other)} LIMIT 200`)).records || []).map(r => r.Member_Name__c));
+  const entry = team && cfg.entryFor(team.Name), others = entry ? cfg.excludedTeams(entry) : [];
+  if (others.length) {
+    const excl = new Set();
+    for (const other of others) for (const r of (await sf.query(`SELECT Member_Name__c FROM ADM_Scrum_Team_Member__c WHERE Scrum_Team__r.Active__c = true AND Scrum_Team__r.${cfg.sqlName(other)} LIMIT 200`)).records || []) excl.add(r.Member_Name__c);
     members = members.filter(m => !excl.has(m.id) || leaderRank(m.id) >= 0);
   }
+  if (entry && entry.onlyOwnLeaders) { const own = new Set(entry.leaders.map(n => LEADER_IDS[n] || n)); members = members.filter(m => leaderRank(m.id) < 0 || own.has(m.id)); }
   // Allocation always includes the team's named leaders (allocLeaders in teams.config.js).
   const must = ((entry && entry.allocLeaders) || []).map(n => LEADER_IDS[n]).filter(Boolean);
   for (const id of must.filter(id => !members.some(m => m.id === id))) {
@@ -317,11 +319,13 @@ async function getPeople(sf, slack, group) {
   const lead = peopleOf(name);
   const memberRows = (await sf.query(`SELECT Member_Name__c FROM ADM_Scrum_Team_Member__c WHERE Scrum_Team__r.Active__c = true AND Scrum_Team__r.${teamLike(name)} LIMIT 200`)).records || [];
   let own = memberRows.map(r => r.Member_Name__c).filter(Boolean);
-  const ex = cfg.entryByGroup(name).excludeMembersOf, exe = ex && cfg.entryByKey(ex);
-  if (exe) { // anyone already shown under the other team is not repeated here (leadership stays on both)
-    const maps = new Set(((await sf.query(`SELECT Member_Name__c FROM ADM_Scrum_Team_Member__c WHERE Scrum_Team__r.Active__c = true AND Scrum_Team__r.${teamLike(exe.group)} LIMIT 200`)).records || []).map(r => r.Member_Name__c));
+  const gentry = cfg.entryByGroup(name), exes = cfg.excludedTeams(gentry);
+  if (exes.length) { // anyone already shown under the other team(s) is not repeated here (leadership stays on both)
+    const maps = new Set();
+    for (const exe of exes) for (const r of (await sf.query(`SELECT Member_Name__c FROM ADM_Scrum_Team_Member__c WHERE Scrum_Team__r.Active__c = true AND Scrum_Team__r.${teamLike(exe.group)} LIMIT 200`)).records || []) maps.add(r.Member_Name__c);
     own = own.filter(i => !maps.has(i));
   }
+  if (gentry.onlyOwnLeaders) own = own.filter(i => leaderRank(i) < 0 || lead.includes(i)); // CFS leaders show only where they are this team's leaders
   // Karthik Sethuraman's direct reports are part of the team he is on
   if (own.includes(KARTHIK) || lead.includes(KARTHIK)) own.push(...((await sf.query(`SELECT Id FROM User WHERE IsActive = true AND ManagerId = '${KARTHIK}' LIMIT 100`)).records || []).map(r => r.Id));
   const ids = [...new Set([...lead, ...own])];

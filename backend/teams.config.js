@@ -9,6 +9,7 @@
  *   tag      default GUS product tag name for new work items; omit to leave it unset
  *   leaders  leader names (built-in teams) or GUS user ids (teams added in the app); see LEADER_IDS
  *   excludeMembersOf   key of another team whose GUS members are not shown or counted for this team (leadership stays)
+ *   onlyOwnLeaders     CFS leaders appear only where they are listed in this team's leaders (not just as GUS members)
  *   allocLeaders       leaders always included in this team's allocation list
  *   pagerduty          optional { id, name } Slack channel for the PagerDuty digest
  */
@@ -20,7 +21,7 @@ const TEAMS = [
   { key: 'vegacache', group: 'VegaCache Team', gus: 'VegaCache%', theme: 'VC', themeBy: [['face', 'VC-FACE']],
     leaders: ['AMIT', 'JAYANT', 'AZEEM', 'VENKAT', 'KARTHIK', 'BHANU'], allocLeaders: ['JAYANT'] },
   { key: 'vegastore', group: 'VegaStore Team', gus: 'VegaStore', theme: 'VS', leaders: ['AMIT', 'JAYANT'] },
-  { key: 'caching', group: 'Caching Services Team', gus: 'Caching Services', theme: 'VC', hourglass: 'Caching', tag: 'CaaS: Cache As A Service', leaders: ['AMIT', 'JAYANT'] }
+  { key: 'caching', group: 'Caching Services Team', gus: 'Caching Services', theme: 'VC', excludeMembersOf: ['vegacache', 'vegastore'], onlyOwnLeaders: true, hourglass: 'Caching', tag: 'CaaS: Cache As A Service', leaders: ['AMIT', 'JAYANT'] }
 ];
 
 // Teams onboarded from the UI (saved in the shared store) are layered on top of the built-in list at runtime.
@@ -70,4 +71,6 @@ function cleanEntry(raw, existingKey) {
   return e;
 }
 
-module.exports = { TEAMS, all, setExtra, cleanEntry, LEADER_NAMES, LEADER_IDS, USER_ID, sqlName, reOf, entryFor, entryByKey, entryByGroup, teamFilter, shortOf, themeOf, tagOf };
+/** Teams (config entries) whose GUS members this team does not list; excludeMembersOf is one key or a list of keys. */
+const excludedTeams = e => [].concat((e && e.excludeMembersOf) || []).map(k => entryByKey(k)).filter(Boolean);
+module.exports = { excludedTeams, TEAMS, all, setExtra, cleanEntry, LEADER_NAMES, LEADER_IDS, USER_ID, sqlName, reOf, entryFor, entryByKey, entryByGroup, teamFilter, shortOf, themeOf, tagOf };

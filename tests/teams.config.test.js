@@ -26,3 +26,11 @@ test('groups and the SOQL filter derive from the entries', () => {
   const keys = c.TEAMS.map(e => e.key);
   assert.strictEqual(new Set(keys).size, keys.length);
 });
+
+test('Caching Services skips VegaCache and VegaStore members and non-own CFS leaders', () => {
+  const cfg = require('../backend/teams.config');
+  const e = cfg.entryByKey('caching');
+  assert.deepStrictEqual(cfg.excludedTeams(e).map(x => x.key), ['vegacache', 'vegastore']);
+  assert.strictEqual(e.onlyOwnLeaders, true);
+  assert.deepStrictEqual(cfg.excludedTeams(cfg.entryByKey('mq')).map(x => x.key), ['maps']);
+});

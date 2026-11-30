@@ -1,3 +1,6 @@
+### 8.0.0-GA r202 (folded)
+- Caching Services team hub no longer lists people already on VegaCache or VegaStore, nor CFS leaders who are not its own leaders (Amit and Jayant stay). excludeMembersOf now accepts a list.
+
 ### 8.0.0-GA r201 (folded)
 - Top bar order: connection text, theme toggle, Onboard Team, Back to Hub. Planner (full screen): TEAM, Onboard Team, Back to Team Hub. Hourglass test updated for Caching Services.
 
