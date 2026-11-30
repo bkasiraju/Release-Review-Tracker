@@ -1734,7 +1734,8 @@ function openMsPop(btn,c){
   closeMsPop();const wd=btn.closest('.ms'),f=wd.dataset.ms;let cur;
   if(c.w){const e=findE(c.e),w=e&&e.workstreams.find(x=>x.id===c.w);if(!w)return;cur=wsEngs(w);}else if(c.e){const e=findE(c.e);if(!e)return;cur=f.startsWith('role_')?(e.roles&&e.roles[f.slice(5)]?[e.roles[f.slice(5)].id]:[]):e.owners||[];}else return;
   const role=f.startsWith('role_')?f.slice(5):'',ttl=role?ROLES[role]:f==='owners'?'Epic owners':'Workstream owners',mem=f==='owners'?P.members.filter(isEng):allMem(),pop=document.createElement('div');pop.className='pl-mspop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label',ttl);
-  pop.innerHTML=`<b>${esc(ttl)}</b><div class="pl-ms-l">${mem.map(m=>`<label><input type="checkbox" value="${esc(m.id)}"${cur.includes(m.id)?' checked':''}> ${esc(m.name)}</label>`).join('')||'<p class="note">No team members</p>'}</div><div class="pl-ms-a"><button type="button" class="button" data-x>Cancel</button><button type="button" class="button primary" data-ok>Save</button></div>`;
+  const held=role&&cur[0]&&!mem.some(m=>String(m.id).slice(0,15)===String(cur[0]).slice(0,15))?[{id:cur[0],name:((findE(c.e).roles||{})[role]||{}).name||cur[0]}]:[];
+  pop.innerHTML=`<b>${esc(ttl)}</b><div class="pl-ms-l">${[...held,...mem].map(m=>`<label><input type="checkbox" value="${esc(m.id)}"${cur.some(x=>String(x).slice(0,15)===String(m.id).slice(0,15))?' checked':''}> ${esc(m.name)}</label>`).join('')||'<p class="note">No team members</p>'}</div><div class="pl-ms-a"><button type="button" class="button" data-x>Cancel</button><button type="button" class="button primary" data-ok>Save</button></div>`;
   H.popHost().appendChild(pop);
   const r=btn.getBoundingClientRect(),h=pop.offsetHeight,w=pop.offsetWidth;
   pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';pop.style.top=(r.top-h-6>=8?r.top-h-6:Math.min(r.bottom+6,innerHeight-h-8))+'px';
@@ -1745,7 +1746,7 @@ function openMsPop(btn,c){
   if(role)pop.addEventListener('change',ev=>{if(ev.target.checked)pop.querySelectorAll('input:checked').forEach(i=>{if(i!==ev.target)i.checked=false;});});// one person per role
   pop.querySelector('[data-ok]').onclick=()=>{const ids=[...pop.querySelectorAll('input:checked')].map(i=>i.value);
     if(c.w){const e=findE(c.e),w=e&&e.workstreams.find(x=>x.id===c.w);if(w){w.engIds=ids;w.engId=ids[0]||'';w.engName=memName(ids[0]);w.engNames=ids.map(memName);}}
-    else if(role){const e=findE(c.e);if(e){e.roles=e.roles||{};if(ids[0])e.roles[role]={id:ids[0],name:memName(ids[0])||''};else delete e.roles[role];}}
+    else if(role){const e=findE(c.e);if(e&&(ids[0]||'')!==(cur[0]||'')){e.roles=e.roles||{};if(ids[0])e.roles[role]={id:ids[0],name:memName(ids[0])||''};else delete e.roles[role];}}
     else{const e=findE(c.e);if(e){e.owners=ids;e.ownerNames=ids.map(memName);}}
     btn.firstElementChild.textContent=msLabel(ids,f==='owners'?'Owners':'Unassigned');btn.title=ids.map(memName).join(', ');end();drawSummary();queueSave();};
   pop.querySelector('input')?.focus();
