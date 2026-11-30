@@ -991,6 +991,7 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged) {
     if (pv && pv.action === 'unchanged') { r.ok = true; r.action = 'unchanged (already in GUS, nothing sent)'; r.skipped = true; r.gusId = e.gusId; results.push(r); continue; }
     try {
       let projectId = project.gusId || done.projects.get(project.id);
+      if (!projectId && !String(project.name || '').trim()) throw new Error('This epic has no project yet: use + Project to pick or create one, then move the epic into it.');
       if (!projectId) {
         const hit = ((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Name = '${soql(project.name)}' AND Program__c = '${program.id}' LIMIT 1`)).records || [])[0];
         if (hit) { projectId = hit.Id; r.project = 'linked existing project'; }

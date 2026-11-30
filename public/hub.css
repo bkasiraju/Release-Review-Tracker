@@ -4178,3 +4178,10 @@ html body .topbar-right>.hub-team{order:3!important;display:inline-flex;align-it
 html body .topbar-right>.tm-open{order:4!important}
 html body .topbar-right>a.back-home{order:5!important}
 html body .topbar-right>.hub-team :is(select,.cs-btn,.multi-trigger){height:34px!important;min-height:34px!important;box-sizing:border-box}
+
+/* r210: Review epic rows: link / calendar icons sit right after the epic name, the Summary and Nudge buttons fit their cell and the row keeps one even height */
+html body:not(#_):not(#__) #epic-table .epic-name-line>.epic-title{flex:0 1 auto!important}
+html body:not(#_):not(#__) #epic-table .epic-name-line>.epic-row-actions{flex:0 0 auto!important;width:auto!important;margin-right:auto}
+html body:not(#_):not(#__) #epic-table td.review-summary-cell{display:table-cell!important;vertical-align:middle!important;white-space:nowrap;padding:0 8px!important;height:auto;box-sizing:border-box}
+html body:not(#_):not(#__) #epic-table td.review-summary-cell>button{display:inline-flex;align-items:center;margin:0 2px 0 0!important;padding:0 9px!important;height:26px;min-height:0;font-size:12px}
+html body:not(#_):not(#__) #epic-table tbody>tr.epic-summary-row>td{vertical-align:middle}

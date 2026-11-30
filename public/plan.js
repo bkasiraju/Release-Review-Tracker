@@ -1137,8 +1137,9 @@ async function pullEntry(btn){
     const pick=new Set(boxes().filter(b=>b.checked).map(b=>b.dataset.imp)),chosen=list.filter(g=>pick.has(g.id));if(!chosen.length)return;
     go.disabled=true;err.hidden=true;let done=0,noStories=0,i=0;
     const one=async g=>{
-      let pr=g.projectId&&pl.projects.find(x=>x.gusId&&k15(x.gusId)===k15(g.projectId));
-      if(!pr){pr={id:uid('p'),name:g.projectName||'GUS project',short:shortProj(g.projectName||''),theme:'',gusId:g.projectId||'',method:g.method||'',programId:g.programId||'',programName:g.programName||''};pl.projects.push(pr);}
+      let pr=g.projectId?pl.projects.find(x=>x.gusId&&k15(x.gusId)===k15(g.projectId)):pl.projects.find(x=>!x.gusId&&!x.name&&x.short==='No project yet');
+      // Epics with no project in GUS share one holding project (no name, so nothing is created in GUS for it); move each epic to a real project afterwards
+      if(!pr){pr=g.projectId?{id:uid('p'),name:g.projectName||'GUS project',short:shortProj(g.projectName||''),theme:'',gusId:g.projectId,method:g.method||'',programId:g.programId||'',programName:g.programName||''}:{id:uid('p'),name:'',short:'No project yet',theme:'',gusId:'',method:'',programId:'',programName:''};pl.projects.push(pr);}
       const e=newEpic(pr.id);e.name=g.name;e.gusId=g.id;e.imported=true;e.foreign=!!(g.teamId&&k15(g.teamId)!==k15(H.team.Id));e.releaseId=g.releaseId;e.releaseName=g.releaseName;e.line='ABL';e.priority=g.priority!=null?g.priority:0;
       e.owners=g.leadId?[g.leadId]:[];e.ownerNames=g.leadId?[g.leadName]:[];e.roles=g.roles||{};e.theme=e.theme||'';
       let stories=[];try{stories=((await call('plan-epic-stories',{teamId:H.team.Id,epicId:g.id})).stories)||[];}catch(_){}

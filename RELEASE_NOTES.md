@@ -1,3 +1,7 @@
+### 8.0.0-GA r210 (folded)
+- Review epic rows: link and calendar icons sit right after the epic name; the Review Summary cell (Summary and Nudge) now fits its column and lines up with the row.
+- Pull from GUS: epics with no project in GUS share one empty holding project ("No project yet") instead of one placeholder each. Save to GUS refuses to create a project with no name and says to pick or create a project and move the epic into it, so nothing named "GUS project" is created in GUS.
+
 ### 8.0.0-GA r209 (folded)
 - Review release picker: GUS planned releases show just their name (no Future / Past / from GUS text) and no delete icon; picking one is faster (the new release is selected and fetched immediately, without a full state reload first).
 
