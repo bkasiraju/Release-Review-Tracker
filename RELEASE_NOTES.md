@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r154 (folded)
+
+- Present slides, AI Summary tab: Planned outcome and Next now show as a single line, with the heading on the left and the text beside it; the text only wraps onto a second line when it is too long. Achieved and Pending / Gaps are unchanged.
+
 ### 8.0.0-GA r153 (folded)
 
 - Present slides, epic view: Progress and Risks & blockers now sit side by side in one row beside the title (no stacking, no empty gap), the GUS link moved onto the Watch / Owner line and the title is slightly smaller, so the tabs and AI summary start higher and the Next card is no longer pushed off the slide.
