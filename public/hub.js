@@ -134,7 +134,10 @@ function renderGusLinks(id){
   const mk=l.filter(x=>/^New /.test(x[0])),go=l.filter(x=>!/^New /.test(x[0]));
   el.innerHTML=`<div class="gus-menu"><button type="button" class="gus-link primary gus-mbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="gus-menu-list">Open in GUS<svg class="gus-car" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button><div class="gus-mlist" id="gus-menu-list" role="menu" aria-label="Open in GUS" hidden>${mk.length?'<span class="gus-mh" role="presentation">Create</span>'+mk.map(item).join(''):''}${go.length?'<span class="gus-mh" role="presentation">Go to list</span>'+go.map(item).join(''):''}</div></div><button type="button" class="gus-link gus-v2" data-v2mom-open title="Import V2MOM measures from a sheet as GUS projects for this team">V2MOM Import</button>`;
 }
+/** While a report is being made or saved the open page is locked: any other page switch (from whatever code) is refused, the address is put back, and the caller is logged so the cause can be found. */
+H.lockNav=()=>{const L={page:H.current,hash:location.hash};H._lock=L;const t=setTimeout(()=>{if(H._lock===L)H._lock=null;},600000);return()=>{clearTimeout(t);setTimeout(()=>{if(H._lock===L)H._lock=null;},3000);};};
 H.go=(id,opts={})=>{
+  if(H._lock&&id!==H._lock.page&&!opts.force){try{const st=new Error('blocked navigation to '+id).stack;console.warn(st);sessionStorage.setItem('cfsNavBlocked',String(st).slice(0,1500));history.replaceState(null,'',H._lock.hash);}catch(_){/* best effort */}return;}
   if(id!=='home')parkOverview();
   const p=H.pages.get(id)||H.pages.get('home');id=p.id;
   H.current=id;document.body.dataset.hub=id;

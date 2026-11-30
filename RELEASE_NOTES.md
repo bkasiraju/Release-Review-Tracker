@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r131 (folded)
+
+- Download redirect: while a report or deck is being generated and saved, the hub locks the open page. Any attempt (from any code) to switch to another page such as Home is refused, the address is restored, and the caller's stack trace is logged to the console (and kept as `cfsNavBlocked` in session storage) so the cause can be identified. The lock is released when the download ends (3 seconds after, 10 minutes at most).
+
 ### 8.0.0-GA r130 (folded)
 
 - Download redirect (the review page ending on #/home): the saved place is now kept in both session and local storage, refreshed during generation and saving (generation can take longer than the old 20 seconds), kept at the address the download started from, and restored once at start-up within 3 minutes when the app is reloaded at its start address (which is what produces #/home?team=…). It is cleared 12 seconds after the file is saved.
