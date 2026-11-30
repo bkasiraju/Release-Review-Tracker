@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r149 (folded)
+
+- Present slides, AI Summary tab: instead of four quadrants, the layout is now Planned outcome on top (full width, bullet text), two tiles in the middle (Achieved and Pending / Gaps), and Next · <release> at the bottom (full width, bullet text). The "Gaps" heading is now "Pending / Gaps". The downloaded AI Summary Updates file is unchanged. Not checked in a browser.
+
 ### 8.0.0-GA r148 (folded)
 
 - Review before publishing: an epic that fails with "Append-only updates cannot erase existing history" (a saved draft whose text was cleared for a month that already has text in GUS) now shows what to do and two buttons per affected month: "Discard <month> draft (empty)" (removes the draft only; the GUS update is untouched, then the review is rebuilt) and "Open <month> update" (to type new text). Not checked in a browser.
