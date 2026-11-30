@@ -546,6 +546,22 @@
   upd();sel.focus();
  }
  /** Saves the deck as one self-contained HTML file: the same template, with this data filled in. It opens offline with no ReleaseIQ session. */
+/** The grouped report: every epic in one table (a row each) with its metadata and the four AI quadrants, as one standalone page. */
+ function aiTablePage(d,aiu){
+  const li=x=>{const it=typeof x==='string'?{text:x}:x;return `<li>${esc(noWid(it.text))}${it.tool?' <i class="t">tool</i>':''}</li>`;};
+  const col=l=>`<ul>${(l&&l.length?l:[{text:'None stated in the updates'}]).map(li).join('')}</ul>`;
+  const HC={'On Track':'#0b7a53','Watch':'#b45f06','At Risk':'#c0392b'};
+  const rows=(d.epics||[]).map((e,i)=>{
+   const c=aiu[e.id]||null,sm=aiView(e,c&&c.summary),gaps=[...(sm.inProgress||[]),...(sm.learnings||[])].slice(0,5),pg=e.progress,pct=pg&&pg.pct!=null?Math.round(pg.pct):null,hc=HC[e.health]||'#667085';
+   const ach=sm.accomplishments&&sm.accomplishments.length?sm.accomplishments:[{text:'No completed work reported yet'}];
+   const kind=!c||!c.summary||c.summary.fallback?'Tool-listed':'AI inferred'+(c.summary.score!=null?' · '+c.summary.score+'%':'');
+   const when=c&&c.at&&!isNaN(Date.parse(c.at))?new Intl.DateTimeFormat('en',{dateStyle:'medium',timeStyle:'short'}).format(new Date(c.at)):'';
+   const meta=[['Measure / project',e.project],['V2MOM method (HRP)',e.hrp],['Owner',e.owner],['Priority',e.priority!==''&&e.priority!=null?'P'+e.priority:''],['Planned end',e.end?fmt(e.end):''],['Progress',pct!=null?pct+'%':'']].filter(m=>m[1]).map(m=>`<div><small>${esc(m[0])}</small> ${esc(m[1])}</div>`).join('');
+   const url=e.gusId?`${d.gusUrl||'https://gus.lightning.force.com/lightning/r/'}ADM_Epic__c/${e.gusId}/view`:'';
+   return `<tr><td class="n">${i+1}</td><td class="e"><b>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(e.name)}</a>`:esc(e.name)}</b><span class="h" style="background:${hc}">${esc(e.health||'Not set')}</span>${meta}<div class="k">${esc(kind)}${when?'<br>'+esc(when):''}</div></td><td>${e.goal?`<p class="g">${esc(String(e.goal).slice(0,300))}</p>`:''}${col(sm.planned)}</td><td>${col(ach)}</td><td>${col(gaps.length?gaps:sm.gapsBase)}</td><td>${col(sm.planForward)}</td></tr>`;
+  }).join('');
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(d.team+' — '+d.release+' AI summary report')+'</title><style>body{margin:0;font:14px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;color:#1b2430;background:#f4f6f9}header{padding:18px 24px;background:#032d60;color:#fff}h1{margin:0;font-size:20px}header p{margin:4px 0 0;opacity:.8;font-size:12.5px}main{padding:16px 24px 32px;overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:1100px;background:#fff;box-shadow:0 1px 3px #0002}th{position:sticky;top:0;background:#e8edf3;text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.6px;padding:8px 10px}td{vertical-align:top;padding:10px;border-top:1px solid #dde3ea}td.n{color:#667085;width:28px}td.e{width:230px}td ul{margin:0;padding-left:16px}td li{margin:0 0 4px}small{color:#667085;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px}td.e div{font-size:12.5px;margin-top:3px}.h{display:inline-block;margin:6px 0 2px;padding:1px 8px;border-radius:10px;color:#fff;font-size:11.5px}.k{color:#667085}.g{margin:0 0 6px;font-size:12.5px;color:#475467;border-left:3px solid #c9d2dd;padding-left:8px}i.t{font-size:10px;color:#667085;border:1px solid #c9d2dd;border-radius:3px;padding:0 3px}a{color:#0b5cab}@media print{header{background:#fff;color:#000}th{position:static}}</style></head><body><header><h1>'+esc(d.team)+' — '+esc(d.release)+' AI summary report</h1><p>'+(d.epics||[]).length+' epics · generated '+esc(new Date().toISOString().slice(0,10))+' · AI inferred from GUS work items and engineer updates; “tool” lines are listed from GUS, not written by the AI</p></header><main><table><thead><tr><th>#</th><th>Epic</th><th>Planned outcome</th><th>Achieved</th><th>Gaps</th><th>Next · '+esc(AI_REL)+'</th></tr></thead><tbody>'+rows+'</tbody></table></main></body></html>';
+ }
  async function download(data,opts){
   if(data&&data.flt){data=Object.assign({},data);delete data.flt;}
   let src='';try{src=SRC?await (await fetch(SRC)).text():'';}catch(_){}
@@ -562,6 +578,11 @@
   applyWI(d.epics);
   const aiu={};for(const e of d.epics||[]){const c=(AIU[e.id]||(state&&state.aiu&&state.aiu[e.id])||(data&&data.aiu&&data.aiu[e.id]));if(c&&c.summary)aiu[e.id]={...c,fp:fpOf(e)};}
   d.aiu=aiu;
+  if(d.aiReport==='table'){
+   const prev3=state;state=Object.assign({mode:'review',api:null,aiu,standalone:true},d);let page;try{page=aiTablePage(d,aiu);}finally{state=prev3;}
+   const nm=(d.team+'-'+d.release+'-ai-summary-table').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()+'.html',a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob([page],{type:'text/html'}));a.download=nm;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);return nm;
+  }
   if(d.aiReport){ // render each epic's four quadrants once, so the single-page file needs no AI or GUS access
    const prev2=state;state=Object.assign({mode:'review',api:null,aiu,standalone:true},d);
    try{for(const e of d.epics||[]){const box=document.createElement('div');aiRender(box,aiu[e.id]||null,e);e.aiHtml=box.innerHTML;}}finally{state=prev2;}
@@ -572,5 +593,5 @@
   const name=(d.team+'-'+d.release+'-'+(d.aiReport?'ai-summary-report':d.mode==='review'?'monthly-review':'epic-review')).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()+'.html';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);return name;
  }
- root.EpicDeck={open,close,download,build,flagsFor,summaryText,parseUpdates,aiParse,aiFallback,aiMerge,aiBase,aiView,prepare};
+ root.EpicDeck={open,close,download,aiTablePage,build,flagsFor,summaryText,parseUpdates,aiParse,aiFallback,aiMerge,aiBase,aiView,prepare};
 })(typeof window!=='undefined'?window:globalThis);

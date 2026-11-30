@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r119 (folded)
+
+- AI summary report: clicking the button now opens a small popup asking how to group the report. "Per epic" keeps one slide per epic; "Overall grouped" downloads one HTML page with every epic as a row in a single table (epic with health, measure/project, V2MOM method, owner, priority, planned end, progress and AI flag; planned outcome; achieved; gaps; next). Both use the same shared AI summaries.
+
 ### 8.0.0-GA r118 (folded)
 
 - Present, Download deck and the AI summary report now prepare AI summaries through one shared routine and save them the same way: each summary is stored in the shared cache under the epic's fingerprint, so every user reuses it. A summary whose save failed earlier is retried (once more on a transient error) the next time any of the three runs, and summaries loaded from the shared cache are never re-saved.
