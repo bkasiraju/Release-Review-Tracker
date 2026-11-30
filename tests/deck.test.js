@@ -52,3 +52,8 @@ test('deck: monthly comments split into Outcome and the two latest review months
   const h=build({team:'T',release:'R',asOf:'2026-11-26',gusUrl:'https://g/',mode:'review',epics:e}).html;
   assert.match(h,/November 2026 review/);assert.match(h,/\+ 1 earlier monthly update/);assert.ok(!h.includes('<script>x'),'markup is stripped and escaped');
 });
+test('deck: review mode renders the Workstreams tab with every work item (and an epic with comments only)',()=>{
+  const d=D('review');d.epics[0].comments='Outcome: shipped';d.epics[1].comments='Progress: started';
+  const h=build(d).html;
+  assert.match(h,/data-utab="ws"/);assert.match(h,/data-upanel="ws"/);assert.match(h,/No workstreams recorded in GUS/);
+});
