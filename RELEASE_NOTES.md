@@ -4,6 +4,11 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r107 (folded)
+
+- AI Summarised Updates: the AI now always writes a Planned outcome (inferred from the epic name and work items when GUS has no goal) and compares it with what the work items show was done and what is still open, in its own words. The checks that threw away its lines were too strict (they dropped ordinary words like reduce or improve); they now only block deployment/release/production/upgrade claims and unsupported numbers, and Achieved still needs a DONE work item or a quoted completion.
+- When the AI lines still cannot be confirmed, the tab now says "Not AI-written" and offers Refresh, instead of calling a list of work item titles "AI condensed". Refresh also shows for epics that have work items but no engineer update. Saved summaries are regenerated once (aiu13).
+
 ### 8.0.0-GA r106 (folded)
 
 - Review presentation: a long work item status (for example "Closed - No Fix - Feature Request") now wraps inside the Status column instead of running over the Risks & blockers card and the "Open epic in GUS" link. The full status shows on hover.

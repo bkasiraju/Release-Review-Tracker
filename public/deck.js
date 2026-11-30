@@ -230,14 +230,14 @@
 
  /** AI Summarised Updates: executive bullets built from the engineer updates and the epic's work items. Generated once, saved
   *  to the shared cache under a fingerprint of that evidence, and regenerated only when the evidence changes. */
- const AI_VERSION='aiu12',AI_REL='268';
+ const AI_VERSION='aiu13',AI_REL='268';
  const fpOf=e=>{const t=JSON.stringify([AI_VERSION,AI_REL,e.name,e.health,e.goal,e.comments,e.pathToGreen,(e.workItems||[]).map(w=>[w.id,w.subject,w.status,w.days,w.assignee])]);let a=0x811c9dc5,b=5381;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619)>>>0;b=(Math.imul(b,33)+c)>>>0;}return a.toString(36).padStart(7,'0')+b.toString(36).padStart(7,'0');};
  const aiAvailable=()=>{try{return typeof window.AppletAI?.complete==='function'&&window.AppletAI.isAvailable()===true;}catch(_){return false;}};
  const doneWi=w=>isDone(w.status)&&!isNever(w.status);
  const AI_SYSTEM='You write executive epic updates for a senior engineering review and must never overstate. Use ONLY the evidence supplied (work items with their GUS status, and the engineer updates). The evidence has NO pull request or deployment data, so nothing counts as deployed, released, rolled out, live, in production or upgraded unless an engineer update says so in words you quote. A work item counts as delivered only when its status is DONE. In Progress, New, Ready for Review, Waiting, Triaged or Acknowledged are NOT delivered. Goals and plans are not achievements. '+
   'Write an INFERRED executive synthesis, not a copy of the updates. Do NOT lead with or mention story points, percentages or work item counts; describe the work, its impact and its outcome in the engineers own words, and state an impact only when the evidence states it. Be detail oriented but crisp, and focus on the work, its impact and its outcome rather than counts of points or work items: each line names the specific thing (system, count, date, month, work item) rather than generalities, and always attach the exact supporting quote. When the engineer updates span several months, make one achieved line per notable month or milestone. Then organise it as planned versus achieved versus gaps. planned: the outcome this epic set out to deliver (from the goal or the Outcome the engineers state), at most 2 lines. accomplishments: ONLY work that is actually finished (a DONE work item, or an engineer saying it is complete). Never put a goal, target, intention, scope description or unstarted work here; if nothing is finished return []. inProgress and learnings together are the GAPS: inProgress is planned work not yet complete (open work items, partial results), learnings is the risks, blockers or dependencies that explain why the gap exists. Then: read all monthly engineer updates together with the work item statuses and describe the overall picture and how it moved over the months (for example what was finished since the earlier update, what is still open, what changed in scope or risk). Merge repeated points into one line, drop detail, and use plain executive wording. You may combine facts from several updates and work items, but every fact must come from the evidence; never add outcomes, causes, benefits or numbers the evidence does not state, and never state anything as deployed, released, rolled out, live or upgraded unless an engineer update says exactly that. '+
   'Group related work items into one crisp line (cite all of them in workItems) rather than listing each; text is one third-person line of at most 22 words, no engineer names. workItems lists the supplied work item numbers that back the line. quote is a short exact phrase copied from the engineer updates that backs the line (empty if none). '+
-  'accomplishments: only outcomes backed by a DONE work item, or by an engineer update that states the outcome is complete (quote it); if you use words like deployed, released, rolled out, live or upgraded, the quote must contain that word. inProgress: work under way or waiting, worded with verbs such as working on, in progress, awaiting; never with completed/delivered/deployed. learnings: lessons, risks or blockers actually reported (quote required). planForward: only what the evidence explicitly plans for release '+AI_REL+' or next; otherwise []. Use [] for any section the evidence does not support. At most 4, 3, 3, 3 items.';
+  'accomplishments: only outcomes backed by a DONE work item, or by an engineer update that states the outcome is complete (quote it); if you use words like deployed, released, rolled out, live or upgraded, the quote must contain that word. inProgress: work under way or waiting, worded with verbs such as working on, in progress, awaiting; never with completed/delivered/deployed. learnings: lessons, risks or blockers actually reported (quote required). planForward: only what the evidence explicitly plans for release '+AI_REL+' or next; otherwise []. Always write planned: when the goal or Outcome is not stated, infer it in one or two lines from the epic name and the scope of its work items (what the work set out to achieve). Compare planned against what the work items show was done and what is still open, in your own words, not by copying work item titles. Use [] for any section the evidence does not support. At most 4, 3, 3, 3 items.';
  function aiEvidence(e){
   const w=(e.workItems||[]).slice(0,40).map(x=>`- ${x.id} | ${x.subject||''} | ${x.status||'?'} | ${isNever(x.status)?'CANCELLED':doneWi(x)?'DONE':'NOT DONE'}`).join('\n');
   const pg=e.progress;return `EPIC: ${e.name||''}\nPROJECT: ${e.project||'n/a'}\nHEALTH: ${e.health||'n/a'}\nPROGRESS: ${pg&&pg.total?pg.done+' of '+pg.total+' points done ('+Math.round(pg.done/pg.total*100)+'%)':'n/a'}\nGOAL: ${String(e.goal||'n/a').slice(0,600)}\nENGINEER UPDATES (GUS epic comments):\n${plainTxt(e.comments||'').slice(0,6000)||'none'}\nPATH TO GREEN: ${plainTxt(e.pathToGreen||'')||'none'}\nWORK ITEMS UNDER THE EPIC (${(e.workItems||[]).length}; no PR or deployment data is available):\n${w||'none'}`;
@@ -248,19 +248,19 @@
  const STOP=new Set('that this with from into have been were will also across they their them than then when which while about after before during over under more most only such each both other some any all and the for are was has had its our not but can may per via using used use within without between'.split(' '));
  const stem=w=>w.replace(/(ing|ed|es|s|d)$/,'');
  const toks=t=>(String(t||'').toLowerCase().match(/[a-z][a-z0-9.\-]{3,}|\d+(?:\.\d+)+/g)||[]).map(w=>w.replace(/[.\-]+$/,'')).filter(w=>w.length>=3&&!STOP.has(w)).map(stem);
- const CLAIMSTEM=/^(upgrad|resolv|fix|improv|eliminat|enabl|deploy|releas|complet|achiev|reduc|faster|optimi|regress|automat|expand|deliver|ship|roll|fleet|product|live|stabil|harden|secur|complian)/;
+ const CLAIMSTEM=/^(upgrad|deploy|releas|ship|roll|product|live)/;
  /** Every substantive word of a line must come from its own evidence (quote, backing work item subjects); outcome words never may be added. */
  function supported(text,support){
   const have=new Set(toks(support)),t=toks(text),miss=t.filter(w=>!have.has(w));
   if(miss.some(w=>CLAIMSTEM.test(w)))return false;
-  return t.length>0&&miss.length/t.length<=0.5;
+  return t.length>0&&miss.length/t.length<=0.75;
  }
  /** Whatever the AI lines could not confirm is filled from GUS itself, so an epic with finished work never shows an empty Accomplishments. */
  function aiMerge(e,s){
   let f=null;try{f=aiFallback(e);}catch(_){/* nothing recorded in GUS either */}
-  if(!s)return f||{accomplishments:[],inProgress:[],learnings:[],planForward:[],note:'No AI line could be confirmed.'};
-  if(f&&!s.accomplishments.length&&f.accomplishments.length){s.accomplishments=f.accomplishments;s.note=f.note;}
-  if(f&&!s.inProgress.length&&f.inProgress.length){s.inProgress=f.inProgress;s.note=f.note;}
+  if(!s)return f?{...f,fallback:1}:{accomplishments:[],inProgress:[],learnings:[],planForward:[],note:'No AI line could be confirmed.',fallback:1};
+  if(f&&!s.accomplishments.length&&f.accomplishments.length){s.accomplishments=f.accomplishments;s.note=f.note;s.filled=1;}
+  if(f&&!s.inProgress.length&&f.inProgress.length){s.inProgress=f.inProgress;s.note=f.note;s.filled=1;}
   return s;
  }
  /** Used when nothing the AI wrote can be confirmed: only what GUS itself records (done and active work items), worded as the subject says. */
@@ -290,7 +290,7 @@
      if(!doneIds.length&&!stated)return null;
      if(CLAIM.test(text)&&!(quoted&&CLAIM.test(quote)&&!NEG.test(quote)))return null;
     }else if(k==='planned'){
-     if(!quoted){const have=new Set(toks((e.goal||'')+' '+(e.project||'')+' '+comments)),t=toks(text);if(!t.length||t.filter(w=>!have.has(w)).length/t.length>0.5)return null;}
+     if(!quoted){const have=new Set(toks((e.goal||'')+' '+(e.project||'')+' '+(e.name||'')+' '+(e.workItems||[]).map(w=>w.subject).join(' ')+' '+comments)),t=toks(text);if(!t.length||t.filter(w=>!have.has(w)).length/t.length>0.6)return null;}
     }else if(k==='inProgress'){
      if(DONEWORD.test(text)||(!ids.length&&!quoted))return null;
     }else{
@@ -338,7 +338,7 @@
   const none={text:'None stated in the updates',none:1,refs:[]};
   const cols=[['Planned outcome',sm.planned],['Achieved',ach],['Gaps',gapList],['Next · '+AI_REL,sm.planForward]].map(([h,l])=>[h,l&&l.length?l:[none]]);
   if(cols.every(c=>c[1][0]===none||c[1][0].none)){const pg=e.progress,pct=pg&&pg.total?Math.round(pg.done/pg.total*100):pg&&pg.pct!=null?Math.round(pg.pct):null;return el.innerHTML=`<div class="aiu-msg">No engineer update, planned outcome or work item detail is available for this epic, so there is nothing to summarise.${pct!=null?` GUS shows it ${pct}% complete${e.health?` and ${esc(e.health)}`:''}.`:''} Add a monthly update in GUS and this tab fills in.</div>`;}
-  el.innerHTML=`<div class="aiu-grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">${cols.map(([h,l])=>`<div class="aiu-c"><h4>${esc(h)}</h4><ul>${l.map(li).join('')}</ul></div>`).join('')}</div><div class="aiu-meta"><span>${esc(r&&r.summary&&sm.ai?'Built from GUS work items and engineer updates; AI condensed'+(r.at?' · '+fmt(r.at):'')+'. No PR or deployment data is used.':(r&&r.pending?'AI is condensing this in the background.':'Built from GUS work items and engineer updates only; no PR or deployment data is used.'))}</span>${state.api&&aiAvailable()&&e.comments?'<button type="button" data-aiu-re>Refresh</button>':''}</div>`;aiFit(el);
+  el.innerHTML=`<div class="aiu-grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">${cols.map(([h,l])=>`<div class="aiu-c"><h4>${esc(h)}</h4><ul>${l.map(li).join('')}</ul></div>`).join('')}</div><div class="aiu-meta"><span>${esc(r&&r.summary&&sm.ai&&!r.summary.fallback&&!r.summary.filled?'AI-inferred from GUS work items and engineer updates'+(r.at?' · '+fmt(r.at):'')+'. No PR or deployment data is used.':r&&r.summary&&r.summary.fallback||r&&r.summary&&r.summary.filled?'Not AI-written: the AI lines could not be confirmed against GUS, so GUS work item titles are listed. Use Refresh to retry.':(r&&r.pending?'AI is condensing this in the background.':'Built from GUS work items and engineer updates only; no PR or deployment data is used.'))}</span>${state.api&&aiAvailable()&&(e.comments||(e.workItems||[]).length)?'<button type="button" data-aiu-re>Refresh</button>':''}</div>`;aiFit(el);
  }
  /** One quick request fetches every saved summary, so epics already in the shared cache show at once and nothing is regenerated. */
  const AIU={};/* kept for the whole session so reopening the deck never regenerates */
