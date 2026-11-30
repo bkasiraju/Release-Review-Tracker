@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r151 (folded)
+
+- Present slides, epic view: "Risks & blockers" now lists only the items that need attention (red for critical, amber for warnings, worst first, in bolder text). Passing checks collapse into one small "n other checks passed" line (hover to see which). The left column is widened so the updates and AI summary get more room, cards are tighter, and the AI text may shrink slightly less before it scrolls.
+
 ### 8.0.0-GA r150 (folded)
 
 - Present slides, AI Summary tab: Achieved and Pending / Gaps now choose their arrangement from the text itself. The slide is fitted both ways (side by side and one above the other) and keeps the one that allows the larger font, preferring side by side when they tie, so long updates no longer shrink to small print. Planned outcome stays on top and Next at the bottom. Not checked in a browser.
