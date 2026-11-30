@@ -105,10 +105,11 @@ const GUS_LINKS={
 let gusEl=null; // keep a handle: the planner re-renders its markup and would otherwise orphan the bar
 /** One team selector on every page: right end of the page bar, directly before "Back to Team Hub" when that is shown. */
 function placeTeam(){
-  const bar=$('dashboard-controls'),t=document.querySelector('label.hub-team');if(!bar||!t)return;
+  let tr;const bar=$('dashboard-controls'),t=document.querySelector('label.hub-team');if(!bar||!t)return;
   const back=bar.querySelector('#pl-back');
     /* Team sits in the page header (right end of the tab row) on every page, with the release controls on the row below */
   if(back){if(t.parentNode!==bar||t.nextElementSibling!==back)bar.insertBefore(t,back);}
+  else if(!document.body.classList.contains('focus-mode')&&(tr=document.querySelector('.topbar-right'))){if(t.parentNode!==tr)tr.append(t);} /* Review and the other pages: TEAM joins the top bar, ahead of Onboard Team */
   else if(t.parentNode!==bar||[...bar.children].filter(x=>!x.classList.contains('tm-open')).pop()!==t)bar.append(t); // the ⚙ Teams button (hub-teams.js) always sits last
 }
 function placeGus(){

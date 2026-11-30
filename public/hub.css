@@ -4172,3 +4172,9 @@ html body:not(#_):not(#__) #dashboard-controls>.hub-team{order:99!important;marg
 html body:not(#_):not(#__) #dashboard-controls>.release-toolbar{order:200!important;flex:0 0 100%!important;justify-content:flex-end!important;margin-left:0!important}
 /* r206: icon-only toolbar buttons keep their border and size; the icons inside are larger */
 html body:not(#_):not(#__) :is(.pl-hb-ic,#deck-present,#deck-download,#deck-ai-report,#hdr-fs,#pl-present,[data-deck=download],[data-ai-plan],#pl-fs-btn)>svg{width:17px!important;height:17px!important;flex:none}
+
+/* r207: Review TEAM selector lives in the top bar: connection, theme, TEAM, Onboard Team, Back to Hub */
+html body .topbar-right>.hub-team{order:3!important;display:inline-flex;align-items:center;gap:8px;margin:0 4px 0 8px}
+html body .topbar-right>.tm-open{order:4!important}
+html body .topbar-right>a.back-home{order:5!important}
+html body .topbar-right>.hub-team :is(select,.cs-btn,.multi-trigger){height:34px!important;min-height:34px!important;box-sizing:border-box}

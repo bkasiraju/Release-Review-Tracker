@@ -29,9 +29,9 @@
     if(!t.tBodies.length)return;
     const sample=[...t.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length===h.cells.length&&![...r.cells].some(c=>c.colSpan>1)).slice(0,8);
     if(!sample.length)return; // nothing to judge yet; the observer retries when rows arrive
-    // Only text columns get a filter: skip blank headers, action columns, and columns made of dropdowns or buttons
-    const textCol=i=>{const lab=norm(h.cells[i].textContent);if(!lab||/^(actions?|links?|#|summary|nudge)$/.test(lab))return false;
-      return sample.some(r=>{const c=r.cells[i];if(c.querySelector('select,input:not([type=search]),textarea'))return false;const clone=c.cloneNode(true);clone.querySelectorAll('button,svg,select,script,style').forEach(x=>x.remove());return norm(clone.textContent).length>0;});};
+    // Every labelled data column gets a filter; only blank headers, action/link columns and columns of pure buttons are skipped
+    const textCol=i=>{const lab=norm(h.cells[i].textContent);if(!lab||/^(actions?|links?|#|nudge)$/.test(lab))return false;
+      return sample.some(r=>{const c=r.cells[i];if(c.querySelector('select,input:not([type=search]),textarea'))return true;const clone=c.cloneNode(true);clone.querySelectorAll('button,svg,script,style').forEach(x=>x.remove());return norm(clone.textContent).length>0;});};
     const key=keyOf(t,h);t.dataset.cfKey=key;h.classList.add('cf-hd');
     const f=saved.get(key)||{};
     const row=document.createElement('tr');row.className='cf-row';

@@ -1,3 +1,6 @@
+### 8.0.0-GA r207 (folded)
+- Review: the epic table filter row now covers every data column that holds text or a dropdown (Epic Status and Review Status added), each under its own header. TEAM selector moved into the top bar, ahead of Onboard Team and Back to Hub.
+
 ### 8.0.0-GA r206 (folded)
 - Review: TEAM selector moved to the header row (right end of the tab row, as in Planner); release controls sit on the row below. Icon-only toolbar buttons (present, download, AI summary, full screen) keep their size and border with larger icons.
 
