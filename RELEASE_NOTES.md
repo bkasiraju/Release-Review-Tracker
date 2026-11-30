@@ -1,3 +1,6 @@
+### 8.0.0-GA r204 (folded)
+- Caching Services leaders now include Azeem Mohammad and Venkat Venkatanarayan (with Amit and Jayant).
+
 ### 8.0.0-GA r203 (folded)
 - Selected tabs and expanded Planner sections (Planning metrics, By theme / method, Engineer bandwidth) carry a subtle green background tint.
 
