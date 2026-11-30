@@ -550,7 +550,11 @@
  function saveFile(name,text){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));a.download=name;a.rel='noopener';a.style.display='none';a.addEventListener('click',ev=>ev.stopPropagation());
   try{sessionStorage.setItem('cfsReturn',JSON.stringify({h:location.hash,t:Date.now()}));}catch(_){/* if the page is reloaded by the download, the hub returns to this page */}
-  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);return name;
+  const H=window.Hub,page=H&&H.current,hash=location.hash;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+  // if anything in the host sends the hub to another page while the file is being saved, put the user back on the page they were on
+  if(H&&page&&typeof H.go==='function'){let n=0;const t=setInterval(()=>{if(++n>40)return clearInterval(t);if(H.current&&H.current!==page){clearInterval(t);H.go(page,{silent:true});try{history.replaceState(null,'',hash);}catch(_){/* keep the address */}}},150);}
+  return name;
  }
  /** The grouped report: every epic in one table (a row each) with its metadata and the four AI quadrants, as one standalone page. */
  const GEMINI_PROMPTS=[
