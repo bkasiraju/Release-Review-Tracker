@@ -392,7 +392,7 @@
  async function aiAll(progress,onEach){
   await hydrate();aiPrefetch();if(aiPre)await aiPre;if(!aiAvailable())return;
   const queue=(state.epics||[]).filter(e=>e.gusId&&(e.comments||(e.workItems||[]).length)),tot=queue.length;let done=0;
-  const worker=async()=>{for(let e;(e=queue.shift());){if(onEach&&onEach(e)===false)return;try{await aiResolve(e,false);}catch(_){/* that epic keeps the tool list */}done++;try{progress&&progress(done,tot);}catch(_){/* optional */}if(onEach)onEach(e,true);}};
+  const worker=async()=>{for(let e;(e=queue.shift());){if(onEach&&onEach(e)===false)return;try{await aiResolve(e,false);}catch(_){/* that epic keeps the tool list */}done++;keepPlace();try{progress&&progress(done,tot);}catch(_){/* optional */}if(onEach)onEach(e,true);}};
   await Promise.all([worker(),worker(),worker()]);
  }
  /** The saved summary for an epic when its evidence is unchanged, else a new one (shared cache first). Returns null when nothing can be produced here. */
@@ -547,13 +547,15 @@
  }
  /** Saves the deck as one self-contained HTML file: the same template, with this data filled in. It opens offline with no ReleaseIQ session. */
 /** Saves a file without ever navigating: an octet-stream blob is always downloaded (never opened or rendered as a page), and the click never reaches the hub's handlers. */
+ function keepPlace(){let h=location.hash;try{const o=JSON.parse(sessionStorage.getItem('cfsReturn')||'null');if(o&&Date.now()-o.t<180000&&o.h&&/^#\/[a-z]/.test(o.h))h=o.h;}catch(_){/* first call keeps the address it started from */}const v=JSON.stringify({h,t:Date.now()});for(const st of ['sessionStorage','localStorage']){try{window[st].setItem('cfsReturn',v);}catch(_){/* storage may be unavailable */}}}
  function saveFile(name,text){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));a.download=name;a.rel='noopener';a.style.display='none';a.addEventListener('click',ev=>ev.stopPropagation());
-  try{sessionStorage.setItem('cfsReturn',JSON.stringify({h:location.hash,t:Date.now()}));}catch(_){/* if the page is reloaded by the download, the hub returns to this page */}
+  keepPlace();
   const H=window.Hub,page=H&&H.current,hash=location.hash;
   document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
   // if anything in the host sends the hub to another page while the file is being saved, put the user back on the page they were on
   if(H&&page&&typeof H.go==='function'){let n=0;const t=setInterval(()=>{if(++n>40)return clearInterval(t);if(H.current&&H.current!==page){clearInterval(t);H.go(page,{silent:true});try{history.replaceState(null,'',hash);}catch(_){/* keep the address */}}},150);}
+  setTimeout(()=>{for(const st of ['sessionStorage','localStorage']){try{window[st].removeItem('cfsReturn');}catch(_){/* optional */}}},12000);
   return name;
  }
  /** The grouped report: every epic in one table (a row each) with its metadata and the four AI quadrants, as one standalone page. */
@@ -627,5 +629,5 @@ document.body.appendChild(d);d.addEventListener("click",function(e){if(e.target=
   const name=(d.team+'-'+d.release+'-'+(d.aiReport?'ai-summary-report':d.mode==='review'?'monthly-review':'epic-review')).replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()+'.html';
   return saveFile(name,html);
  }
- root.EpicDeck={open,close,download,aiTablePage,build,flagsFor,summaryText,parseUpdates,aiParse,aiFallback,aiMerge,aiBase,aiView,prepare};
+ root.EpicDeck={open,close,download,keepPlace,aiTablePage,build,flagsFor,summaryText,parseUpdates,aiParse,aiFallback,aiMerge,aiBase,aiView,prepare};
 })(typeof window!=='undefined'?window:globalThis);

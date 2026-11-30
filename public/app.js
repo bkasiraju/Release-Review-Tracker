@@ -465,7 +465,7 @@ function reviewDeckData(){
       progress:{pct:e.completion==null?(tot?done/tot*100:0):num(e.completion),done,wip,total:tot,unit:'points'},workItems:[]};})};
 }
 $('deck-present').onclick=()=>{const d=reviewDeckData();if(!d.epics.length)return alert('There are no epics to present.');EpicDeck.open(d,{api:(a,b)=>api(a,b||{}),refresh:async()=>{await fetchEpics($('fetch-button'),true);return reviewDeckData();}});};
-const keepPlace=()=>{try{sessionStorage.setItem('cfsReturn',JSON.stringify({h:location.hash,t:Date.now()}));}catch(_){/* optional */}};
+const keepPlace=()=>{try{EpicDeck.keepPlace();}catch(_){/* optional */}};
 /** Asks how the AI summary report is grouped, then generates it: one slide per epic, or every epic in one table. */
 function askReportLayout(){
   return new Promise(res=>{
