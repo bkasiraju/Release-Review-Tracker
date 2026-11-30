@@ -3920,3 +3920,38 @@ html body .pl-rv-deck .button.small svg{width:14px;height:14px;flex:0 0 14px;fil
 html body .heading-actions .pl-hb.pl-hb-ic{width:36px;min-width:36px;height:34px;min-height:34px;padding:0;gap:0;justify-content:center}
 html body .heading-actions .pl-hb.pl-hb-ic svg{width:18px;height:18px}
 html body .heading-actions .pl-hb.pl-hb-ic .tb-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* r183 toolbar menus (tb-menu.js): labelled buttons that open a menu of items; common actions live in the page header */
+.tbm{position:relative;display:inline-flex}
+html body .tbm>.tbm-b{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.tbm-c{font-style:normal;font-size:11px;opacity:.7}
+.tbm-b.tbm-dot::after{content:"";width:8px;height:8px;border-radius:50%;background:#e8890c;flex:none}
+.tbm-p{position:fixed;z-index:400;min-width:250px;max-width:360px;max-height:min(70vh,520px);overflow:auto;background:#fff;border:1px solid #c9d6e2;border-radius:10px;box-shadow:0 10px 28px rgba(10,30,60,.2);padding:6px;display:flex;flex-direction:column;gap:1px}
+.tbm-p[hidden]{display:none}
+html body .tbm-p .tbm-i:not(#_){display:flex!important;flex-direction:row;align-items:center;gap:8px;width:100%;height:auto!important;min-height:34px;margin:0!important;padding:7px 10px!important;border:0!important;border-radius:6px;background:none!important;color:#16325c!important;font-size:13px;font-weight:500;text-align:left;box-shadow:none!important;cursor:pointer;white-space:normal}
+html body .tbm-p .tbm-i:not(#_):has(small){flex-direction:column;align-items:flex-start;gap:1px}
+html body .tbm-p .tbm-i:not(#_):hover,html body .tbm-p .tbm-i:not(#_):focus-visible{background:#e8f1fb!important;outline:none}
+html body .tbm-p .tbm-i:not(#_):disabled{opacity:.5;cursor:default}
+.tbm-p .tbm-i b{font-size:13px;font-weight:600}.tbm-p .tbm-i small{font-size:11px;color:#5b6b7c;font-weight:400}
+.tbm-p .tbm-i svg{width:16px;height:16px;flex:none}
+html body .tbm-p .tbm-i .tb-t{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}
+.tbm-p .tbm-l{font-size:13px;font-weight:500}.tbm-p .button-count{position:static!important;margin-left:auto}
+.tbm-p .tbm-i.hidden{display:none!important}
+.tbm-f{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px;font-size:13px;font-weight:600;color:#16325c}
+.tbm-f select,.tbm-f .cs{min-width:150px}
+.hdr-sep{width:1px;height:22px;background:#d8e2ec;margin:0 4px;flex:none}
+html body[data-hub=plan] .pl-hdr #pl-tools.pl-tools .pl-grid-tools.tbm-bar{display:flex!important;align-items:center;gap:8px;margin:0 0 0 auto!important;padding:0!important;border:0!important;flex-wrap:nowrap!important}
+html body[data-hub=plan] .pl-hdr .tbm-bar>.tbm-anchor{display:block;position:relative;width:0;height:32px;padding:0!important;margin:0!important;border:0!important;overflow:visible}
+.tbm-bar .tbm-anchor .pl-pmenu,.tbm-bar .tbm-anchor .pl-cols-menu{top:38px;right:0;left:auto}
+.epic-toolbar .tbm{margin-left:6px}
+html body .tbm>.tbm-b,html body .tbm>.tbm-b span{font-size:13px!important;line-height:1}
+html body .release-toolbar .heading-actions>.button:not(.pl-hb-ic){height:34px;min-height:34px}
+html body .tbm-p .tbm-i{justify-content:flex-start!important;text-align:left!important;gap:10px!important;width:100%!important;display:flex!important;align-items:center}
+html body .tbm-p #toggle-all-epics::after,html body .tbm-p #expand-button::after{content:attr(aria-label);font-size:13px;font-weight:500;font-family:inherit}
+html body .tbm-p #expand-button .tbm-l,html body .tbm-p #toggle-all-epics .tbm-l{display:none}
+html body .tbm-p #sync-button.hidden,html body .tbm-p #sync-count:empty{display:none!important}
+html body .tbm-p .tbm-i:not(#_){flex:none!important;height:auto!important;max-height:none!important;min-height:34px!important;line-height:1.3!important;overflow:visible!important}
+html body .tbm-p .tbm-i b,html body .tbm-p .tbm-i small{display:block;line-height:1.3!important;height:auto!important}
+html body[data-hub="plan"] .pl-hdr #pl-tools .tbm-p button.tbm-i{height:auto!important;min-height:34px!important;width:100%!important;padding:7px 10px!important;border:0!important;background:none!important;font-size:13px!important;line-height:1.3!important;display:flex!important;justify-content:flex-start!important}
+html body[data-hub="plan"] .pl-hdr #pl-tools .tbm-p button.tbm-i:hover{background:#e8f1fb!important}
+html body[data-hub="plan"] .pl-hdr #pl-tools .tbm-p button.tbm-i:has(small){flex-direction:column!important;align-items:flex-start!important;gap:1px!important}
