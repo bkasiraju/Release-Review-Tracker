@@ -57,3 +57,9 @@ test('deck: review mode renders the Workstreams tab with every work item (and an
   const h=build(d).html;
   assert.match(h,/data-utab="ws"/);assert.match(h,/data-upanel="ws"/);assert.match(h,/No workstreams recorded in GUS/);
 });
+
+test('deck: AI summary report slide shows metadata, planned outcome and the pre-rendered quadrants',()=>{
+  const d=D('review');d.aiReport=true;d.epics[0].aiHtml='<div class="aiu-grid"><div class="aiu-c"><h4>Achieved</h4><ul><li>Shipped it</li></ul></div></div>';d.epics[0].hrp='HRP M1.1';
+  const h=build(d).html;assert.match(h,/Planned outcome \(GUS\)/);assert.match(h,/HRP M1\.1/);assert.match(h,/Shipped it/);assert.match(h,/V2MOM measure \/ project/);
+  assert.ok(!build(D('review')).html.includes('Planned outcome (GUS)'),'normal deck is unchanged');
+});
