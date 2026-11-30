@@ -380,23 +380,35 @@
   const items=(state.epics||[]).filter(e=>e.gusId&&(e.comments||(e.workItems||[]).length)&&!(cache[e.id]&&cache[e.id].fp===fpOf(e))).map(e=>({epicId:e.gusId,fingerprint:fpOf(e),key:e.id}));
   if(!state.api||!items.length)return aiPre=null;
   return aiPre=(async()=>{for(let i=0;i<items.length;i+=100){const part=items.slice(i,i+100),r=await state.api('epic-summary-get-many',{items:part.map(x=>({epicId:x.epicId,fingerprint:x.fingerprint}))});
-   for(const x of part){const h=r&&r.found&&r.found[x.epicId];if(h&&h.summary)cache[x.key]={fp:x.fingerprint,summary:h.summary,at:h.generatedAt};}}})().catch(()=>{});
+   for(const x of part){const h=r&&r.found&&r.found[x.epicId];if(h&&h.summary)cache[x.key]={fp:x.fingerprint,summary:h.summary,at:h.generatedAt,saved:1};}}})().catch(()=>{});
  }
  const aiBusy=new Map();
+ /** Every path (Present, Download, AI summary report) saves a summary to the shared store the same way, so all users reuse it; a summary whose save failed earlier is retried here, once more on a transient error. */
+ async function aiSave(e,c){
+  const id=e.gusId||'';if(!c||c.saved||!c.summary||c.summary.fallback||!id||!state.api)return;
+  for(let i=0;i<2&&!c.saved;i++){try{await state.api('epic-summary-save',{epicId:id,fingerprint:c.fp,summary:c.summary});c.saved=1;}catch(_){/* retried once, then kept for this session */}}
+ }
+ /** The one routine that prepares every epic's summary (saved ones loaded, changed ones generated and saved); Present, Download and the report all run it. */
+ async function aiAll(progress,onEach){
+  await hydrate();aiPrefetch();if(aiPre)await aiPre;if(!aiAvailable())return;
+  const queue=(state.epics||[]).filter(e=>e.gusId&&(e.comments||(e.workItems||[]).length)),tot=queue.length;let done=0;
+  const worker=async()=>{for(let e;(e=queue.shift());){if(onEach&&onEach(e)===false)return;try{await aiResolve(e,false);}catch(_){/* that epic keeps the tool list */}done++;try{progress&&progress(done,tot);}catch(_){/* optional */}if(onEach)onEach(e,true);}};
+  await Promise.all([worker(),worker(),worker()]);
+ }
  /** The saved summary for an epic when its evidence is unchanged, else a new one (shared cache first). Returns null when nothing can be produced here. */
  async function aiResolve(e,force,say){
   const fp=fpOf(e),id=e.gusId||'',cache=state.aiu||(state.aiu={});
-  if(!force&&cache[e.id]&&cache[e.id].fp===fp)return cache[e.id];
+  if(!force&&cache[e.id]&&cache[e.id].fp===fp){await aiSave(e,cache[e.id]);return cache[e.id];}
   if(aiBusy.has(e.id))return aiBusy.get(e.id);
   const run=(async()=>{
-   if(!force&&aiPre){try{await aiPre;}catch(_){/* generate instead */}if(cache[e.id]&&cache[e.id].fp===fp)return cache[e.id];}
-   if(!force&&state.api&&id&&!aiPre){try{const r=await state.api('epic-summary-get',{epicId:id,fingerprint:fp});if(r&&r.summary)return cache[e.id]={fp,summary:r.summary,at:r.generatedAt};}catch(_){/* generate instead */}}
+   if(!force&&aiPre){try{await aiPre;}catch(_){/* generate instead */}if(cache[e.id]&&cache[e.id].fp===fp){await aiSave(e,cache[e.id]);return cache[e.id];}}
+   if(!force&&state.api&&id&&!aiPre){try{const r=await state.api('epic-summary-get',{epicId:id,fingerprint:fp});if(r&&r.summary)return cache[e.id]={fp,summary:r.summary,at:r.generatedAt,saved:1};}catch(_){/* generate instead */}}
    if(!state.api||!aiAvailable())return null;
    say&&say('Summarising the updates and work items…');
    let why='';const ev=aiEvidence(e),out=await window.AppletAI.complete('release-summary',{message:'Summarise this epic for the executive review.\n\n'+ev,systemPromptOverride:AI_SYSTEM}),summary=aiMerge(e,(()=>{try{return aiParse(out,e,ev);}catch(_){try{const l=aiParse(out,e,ev,true);l.loose=1;return l;}catch(er){why=er&&er.message||'';return null;}}})());
    if(summary.fallback&&why)summary.note=(summary.note||'')+' AI result: '+why;
    cache[e.id]={fp,summary,at:new Date().toISOString()};
-   if(id&&!summary.fallback){try{await state.api('epic-summary-save',{epicId:id,fingerprint:fp,summary});}catch(_){/* kept for this session */}}
+   await aiSave(e,cache[e.id]);
    return cache[e.id];
   })();
   aiBusy.set(e.id,run);try{return await run;}finally{aiBusy.delete(e.id);}
@@ -412,15 +424,13 @@
  /** Opening the presentation prepares every epic's AI summary in the background, one after the other: saved ones load at once, only epics whose updates or work items changed are regenerated. */
  let aiRun=0;
  async function aiBackground(){
-  const my=++aiRun;if(!state||!state.api||state.mode!=='review')return;await hydrate();if(my!==aiRun)return;aiPrefetch();if(aiPre)await aiPre;if(!aiAvailable())return;
-  const queue=state.epics.filter(e=>e.comments||(e.workItems||[]).length);
-  const worker=async()=>{for(let e;(e=queue.shift());){
-   if(my!==aiRun||(!state.headless&&!document.getElementById('dk')))return;
-   try{await aiResolve(e,false);}catch(_){/* base summary stays; Refresh retries */}
+  const my=++aiRun;if(!state||!state.api||state.mode!=='review')return;
+  await aiAll(null,(e,after)=>{
+   if(my!==aiRun||(!state.headless&&!document.getElementById('dk')))return false;
+   if(!after)return;
    const el=document.querySelector(`#dk [data-uwrap="${CSS_ESC(e.id)}"] [data-upanel=ai]`);
    if(el&&!el.hidden&&el.dataset.ready&&state.aiu&&state.aiu[e.id]&&state.aiu[e.id].fp===fpOf(e))aiRender(el,state.aiu[e.id],e);
-  }};
-  await Promise.all([worker(),worker(),worker()]);
+  });
  }
  /** Called by the host as soon as its epics are loaded, before anyone clicks Present: saved summaries are fetched and changed epics generated, so the deck opens complete. */
  function prepare(data,api){
@@ -545,8 +555,7 @@
   const api=(opts&&opts.api)||(data&&data.api)||(state&&state.api);
   if(d.mode==='review'&&api){
    const prev=state;state=Object.assign({mode:'review',asOf:d.asOf||new Date().toISOString().slice(0,10)},d,{api,aiu:AIU,headless:true});
-   try{await hydrate();aiPrefetch();if(aiPre)await aiPre;
-    if(aiAvailable()){const q=state.epics.filter(e=>e.gusId&&(e.comments||(e.workItems||[]).length)),tot=q.length;let done=0;const w=async()=>{for(let e;(e=q.shift());){try{await aiResolve(e,false);}catch(_){/* that epic keeps the tool list */}done++;try{d.progress&&d.progress(done,tot);}catch(_){/* progress is optional */}}};await Promise.all([w(),w(),w()]);}
+   try{await aiAll(d.progress);
    }catch(_){/* the file is still written */}
    d.epics=state.epics;state=prev;
   }
