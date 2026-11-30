@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r166 (folded)
+
+- Present slides, epic header: the Progress and Risks & blockers tiles are smaller (tighter padding, smaller figures and text), giving the epic title, health / priority / owner line and "Open epic in GUS" more width and spacing. The V2MOM Measure line now sits in a subtle green framed box.
+
 ### 8.0.0-GA r165 (folded)
 
 - Present slides, AI Summarised Updates: the text no longer grows to fill spare room. It stays at one consistent reading size (14.5px at most on the slide) and only shrinks when a long summary needs it, so short summaries are no longer shown in oversized type.
