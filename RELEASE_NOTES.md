@@ -1,3 +1,6 @@
+### 8.0.0-GA r192 (folded)
+- Page background back to the earlier cool off-white (#f5f8fb) with a white top bar; card borders and shadows use cool tones. r191 is tagged best-working-r191.
+
 ### 8.0.0-GA r191 (folded)
 - Seamless page flow: removed the hard rules under the top bar, tab strips and control bar; tabs float as soft cards; Planner content aligns to the same page edge; Planning metrics matches the other summary cards.
 

@@ -4005,27 +4005,29 @@ html body .topbar-right button.tm-open svg{width:14px;height:14px;flex:none}
 html body .topbar-right button.tm-open:hover{background:#eef4fb;border-color:#8fb3d9}
 
 /* r190: warm off-white page; every section floats on it as a white card with a hairline border and a soft shadow */
-html:not([data-theme="dark"]) body,html:not([data-theme="dark"]) body .workspace,html:not([data-theme="dark"]) body main{background:#faf8f4!important}
-html:not([data-theme="dark"]) body .topbar{background:#faf8f4!important;border-bottom:1px solid #ece7dc!important;box-shadow:none!important}
-html:not([data-theme="dark"]) body :is(.metric,.table-card,.executive-panel,.pl-kbox,.insight-card,.hub-card){background:#fff!important;border:1px solid #ece7dc!important;border-radius:12px!important;box-shadow:0 1px 2px rgba(60,50,30,.04),0 4px 14px rgba(60,50,30,.05)!important}
+html:not([data-theme="dark"]) body,html:not([data-theme="dark"]) body .workspace,html:not([data-theme="dark"]) body main{background:#f5f8fb!important}
+html:not([data-theme="dark"]) body .topbar{background:#f5f8fb!important;border-bottom:1px solid #e3eaf1!important;box-shadow:none!important}
+html:not([data-theme="dark"]) body :is(.metric,.table-card,.executive-panel,.pl-kbox,.insight-card,.hub-card){background:#fff!important;border:1px solid #e3eaf1!important;border-radius:12px!important;box-shadow:0 1px 2px rgba(30,50,80,.04),0 4px 14px rgba(30,50,80,.05)!important}
 html:not([data-theme="dark"]) body .pl-kbox>h3{background:transparent!important;border:0!important;box-shadow:none!important}
-html:not([data-theme="dark"]) body .pl-fs{border-radius:12px;box-shadow:0 1px 2px rgba(60,50,30,.04),0 4px 14px rgba(60,50,30,.05)}
-html:not([data-theme="dark"]) body .pl-fs .pl-hdr{border:1px solid #ece7dc!important;border-bottom:1px solid #f1ede4!important;border-radius:12px 12px 0 0!important;box-shadow:none!important}
-html:not([data-theme="dark"]) body .pl-fs .pl-grid-wrap{border:1px solid #ece7dc!important;border-top:0!important;border-radius:0 0 12px 12px!important;box-shadow:none!important}
-html:not([data-theme="dark"]) body .pl-tabs>button.on{border-color:#ece7dc!important}
+html:not([data-theme="dark"]) body .pl-fs{border-radius:12px;box-shadow:0 1px 2px rgba(30,50,80,.04),0 4px 14px rgba(30,50,80,.05)}
+html:not([data-theme="dark"]) body .pl-fs .pl-hdr{border:1px solid #e3eaf1!important;border-bottom:1px solid #f1ede4!important;border-radius:12px 12px 0 0!important;box-shadow:none!important}
+html:not([data-theme="dark"]) body .pl-fs .pl-grid-wrap{border:1px solid #e3eaf1!important;border-top:0!important;border-radius:0 0 12px 12px!important;box-shadow:none!important}
+html:not([data-theme="dark"]) body .pl-tabs>button.on{border-color:#e3eaf1!important}
 
 /* r191: seamless page flow. No hard rules between bands; tabs, notes and cards all float on the page with one gap and one edge */
 html:not([data-theme="dark"]) body .topbar{border-bottom:0!important}
-html:not([data-theme="dark"]) body .pl-kbox>h3{background:#fff!important;border:1px solid #ece7dc!important;border-radius:12px!important;box-shadow:0 1px 2px rgba(60,50,30,.04),0 4px 14px rgba(60,50,30,.05)!important}
+html:not([data-theme="dark"]) body .pl-kbox>h3{background:#fff!important;border:1px solid #e3eaf1!important;border-radius:12px!important;box-shadow:0 1px 2px rgba(30,50,80,.04),0 4px 14px rgba(30,50,80,.05)!important}
 html:not([data-theme="dark"]) body :is(.pl-tabs,.hub-tabs,[role=tablist]){border-bottom:0!important;box-shadow:none!important}
 html:not([data-theme="dark"]) body .pl-tabs>button:not(.on){border-color:transparent!important}
-html:not([data-theme="dark"]) body .pl-tabs>button.on{border-radius:10px!important;box-shadow:0 1px 2px rgba(60,50,30,.05),0 3px 10px rgba(60,50,30,.06)!important}
+html:not([data-theme="dark"]) body .pl-tabs>button.on{border-radius:10px!important;box-shadow:0 1px 2px rgba(30,50,80,.05),0 3px 10px rgba(30,50,80,.06)!important}
 html:not([data-theme="dark"]) body .pl-tabs>button.on::after{display:none!important}
 html:not([data-theme="dark"]) body :is(#pl-warn,.banner,.note){border-radius:12px!important;box-shadow:none!important}
 html:not([data-theme="dark"]) body #hub-panel{padding-bottom:24px}
 html:not([data-theme="dark"]) body :is(.dashboard-bar,.hub-nav){border-bottom:0!important;box-shadow:none!important}
 html:not([data-theme="dark"]) body .hub-nav{padding-bottom:0}
-html:not([data-theme="dark"]) body .hub-nav>button.selected{border-radius:10px!important;box-shadow:0 1px 2px rgba(60,50,30,.05),0 3px 10px rgba(60,50,30,.06)!important}
+html:not([data-theme="dark"]) body .hub-nav>button.selected{border-radius:10px!important;box-shadow:0 1px 2px rgba(30,50,80,.05),0 3px 10px rgba(30,50,80,.06)!important}
 html:not([data-theme="dark"]) body #pl-main{padding-left:0!important;padding-right:0!important;margin-left:0!important;margin-right:0!important}
 html:not([data-theme="dark"]) body #pl-main>*{margin-left:0!important;margin-right:0!important}
 html:not([data-theme="dark"]) body #pl-warn:not(:empty){margin:12px 0 0!important}
+/* r192: back to the earlier cool off-white page with a white top bar */
+html:not([data-theme="dark"]) body .topbar{background:#fff!important;border-bottom:1px solid #e6edf3!important}
