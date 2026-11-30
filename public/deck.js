@@ -350,7 +350,7 @@
   if(!el||el.hidden)return;el.style.fontSize='';el.style.maxHeight='';
   const sl=el.closest('.slide');if(!sl)return;const ft=sl.querySelector('.slide-footer'),limit=(ft?ft.offsetTop:sl.clientHeight)-24,top=()=>{let y=0;for(let n=el;n&&n!==sl;n=n.offsetParent)y+=n.offsetTop;return y;};
   const size=()=>{let px=13.5;el.style.fontSize=px+'px';const fits=()=>top()+el.scrollHeight<=limit;
-   if(fits()){while(px<22&&(el.style.fontSize=(px+0.5)+'px',fits()))px+=0.5;el.style.fontSize=px+'px';} // spare room on the slide: grow the text to use it
+   if(fits()){while(px<14.5&&(el.style.fontSize=(px+0.5)+'px',fits()))px+=0.5;el.style.fontSize=px+'px';} // spare room on the slide: grow the text to use it
    else while(!fits()&&px>10.5){px-=0.5;el.style.fontSize=px+'px';}
    return px;};
   // Achieved and Pending/Gaps sit side by side or one above the other, whichever lets the text be larger (side by side wins a tie: it reads best).
