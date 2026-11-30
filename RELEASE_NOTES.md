@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r178 (folded)
+
+- Teams dialog, adding a team: "Start without the shared HRP projects" is now ticked by default (untick it to start with the shared HRP projects). Not browser-tested.
+
 ### 8.0.0-GA r177 (folded)
 
 - Teams dialog: once the GUS scrum team is chosen, the default product tag is a dropdown of that team's active product tags (with "No default tag") instead of a wall of chips. If the team has no tags, the text box stays for typing one. Not browser-tested.
