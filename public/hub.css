@@ -3987,3 +3987,16 @@ html body #dashboard-controls button.tm-open,html body .release-toolbar button.t
 html body .dashboard-bar button.tm-open svg{width:16px;height:16px;flex:none}
 html body .dashboard-bar .tm-t{display:inline!important;position:static;width:auto;height:auto;clip:auto;clip-path:none;overflow:visible}
 html body .dashboard-bar :is(.pl-back,#pl-back,.hub-team .multi-trigger,.hub-team select,button.tm-open,#team-select,.release-toolbar .button){box-sizing:border-box;height:34px!important;min-height:34px!important;display:inline-flex;align-items:center;font-size:13px;line-height:1.1}
+/* One continuous planner card: the title/menu bar and the grid share a single border. */
+html body[data-hub=plan] .pl-fs .pl-hdr{margin-bottom:0!important;border-radius:10px 10px 0 0!important;box-shadow:none!important;border-bottom:1px solid #e3eaf2!important}
+html body[data-hub=plan] .pl-fs .pl-grid-wrap{border-top:0!important;border-radius:0 0 10px 10px!important}
+/* Toolbar menu buttons: identical on both pages and matching the header buttons. */
+html body .tbm>.tbm-b:not(#_),html body[data-hub] .pl-hdr #pl-tools .tbm>.tbm-b:not(#_){box-sizing:border-box;display:inline-flex!important;align-items:center;justify-content:center;gap:6px;height:34px!important;min-height:34px!important;width:auto!important;min-width:0;margin:0!important;padding:0 12px!important;border:1px solid #c9d6e3!important;border-radius:8px!important;background:#fff!important;color:#16325c!important;font-size:13px!important;font-weight:500!important;line-height:1!important;box-shadow:none!important;white-space:nowrap}
+html body .tbm>.tbm-b:not(#_):hover,html body .tbm>.tbm-b[aria-expanded=true]:not(#_){background:#eef4fb!important;border-color:#8fb3d9!important}
+html body .tbm>.tbm-b .tbm-c{font-size:10px;line-height:1;font-style:normal}
+html body .epic-toolbar .tbm,html body .pl-tools .tbm{display:inline-flex;align-items:center}
+/* Shared page rhythm: same corner radius, border and spacing for the cards of both pages. */
+html body #table-card,html body .pl-fs .pl-grid-wrap{border-color:#d8e2ec}
+html body .dashboard-bar{margin-bottom:12px}
+html body[data-hub=plan] .pl-hdr #pl-tools .tbm-bar{position:relative}
+html body[data-hub=plan] .pl-hdr .tbm-bar>.tbm-anchor{position:absolute!important;right:0;top:0;gap:0}
