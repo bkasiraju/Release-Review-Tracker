@@ -347,7 +347,7 @@
  function aiRender(el,r,e){
   const sm=aiView(e,r&&r.summary),wis=new Map((e.workItems||[]).map(w=>[String(w.id),w]));
   const ref=x=>{const w=wis.get(String(x));return w&&w.url?`<a href="${esc(w.url)}" target="_blank" rel="noopener">${esc(x)}</a>`:esc(x);};
-  const li=x=>{const it=typeof x==='string'?{text:x,refs:[]}:x,tip=it.score!=null?'AI inference score: '+it.score+'%'+(it.basis?' — '+it.basis:'')+(it.quote?'\nEngineer update: “'+it.quote+'”':''):it.tool?'Listed by the tool from GUS, not written by the AI':it.quote?'Engineer update: “'+it.quote+'”':'';return `<li${it.none?' class="aiu-none"':''}${tip?` title="${esc(tip)}"`:''}>${esc(noWid(it.text))}${it.tool?' <span class="aiu-tag tool">tool</span>':''}${it.score!=null?` <span class="aiu-sc" aria-label="AI inference score ${it.score} percent">${it.score}%</span>`:''}</li>`;};
+  const li=x=>{const it=typeof x==='string'?{text:x,refs:[]}:x,tip=it.tool?'Listed by the tool from GUS, not written by the AI':it.quote?'Engineer update: “'+it.quote+'”':'';return `<li${it.none?' class="aiu-none"':''}${tip?` title="${esc(tip)}"`:''}>${esc(noWid(it.text))}${it.tool?' <span class="aiu-tag tool">tool</span>':''}</li>`;};
   const gaps=[...(sm.inProgress||[]),...(sm.learnings||[])].slice(0,5),gapList=gaps.length?gaps:(sm.gapsBase||[]);
   const ach=sm.accomplishments&&sm.accomplishments.length?sm.accomplishments:[{text:r&&r.summary?'No completed work reported yet':r&&r.pending?'The AI summary is being prepared…':'No completed work items recorded',none:1,refs:[]}];
   const none={text:'None stated in the updates',none:1,refs:[]};

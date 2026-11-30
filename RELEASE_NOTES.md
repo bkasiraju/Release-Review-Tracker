@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r115 (folded)
+
+- AI Summarised Updates: the inference score now shows only once, on the "AI inferred" flag at the top (hover for what it is based on), not on each line. Lines keep their engineer-quote tooltip.
+
 ### 8.0.0-GA r114 (folded)
 
 - AI Summarised Updates are now written as TPM program status updates for the leadership team: third person, present tense, facts only from work item titles and statuses and engineer updates. Work item numbers are no longer shown (and are stripped from the text).
