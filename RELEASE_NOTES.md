@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r129 (folded)
+
+- The word "Download" is removed from the two buttons: they now read "Epic Summary Updates" and "AI Summary Updates", each with the download arrow; the tooltips still say Download.
+
 ### 8.0.0-GA r128 (folded)
 
 - Download no longer ends on the Home page: right after the file is saved, if the hub is moved to another page (in-app) the user is put straight back on the page they were on, and if the whole app reloads, the hub restores the saved page at start-up even when the address says Home (used once, within 20 seconds, and only at start-up, so normal navigation is never overridden).
