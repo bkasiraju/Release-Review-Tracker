@@ -1097,6 +1097,50 @@ const IDENT=new Set(['pname','pmethod','name','project','release']);
 const GUS_OWNED=new Set(['pname']);
 const SYNC_ALIAS={wnews:'wnew',wlink:'wnew'};
 const syncSet=()=>{const saved=P.plan&&P.plan.syncFields,out=new Set();for(const k of Object.keys(SYNC_DEF))for(const [f,,on] of SYNC_DEF[k].fields)if(saved?(saved[k]||[]).includes(f):on)out.add(f);return out;};
+/** Pull from GUS: first offers every GUS epic tagged to the planned release (any team, any program) that is not on the dashboard yet, as a tick list (all ticked); then the usual diff of what is already on the dashboard. */
+async function pullEntry(btn){
+  const pl=P.plan,k15=v=>String(v||'').slice(0,15),rid=k15(pl.window&&pl.window.releaseId);
+  let list=[];btn.disabled=true;
+  try{
+    const r=await call('plan-gus-epics',{teamId:H.team.Id}),inPlan=new Set(pl.epics.map(e=>k15(e.gusId)).filter(Boolean));
+    list=(r.epics||[]).filter(g=>!inPlan.has(k15(g.id))&&(!rid||k15(g.releaseId)===rid));
+  }catch(_){/* the normal pull below still works */}
+  finally{btn.disabled=false;}
+  if(!list.length)return syncFieldsDialog(btn);
+  const byProj=new Map();list.forEach(g=>{const k=g.projectId||'';(byProj.get(k)||byProj.set(k,{name:g.projectName||'(no project in GUS)',items:[]}).get(k)).items.push(g);});
+  const groups=[...byProj.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  const relName=(list[0]&&list[0].releaseName)||'the planned release';
+  const el=openModal('Pull from GUS: epics in '+relName,`<p class="note">These GUS epics are tagged to <b>${esc(relName)}</b> (any team, any program) and are not on the dashboard yet. Untick what you do not want. Their projects are brought in with them and their user stories become workstreams. Nothing is written to GUS.</p>
+    <div class="pl-imp-bar"><b data-imp-n></b><button type="button" class="button small" data-imp-all>Select all</button><button type="button" class="button small" data-imp-none>Unselect all</button></div>
+    <div class="pl-imp-list">${groups.map(gr=>`<fieldset class="pl-imp-g"><legend>${esc(gr.name)} <small>${gr.items.length} epic${gr.items.length===1?'':'s'}</small></legend>${gr.items.map(g=>`<label class="pl-imp-i"><input type="checkbox" data-imp="${esc(g.id)}" checked><span>${esc(g.name)}</span><small>${esc(g.leadName||'No owner')}${g.teamName?' · '+esc(g.teamName):''}</small></label>`).join('')}</fieldset>`).join('')}</div>
+    <p class="pl-del-err" role="alert" hidden></p>
+    <div class="nd-actions"><button type="button" class="button" data-skip>Skip, only sync what is on the dashboard</button><button type="button" class="button primary" data-impgo>Import</button></div>`,btn,true);
+  const boxes=()=>[...el.querySelectorAll('[data-imp]')],go=el.querySelector('[data-impgo]'),err=el.querySelector('.pl-del-err');
+  const sync=()=>{const n=boxes().filter(b=>b.checked).length;el.querySelector('[data-imp-n]').textContent=`${n} of ${list.length} selected`;go.textContent=n?`Import ${n} epic${n===1?'':'s'}`:'Import';go.disabled=!n;};
+  el.addEventListener('change',e=>{if(e.target.matches('[data-imp]'))sync();});
+  el.querySelector('[data-imp-all]').onclick=()=>{boxes().forEach(b=>b.checked=true);sync();};
+  el.querySelector('[data-imp-none]').onclick=()=>{boxes().forEach(b=>b.checked=false);sync();};
+  el.querySelector('[data-skip]').onclick=()=>{closeModal();syncFieldsDialog(btn);};
+  sync();
+  go.onclick=async()=>{
+    const pick=new Set(boxes().filter(b=>b.checked).map(b=>b.dataset.imp)),chosen=list.filter(g=>pick.has(g.id));if(!chosen.length)return;
+    go.disabled=true;err.hidden=true;let done=0,noStories=0,i=0;
+    const one=async g=>{
+      let pr=g.projectId&&pl.projects.find(x=>x.gusId&&k15(x.gusId)===k15(g.projectId));
+      if(!pr){pr={id:uid('p'),name:g.projectName||'GUS project',short:shortProj(g.projectName||''),theme:'',gusId:g.projectId||'',method:g.method||'',programId:g.programId||'',programName:g.programName||''};pl.projects.push(pr);}
+      const e=newEpic(pr.id);e.name=g.name;e.gusId=g.id;e.imported=true;e.foreign=!!(g.teamId&&k15(g.teamId)!==k15(H.team.Id));e.releaseId=g.releaseId;e.releaseName=g.releaseName;e.line='ABL';e.priority=g.priority!=null?g.priority:0;
+      e.owners=g.leadId?[g.leadId]:[];e.ownerNames=g.leadId?[g.leadName]:[];e.roles=g.roles||{};e.theme=e.theme||'';
+      let stories=[];try{stories=((await call('plan-epic-stories',{teamId:H.team.Id,epicId:g.id})).stories)||[];}catch(_){}
+      if(stories.length)e.workstreams=stories.map(x=>{const m=P.members.find(u=>k15(u.id)===k15(x.assigneeId));return {id:uid('w'),name:x.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:x.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(x.assigneeName?[x.assigneeName]:[]),days:x.days,sprint:'',line:e.line,storyId:x.id,storyNo:x.no};});
+      else{noStories++;e.workstreams=g.points>0?[{id:uid('w'),name:'Planned in GUS',priority:e.priority,engId:'',engName:'',engIds:[],engNames:[],days:g.points,sprint:'',line:e.line}]:[];}
+      pl.epics.push(e);done++;go.textContent=`Importing ${done} of ${chosen.length}…`;
+    };
+    try{await Promise.all([0,1].map(async()=>{while(i<chosen.length)await one(chosen[i++]);}));}
+    catch(x){err.textContent=String(x&&x.message||x)+` ${done} imported before the error.`;err.hidden=false;if(!done){go.disabled=false;return;}}
+    closeModal();if(!P.gsnap)snapGus();pl.epics.forEach(e=>{if(e.gusId)P.gsnap.set(e.gusId,JSON.stringify(gusSnap(e)));});
+    draw();queueSave();window.toast?.(`Imported ${done} epic${done===1?'':'s'} and their projects from GUS.${noStories?` ${noStories} had no user stories yet.`:''} Fill in the theme for each epic before Save to GUS.`,false);
+  };
+}
 function syncFieldsDialog(btn){
   const cur=syncSet(),sec=(k,open)=>{const d=SYNC_DEF[k];const rows=d.fields.map(([f,l])=>`<label class="pgs-f"><input type="checkbox" data-sf="${k}:${f}"${cur.has(f)?' checked':''}><span>${esc(l)}</span></label>`).join('');
     return k==='w'?`<details class="pgs-sec"${open?' open':''}><summary>${esc(d.label)} <small>(collapsed — expand to choose)</small></summary><div class="pgs-grid">${rows}</div></details>`:`<div class="pgs-sec"><h4>${esc(d.label)}</h4><div class="pgs-grid">${rows}</div></div>`;};
@@ -1813,7 +1857,7 @@ function onClick(ev){
   if(t.closest('#pl-rm-hrp')){rmHrpDlg(t.closest('#pl-rm-hrp'));return;}
   if(t.closest('[data-wsnote-x]')){try{localStorage.setItem('pl-wsnote-x','1');}catch(_){}P.el.querySelector('#pl-wsnote')?.remove();return;}
   if(t.closest('#pl-fetchws')){fetchWs(false);return;}
-  if(t.closest('#pl-refresh-gus')){syncFieldsDialog(t.closest('#pl-refresh-gus'));return;}
+  if(t.closest('#pl-refresh-gus')){pullEntry(t.closest('#pl-refresh-gus'));return;}
   if(t.closest('[data-cm]')){const b=t.closest('[data-cm]');if(!b.disabled)commentsPop(b.dataset.cm,b.closest('.pl-cmw'));return;}
   if(t.closest('[data-ac]')){const b=t.closest('[data-ac]');actionPop(b.dataset.ac,b.closest('.pl-acw'));return;}
   if(t.closest('#pl-actlog'))return openActionLog(null,t.closest('#pl-actlog'));

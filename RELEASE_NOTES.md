@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r173 (folded)
+
+- Planner, Pull from GUS: on a clean (or any) plan it first lists every GUS epic tagged to the selected planned release, whatever its team or program, that is not on the dashboard yet, grouped by project with everything ticked. Select all / Unselect all are offered; Import brings in the ticked epics with their GUS projects (linked, not recreated) and their user stories as workstreams, and autosaves the plan to the shared store. Nothing is written to GUS. "Skip" goes on to the usual diff of what is already on the dashboard. The epic list now also carries each epic's team. Not browser-tested or run against live GUS.
+
 ### 8.0.0-GA r172 (folded)
 
 - Toolbar icons now say what they do: Epic Summary Updates download is a document with a download arrow (no sparkle); AI Summary Updates download is a download arrow with an AI sparkle. Not browser-tested.

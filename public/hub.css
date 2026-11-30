@@ -3887,3 +3887,9 @@ html body .pl-pmenu .pl-pbtn-del{color:#a23b36;border-color:#e0b9b6}html body .p
 .pl-pmenu .pl-selbar b{margin-right:auto;font-size:12.5px;color:#1d4f73}
 .pl-pmenu .pl-selbar .pl-danger{display:inline-flex;align-items:center;gap:6px;background:#c23934;border-color:#c23934;color:#fff}
 @media(max-width:760px){html body .pl-pmenu .pl-pchip{grid-template-columns:26px 1fr auto}}
+
+/* r173: Pull from GUS epic import tick list */
+.pl-imp-bar{display:flex;align-items:center;gap:8px;margin:6px 0}.pl-imp-bar b{margin-right:auto;font-size:12.5px;color:#1d4f73}
+.pl-imp-list{max-height:min(52vh,420px);overflow:auto;display:flex;flex-direction:column;gap:8px}
+.pl-imp-g{border:1px solid #cfd9e3;border-radius:8px;padding:4px 10px 8px;margin:0}.pl-imp-g legend{font-weight:700;font-size:12.5px;padding:0 6px}.pl-imp-g legend small{font-weight:400;color:#5b6f82}
+.pl-imp-i{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;padding:4px 2px;font-size:13px;cursor:pointer}.pl-imp-i small{color:#5b6f82}.pl-imp-i input{accent-color:#0b5cab}
