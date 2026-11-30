@@ -1,3 +1,7 @@
+### 8.0.0-GA r211 (folded)
+- Planner Epics menu: tick epics (or select all) and Delete selected. Choose to remove them from the dashboard only, or to delete them in GUS as well (acknowledgement plus a mandatory justification). Epics GUS refuses to delete stay on the dashboard and are listed.
+- Every delete in GUS (epic, workstream, project) now requires a justification of at least 10 characters. The server rejects the request without one, and the justification is recorded in the audit log with the item name.
+
 ### 8.0.0-GA r210 (folded)
 - Review epic rows: link and calendar icons sit right after the epic name; the Review Summary cell (Summary and Nudge) now fits its column and lines up with the row.
 - Pull from GUS: epics with no project in GUS share one empty holding project ("No project yet") instead of one placeholder each. Save to GUS refuses to create a project with no name and says to pick or create a project and move the epic into it, so nothing named "GUS project" is created in GUS.

@@ -2062,12 +2062,12 @@ html body .pl-pmenu .pl-pchip input.hub-inline[readonly]{background:#f3f6f9;colo
 /* Epics menu */
 html body .pl-pwrap .pl-emenu{width:min(980px,calc(100vw - 32px))!important}
 .pl-emenu small{font-weight:400;color:#5b6f82}
-.pl-emenu .pl-eh,.pl-emenu .pl-erow{display:grid;grid-template-columns:150px minmax(0,2fr) minmax(0,1fr) 110px 100px;gap:8px;align-items:center;padding:0 8px}
+.pl-emenu .pl-eh,.pl-emenu .pl-erow{display:grid;grid-template-columns:22px 150px minmax(0,2fr) minmax(0,1fr) 110px 100px;gap:8px;align-items:center;padding:0 8px}
 .pl-emenu .pl-eh{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#5b6f82}
 .pl-emenu .pl-erow{min-height:34px;border:1px solid #c5d3e0;border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
 .pl-emenu .pl-erow:hover,.pl-emenu .pl-erow:focus{background:#eef4fa;border-color:#0b5cab;outline:0}
 .pl-emenu .pl-erow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-@media(max-width:760px){.pl-emenu .pl-eh{display:none}.pl-emenu .pl-erow{grid-template-columns:1fr auto}}
+@media(max-width:760px){.pl-emenu .pl-eh{display:none}.pl-emenu .pl-erow{grid-template-columns:22px 1fr auto}}
 
 /* New workstream: "also create in GUS" checkbox row */
 html body .pl-cr .pl-cr-chk{display:flex!important;flex-direction:row!important;align-items:center;gap:8px}
@@ -3886,6 +3886,9 @@ html body .pl-pmenu .pl-ph,html body .pl-pmenu .pl-pchip{grid-template-columns:2
 html body .pl-pmenu .pl-pbtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid #b9c9d9;border-radius:8px;background:#fff;color:#1d4f73;cursor:pointer}
 html body .pl-pmenu .pl-pbtn:hover{background:#eef5fa;border-color:#7fb0d3}
 html body .pl-pmenu .pl-pbtn-del{color:#a23b36;border-color:#e0b9b6}html body .pl-pmenu .pl-pbtn-del:hover{background:#fdeeed;border-color:#c23934}
+.pl-emenu .pl-selbar{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #b9cfe0;border-radius:8px;background:#eef5fa;position:sticky;top:0;z-index:2}
+.pl-emenu .pl-selbar b{margin-right:auto;font-size:12.5px;color:#1d4f73}
+.pl-emenu .pl-selbar .pl-danger{display:inline-flex;align-items:center;gap:6px;background:#c23934;border-color:#c23934;color:#fff}
 .pl-pmenu .pl-selbar{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #b9cfe0;border-radius:8px;background:#eef5fa;position:sticky;top:0;z-index:2}
 .pl-pmenu .pl-selbar b{margin-right:auto;font-size:12.5px;color:#1d4f73}
 .pl-pmenu .pl-selbar .pl-danger{display:inline-flex;align-items:center;gap:6px;background:#c23934;border-color:#c23934;color:#fff}
@@ -4185,3 +4188,9 @@ html body:not(#_):not(#__) #epic-table .epic-name-line>.epic-row-actions{flex:0 
 html body:not(#_):not(#__) #epic-table td.review-summary-cell{display:table-cell!important;vertical-align:middle!important;white-space:nowrap;padding:0 8px!important;height:auto;box-sizing:border-box}
 html body:not(#_):not(#__) #epic-table td.review-summary-cell>button{display:inline-flex;align-items:center;margin:0 2px 0 0!important;padding:0 9px!important;height:26px;min-height:0;font-size:12px}
 html body:not(#_):not(#__) #epic-table tbody>tr.epic-summary-row>td{vertical-align:middle}
+
+/* r211 delete justification + epics bulk delete */
+html body .pl-modal .pl-why{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:12.5px;font-weight:600}
+html body .pl-modal .pl-why small{font-weight:400;color:#5b6f82}
+html body .pl-modal .pl-why textarea{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #b9c7d4;border-radius:6px;font:inherit;font-weight:400;resize:vertical}
+html body .pl-modal .pl-del-list{margin:6px 0 10px;padding-left:20px;font-size:13px}

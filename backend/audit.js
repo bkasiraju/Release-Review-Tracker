@@ -13,6 +13,7 @@ const text=(v,max)=>String(v==null?'':v).replace(/[\u0000-\u001f\u007f]/g,' ').r
 const nm=o=>o&&typeof o==='object'?text(o.name||o.Name||o.label||o.title||o.subject||o.workName||'',120):'';
 const n=a=>Array.isArray(a)?a.length:0;
 const q=s=>s?` "${s}"`:'';
+const why=b=>b&&b.justification?['Justification: '+text(b.justification,500)]:[];
 
 /** action -> how it is audited. `when` can skip non-writes (previews); `team` finds the team; `say` builds the summary. */
 const RULES={
@@ -24,14 +25,14 @@ const RULES={
   'plan-sync-workstreams':{area:'Epics & workstreams',say:b=>`Synced ${n(b.items)} workstream(s) to GUS`},
   'plan-create-project':{area:'Epics & workstreams',say:b=>'Created project'+q(nm(b.project))},
   'plan-move-project':{area:'Epics & workstreams',say:b=>'Moved project'+q(nm(b.project))},
-  'plan-delete-project':{area:'Epics & workstreams',say:b=>'Deleted project'+q(nm(b.project))},
+  'plan-delete-project':{area:'Epics & workstreams',say:b=>'Deleted project in GUS'+q(nm(b.project)),detail:why},
   'plan-create-epic':{area:'Epics & workstreams',say:b=>'Created epic'+q(nm(b.epic))},
   'plan-adopt-epic':{area:'Epics & workstreams',say:b=>'Adopted epic'+q(nm(b.epic))},
-  'plan-delete-epic':{area:'Epics & workstreams',say:b=>'Deleted epic'+q(nm(b.epic))},
+  'plan-delete-epic':{area:'Epics & workstreams',say:b=>'Deleted epic in GUS'+q(nm(b.epic)),detail:why},
   'plan-create-workstream':{area:'Epics & workstreams',say:b=>'Created workstream'+q(nm(b.workstream))},
   'plan-backlog-assign':{area:'Epics & workstreams',say:(b,p)=>{const r=(p&&p.results||[]).filter(x=>x.ok).length;return `Pulled ${r} TD/CARR item(s) into an epic as workstreams`;}},
   'plan-move-workstream':{area:'Epics & workstreams',say:b=>'Moved workstream'+q(nm(b.workstream))},
-  'plan-delete-workstream':{area:'Epics & workstreams',say:b=>'Deleted workstream'+q(nm(b.workstream))}
+  'plan-delete-workstream':{area:'Epics & workstreams',say:b=>'Deleted workstream in GUS'+q(nm(b.workstream)),detail:why}
 };
 const audited=action=>Object.prototype.hasOwnProperty.call(RULES,action);
 

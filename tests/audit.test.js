@@ -12,7 +12,7 @@ test('records who changed what per team, and reads it back newest first',async()
   await audit.record(s,sf,{},'plan-delete-epic',{teamId:T2,epic:{name:'Epic B'}},{});
   const r=await audit.read(s,{teamId:T1});assert.equal(r.events.length,1);
   assert.equal(r.events[0].actor.name,'Ann Lee');assert.equal(r.events[0].summary,'Created epic "Epic A"');assert.equal(r.events[0].area,'Epics & workstreams');assert.equal(r.events[0].teamId,T1);
-  const all=await audit.read(s,{teamId:'all'});assert.deepEqual(all.events.map(e=>e.summary),['Deleted epic "Epic B"','Created epic "Epic A"']);
+  const all=await audit.read(s,{teamId:'all'});assert.deepEqual(all.events.map(e=>e.summary),['Deleted epic in GUS "Epic B"','Created epic "Epic A"']);
   await assert.rejects(()=>audit.read(s,{teamId:'bad id'}),/Unknown team/);
 });
 
@@ -51,4 +51,11 @@ test('planChanges lists added, removed and edited items with old and new values'
   const next={projects:[{id:'p1',name:'Proj'}],epics:[{id:'e1',name:'Epic A',priority:0,workstreams:[{id:'w1',name:'WS1',days:5},{id:'w2',name:'New WS',days:1}]},{id:'e3',name:'Fresh',workstreams:[]}],window:{}};
   const c=planner.planChanges(base,next).join('\n');
   assert.match(c,/Epic “Epic A”: priority P1 → P0/);assert.match(c,/Workstream “WS1”: days 2 → 5/);assert.match(c,/Workstream added to “Epic A”: “New WS”/);assert.match(c,/Epic added: “Fresh”/);assert.match(c,/Epic removed: “Gone”/);
+});
+
+test('GUS deletes record the justification in the audit detail',async()=>{
+  const s=mem();
+  await audit.record(s,sf,{},'plan-delete-epic',{teamId:T1,epic:{name:'Epic Z'},justification:'  Duplicate of   W-1  created by mistake '},{});
+  const r=await audit.read(s,{teamId:T1});
+  assert.equal(r.events[0].summary,'Deleted epic in GUS "Epic Z"');assert.deepEqual(r.events[0].detail,['Justification: Duplicate of W-1 created by mistake']);
 });

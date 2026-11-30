@@ -1,4 +1,6 @@
 'use strict';
+/** Deleting in GUS is permanent: the caller must say why, and the reason is kept in the audit log. */
+function requireWhy(b){const j=String(b&&b.justification||'').replace(/\s+/g,' ').trim();if(j.length<10)throw Error('Enter a justification (at least 10 characters) before deleting in GUS.');b.justification=j.slice(0,500);}
 const {Gus,safeError,validId}=require('./gus');const {ContentStore}=require('./store');const {Service}=require('./service');const sprint=require('./sprint');const hub=require('./hub');const planner=require('./plan');
 const pref=require('./pref');const post=require('./post');const audit=require('./audit');
 // Anyone signed in to GUS may review and save plans and create records; GUS itself still enforces its own permissions.
@@ -133,15 +135,15 @@ async function handleRequest(ctx){
       case 'plan-epic-stories':payload=await planner.epicStories(sf,b.teamId,b.epicId);break;
       case 'plan-epic-workstreams':payload=await planner.epicWorkstreams(sf,b.teamId,b.ids);break;
       case 'plan-epic-leads':payload=await planner.epicLeads(sf,b.teamId,b.ids);break;
-      case 'plan-delete-epic':payload=await planner.deleteEpic(sf,b.teamId,b.epic);break;
+      case 'plan-delete-epic':requireWhy(b);payload=await planner.deleteEpic(sf,b.teamId,b.epic);break;
       case 'plan-backlog':payload=await planner.listBacklog(sf,b.teamId);break;
       case 'plan-backlog-resolve':payload=await planner.resolveItems(sf,b.teamId,b);break;
       case 'plan-backlog-report':payload=await planner.reportItems(sf,b.teamId,b.report);break;
       case 'plan-backlog-assign':payload=await planner.assignBacklog(sf,b.teamId,b.assign);break;
       case 'plan-move-workstream':payload=await planner.moveWorkstream(sf,b.teamId,b.workstream);break;
-      case 'plan-delete-workstream':payload=await planner.deleteWorkstream(sf,b.teamId,b.workstream);break;
+      case 'plan-delete-workstream':requireWhy(b);payload=await planner.deleteWorkstream(sf,b.teamId,b.workstream);break;
       case 'plan-move-project':payload=await planner.moveProject(sf,b.teamId,b.project);break;
-      case 'plan-delete-project':payload=await planner.deleteProject(sf,b.teamId,b.project,store);break;
+      case 'plan-delete-project':requireWhy(b);payload=await planner.deleteProject(sf,b.teamId,b.project,store);break;
       case 'hub-tds':payload=await hub.getTds(sf,b.teamId);break;
       case 'hub-picklists':payload=await hub.getPicklists(sf);break;
       case 'hub-rotation':payload=await hub.getRotation(store,b.teamId);break;

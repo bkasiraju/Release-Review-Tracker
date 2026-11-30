@@ -59,3 +59,13 @@ test('SLA cards classify breached / at-risk / ok and per-dev overload',()=>{
   const many=Array.from({length:7},()=>mk({}));assert.equal(hub.__test.computeSla(many,now).find(x=>x.id==='perdev').over,1);
   assert.ok(c.bugfix.items[0].urgency>=c.bugfix.items.at(-1).urgency);
 });
+
+test('deleting in GUS is refused without a justification',async()=>{
+  const c=(b)=>ctx({},{teamId:MQ,epic:{gusId:'a0B000000000001'},workstream:{gusId:'a0B000000000001'},project:{gusId:'a0B000000000001'},...b},{shared:true});
+  for(const action of ['plan-delete-epic','plan-delete-workstream','plan-delete-project']){
+    for(const justification of [undefined,'  too short ']){
+      const r=await handleRequest(c({action,justification}));
+      assert.equal(r.ok,false);assert.match(String(r.error||r.message||JSON.stringify(r)),/justification/i);
+    }
+  }
+});
