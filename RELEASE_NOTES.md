@@ -1,3 +1,6 @@
+### 8.0.0-GA r203 (folded)
+- Selected tabs and expanded Planner sections (Planning metrics, By theme / method, Engineer bandwidth) carry a subtle green background tint.
+
 ### 8.0.0-GA r202 (folded)
 - Caching Services team hub no longer lists people already on VegaCache or VegaStore, nor CFS leaders who are not its own leaders (Amit and Jayant stay). excludeMembersOf now accepts a list.
 

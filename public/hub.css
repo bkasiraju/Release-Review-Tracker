@@ -4163,3 +4163,6 @@ html body:not(#_):not(#__) .dashboard-bar .tm-open{order:100!important}
 html body:not(#_):not(#__) .dashboard-bar #pl-back{order:101!important}
 html body:not(#_):not(#__) .dashboard-bar .tm-open{margin:0 8px!important}
 html body:not(#_):not(#__) .dashboard-bar #pl-back{margin-left:0!important}
+/* r203: selected tab / expanded section header carries a subtle green tint */
+html:not([data-theme="dark"]) body:not(#_):not(#__) #pl-sum :is(.pl-card,.pl-kbox):not(.collapsed)>h3{background:#eefaf5!important;border-color:#99e3c8!important}
+html:not([data-theme="dark"]) body:not(#_):not(#__) :is(.pl-tabs>button.on,.hub-nav>button.selected){background:#eefaf5!important;border-radius:10px 10px 0 0!important}
