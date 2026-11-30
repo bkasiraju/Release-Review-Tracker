@@ -15,10 +15,10 @@ const memFilters={};
 function restoreFilters(){const t=H.team&&H.team.Id;if(!t||P.view._team===t)return;P.view._team=t;let v=memFilters[t];if(!v){try{v=JSON.parse(localStorage.getItem(FKEY+t));}catch(_){}}MF.forEach(k=>{P.view[k]=v&&Array.isArray(v[k])?v[k].slice():[];});}
 function saveFilters(){P.view.flag='';P.view.kpi='';const t=H.team&&H.team.Id;if(!t)return;const v={};MF.forEach(k=>{v[k]=P.view[k].slice();});memFilters[t]=v;try{localStorage.setItem(FKEY+t,JSON.stringify(v));}catch(_){}}
 // Grid columns: chooser order = default order; the first GDEF are shown until the user picks their own (saved in this browser).
-const GCOL={project:'Project (Measure)',name:'Epic Name',ws:'Workstream',owners:'Epic Owner',engs:'Workstream Owner(s)',estimate:'Epic Est',days:'WS Est',line:'ATL/BTL',sprint:'Sprint',theme:'Theme',priority:'Priority',status:'Status',release:'Release',wstatus:'WS status',doc:'Doc',gus:'GUS',hrp:'HRP V2MOM method',v2mom:'CFS V2MOM',pmethod:'V2MOM method (project)'};
-for(const k of Object.keys(ROLES))GCOL['r_'+k]=ROLES[k];
 // GUS epic people fields besides the development lead (the owner). Quality Lead is the secondary owner and reviewer; each is a grid column the user can add from Columns.
 const ROLES={qa:'Quality Lead',design:'Design Lead',perf:'Performance Lead',tpm:'TPM Lead',prod:'Product Owner'};
+const GCOL={project:'Project (Measure)',name:'Epic Name',ws:'Workstream',owners:'Epic Owner',engs:'Workstream Owner(s)',estimate:'Epic Est',days:'WS Est',line:'ATL/BTL',sprint:'Sprint',theme:'Theme',priority:'Priority',status:'Status',release:'Release',wstatus:'WS status',doc:'Doc',gus:'GUS',hrp:'HRP V2MOM method',v2mom:'CFS V2MOM',pmethod:'V2MOM method (project)'};
+for(const k of Object.keys(ROLES))GCOL['r_'+k]=ROLES[k];
 const roleName=(e,k)=>{const r=e.roles&&e.roles[k];return r&&r.id?(r.name||memName(r.id)||''):'';};
 const GW={r_qa:130,r_design:130,r_perf:130,r_tpm:130,r_prod:130,project:112,name:230,ws:200,owners:120,priority:84,estimate:84,status:116,engs:170,days:72,sprint:120,release:150,line:104,theme:130,wstatus:116,doc:150,gus:84,hrp:130,v2mom:130,pmethod:240,act:92};
 const GDEF=['project','name','ws','owners','r_qa','engs','days','estimate','line','theme','priority'],GKEY='pl-grid-cols';

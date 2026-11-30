@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r137 (folded)
+
+- Fix: the Release Planner did not open (the hub showed Team Hub at `#/plan`). A Quality Lead change in r135 used a constant before it was declared, so the planner script failed at load and the page never registered. The declaration is moved up, and a new test loads the planner script and checks it registers. Verified by loading the script headlessly; not checked in a signed-in browser.
+
 ### 8.0.0-GA r136 (folded)
 
 - Fix: saving "Expanded table columns" with Quality Lead ticked failed with "Invalid column settings" because the server's column whitelist did not include it. Quality Lead is now a supported review-table column (avatar and name, "Unassigned" when empty) that can be ticked and reordered. Not checked in a browser.
