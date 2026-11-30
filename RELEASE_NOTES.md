@@ -1,3 +1,6 @@
+### 8.0.0-GA r190 (folded)
+- Warm off-white page background; Planner and Review sections float as white cards with a hairline border and soft shadow. Dark theme unchanged.
+
 ### 8.0.0-GA r189 (folded)
 - Onboard Team now appears in the top bar on every page, including Planner (it was only added when the Review dashboard bar existed).
 - Onboard Team is 28px high, matching the theme toggle and Back to Hub.
