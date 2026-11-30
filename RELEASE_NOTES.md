@@ -1,3 +1,6 @@
+### 8.0.0-GA r209 (folded)
+- Review release picker: GUS planned releases show just their name (no Future / Past / from GUS text) and no delete icon; picking one is faster (the new release is selected and fetched immediately, without a full state reload first).
+
 ### 8.0.0-GA r208 (folded)
 - Fixed Pull from GUS finding nothing ("No projects or epics on the dashboard are linked to GUS yet") for epics tagged to a planned release: the epic listing used an unescaped `_` in a SOQL LIKE, which excluded every epic. Epics with no project in GUS are listed under "(no project in GUS)" and imported with their user stories as workstreams.
 - Team hub avatars found live are now cached in the shared store, so newly onboarded teams and members keep their photos on later visits.
