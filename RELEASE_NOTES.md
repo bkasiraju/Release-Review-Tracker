@@ -4,6 +4,10 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r153 (folded)
+
+- Present slides, epic view: Progress and Risks & blockers now sit side by side in one row beside the title (no stacking, no empty gap), the GUS link moved onto the Watch / Owner line and the title is slightly smaller, so the tabs and AI summary start higher and the Next card is no longer pushed off the slide.
+
 ### 8.0.0-GA r152 (folded)
 
 - Present slides, epic view: Progress, Risks & blockers, Dates and the GUS link moved out of the right-hand column into a compact band beside the title, so the updates, AI summary and workstreams below use the full slide width and larger text.
