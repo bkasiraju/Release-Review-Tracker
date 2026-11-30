@@ -1,4 +1,5 @@
 ### 8.0.0-GA r211 (folded)
+- Fixed Onboard Team showing "H is not defined" instead of the scrum team's leaders and product tags.
 - Planner Epics menu: tick epics (or select all) and Delete selected. Choose to remove them from the dashboard only, or to delete them in GUS as well (acknowledgement plus a mandatory justification). Epics GUS refuses to delete stay on the dashboard and are listed.
 - Every delete in GUS (epic, workstream, project) now requires a justification of at least 10 characters. The server rejects the request without one, and the justification is recorded in the audit log with the item name.
 

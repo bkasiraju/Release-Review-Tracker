@@ -36,7 +36,7 @@ function showTags(tags){const box_=$('tm-tags'),inp=$('tm-tag');if(!box_||!inp)r
  const all=inp.value&&!tags.includes(inp.value)?[inp.value,...tags]:tags;
  box_.innerHTML=`<select id="tm-tag-sel" class="hub-inline tm-tagsel" aria-label="Default product tag"><option value="">No default tag</option>${all.map(t=>`<option value="${esc(t)}"${inp.value===t?' selected':''}>${esc(t)}</option>`).join('')}</select>`;
  inp.hidden=true;const sel=box_.querySelector('select');sel.onchange=()=>{inp.value=sel.value;};
- if(H.customSelect)try{H.customSelect(sel);}catch(_){/* native select is fine */}}
+ if(window.Hub&&window.Hub.customSelect)try{window.Hub.customSelect(sel);}catch(_){/* native select is fine */}}
 async function loadLeaders(reset){const box_=$('tm-leaders');if(!box_)return;const my=++seq;if(reset){box_.innerHTML='';picked=new Set();if($('tm-tags')){$('tm-tags').innerHTML='';$('tm-tag').hidden=false;}}const name=$('tm-gus').value.trim();
  if(picked===null)picked=new Set(editing&&editing!==true?((cfg.teams.find(t=>t.key===editing)||{}).leaders||[]):[]);
  else box_.querySelectorAll('[data-leader]').forEach(i=>i.checked?picked.add(i.dataset.leader):picked.delete(i.dataset.leader));
