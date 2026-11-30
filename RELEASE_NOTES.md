@@ -1,3 +1,6 @@
+### 8.0.0-GA r199 (folded)
+- Toolbar menu buttons (Updates / Notify / View, planner Edit / Data / View): shorter (26px) with tighter padding, crisp 1px border, smaller caret, and a subtle idle glow pulse (paused on hover, focus and open; off when the system asks for reduced motion).
+
 ### 8.0.0-GA r198 (folded)
 - TD view: V2MOM Import pill removed. V2MOM view: release toolbar (Release, Review Month, Lists, Refresh, action icons) removed.
 

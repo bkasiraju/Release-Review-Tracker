@@ -4139,3 +4139,12 @@ html body:not(#_):not(#__) .pl-pj-chat svg{width:10px!important;height:10px!impo
 /* r198: no V2MOM Import on the TD view; no release toolbar (Team/Release/Month/Lists/Refresh/icons) on the V2MOM view */
 html body[data-hub=tds] .gus-links .gus-v2{display:none!important}
 html body[data-hub=status] :is(.release-toolbar,#selected-release-summary){display:none!important}
+
+/* r199: toolbar menu buttons (Updates / Notify / View, Edit / Data / View) are short, tight and crisp, with a subtle idle glow so they are easy to find. */
+html body:not(#_):not(#_) .tbm>.tbm-b{height:26px!important;min-height:0!important;padding:0 8px!important;gap:3px!important;font-size:12px!important;font-weight:600!important;letter-spacing:0;border:1px solid #cfd6df!important;border-radius:999px!important;box-shadow:none!important;animation:tbmGlow 3.6s ease-in-out infinite}
+html body:not(#_):not(#_) .tbm>.tbm-b .tbm-c{font-size:8px!important;opacity:.6;margin-left:1px}
+html body:not(#_):not(#_) .tbm>.tbm-b:is(:hover,:focus-visible,[aria-expanded=true]){animation:none}
+html body:not(#_):not(#_) .tbm>.tbm-b:focus-visible{outline:2px solid var(--td-green,#00b873);outline-offset:2px}
+html[data-theme="dark"] body:not(#_):not(#_) .tbm>.tbm-b{border-color:rgba(255,255,255,.22)!important}
+@keyframes tbmGlow{0%,62%,100%{box-shadow:0 0 0 0 rgba(0,184,115,0)}80%{box-shadow:0 0 0 3px rgba(0,184,115,.2)}}
+@media(prefers-reduced-motion:reduce){html body:not(#_):not(#_) .tbm>.tbm-b{animation:none}}
