@@ -3837,3 +3837,21 @@ html body .topbar-right .pl-gs:empty{display:none}
 /* Planner toolbar buttons: compact size, one rule for all five */
 html body .heading-actions :is(#pl-refresh-gus,#pl-leaves,#pl-save,#pl-commit,#pl-present,[data-deck=download]){height:24px!important;min-height:24px!important;padding:0 8px!important;border-radius:6px!important;font-size:11px!important;font-weight:600!important;gap:4px}
 html body .heading-actions :is(#pl-refresh-gus,#pl-leaves,#pl-save,#pl-commit,#pl-present,[data-deck=download]) svg{width:12px!important;height:12px!important}
+/* One compact control language for the dashboard bar and the epic toolbar: 28px high, white, grey 1px border, 7px radius, 12px text, 16px icons */
+html body .dashboard-bar :is(.hub-team .cs-btn,.hub-team select,.release-picker,.review-picker,#manage-button,#fetch-button,.tm-open),
+html body .epic-toolbar>:is(.button,.icon-button){height:28px!important;min-height:28px!important;max-height:28px!important;box-sizing:border-box!important;background:#fff!important;border:1px solid #d6d6d6!important;border-radius:7px!important;box-shadow:none!important;color:#16324a!important;font-size:12px!important;font-weight:600!important;animation:none!important;display:inline-flex;align-items:center}
+html body .dashboard-bar :is(#manage-button,#fetch-button,.tm-open),html body .epic-toolbar>:is(.button,.icon-button){padding:0 8px!important;gap:5px!important;justify-content:center;min-width:28px!important}
+html body .epic-toolbar>:is(.button,.icon-button){width:28px;padding:0!important}
+html body .dashboard-bar .tm-open{width:28px;padding:0!important}
+html body .dashboard-bar :is(#manage-button,#fetch-button):hover:not(:disabled),html body .dashboard-bar .tm-open:hover,html body .epic-toolbar>:is(.button,.icon-button):hover:not(:disabled){background:#f3f6f9!important;border-color:#b9cfe0!important}
+html body .dashboard-bar .release-picker{width:170px!important;min-width:170px!important;max-width:170px!important;padding:0 4px!important}
+html body .dashboard-bar .review-picker{width:170px!important;min-width:170px!important;max-width:170px!important;padding:0 8px!important}
+html body .dashboard-bar .release-picker .multi-trigger{height:24px!important;min-height:24px!important;max-height:24px!important;font-size:12px!important;padding:0 6px!important}
+html body .dashboard-bar .release-picker .icon-button{height:22px!important;min-height:22px!important;width:22px;background:transparent!important;border:0!important;box-shadow:none!important}
+html body .dashboard-bar .release-picker .tiny-label{font-size:9px}
+html body .dashboard-bar .review-picker #review-month-display{font-size:12px;font-weight:600}
+html body .dashboard-bar .hub-team .cs-btn,html body .dashboard-bar .hub-team select{padding:0 8px!important;font-size:12px!important;font-weight:600!important}
+html body .dashboard-bar .heading-actions{gap:6px}
+html body .dashboard-bar :is(.cfs-icon),html body .epic-toolbar>:is(.button,.icon-button) .cfs-icon,html body .dashboard-bar .tm-open .cfs-icon{width:16px!important;height:16px!important;flex:none;filter:none!important;box-shadow:none!important}
+html body .dashboard-bar .review-picker>.cfs-icon{width:16px!important;height:16px!important;border-radius:4px}
+html body .epic-toolbar>:is(.button,.icon-button) svg{width:15px;height:15px}
