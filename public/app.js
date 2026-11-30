@@ -66,7 +66,9 @@ const RETRY_ACTIONS=new Set(['executive-plan','executive-blurb','measure-summary
 const isHostTimeout=error=>error?.name!=='TimeoutError'&&/timed out|took too long|25 seconds|HTTP 50[234]/i.test(error?.message||'');
 async function api(action,data={},metric=null){
   const attempts=RETRY_ACTIONS.has(action)?4:1;
-  for(let attempt=1;;attempt++){try{return await apiOnce(action,data,metric);}catch(error){if(!isHostTimeout(error))throw error;if(attempt>=attempts){if(attempts>1)error.message+=` (retried ${attempts} times; the request exceeded the GUS Apps time limit. Try again shortly.)`;throw error;}await new Promise(r=>setTimeout(r,1000*attempt));}}
+  let waits=0;
+  for(let attempt=1;;attempt++){try{return await apiOnce(action,data,metric);}catch(error){if(error&&error.status===429){if(waits>=3)throw error;const ms=Math.min(30000,(error.retryAfter||[2,5,10][waits]||10)*1000);waits++;attempt--;await new Promise(r=>setTimeout(r,ms+Math.random()*500));continue;} // rate limited: the request was not processed, so wait and send it again
+   if(!isHostTimeout(error))throw error;if(attempt>=attempts){if(attempts>1)error.message+=` (retried ${attempts} times; the request exceeded the GUS Apps time limit. Try again shortly.)`;throw error;}await new Promise(r=>setTimeout(r,1000*attempt));}}
 }
 async function apiOnce(action,data={},metric=null){
   if(metric)metric.requests++;
@@ -74,6 +76,7 @@ async function apiOnce(action,data={},metric=null){
   const match=location.pathname.match(/\/applets\/([a-z0-9-]+)/i);
   const url=local?'/api/handler':`/api/applets/${match?.[1]||'cfs-release-review-tracker'}/handler`;
   const response=await fetch(url,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data}),signal:AbortSignal.timeout(120000)});
+  if(response.status===429){const e=Error('GUS Apps is rate limiting requests (HTTP 429). The dashboard waits and retries on its own; try again in a minute if this stays.');e.status=429;e.retryAfter=Number(response.headers.get('Retry-After'))||0;state.rateLimitedUntil=Date.now()+Math.max(60,e.retryAfter)*1000;throw e;}
   if(!response.ok)throw Error(`GUS Apps returned HTTP ${response.status}. Check your sign-in and applet access.`);
   let result;try{result=await response.json();}catch{throw Error('GUS Apps did not return a dashboard response. Check the backend deployment.');}
   if(result?.audit&&result.audit.ok===false&&!window.__auditWarned){window.__auditWarned=true;console.warn('Audit log write failed:',result.audit.error);window.toast?.('Saved, but the audit log could not record this change: '+result.audit.error,true);}
@@ -145,13 +148,15 @@ function queueMonthly(id,month,value,snapshot=null){
 function resumeMonthlySaves(){if(state.demo||state.connection?.sharedBackend)return;for(const e of state.epics)for(const [month,d] of Object.entries(e.drafts||{})){if(!d.autoSync)continue;const existing=saveJobs.get(jobKey(e.id,month));if(existing){if(existing.status==='failed'&&existing.request?.requestId===d.requestId&&existing.value===d.value&&existing.request.base===d.base){existing.saved=e;void runMonthlyJob(existing);}continue;}const r=state.releases.find(r=>r.id===d.releaseId&&r.epicIds.includes(e.id));if(!r)continue;const job={id:e.id,month,value:d.value,name:e.name,releaseId:r.id,saved:e,status:'queued'};saveJobs.set(jobKey(e.id,month),job);void runMonthlyJob(job);}}
 async function refreshSharedDashboard(){
  if(state.authLost&&Date.now()-state.authLost<600000)return;
+ if(state.rateLimitedUntil&&Date.now()<state.rateLimitedUntil)return; // GUS Apps asked us to slow down: skip the automatic refresh until the wait is over
  if(recoveryPopup||state.demo||state.testMode||!state.connection||document.visibilityState!=='visible'||state.drawer||state.unsaved||state.busy||state.fetching||state.refreshSweep||state.autoRefreshing||commentPreview||epicUpdatesPreview||!$('ui-tooltip')?.hidden||$('table-card').matches(':hover')||state.executiveGenerating||[...saveJobs.values()].some(j=>['queued','saving','publishing'].includes(j.status)))return;
  state.autoRefreshing=true;const metric=syncMetric('Dashboard sync');try{await reload(metric);state.authRetried=false;state.authLost=0;resumeMonthlySaves();if(![...saveJobs.values()].some(j=>['queued','saving','publishing'].includes(j.status)))await fetchEpics(undefined,true,true,metric);}catch(error){
   // The host could not resolve the signed-in user (expired / not-yet-ready session): retry once quietly, then pause live sync instead of repeating the error every minute.
   if(/verify who you are|identity unavailable|access was refused/i.test(String(error&&error.message))){
    if(!state.authRetried){state.authRetried=true;metric.detail='Sign-in is being re-checked';setTimeout(refreshSharedDashboard,8000);}
    else{state.authLost=Date.now();metric.detail='Live sync paused: sign-in could not be verified';toast('Live sync is paused: GUS could not verify your sign-in, so the last known data is shown. Reload this page to sign in again.',true);}
-  }else{metric.detail='Dashboard sync needs attention';toast('Could not refresh shared GUS data: '+error.message,true);}
+  }else if(error&&error.status===429){metric.detail='Live sync waiting: GUS Apps is rate limiting';}
+  else{metric.detail='Dashboard sync needs attention';toast('Could not refresh shared GUS data: '+error.message,true);}
  }finally{state.autoRefreshing=false;showSyncMetric(metric);}
 }
 function months(){const all=new Set([...reviewMonths(state.review),...selectedReleases().flatMap(r=>[...(r.months||[]),...(r.visibleMonths||[]),...(r.hiddenMonths||[])])]);for(const e of selectedEpics()){Object.keys(e.parsed?.months||{}).forEach(m=>all.add(m));Object.keys(e.drafts||{}).forEach(m=>all.add(m));}return [...all].sort().reverse();}

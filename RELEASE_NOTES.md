@@ -4,6 +4,11 @@
 
 Designated by the user on 22 November 2026 as the GOLDEN BUILD and rollback baseline. It is 7.0.121-GA: two-way GUS sync, compact review table and full screen, flicker-free refresh, ATL/BTL tiles, and the Slack nudge changes. Any further changes are folded into 8.0.0-GA only; no new version numbers. The earlier 7.0.0-GA golden stays immutable.
 
+### 8.0.0-GA r168 (folded)
+
+- HTTP 429 ("GUS Apps returned HTTP 429") handling: a rate-limited request is now waited out and retried automatically (up to 3 times, honouring Retry-After), the automatic shared refresh pauses for at least a minute after a 429 instead of showing an error toast, and the message is clearer if it still fails. AI summary background work uses 2 parallel workers instead of 3-4 to cut request bursts. Not tested against live GUS Apps rate limiting.
+- Present slides, AI Summarised Updates: the Refresh button moved from the footer to the end of the "Generated ..." chip in the tab bar.
+
 ### 8.0.0-GA r167 (folded)
 
 - Light and dark themes for the whole app (dashboard, planner, sprint, hub pages, drawers, the Present deck). A sun / moon button at the left of the top bar switches theme; the first load follows the system setting, and the choice is remembered in this browser when it allows storage. Dark is produced by inverting the light design with the hue kept, with pictures, avatars and coloured icons turned back so they look normal.
