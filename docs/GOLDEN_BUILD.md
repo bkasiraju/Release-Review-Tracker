@@ -1,4 +1,8 @@
-# 8.0.0-GA · GOLDEN BUILD
+# 9.0.0-GA · GOLDEN BUILD
+
+Designated 30 November 2026 as the best working version and rollback baseline (everything through 8.0.0-GA r211). Tags `v9.0.0-GA`, `GOLDEN-BUILD-9.0.0-GA`; ZIP and SHA-256 in `releases/9.0.0-GA/`. Further changes are folded into 9.0.0-GA (revision bumped in `GOLDEN_BUILD.json`); the first snapshot is kept in `releases/9.0.0-GA-original/` with tag `GOLDEN-BUILD-9.0.0-GA-original`. To revert: deploy that exact ZIP (verify the checksum against `build.json`), then confirm footer `v9.0.0-GA`. Application rollback must preserve live GUS data. Verification: implementing-agent review only; fixture-only browser checks; nothing verified live; 40 test failures predate this work.
+
+# 8.0.0-GA · PREVIOUS GOLDEN BUILD (superseded by 9.0.0-GA; frozen at r211, tag `GOLDEN-BUILD-8.0.0-GA-r211`)
 
 Designated 22 November 2026 as the best working version and rollback baseline (7.0.121-GA code). Tags `v8.0.0-GA`, `GOLDEN-BUILD-8.0.0-GA`; ZIP and SHA-256 in `releases/8.0.0-GA/`. Further changes are folded into 8.0.0-GA (revision bumped in `GOLDEN_BUILD.json`); the first snapshot is kept in `releases/8.0.0-GA-original/` with tag `GOLDEN-BUILD-8.0.0-GA-original`. To revert: deploy that exact ZIP (verify the checksum against `build.json`), then confirm footer `v8.0.0-GA`. Application rollback must preserve live GUS data. Verification: implementing-agent review only; nothing verified in a signed-in browser.
 

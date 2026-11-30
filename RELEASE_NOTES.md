@@ -1,3 +1,6 @@
+### 9.0.0-GA r1 (GOLDEN BUILD)
+- Designated GOLDEN BUILD and best working version (30 November 2026). Contains everything through 8.0.0-GA r211: bulk epic delete with audited GUS-delete justification, Onboard Team leaders fix, GUS planned releases in the Review picker, Pull from GUS epic listing fix, top-bar TEAM placement and column-level filters. 8.0.0-GA is retained immutable at r211 (tag `GOLDEN-BUILD-8.0.0-GA-r211`).
+
 ### 8.0.0-GA r211 (folded)
 - Fixed Onboard Team showing "H is not defined" instead of the scrum team's leaders and product tags.
 - Planner Epics menu: tick epics (or select all) and Delete selected. Choose to remove them from the dashboard only, or to delete them in GUS as well (acknowledgement plus a mandatory justification). Epics GUS refuses to delete stay on the dashboard and are listed.
