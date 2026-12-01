@@ -159,7 +159,9 @@ const ROLES=[
 const SKINS=['#ffd9b8','#f1c27d','#d9a066','#b9794a','#8d5524','#6b4226'],HAIRS=['#1f1a17','#4a2c17','#8a4b1f','#d9a441','#6e6e73'];
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
 let newLook=false; // the first run keeps the cast drawn at load
-function newCast(){const g=shuf(['m','m','f','f']),sk=shuf(SKINS);ROLES.forEach((r,i)=>{r.look={g:g[i],sk:sk[i],hair:HAIRS[Math.random()*HAIRS.length|0]};});}
+let engF=Math.random()<.5;
+// EMs are always male (there are no female EMs in these teams); the Engineer alternates male / female every run; PO and TPM are random.
+function newCast(){const sk=shuf(SKINS);engF=!engF;ROLES.forEach((r,i)=>{const g=r.n==='EM'?'m':r.n==='Engineer'?(engF?'f':'m'):(Math.random()<.5?'f':'m');r.look={g,sk:sk[i],hair:HAIRS[Math.random()*HAIRS.length|0]};});}
 function sprite(r,crop){const L=r.look||{g:'m',sk:'#ffd2a8',hair:'#4a2c17'},sk=L.sk,dk='#23324d',ac=r.acc,f=L.g==='f';
  const hairBack=f?`<path d="M30 50C22 76 26 100 40 106L51 96V60zM90 50C98 76 94 100 80 106L69 96V60z" fill="${L.hair}"/>`:`<path d="M33 48q0 10 3 17M87 48q0 10-3 17" fill="none" stroke="${L.hair}" stroke-width="5" stroke-linecap="round"/>`;
  const lashes=f?`<path d="M44 55l-3-2M48 53l-1-3M76 55l3-2M72 53l1-3" stroke="${dk}" stroke-width="2" stroke-linecap="round"/>`:'';
