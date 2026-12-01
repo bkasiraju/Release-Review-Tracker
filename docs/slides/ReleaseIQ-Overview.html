@@ -91,6 +91,7 @@ html[data-theme=light] #replay,html[data-theme=light] #theme{color:#4a6283}
 <div class="flow"><span>Plan <i>→</i> Execute <i>→</i> Review <i>→</i> Report</span></div>
 <a class="dash" href="https://gus-apps.internal.salesforce.com/applets/cfs-release-review-tracker/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.500"/><rect x="14" y="3" width="7" height="5" rx="1.500"/><rect x="14" y="12" width="7" height="9" rx="1.500"/><rect x="3" y="16" width="7" height="5" rx="1.500"/></svg>Open dashboard ↗</a><button id="theme" onclick="toggleTheme()" title="Switch dark / light (T)">◐ light</button><button id="replay" onclick="play()" title="Replay (R)">↻ replay</button>
 </div>
+<script>if(parent!==window)addEventListener('keydown',e=>{if(['ArrowRight','ArrowLeft','PageDown','PageUp','Home','End'].includes(e.key)){e.preventDefault();parent.postMessage({riq:e.key},'*');}else if(e.key==='f'||e.key==='F'){e.stopImmediatePropagation();parent.postMessage({riq:'f'},'*');}},true);</script>
 <script>
 const st=document.getElementById('stage');
 function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);st.style.transform='translate(-50%,-50%) scale('+s+')';}
