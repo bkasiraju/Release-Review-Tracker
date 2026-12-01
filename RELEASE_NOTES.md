@@ -1,3 +1,6 @@
+### 9.0.0-GA r7 (folded)
+- Theme: the dashboard now opens in the light theme by default instead of following the system dark setting. Dark is still available from the sun/moon toggle and is remembered per browser.
+
 ### 9.0.0-GA r6 (folded)
 - V2MOM Updates: "Request timed out (25 seconds)" fixed. The summary plan is now requested in chunks of 12 epics (the new optional `epicIds` on `executive-plan`) instead of one call for every selected release; each chunk caches its progress, so it stays under the GUS Apps 25 s limit.
 
