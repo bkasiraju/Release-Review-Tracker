@@ -50,6 +50,7 @@ html[data-theme=dark] .tag{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 .pole i{position:absolute;left:8px;top:16px;width:70px;height:46px;background:#e6486e;clip-path:polygon(0 0,100% 50%,0 100%);animation:wave 1.2s ease-in-out infinite;transform-origin:left}
 @keyframes wave{50%{transform:scaleX(.8) skewY(4deg)}}
 /* runner */
+#stage.paused *{animation-play-state:paused!important}
 #runner{position:absolute;top:400px;left:60px;width:120px;height:160px;z-index:7;transition:left 1.5s cubic-bezier(.45,.05,.4,1);filter:drop-shadow(0 6px 0 rgba(0,0,0,.18))}
 #runner svg{width:120px;height:160px;display:block;transform-origin:50% 100%;overflow:visible}
 .cape{transform-box:fill-box;transform-origin:100% 0;animation:cape .5s ease-in-out infinite alternate}@keyframes cape{from{transform:rotate(-4deg) skewY(0)}to{transform:rotate(8deg) skewY(5deg)}}
@@ -249,7 +250,13 @@ const avt=document.getElementById('avt'),avl=document.getElementById('avl');
 function syncAvt(){avt.setAttribute('aria-checked',avatar==='mario');avl.textContent=avatar==='mario'?'Mario':'Engineer';}
 avt.onclick=()=>{avatar=avatar==='mario'?'engineer':'mario';try{localStorage.setItem(AVK,avatar);}catch(_){}syncAvt();newCast();drawRoles();runner.innerHTML=sprite(ROLES[role]);avt.blur();};
 syncAvt();
-const sleep=ms=>new Promise(r=>setTimeout(r,ms)),wait=async ms=>{const e=Date.now()+ms;while(Date.now()<e){if(jumpTo!==null)return;await sleep(80);while(paused)await sleep(100);}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),psleep=async ms=>{let left=ms;while(left>0){const d=Math.min(60,left);await sleep(d);if(!paused)left-=d;}},wait=async ms=>{let left=ms;while(left>0){if(jumpTo!==null)return;const d=Math.min(60,left);await sleep(d);if(!paused)left-=d;}};
+// Space holds everything where it is: the runner stops mid-run, animations freeze, and the stage timers stop counting.
+const mv={to:'',end:0,ease:'',rem:0};
+function go(to,ms,ease){mv.to=to;mv.end=Date.now()+ms;mv.ease=ease;mv.rem=0;runner.style.transition=`left ${ms}ms ${ease}`;runner.style.left=to;}
+function setPaused(v){if(v===paused)return;paused=v;st.classList.toggle('paused',v);
+ if(v){const rem=mv.end-Date.now();if(rem>40){mv.rem=rem;const cur=getComputedStyle(runner).left;runner.style.transition='none';runner.style.left=cur;}}
+ else if(mv.rem){const rem=mv.rem;mv.rem=0;void runner.offsetWidth;mv.end=Date.now()+rem;runner.style.transition=`left ${rem}ms ${mv.ease}`;runner.style.left=mv.to;}}
 const F=[
  {f:[['Plan','plan','Shape the quarter, epic by epic.',['Roadmap','Priorities']],['Epics','epics','Projects and workstreams.',['Epics','Workstreams']],['V2MOM','target','Goals tied to measurable results.',['V2MOM']],['Capacity','cap','Plan around leaves and on-call.',['Capacity']]]},
  {f:[['Sprints','sprints','Standups and goals, current.',['Sprints','Standups']],['Dependencies','dep','Spot blockers before they bite.',['Dependencies']],['GUS Sync','sync','Plan and GUS always in step.',['GUS']]]},
@@ -268,16 +275,16 @@ async function journey(){const my=++run;if(newLook){newCast();drawRoles();}newLo
  let k=0;
  outer:while(k<4){if(my!==run)return;jumpTo=null;
   blks.forEach(b=>b.classList.remove('on'));
-  runner.style.transition='';runner.classList.add('run');runner.style.left=(cx(k)-60)+'px';await sleep(1550);if(my!==run)return;runner.classList.remove('run');
+  runner.classList.add('run');go((cx(k)-60)+'px',1500,'cubic-bezier(.45,.05,.4,1)');await psleep(1550);if(my!==run)return;runner.classList.remove('run');
   while(true){
    const kk=k;blks.forEach(b=>b.classList.remove('on'));
    runner.classList.add('jump');blks[kk].classList.add('bump','on','used');coin(kk);showPanel(kk);pg.style.width=((kk+1)*25)+'%';setTimeout(()=>blks[kk].classList.remove('bump'),420);
-   await sleep(HOP);if(my!==run)return;runner.classList.remove('jump');
-   runner.style.transition=`left ${STAGE-HOP}ms ease-in-out`;runner.classList.add('run');runner.style.left=(kk<3?cx(kk+1)-60:cx(3)+190)+'px';
+   await psleep(HOP);if(my!==run)return;runner.classList.remove('jump');
+   runner.classList.add('run');go((kk<3?cx(kk+1)-60:cx(3)+190)+'px',STAGE-HOP,'ease-in-out');
    await wait(STAGE-HOP);if(my!==run)return;runner.classList.remove('run');
    if(jumpTo!==null){k=jumpTo;jumpTo=null;continue outer;}
    if(kk===3){k=4;break;}k++;}}
- runner.style.transition='';runner.classList.add('win');confetti();await sleep(4200);if(my!==run)return;pick((role+1)%ROLES.length);}
+ runner.style.transition='';runner.classList.add('win');confetti();await psleep(4200);if(my!==run)return;pick((role+1)%ROLES.length);}
 function pick(j){role=j;document.querySelectorAll('.role').forEach((b,n)=>b.classList.toggle('on',n===j));journey();}
 rolesEl.onclick=e=>{const b=e.target.closest('.role');if(b)pick(+b.dataset.j);};
 document.getElementById('world').onclick=e=>{const b=e.target.closest('.blk');if(b){jumpTo=+b.dataset.k;}};
@@ -287,7 +294,7 @@ function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);st.style.trans
 function setTheme(t){root.dataset.theme=t;tb.textContent=t==='light'?'◐ dark':'◐ light';try{localStorage.setItem('riq-theme',t);}catch(_){}}
 tb.onclick=()=>setTheme(root.dataset.theme==='light'?'dark':'light');
 setTheme((()=>{try{return localStorage.getItem('riq-theme');}catch(_){return null;}})()||'light');
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='t')tb.click();else if(k==='r')journey();else if(k===' '){e.preventDefault();paused=!paused;}else if('1234'.includes(k)&&k)pick(+k-1);});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='t')tb.click();else if(k==='r')journey();else if(k===' '){e.preventDefault();setPaused(!paused);}else if('1234'.includes(k)&&k)pick(+k-1);});
 pick(0);
 const fsb=document.getElementById('fs');
 function toggleFs(){if(parent!==window){parent.postMessage({riq:'f'},'*');return;}const d=document;if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);}else{const e=d.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e);}}
