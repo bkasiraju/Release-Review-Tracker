@@ -1,3 +1,6 @@
+### 9.0.0-GA r5 (folded)
+- Home: PD on-call and Trust Hero now show whenever they are set. They no longer wait for (or disappear with) the sprint summary, the Trust Hero falls back to the team's Trust Champion, the "today" date uses local time instead of UTC, and saving a Trust Champion or rota refreshes the cached home data immediately.
+
 ### 9.0.0-GA r4 (folded)
 - Planner: sync and save status labels are short ("Synced 8:39", "Saved 8:39 AM", "GUS saved Dec 1, 8:39 AM"); the full detail is in the hover title.
 - Review page: the large gap between the header and the tab row is reduced to a small 10px padding.

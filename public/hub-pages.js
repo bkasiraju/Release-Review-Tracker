@@ -157,7 +157,7 @@ H.register({id:'bugs',label:'Bugs',icon:'bug',tone:'rose',desc:'SLA board and op
     el.querySelector('#bug-who').onchange=e=>{B.pg=1;B.who=e.target.value;drawBugs(el);};
     el.querySelector('#bug-q').oninput=e=>{B.pg=1;B.q=e.target.value;drawQueue(el);};
     el.querySelector('#bug-champ-set').onchange=async e=>{const m=B.members.find(x=>x.id===e.target.value);
-      try{const r=await call('hub-champion-save',{teamId:H.team.Id,champion:m?{id:m.id,name:m.name}:null,revision:B.champ&&B.champ.revision});B.champ=r;drawChamp(el);window.toast?.(m?`Trust Champion set to ${m.name}`:'Trust Champion cleared',false);}
+      try{const r=await call('hub-champion-save',{teamId:H.team.Id,champion:m?{id:m.id,name:m.name}:null,revision:B.champ&&B.champ.revision});B.champ=r;H.bust&&H.bust();drawChamp(el);window.toast?.(m?`Trust Champion set to ${m.name}`:'Trust Champion cleared',false);}
       catch(err){window.toast?.('Could not save Trust Champion: '+err.message,true);drawChamp(el);}};
     bindPage(el,(id,field,val)=>{
       const lists=[B.bugs,...(B.wk?[B.wk.bugs]:[]),...B.sla.map(c=>c.items)];
@@ -291,7 +291,7 @@ function saveRota(el,quiet){return rotaChain=rotaChain.then(()=>doSaveRota(el,qu
 async function doSaveRota(el,quiet){
   try{
     const r=await call('hub-rotation-save',{teamId:R.team,rota:R.rota,revision:R.revision});
-    R.rota=r.rota;R.revision=r.revision;if(!quiet)window.toast?.('Rotation saved to GUS Apps');drawRota(el,true);
+    R.rota=r.rota;R.revision=r.revision;H.bust&&H.bust();if(!quiet)window.toast?.('Rotation saved to GUS Apps');drawRota(el,true);
   }catch(e){window.toast?.('Could not save rotation: '+e.message,true);loadRota(el);}
 }
 function shiftRow(kind,r,i){const now=H.currentRota([r]);return `<tr class="${now?'now':''}"><td><input class="hub-inline" list="rota-names" data-rk="${kind}" data-i="${i}" data-f="name" value="${esc(r.name)}" aria-label="Name"></td><td><input class="hub-inline" type="date" data-rk="${kind}" data-i="${i}" data-f="start" value="${esc(r.start)}" aria-label="Start"></td><td><input class="hub-inline" type="date" data-rk="${kind}" data-i="${i}" data-f="end" value="${esc(r.end)}" aria-label="End"></td><td>${now?'<span class="sp-chip ok">On now</span>':''}</td><td><button class="icon-button" data-rdel="${kind}:${i}" aria-label="Remove shift">×</button></td></tr>`;}
