@@ -159,8 +159,8 @@ const ROLES=[
 const SKINS=['#ffd9b8','#f1c27d','#d9a066','#b9794a','#8d5524','#6b4226'],HAIRS=['#1f1a17','#4a2c17','#8a4b1f','#d9a441','#6e6e73'];
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
 let newLook=false; // the first run keeps the cast drawn at load
-// TPMs are always male (there are no female TPMs in these teams); PO, Engineer and EM are random male / female, never all the same gender.
-function newCast(){const sk=shuf(SKINS);let gs;do{gs=[0,1,2].map(()=>Math.random()<.5?'f':'m');}while(gs.every(x=>x===gs[0]));const G={'PO':gs[0],Engineer:gs[1],EM:gs[2],TPM:'m'};ROLES.forEach((r,i)=>{r.look={g:G[r.n],sk:sk[i],hair:HAIRS[Math.random()*HAIRS.length|0]};});}
+// All characters are male.
+function newCast(){const sk=shuf(SKINS);ROLES.forEach((r,i)=>{r.look={g:'m',sk:sk[i],hair:HAIRS[Math.random()*HAIRS.length|0]};});}
 function sprite(r,crop){const L=r.look||{g:'m',sk:'#ffd2a8',hair:'#4a2c17'},sk=L.sk,dk='#23324d',ac=r.acc,f=L.g==='f',PAL={Engineer:['#e52521','#2a52be','M'],EM:['#2e9e3a','#2a52be','L'],PO:['#f2c200','#6b3fa0','W'],TPM:['#7a49dc','#23324d','T']}[r.n]||['#e52521','#2a52be','M'],cp=PAL[0],ov=PAL[1],tee=cp,glove='#fff';
  const hairBack=f?`<path d="M30 50C22 76 26 100 40 106L51 96V60zM90 50C98 76 94 100 80 106L69 96V60z" fill="${L.hair}"/>`:`<path d="M33 48q0 10 3 17M87 48q0 10-3 17" fill="none" stroke="${L.hair}" stroke-width="5" stroke-linecap="round"/>`;
  const lashes=f?`<path d="M44 55l-3-2M48 53l-1-3M76 55l3-2M72 53l1-3" stroke="${dk}" stroke-width="2" stroke-linecap="round"/>`:'';
