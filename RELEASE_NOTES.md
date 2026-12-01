@@ -1,3 +1,6 @@
+### 9.0.0-GA r10 (folded)
+- Review: epics are grouped by Measure (Project) by default, and every group starts collapsed. Changing the grouping or Clear starts collapsed again; Expand all still opens everything.
+
 ### 9.0.0-GA r9 (folded)
 - Team filter: teams that share a first word (VegaCache and VegaCache FACE) no longer see each other's releases. VegaCache FACE shows only FACE releases; VegaCache shows only the non-FACE ones.
 
