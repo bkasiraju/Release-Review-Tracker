@@ -1,3 +1,6 @@
+### 9.0.0-GA r11 (folded)
+- Review: Measure (Project) groups are sorted ascending in natural order (M1.1.1, M1.5.3, M1.5.5, M5.5.1), ignoring a leading "[HRP]" bracket so bracketed and plain names interleave. "Measure not available" goes last.
+
 ### 9.0.0-GA r10 (folded)
 - Review: epics are grouped by Measure (Project) by default, and every group starts collapsed. Changing the grouping or Clear starts collapsed again; Expand all still opens everything.
 
