@@ -1,3 +1,7 @@
+### 9.0.0-GA r4 (folded)
+- Planner: sync and save status labels are short ("Synced 8:39", "Saved 8:39 AM", "GUS saved Dec 1, 8:39 AM"); the full detail is in the hover title.
+- Review page: the large gap between the header and the tab row is reduced to a small 10px padding.
+
 ### 9.0.0-GA r3 (folded)
 - Esc leaves the "comments on this project's epics" filter and returns to the full list of epics.
 - Planner toolbar: Collapse all / Expand all and Full screen are buttons next to the View menu instead of items inside it.

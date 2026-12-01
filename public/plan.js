@@ -852,7 +852,7 @@ const stateText=()=>({idle:'',dirty:'Saving…',saving:'Saving…',saved:'✓ Sa
 /** The save status lives in the top bar, just before the team dropdown. */
 function stateEl(){let c=document.getElementById('pl-state');if(!c){const t=document.querySelector('.topbar-right .hub-team');if(!t)return null;c=document.createElement('span');c.id='pl-state';c.className='pl-state';c.setAttribute('role','status');c.setAttribute('aria-live','polite');t.parentNode.insertBefore(c,t);}return c;}
 /** Header label next to the team picker: when the shared plan was last saved to GUS Apps; it flashes softly on each new save. */
-function showSaved(d,flash){const n=document.getElementById('ri-saved');if(!n||!d)return;const t=new Date(d);if(isNaN(t))return;n.hidden=false;n.textContent='Saved to GUS Apps · '+t.toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'})+', '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});n.title='Last saved '+t.toLocaleString();n.classList.remove('flash');if(flash){void n.offsetWidth;n.classList.add('flash');}}
+function showSaved(d,flash){const n=document.getElementById('ri-saved');if(!n||!d)return;const t=new Date(d);if(isNaN(t))return;n.hidden=false;n.textContent='Saved '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});n.title='Saved to GUS Apps '+t.toLocaleString();n.classList.remove('flash');if(flash){void n.offsetWidth;n.classList.add('flash');}}
 function setState(s){P.state=s;if(s==='saved'){P.stateAt=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});showSaved(new Date(),true);}const c=stateEl();if(c){c.className='pl-state '+s;c.innerHTML=stateText();}}
 // Auto-save: every edit is saved quietly in the background shortly after the last change, and a 2-minute heartbeat retries anything still unsaved.
 const AUTOSAVE_MS=1500,HEARTBEAT_MS=120000;
@@ -1068,7 +1068,7 @@ const mirrorGf=(o,gf)=>{let d=false;const nv=Object.assign({},o.gf);for(const k 
 const flat0=v=>String(v||'').replace(/^\s*SMART Goal:\s*/i,'').replace(/\s+/g,' ').trim();
 const txt0=h=>{const d=document.createElement('div');d.innerHTML=String(h||'');return (d.textContent||'').replace(/\s+/g,' ').trim();};
 /** Visible state of the GUS -> dashboard sync (running / last synced / failed), kept across redraws. */
-const gsHtml=()=>{const g=P.gsync||{};return g.s==='run'?`<span class="pl-gs-dot run"></span>Syncing from GUS…`:g.s==='err'?`<span class="pl-gs-dot err"></span>GUS sync failed${g.at?' · '+g.at:''}`:g.at?`<span class="pl-gs-dot ok"></span>Synced from GUS ${g.at}${g.n?` · ${g.n} updated`:''}`:'';};
+const gsHtml=()=>{const g=P.gsync||{};const hm=g.at?g.at.replace(/:\d\d(?=\s|$)/,''):'';return g.s==='run'?`<span class="pl-gs-dot run"></span>Syncing…`:g.s==='err'?`<span class="pl-gs-dot err" title="GUS sync failed${g.at?' at '+g.at:''}"></span>Sync failed ${hm}`:g.at?`<span class="pl-gs-dot ok" title="Synced from GUS at ${g.at}${g.n?`, ${g.n} updated`:''}"></span>Synced ${hm}${g.n?` · ${g.n}`:''}`:'';};
 const setGs=(s,n)=>{const g=P.gsync=Object.assign(P.gsync||{},{s});if(s!=='run')g.at=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});if(n!=null)g.n=n;const el=document.getElementById('pl-gus-stat');if(el)el.innerHTML=gsHtml();};
 /** Epic review deck: the template lives in deck.js; this only maps the plan to its data. */
 /** Deck data for the planner. `live` (optional) is a read-only GUS reading laid over the display values; the plan itself is never changed by it. */
@@ -2219,7 +2219,7 @@ async function load(el){
     P.noGusSync=false;P.plan=g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window};setTimeout(snapGus,0);P.rev=g.revision;setBase();P.plan.epics.forEach(deriveLine);P.refs=refs;P.members=members;syncExtraEng();const linked=(linkSharedProjects()||0)+(syncWindowToRelease()?1:0);
     const w=refs.warnings||[];el.querySelector('#pl-warn').innerHTML=w.length?`<p class="note pl-warn">Some GUS lists did not load (${esc(w.join('; '))}). Pickers may be incomplete.</p>`:'';
     fillRel();syncCommitBtn();
-    {const n=document.getElementById('ri-lastgus');if(n)n.textContent=P.plan.lastCommit&&P.plan.lastCommit.at?`Last saved to GUS ${new Date(P.plan.lastCommit.at).toLocaleString()} (${P.plan.lastCommit.created} created, ${P.plan.lastCommit.updated} updated)`:''}
+    {const n=document.getElementById('ri-lastgus');if(n){const lc=P.plan.lastCommit,t=lc&&lc.at?new Date(lc.at):null;n.textContent=t?'GUS saved '+t.toLocaleDateString([],{month:'short',day:'numeric'})+', '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';n.title=t?`Last saved to GUS ${t.toLocaleString()} (${lc.created} created, ${lc.updated} updated)`:'';}}
     draw();setState('idle');showSaved(g.updatedAt,false);if(linked)queueSave(); // after idle, or the save would be skipped
     fillLeads();fetchWs(true);loadChatCounts();
   }catch(e){if(my===P.seq)el.querySelector('#pl-sum').innerHTML=`<div class="empty-state hub-empty"><h3>Could not load the plan</h3><p>${esc(e.message)}</p></div>`;}

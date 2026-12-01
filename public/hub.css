@@ -4207,3 +4207,5 @@ html body .pl-pmenu .pl-pf input.pl-mf{width:100%;min-width:0;height:28px;box-si
 @keyframes plSpin{to{transform:rotate(360deg)}}
 button.pl-busy{cursor:progress;opacity:1}
 @media(prefers-reduced-motion:reduce){.pl-spin{animation-duration:2.4s}}
+/* Review page: keep only a small gap between the header and the tab row (the planner already uses 6px) */
+html:not([data-theme="dark"]) body[data-hub=epics]:not(#_) main{padding-top:10px}
