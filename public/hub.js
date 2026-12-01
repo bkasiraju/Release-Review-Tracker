@@ -15,7 +15,16 @@ const listeners=new Set();
 
 // ── Team context ────────────────────────────────────────────────────────────
 const keyFor=t=>t.short==='MQ'?/message queue|\bmq\b/i:t.short==='MAPS'?/\bmaps\b|managed async/i:new RegExp(String(t.Name).split(/\s+/)[0].replace(/[^a-z0-9]/gi,''),'i');
-H.teamMatches=name=>!name||(H.team.Id==='all'?!H.team.multi||H.team.multi.some(t=>keyFor(t).test(String(name))):keyFor(H.team).test(String(name)));
+const first=t=>String(t.Name).split(/\s+/)[0].toLowerCase();
+/** Teams that share a first word (VegaCache / VegaCache FACE): the longer name needs its other words too, the shorter one must not claim the longer one's names. */
+const tMatch=(t,name)=>{
+  const n=String(name);if(!keyFor(t).test(n))return false;
+  const sibs=(H.teams||[]).filter(x=>x.Id!==t.Id&&first(x)===first(t)&&x.short!=='MQ'&&x.short!=='MAPS');if(!sibs.length)return true;
+  const rest=x=>String(x.Name).split(/\s+/).slice(1).filter(w=>w.length>1).map(w=>new RegExp('\\b'+w.replace(/[^a-z0-9]/gi,'')+'\\b','i'));
+  const mine=rest(t);if(mine.length&&!mine.every(r=>r.test(n)))return false;
+  return !sibs.some(x=>rest(x).length>mine.length&&rest(x).every(r=>r.test(n)));
+};
+H.teamMatches=name=>!name||(H.team.Id==='all'?!H.team.multi||H.team.multi.some(t=>tMatch(t,name)):tMatch(H.team,name));
 /** Identity of the current team choice, including a multi-team selection (which behaves as "all teams" narrowed to the ticked teams). */
 H.teamKey=()=>H.team.Id+(H.team.multi?':'+H.team.multi.map(t=>t.Id).join(','):'');
 // localStorage first; when the browser blocks it (sandboxed frame) the same preference is kept per user in the backend

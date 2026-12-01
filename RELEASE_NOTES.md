@@ -1,3 +1,6 @@
+### 9.0.0-GA r9 (folded)
+- Team filter: teams that share a first word (VegaCache and VegaCache FACE) no longer see each other's releases. VegaCache FACE shows only FACE releases; VegaCache shows only the non-FACE ones.
+
 ### 9.0.0-GA r8 (folded)
 - Review: undated GUS content ("General update · Undated" and "Month not identified") now appears only in the selected review month's column. The "Undated notes" chip on the epic name and the "Undated notes · preserved" section in the update drawer are removed; the text is still preserved when updates are saved.
 
