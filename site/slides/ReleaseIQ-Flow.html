@@ -20,7 +20,7 @@ fr.forEach(f=>f.addEventListener('load',()=>push(f)));
 function go(n){const was=cur;cur=Math.max(0,Math.min(fr.length-1,n));
  fr.forEach((f,i)=>{
   if(f.dataset.src){ // the journey slide loads only when opened (so it starts from the first role) and unloads when left
-   if(i===cur&&(i!==was||!f.getAttribute('src'))){f.classList.remove('on');f.onload=()=>{if(cur===i){f.classList.add('on');try{f.contentWindow.focus();}catch(_){}}};f.src=f.dataset.src+"?v=20261201b";}
+   if(i===cur&&(i!==was||!f.getAttribute('src'))){f.classList.remove('on');f.onload=()=>{if(cur===i){f.classList.add('on');try{f.contentWindow.focus();}catch(_){}}};f.src=f.dataset.src+"?v=20261201c";}
    else if(i!==cur){f.classList.remove('on');f.onload=null;f.removeAttribute('src');}
   }else f.classList.toggle('on',i===cur);});
  pn.textContent=(cur+1)+' / '+fr.length;try{fr[cur].contentWindow.focus();}catch(_){}wake();}
