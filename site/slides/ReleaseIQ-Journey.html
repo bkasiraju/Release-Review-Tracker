@@ -59,7 +59,7 @@ html[data-theme=dark] .tag{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 #runner.win .a1{animation:swB .25s ease-in-out infinite alternate}#runner.win .a2{animation:swA .25s ease-in-out infinite alternate}
 #runner.run svg{animation:runb .26s steps(2) infinite}
 @keyframes runb{50%{transform:translateY(-8px) rotate(3deg)}}
-#runner.jump{animation:jump .7s ease-out}
+#runner.jump{animation:jump .3s ease-out}
 @keyframes jump{45%{transform:translateY(-62px)}}
 #runner.win svg{animation:cheer .5s ease-in-out infinite}
 @keyframes cheer{50%{transform:translateY(-24px) scale(1.06)}}
@@ -113,8 +113,8 @@ html[data-theme=dark] .tag{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 .fc{transition:opacity .35s}.fc:not(.me){opacity:.3}
 .fc.me{border-color:var(--rc)!important;box-shadow:0 10px 28px -8px var(--rc)}
 .fc.me:after{content:attr(data-role);position:absolute;right:12px;top:10px;font-size:12px;font-weight:800;letter-spacing:.14em;color:#fff;background:var(--rc);padding:3px 9px;border-radius:99px}
-.col.on .fc.me{animation:mepulse 1.4s ease-in-out infinite}
-@keyframes mepulse{50%{transform:scale(1.025)}}
+.col.on .fc.me{animation:mepulse 1.2s ease-in-out 2}
+@keyframes mepulse{50%{transform:scale(1.04);filter:brightness(1.45)}}
 </style></head><body>
 <div id="stage">
 <div id="stars"></div>
@@ -261,17 +261,23 @@ function buildPanel(){const r=ROLES[role];panel.style.setProperty('--rc',r.c);
 function showPanel(k){panel.querySelectorAll('.col').forEach((c,n)=>{c.classList.toggle('on',n===k);if(n<=k)c.classList.add('seen');});}
 function confetti(){const c=document.getElementById('confetti');c.innerHTML='';const cs=['#e6486e','#14b886','#1b96ff','#e8a000','#8a5cf0'];for(let i=0;i<70;i++){const e=document.createElement('i');e.style.cssText=`left:${Math.random()*1920}px;background:${cs[i%5]};animation-duration:${2+Math.random()*2}s;animation-delay:${Math.random()*.6}s`;c.appendChild(e);}setTimeout(()=>c.innerHTML='',4800);}
 function coin(k){const e=document.createElement('div');e.className='coin';e.style.left=cx(k)+'px';document.getElementById('world').appendChild(e);setTimeout(()=>e.remove(),950);coinsEl.textContent=++coins;}
+const STAGE=2400,HOP=280; // ms per stage; HOP is the jump onto the block
 async function journey(){const my=++run;if(newLook){newCast();drawRoles();}newLook=true;buildPanel();coins=0;coinsEl.textContent=0;pg.style.width='0';blks.forEach(b=>b.classList.remove('used','on'));
  runner.innerHTML=sprite(ROLES[role]);runner.classList.remove('win','flip');runner.style.transition='none';runner.style.left='-140px';void runner.offsetWidth;runner.style.transition='';
- let k=0;while(k<4){if(my!==run)return;jumpTo=null;
+ // Each stage takes STAGE: its cards flash (2 pulses) while the runner hops off and runs fast to the next stage, arriving as the last flash ends.
+ let k=0;
+ outer:while(k<4){if(my!==run)return;jumpTo=null;
   blks.forEach(b=>b.classList.remove('on'));
-  runner.classList.add('run');runner.style.left=(cx(k)-60)+'px';await sleep(1550);if(my!==run)return;
-  runner.classList.remove('run');runner.classList.add('jump');await sleep(300);
-  blks[k].classList.add('bump','on');coin(k);showPanel(k);pg.style.width=((k+1)*25)+'%';await sleep(420);blks[k].classList.remove('bump');runner.classList.remove('jump');blks[k].classList.add('used');
-  await wait(3600);if(my!==run)return;
-  if(jumpTo!==null){k=jumpTo;jumpTo=null;continue;} k++;}
- runner.classList.add('run');runner.style.left=(cx(3)+190)+'px';await sleep(1500);if(my!==run)return;
- runner.classList.remove('run');runner.classList.add('win');confetti();await sleep(4200);if(my!==run)return;pick((role+1)%ROLES.length);}
+  runner.style.transition='';runner.classList.add('run');runner.style.left=(cx(k)-60)+'px';await sleep(1550);if(my!==run)return;runner.classList.remove('run');
+  while(true){
+   const kk=k;blks.forEach(b=>b.classList.remove('on'));
+   runner.classList.add('jump');blks[kk].classList.add('bump','on','used');coin(kk);showPanel(kk);pg.style.width=((kk+1)*25)+'%';setTimeout(()=>blks[kk].classList.remove('bump'),420);
+   await sleep(HOP);if(my!==run)return;runner.classList.remove('jump');
+   runner.style.transition=`left ${STAGE-HOP}ms ease-in-out`;runner.classList.add('run');runner.style.left=(kk<3?cx(kk+1)-60:cx(3)+190)+'px';
+   await wait(STAGE-HOP);if(my!==run)return;runner.classList.remove('run');
+   if(jumpTo!==null){k=jumpTo;jumpTo=null;continue outer;}
+   if(kk===3){k=4;break;}k++;}}
+ runner.style.transition='';runner.classList.add('win');confetti();await sleep(4200);if(my!==run)return;pick((role+1)%ROLES.length);}
 function pick(j){role=j;document.querySelectorAll('.role').forEach((b,n)=>b.classList.toggle('on',n===j));journey();}
 rolesEl.onclick=e=>{const b=e.target.closest('.role');if(b)pick(+b.dataset.j);};
 document.getElementById('world').onclick=e=>{const b=e.target.closest('.blk');if(b){jumpTo=+b.dataset.k;}};
