@@ -7,7 +7,7 @@ const draft=()=>({window:{start:'2026-11-16',end:'2027-01-29'},people:{[ENG]:{na
   projects:[{id:'p1',name:'M1: Baseline',programId:PROG,programName:'Program A',theme:'M1'}],
   epics:[{id:'e1',projectId:'p1',name:'ABL epic',theme:'Reliability',line:'ABL',priority:2,releaseId:REL,releaseName:'MQ 266',workstreams:[{id:'w1',name:'API',engId:ENG,engName:'Ann',days:6.5},{id:'w2',name:'Tests',engId:ENG,engName:'Ann',days:3}]},
          {id:'e2',projectId:'p1',name:'BTL epic',theme:'Reliability',line:'BTL',workstreams:[{id:'w3',name:'x',days:4}]}]});
-const sfMock=(log,opts={})=>({async query(q){log.push(['q',q]);if(/FROM ADM_Planned_Release__c/.test(q))return {records:[{Id:REL}]};if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};if(/FROM PPM_Program__c/.test(q))return {records:[{Id:PROG,Name:'MQ - 268'}]};if(/FROM PPM_Project__c WHERE Id = 'a1PEE00000PRJ0001A' AND Program__c = '/.test(q)&&q.includes(PROG))return {records:[{Id:'a1PEE00000PRJ0001A'}]};return {records:[]};},
+const sfMock=(log,opts={})=>({async query(q){log.push(['q',q]);if(/FROM ADM_Planned_Release__c/.test(q))return {records:[{Id:REL}]};if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};if(/FROM PPM_Program__c/.test(q))return {records:/HRP - 268/.test(q)?[]:[{Id:PROG,Name:'MQ - 268'}]};if(/FROM PPM_Project__c WHERE Id = 'a1PEE00000PRJ0001A' AND Program__c (=|IN \() ?'/.test(q)&&q.includes(PROG))return {records:[{Id:'a1PEE00000PRJ0001A'}]};return {records:[]};},
   async create(o,f){log.push(['c',o,f]);if(opts.failEpic&&o==='ADM_Epic__c')return {success:false,errors:['BAD']};return {success:true,id:o==='PPM_Project__c'?'a1PEE00000PRJ0001A':'a0XEE00000EPC0001A'};},
   async update(o,id,f){log.push(['u',o,id,f]);return {success:true};}});
 test('plan is cleaned: bad ids, negative days and oversize text are dropped',()=>{
@@ -333,4 +333,20 @@ test('Quality Lead: kept by cleanPlan, written on create and sync (clear only wh
   assert.equal('Quality_Lead__c' in ups[1][3],false); // an epic synced without roles never touches them in GUS
   const el={...base,async query(q){if(/Quality_Lead__c/.test(q)&&/FROM ADM_Epic__c/.test(q))return {records:[{Id:'a0XEE00000EPC0001A',Development_Lead__c:ENG,Development_Lead__r:{Name:'D'},Quality_Lead__c:QA,Quality_Lead__r:{Name:'Q Lead'}}]};return base.query(q);}};
   const r=await plan.epicLeads(el,T,['a0XEE00000EPC0001A']);assert.deepEqual(r.roles['a0XEE00000EPC0001A'],{qa:{id:QA,name:'Q Lead'}});
+});
+test('shared HRP program: HRP measures resolve to the common project, other names stay in the team program, teams cannot create in it',async()=>{
+  plan.__resetCommon();const HRP='a1FEE00000HRP0001A',HP='a1PEE00000HRPP001A',NAME='HRP M1.1.1 - HRP meets all defined goals on the E360 dashboard',log=[];
+  const sf={async query(q){log.push(q);
+    if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};
+    if(/FROM PPM_Program__c/.test(q))return {records:[/HRP - 268/.test(q)?{Id:HRP,Name:'HRP - 268'}:{Id:PROG,Name:'MQ - 268'}]};
+    if(/FROM PPM_Project__c WHERE Name = /.test(q)&&q.includes(HRP)&&q.includes('HRP M1.1.1'))return {records:[{Id:HP}]};
+    if(/FROM PPM_Project__c WHERE Id = /.test(q)&&q.includes(HP)&&q.includes(HRP))return {records:[{Id:HP}]};
+    return {records:[]};},
+    async create(o,f){log.push(['c',o,f]);return {success:true,id:'a1PEE00000NEW0001A'};},async update(){return {success:true};}};
+  const a=await plan.createProject(sf,T,{name:NAME});assert.equal(a.gusId,HP);assert.equal(a.created,false);assert.equal(a.programId,HRP);   // shared measure: reused, never copied into the team program
+  const b=await plan.createProject(sf,T,{name:'M9: Team only'});assert.equal(b.created,true);assert.equal(b.programId,PROG);                         // non-HRP names still go to the team program
+  const c=await plan.createProject(sf,T,{gusId:HP,name:NAME});assert.equal(c.gusId,HP);                                                          // a team may link the shared project
+  await assert.rejects(plan.createProject(sf,T,{name:'M7: New',programName:'HRP - 268'}),/not an HRP measure/);                                    // but not add to it
+  const m=await plan.moveProject({...sf,async query(q){return /FROM PPM_Project__c WHERE Id/.test(q)?{records:[{Id:HP,Name:NAME,Program__c:HRP}]}:sf.query(q);}},T,{gusId:HP});assert.equal(m.moved,false);assert.equal(m.programId,HRP);   // never pulled into one team's program
+  plan.__resetCommon();
 });

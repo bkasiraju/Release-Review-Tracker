@@ -66,8 +66,8 @@ html[data-theme=dark] .tag{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 #runner.flip svg{transform:scaleX(-1)}
 /* roles */
 #roles{position:absolute;left:760px;top:56px;z-index:8;display:flex;gap:16px}
-.role{cursor:pointer;display:flex;align-items:center;gap:8px;padding:5px 18px 5px 10px;border-radius:999px;border:2px solid var(--bd);background:var(--card);box-shadow:var(--sh);font:inherit;font-size:20px;font-weight:800;color:var(--txt);transition:transform .2s,border-color .2s,box-shadow .2s}
-.role svg{width:24px;height:32px;overflow:visible}
+.role{cursor:pointer;display:flex;align-items:center;gap:7px;padding:3px 14px 3px 8px;border-radius:999px;border:2px solid var(--bd);background:var(--card);box-shadow:var(--sh);font:inherit;font-size:16px;font-weight:800;color:var(--txt);transition:transform .2s,border-color .2s,box-shadow .2s}
+.role svg{width:26px;height:30px;overflow:visible;flex:none}
 .role:hover{transform:translateY(-3px)}
 .role.on{border-color:var(--c);box-shadow:0 10px 30px -6px var(--c);transform:translateY(-3px) scale(1.05)}
 .hud{position:absolute;right:72px;top:74px;z-index:8;display:flex;gap:26px;align-items:center;font-size:22px;font-weight:800;letter-spacing:.08em;color:var(--txt)}
@@ -105,6 +105,7 @@ html[data-theme=dark] .tag{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 .fc h3{font-size:25px;font-weight:800;letter-spacing:-.3px;color:var(--txt);line-height:1.1}
 .fc p{font-size:17px;color:var(--sub);line-height:1.25;margin-top:3px}
 .col.on .fc{border-color:var(--c)}
+.fc{transition:opacity .35s}.fc:not(.me){opacity:.3}
 .fc.me{border-color:var(--rc)!important;box-shadow:0 10px 28px -8px var(--rc)}
 .fc.me:after{content:attr(data-role);position:absolute;right:12px;top:10px;font-size:12px;font-weight:800;letter-spacing:.14em;color:#fff;background:var(--rc);padding:3px 9px;border-radius:99px}
 .col.on .fc.me{animation:mepulse 1.4s ease-in-out infinite}
@@ -154,22 +155,29 @@ const ROLES=[
  [['Workstreams','link','Shape the work breakdown'],['Dependencies','dep','Spot design risks early'],['Sprints','sprints','Check delivery against plan']],
  [['Review','review','Confirm scope and outcomes'],['Health','quality','Quality and risk signals'],['Comments','chat','Record decisions on epics']],
  [['AI Slides','ai','Summaries for stakeholders'],['Dashboard','dash','One live view of progress'],['Audit log','audit','Decisions on the record']]]}];
-function sprite(r){const sk='#ffd2a8',dk='#23324d',ac=r.acc;
+// Every run draws a fresh, diverse cast: two male and two female, in four different skin tones and random hair colours.
+const SKINS=['#ffd9b8','#f1c27d','#d9a066','#b9794a','#8d5524','#6b4226'],HAIRS=['#1f1a17','#4a2c17','#8a4b1f','#d9a441','#6e6e73'];
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
+let newLook=false; // the first run keeps the cast drawn at load
+function newCast(){const g=shuf(['m','m','f','f']),sk=shuf(SKINS);ROLES.forEach((r,i)=>{r.look={g:g[i],sk:sk[i],hair:HAIRS[Math.random()*HAIRS.length|0]};});}
+function sprite(r,crop){const L=r.look||{g:'m',sk:'#ffd2a8',hair:'#4a2c17'},sk=L.sk,dk='#23324d',ac=r.acc,f=L.g==='f';
+ const hairBack=f?`<path d="M30 50C22 76 26 100 40 106L51 96V60zM90 50C98 76 94 100 80 106L69 96V60z" fill="${L.hair}"/>`:`<path d="M33 48q0 10 3 17M87 48q0 10-3 17" fill="none" stroke="${L.hair}" stroke-width="5" stroke-linecap="round"/>`;
+ const lashes=f?`<path d="M44 55l-3-2M48 53l-1-3M76 55l3-2M72 53l1-3" stroke="${dk}" stroke-width="2" stroke-linecap="round"/>`:'';
  const glasses=`<g fill="none" stroke="${dk}" stroke-width="3"><circle cx="49" cy="58" r="9"/><circle cx="71" cy="58" r="9"/><path d="M58 58h4"/></g>`;
  const headset=`<g fill="none" stroke="${dk}" stroke-width="4" stroke-linecap="round"><path d="M32 56a28 28 0 0 1 56 0"/><path d="M88 58v8q0 6-8 7"/></g><rect x="27" y="52" width="9" height="16" rx="4" fill="${dk}"/><rect x="84" y="52" width="9" height="16" rx="4" fill="${dk}"/>`;
  const roll=ac===3?`<g transform="rotate(-25 99 112)"><rect x="92" y="96" width="14" height="36" rx="7" fill="#fff" stroke="${dk}" stroke-width="2.5"/><path d="M95 106h8M95 113h8M95 120h8" stroke="${r.cap}" stroke-width="2.5" stroke-linecap="round"/></g>`:'';
  const clip=ac===2?`<g><rect x="88" y="100" width="22" height="30" rx="4" fill="#fff" stroke="${dk}" stroke-width="2.5"/><path d="M93 109h12M93 116h12M93 123h8" stroke="${r.cap}" stroke-width="2.5" stroke-linecap="round"/></g>`:'';
- return `<svg viewBox="0 0 120 160"><ellipse cx="60" cy="156" rx="30" ry="4.5" fill="rgba(0,0,0,.22)"/>
+ return `<svg viewBox="${crop?'18 12 84 98':'0 0 120 160'}"><ellipse cx="60" cy="156" rx="30" ry="4.5" fill="rgba(0,0,0,.22)"/>
  <g class="lg l1"><rect x="44" y="112" width="14" height="34" rx="7" fill="${dk}"/><path d="M38 146q0-9 10-9h12v13H40z" fill="#fff" stroke="${dk}" stroke-width="2.5" stroke-linejoin="round"/></g>
  <g class="lg l2"><rect x="62" y="112" width="14" height="34" rx="7" fill="${dk}"/><path d="M56 146q0-9 10-9h12v13H58z" fill="#fff" stroke="${dk}" stroke-width="2.5" stroke-linejoin="round"/></g>
  <g class="arm a1"><rect x="26" y="86" width="14" height="32" rx="7" fill="${r.shirt}"/><circle cx="33" cy="120" r="7" fill="${sk}"/></g>
  <rect x="36" y="80" width="48" height="42" rx="16" fill="${r.shirt}"/><circle cx="60" cy="101" r="11" fill="#fff" opacity=".95"/><path d="M60 95l-8 4 8 4 8-4zM52 104l8 4 8-4" fill="none" stroke="${r.shirt}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
  <g class="arm a2"><rect x="80" y="86" width="14" height="32" rx="7" fill="${r.shirt}"/><circle cx="87" cy="120" r="7" fill="${sk}"/>${clip}${roll}</g>
- <circle cx="32" cy="56" r="6" fill="${sk}"/><circle cx="88" cy="56" r="6" fill="${sk}"/>
+ ${hairBack}<circle cx="32" cy="56" r="6" fill="${sk}"/><circle cx="88" cy="56" r="6" fill="${sk}"/>
  <circle cx="60" cy="54" r="28" fill="${sk}"/>
  <path d="M31 50q-1-32 29-32t29 32q-14-10-29-10T31 50z" fill="${r.cap}"/><path d="M60 41h42q7 0 7 5-2 5-10 5H60z" fill="${r.cap}" stroke="rgba(0,0,0,.18)" stroke-width="2"/>
- <ellipse cx="50" cy="60" rx="4" ry="5.5" fill="${dk}"/><ellipse cx="70" cy="60" rx="4" ry="5.5" fill="${dk}"/><circle cx="51.500" cy="58" r="1.6" fill="#fff"/><circle cx="71.500" cy="58" r="1.6" fill="#fff"/>
- ${ac===0?glasses:''}<path d="M52 72q8 8 16 0" fill="none" stroke="${dk}" stroke-width="3" stroke-linecap="round"/><circle cx="43" cy="70" r="4" fill="#ff9a9a" opacity=".55"/><circle cx="77" cy="70" r="4" fill="#ff9a9a" opacity=".55"/>${ac===1?headset:''}</svg>`;}
+ <ellipse cx="50" cy="60" rx="4" ry="5.5" fill="${dk}"/><ellipse cx="70" cy="60" rx="4" ry="5.5" fill="${dk}"/><circle cx="51.500" cy="58" r="1.6" fill="#fff"/><circle cx="71.500" cy="58" r="1.6" fill="#fff"/>${lashes}
+ ${ac===0?glasses:''}<path d="M52 72q8 8 16 0" fill="none" stroke="${dk}" stroke-width="3" stroke-linecap="round"/><circle cx="43" cy="70" r="4" fill="#ff9a9a" opacity=".4"/><circle cx="77" cy="70" r="4" fill="#ff9a9a" opacity=".4"/>${ac===1?headset:''}</svg>`;}
 const W=423,G=28,X0=72,cx=k=>X0+W/2+k*(W+G);
 // world
 document.getElementById('stars').innerHTML=Array.from({length:60},()=>`<i style="left:${Math.random()*1920}px;top:${Math.random()*560}px;animation-delay:-${Math.random()*3}s"></i>`).join('');
@@ -177,9 +185,10 @@ document.getElementById('world').innerHTML=STAGES.map((s,k)=>`<div class="tag" s
 // roles
 const rolesEl=document.getElementById('roles');
 ROLES.sort((a,b)=>['PO','Engineer','EM','TPM'].indexOf(a.n)-['PO','Engineer','EM','TPM'].indexOf(b.n));
-rolesEl.innerHTML=ROLES.map((r,j)=>`<button class="role" data-j="${j}" style="--c:${r.c}">${sprite(r)}${r.n}</button>`).join('');
+function drawRoles(){rolesEl.innerHTML=ROLES.map((r,j)=>`<button class="role${j===role?' on':''}" data-j="${j}" style="--c:${r.c}">${sprite(r,1)}${r.n}</button>`).join('');}
 const runner=document.getElementById('runner'),panel=document.getElementById('panel'),coinsEl=document.getElementById('coins'),pg=document.getElementById('pg'),blks=[...document.querySelectorAll('.blk')];
 let role=0,run=0,coins=0,paused=false,jumpTo=null;
+newCast();drawRoles();
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),wait=async ms=>{const e=Date.now()+ms;while(Date.now()<e){if(jumpTo!==null)return;await sleep(80);while(paused)await sleep(100);}};
 const F=[
  {f:[['Plan','plan','Shape the quarter, epic by epic.',['Roadmap','Priorities']],['Epics','epics','Projects and workstreams.',['Epics','Workstreams']],['V2MOM','target','Goals tied to measurable results.',['V2MOM']],['Capacity','cap','Plan around leaves and on-call.',['Capacity']]]},
@@ -192,7 +201,7 @@ function buildPanel(){const r=ROLES[role];panel.style.setProperty('--rc',r.c);
 function showPanel(k){panel.querySelectorAll('.col').forEach((c,n)=>{c.classList.toggle('on',n===k);if(n<=k)c.classList.add('seen');});}
 function confetti(){const c=document.getElementById('confetti');c.innerHTML='';const cs=['#e6486e','#14b886','#1b96ff','#e8a000','#8a5cf0'];for(let i=0;i<70;i++){const e=document.createElement('i');e.style.cssText=`left:${Math.random()*1920}px;background:${cs[i%5]};animation-duration:${2+Math.random()*2}s;animation-delay:${Math.random()*.6}s`;c.appendChild(e);}setTimeout(()=>c.innerHTML='',4800);}
 function coin(k){const e=document.createElement('div');e.className='coin';e.style.left=cx(k)+'px';document.getElementById('world').appendChild(e);setTimeout(()=>e.remove(),950);coinsEl.textContent=++coins;}
-async function journey(){const my=++run;buildPanel();coins=0;coinsEl.textContent=0;pg.style.width='0';blks.forEach(b=>b.classList.remove('used','on'));
+async function journey(){const my=++run;if(newLook){newCast();drawRoles();}newLook=true;buildPanel();coins=0;coinsEl.textContent=0;pg.style.width='0';blks.forEach(b=>b.classList.remove('used','on'));
  runner.innerHTML=sprite(ROLES[role]);runner.classList.remove('win','flip');runner.style.transition='none';runner.style.left='-140px';void runner.offsetWidth;runner.style.transition='';
  let k=0;while(k<4){if(my!==run)return;jumpTo=null;
   blks.forEach(b=>b.classList.remove('on'));

@@ -2205,9 +2205,13 @@ function showResult(r){
 // ── Page ────────────────────────────────────────────────────────────────────
 // The shared HRP projects exist in each team's own GUS program: link them here by exact name so epics commit under the team's own project.
 function linkSharedProjects(){
-  const prog=P.refs&&P.refs.program;if(!prog||!P.plan)return;
-  const byName=new Map((P.refs.projects||[]).filter(r=>r.programId===prog.id).map(r=>[r.name,r]));let n=0;
-  for(const p of P.plan.projects){if(!/^hrp-m/.test(p.id)||(p.gusId&&p.programId===prog.id))continue;const r=byName.get(p.name);if(r){p.gusId=r.id;p.programId=prog.id;p.programName=prog.name;n++;}}
+  const prog=P.refs&&P.refs.program,com=P.refs&&P.refs.common;if(!(prog||com)||!P.plan)return;let n=0;
+  // HRP measures live once in the common program when GUS has it: link (or re-link a team copy) to that one.
+  if(com){const cn=new Map((P.refs.projects||[]).filter(r=>r.programId===com.id).map(r=>[r.name,r]));
+    for(const p of P.plan.projects){if(p.gusId&&p.programId===com.id)continue;const r=cn.get(p.name);if(r){p.gusId=r.id;p.programId=com.id;p.programName=com.name;n++;}}}
+  if(!prog)return n;
+  const byName=new Map((P.refs.projects||[]).filter(r=>r.programId===prog.id).map(r=>[r.name,r]));
+  for(const p of P.plan.projects){if(!/^hrp-m/.test(p.id)||(p.gusId&&(p.programId===prog.id||(com&&p.programId===com.id))))continue;const r=byName.get(p.name);if(r){p.gusId=r.id;p.programId=prog.id;p.programName=prog.name;n++;}}
   return n;
 }
 async function load(el){

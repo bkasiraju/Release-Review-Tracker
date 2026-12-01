@@ -1,3 +1,8 @@
+### 9.0.0-GA r12 (folded)
+- Shared HRP program: the 24 HRP measures now live once, in the GUS program "HRP - 268", instead of five copies (MAPS, MQ, VegaCache, VegaCache FACE, VegaStore). The planner links, lists and saves HRP measures from that program and never creates copies; teams still create their own custom projects in their own program. If "HRP - 268" is missing in GUS the planner behaves exactly as before.
+- Review month: the month picker is saved in the browser and used the next time the dashboard opens; change it any time.
+- Slides: the running character is drawn fresh each run, two male and two female in four different skin tones with random hair colours; persona chips are smaller with a closer crop; tiles that do not apply to the chosen role fade to 30%.
+
 ### 9.0.0-GA r11 (folded)
 - Review: Measure (Project) groups are sorted ascending in natural order (M1.1.1, M1.5.3, M1.5.5, M5.5.1), ignoring a leading "[HRP]" bracket so bracketed and plain names interleave. "Measure not available" goes last.
 

@@ -254,26 +254,33 @@ async function getRefs(sf, teamId) {
 }
 async function loadRefs(sf, teamId) {
   const warnings = [], safe = (label, p) => p.then(r => (r && r.records) || [], e => { warnings.push(label + ': ' + (e && e.message || 'unavailable')); return []; });
-  const [releases, programs, used, sprints, teamProg, tags] = await Promise.all([
+  const [releases, programs, used, sprints, teamProg, tags, common] = await Promise.all([
     safe('Planned releases', teamReleases(sf, teamId, true).then(r => ({ records: r }))),
     safe('Programs', sf.query(`SELECT Id, Name FROM PPM_Program__c WHERE Name LIKE '% - ${PROGRAM_RELEASE}' ORDER BY Name LIMIT 200`)),
     safe('Projects', sf.query(`SELECT Project__c p, Project__r.Name n, Project__r.Program__c g, Project__r.Program__r.Name gn FROM ADM_Epic__c WHERE Team__c = '${teamId}' AND Project__c != null GROUP BY Project__c, Project__r.Name, Project__r.Program__c, Project__r.Program__r.Name LIMIT 500`)),
     safe('Sprints', sf.query(`SELECT Name, Start_Date__c, End_Date__c FROM ADM_Sprint__c WHERE Scrum_Team__c = '${teamId}' AND End_Date__c >= LAST_N_DAYS:14 ORDER BY Start_Date__c LIMIT 16`)),
     teamProgram(sf, teamId),
-    safe('Product tags', sf.query(`SELECT Id, Name FROM ADM_Product_Tag__c WHERE Team__c = '${teamId}' AND Active__c = true ORDER BY Name LIMIT 200`))
+    safe('Product tags', sf.query(`SELECT Id, Name FROM ADM_Product_Tag__c WHERE Team__c = '${teamId}' AND Active__c = true ORDER BY Name LIMIT 200`)),
+    commonProgram(sf).catch(() => null)
   ]);
   // Projects already in the team's program (not only those with this team's epics), so they can be picked rather than retyped.
   const inProg = teamProg ? await safe('Program projects', sf.query(`SELECT Id, Name, V2MOM_Method__c FROM PPM_Project__c WHERE Program__c = '${teamProg.id}' ORDER BY Name LIMIT 500`)) : [];
   // Only projects tagged to the team's R268 program are offered (projects from other programs or releases are left out).
-  const in268 = r => !!teamProg && r.g === teamProg.id;
+  const in268 = r => !!teamProg && (r.g === teamProg.id || (!!common && r.g === common.id));
   const seen = new Map(used.filter(in268).map(r => [r.p, { id: r.p, name: r.n, programId: r.g || '', programName: r.gn || '' }]));
+  const shared = common ? await safe('HRP projects', sf.query(`SELECT Id, Name, V2MOM_Method__c FROM PPM_Project__c WHERE Program__c = '${common.id}' ORDER BY Name LIMIT 500`)) : [];
+  const sharedNames = new Set(shared.map(r => String(r.Name || '').trim().toLowerCase()));
   for (const r of inProg) seen.set(r.Id, { ...(seen.get(r.Id) || { id: r.Id, name: r.Name, programId: teamProg.id, programName: teamProg.name }), method: r.V2MOM_Method__c || '' });
   return {
     releases: releases.map(r => ({ id: r.Id, name: r.Name, start: r.Start_Date__c || '', end: r.End_Date__c || '' })),
     programs: programs.map(r => ({ id: r.Id, name: r.Name })),
-    projects: [...seen.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    // Each team's own copy of a shared HRP measure is hidden once the common program has it, so a measure is listed once.
+    projects: [...[...seen.values()].filter(x => !(common && x.programId !== common.id && sharedNames.has(String(x.name || '').trim().toLowerCase())))
+      , ...shared.map(r => ({ id: r.Id, name: r.Name, programId: common.id, programName: common.name, method: r.V2MOM_Method__c || '' }))]
+      .filter((x, i, a) => a.findIndex(y => y.id === x.id) === i).sort((a, b) => a.name.localeCompare(b.name)),
     sprints: sprints.map(r => ({ name: r.Name, start: r.Start_Date__c, end: r.End_Date__c })),
     program: teamProg || null,
+    common: common || null,
     tags: tags.map(r => ({ id: r.Id, name: r.Name })),
     warnings
   };
@@ -288,7 +295,8 @@ async function ensureProject(sf, teamId, project, programOverride) {
   if (project && gid(project.gusId)) {
     const tp = programOverride || await teamProgram(sf, teamId);
     if (!tp) throw new Error('This team has no GUS program for the planning release, so its projects cannot be used. Ask a plan administrator.');
-    const inP = ((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Id = '${gid(project.gusId)}' AND Program__c = '${tp.id}' LIMIT 1`)).records || [])[0];
+    const hrp = await commonProgram(sf), ids = [tp.id, ...(hrp ? [hrp.id] : [])].map(i => `'${i}'`).join(',');
+    const inP = ((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Id = '${gid(project.gusId)}' AND Program__c IN (${ids}) LIMIT 1`)).records || [])[0];
     if (!inP) throw new Error(`That project is not in this team's program (${tp.name}), so it was not used.`);
     if (method) { try { await sf.update('PPM_Project__c', gid(project.gusId), { V2MOM_Method__c: method }); } catch (_) { /* method is best effort on an existing project */ } }
     return { id: gid(project.gusId), created: false };
@@ -297,11 +305,15 @@ async function ensureProject(sf, teamId, project, programOverride) {
   if (rawName.length > PROJECT_NAME_MAX) throw new Error(`Project name is ${rawName.length} characters; GUS allows at most ${PROJECT_NAME_MAX}.`);
   const program = programOverride || await teamProgram(sf, teamId);
   if (!program) throw new Error('This team has no GUS program for the planning release, so a project cannot be created. Ask a plan administrator.');
+  const shared = programOverride ? null : await commonProject(sf, name);
+  if (shared) return { id: shared.id, created: false, program: shared.program };
   const hit = ((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Name = '${soql(name)}' AND Program__c = '${program.id}' LIMIT 1`)).records || [])[0];
   if (hit) {
     if (method) { try { await sf.update('PPM_Project__c', hit.Id, { V2MOM_Method__c: method }); } catch (_) { /* best effort */ } }
     return { id: hit.Id, created: false, program };
   }
+  const hrpP = await commonProgram(sf);
+  if (hrpP && program.id === hrpP.id) throw new Error(`“${name}” is not an HRP measure in ${hrpP.name}. Shared HRP measures are managed by a plan administrator; create team projects in your own program.`);
   const c = await sf.create('PPM_Project__c', { Name: name, Program__c: program.id, ...(method ? { V2MOM_Method__c: method } : {}) });
   if (!ok(c) || !newId(c)) throw new Error('GUS rejected the project: ' + plain(errText(c)));
   refsCache.delete(teamId);
@@ -316,6 +328,8 @@ async function resolveProgram(sf, teamId, name) {
   if (!n) return own;
   // Projects are only listed and created in this team's own program; another team's program is never read or written.
   if (own && own.name.toLowerCase() === n.toLowerCase()) return own;
+  const common = await commonProgram(sf);
+  if (common && common.name.toLowerCase() === n.toLowerCase()) return common;
   if (own) throw new Error(`Only this team's program (${own.name}) can be used. Projects of other teams' programs are not imported or created here.`);
   const rows = (await sf.query(`SELECT Id, Name FROM PPM_Program__c WHERE Name = '${soql(n)}' LIMIT 5`)).records || [];
   const hit = rows.find(r => r.Name.toLowerCase() === n.toLowerCase()) || rows[0];
@@ -392,6 +406,8 @@ async function moveProject(sf, teamId, input) {
   if (!program) throw new Error('This team has no GUS program for the planning release.');
   const hit = ((await sf.query(`SELECT Id, Name, Program__c FROM PPM_Project__c WHERE Id = '${id}' LIMIT 1`)).records || [])[0];
   if (!hit) throw new Error('That project was not found in GUS.');
+  const common = await commonProgram(sf);
+  if (common && hit.Program__c === common.id) return { moved: false, gusId: id, name: hit.Name, programId: common.id, programName: common.name };
   if (hit.Program__c === program.id) return { moved: false, gusId: id, name: hit.Name, programId: program.id, programName: program.name };
   const other = ((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Project__c = '${id}' AND Team__c != '${teamId}' LIMIT 1`)).records || [])[0];
   if (other) throw new Error(`“${hit.Name}” is also used by another team's epics, so it was not moved. Split it per team in GUS first.`);
@@ -731,7 +747,8 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   planKey(teamId);
   const list = [...new Set((Array.isArray(ids) ? ids : []).map(gid).filter(Boolean))].slice(0, 200);
   const plist = [...new Set((Array.isArray(projectIds) ? projectIds : []).map(gid).filter(Boolean))].slice(0, 200);
-  const tprog = await teamProgram(sf, teamId);
+  const tprog = await teamProgram(sf, teamId), common = await commonProgram(sf).catch(() => null);
+  const mine = pid => !!pid && ((!!tprog && pid === tprog.id) || (!!common && pid === common.id));
   const inl = a => a.map(i => `'${i}'`).join(',');
   const rows = list.length ? (await sf.query(`SELECT ${EPIC_SEL}, Priority__c, Description__c, Health__c, Planned_Start_Date__c, Planned_End_Date__c, Success_Criteria__c FROM ADM_Epic__c WHERE Id IN (${inl(list)})`)).records || [] : [];
   // Linked projects are read on their own too, so a project's title, method and program refresh even when it has no epics.
@@ -740,7 +757,7 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   if (plist.length) {
     try {
       projects = ((await sf.query(`SELECT Id, Name, V2MOM_Method__c, Program__c, Program__r.Name FROM PPM_Project__c WHERE Id IN (${inl(plist)})`)).records || [])
-        .map(r => ({ id: r.Id, name: r.Name || '', method: r.V2MOM_Method__c || '', programId: r.Program__c || '', programName: (r.Program__r && r.Program__r.Name) || '', inProgram: !!tprog && r.Program__c === tprog.id }));
+        .map(r => ({ id: r.Id, name: r.Name || '', method: r.V2MOM_Method__c || '', programId: r.Program__c || '', programName: (r.Program__r && r.Program__r.Name) || '', inProgram: mine(r.Program__c) }));
     } catch (e) { projectsError = String(e && e.message || e).slice(0, 200); }
     // Read-only GUS fields come in a second query so a field the user cannot read never hides the title/method/program.
     if (projects.length) {
@@ -767,7 +784,7 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   // Projects these epics use that sit outside the team's program: reported so the dashboard can offer to link them and move them into the team's program.
   const foreign = new Map();
   for (const r of rows) {
-    if (!r.Project__c || (tprog && r.Project__r && r.Project__r.Program__c === tprog.id)) continue;
+    if (!r.Project__c || (r.Project__r && mine(r.Project__r.Program__c))) continue;
     const f = foreign.get(r.Project__c) || { id: r.Project__c, name: (r.Project__r && r.Project__r.Name) || '', method: (r.Project__r && r.Project__r.V2MOM_Method__c) || '', programId: (r.Project__r && r.Project__r.Program__c) || '', programName: (r.Project__r && r.Project__r.Program__r && r.Project__r.Program__r.Name) || '', inProgram: false, epicIds: [] };
     f.epicIds.push(r.Id); foreign.set(r.Project__c, f);
   }
@@ -892,6 +909,25 @@ async function teamReleases(sf, teamId, futureOnly) {
   return keep(mine.length ? mine : own).sort(order);
 }
 
+// Shared HRP program: the HRP measures live once, in "HRP - 268", and every team's epics point at them. Absent in GUS = feature off (each team keeps its own copies).
+const HRP_PROGRAM = `HRP - ${PROGRAM_RELEASE}`, hrpCache = { v: null, t: 0 };
+async function commonProgram(sf) {
+  if (Date.now() - hrpCache.t < REFS_TTL) return hrpCache.v;
+  let v = null;
+  try { const r = ((await sf.query(`SELECT Id, Name FROM PPM_Program__c WHERE Name = '${soql(HRP_PROGRAM)}' LIMIT 1`)).records || [])[0]; v = r ? { id: r.Id, name: r.Name } : null; }
+  catch (_) { return hrpCache.v; /* keep the last answer; do not cache a failure */ }
+  hrpCache.v = v; hrpCache.t = Date.now();
+  return v;
+}
+const seedNames = new Set(SEED_PROJECTS.map(x => x.name.trim().toLowerCase()));
+const isHrpMeasure = n => seedNames.has(String(n || '').trim().toLowerCase());
+/** The common program's project with this name (HRP measures only), or null. */
+async function commonProject(sf, name) {
+  const hrp = isHrpMeasure(name) ? await commonProgram(sf) : null;
+  if (!hrp) return null;
+  const hit = ((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Name = '${soql(String(name).trim())}' AND Program__c = '${hrp.id}' LIMIT 1`)).records || [])[0];
+  return hit ? { id: hit.Id, program: hrp } : null;
+}
 async function teamProgram(sf, teamId) {
   try {
     const short = await teamShort(sf, teamId);
@@ -982,7 +1018,14 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged) {
   const rel = await Promise.all([teamReleases(sf, teamId, true), teamReleases(sf, teamId, false)]).then(([a, b]) => new Set([...a, ...b].map(x => x.Id)), () => null); // upcoming releases too: the full list is capped at 100 rows and can miss them
   const program = await teamProgram(sf, teamId);
   // A shared project linked to another team's program (older shared links) is treated as unlinked: it is found or created by name in this team's own program.
-  if (program) { const seeded = new Set(SEED_PROJECTS.map(x => x.id)); for (const p of plan.projects) if (seeded.has(p.id) && p.gusId && p.programId !== program.id) { p.gusId = ''; p.programId = ''; p.programName = ''; } }
+  const common = await commonProgram(sf).catch(() => null);
+  if (program) { const seeded = new Set(SEED_PROJECTS.map(x => x.id)); for (const p of plan.projects) if (seeded.has(p.id) && p.gusId && p.programId !== program.id && !(common && p.programId === common.id)) { p.gusId = ''; p.programId = ''; p.programName = ''; } }
+  // HRP measures live once in the common program: a plan project still linked to this team's old copy (or unlinked) is pointed at the shared one so a save never moves epics back.
+  if (common) for (const p of plan.projects) {
+    if (!isHrpMeasure(p.name) || (p.gusId && p.programId === common.id)) continue;
+    const c = await commonProject(sf, p.name).catch(() => null);
+    if (c) { p.gusId = c.id; p.programId = common.id; p.programName = common.name; }
+  }
   // Do not trust the browser's flag for epics of other teams: look up each saved epic's real team (best effort; the flag is kept if the lookup fails).
   const teamOf = new Map();
   const gids = [...new Set(plan.epics.map(e => e.gusId).filter(Boolean))];
@@ -1007,7 +1050,7 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged) {
       let projectId = project.gusId || done.projects.get(project.id);
       if (!projectId && !String(project.name || '').trim()) throw new Error('This epic has no project yet: use + Project to pick or create one, then move the epic into it.');
       if (!projectId) {
-        const hit = ((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Name = '${soql(project.name)}' AND Program__c = '${program.id}' LIMIT 1`)).records || [])[0];
+        const hit = (await commonProject(sf, project.name).catch(() => null)) || ((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Name = '${soql(project.name)}' AND Program__c = '${program.id}' LIMIT 1`)).records || [])[0];
         if (hit) { projectId = hit.Id; r.project = 'linked existing project'; }
         else {
           const c = await sf.create('PPM_Project__c', { Name: project.name, Program__c: program.id, ...(project.method ? { V2MOM_Method__c: project.method } : {}) });
@@ -1179,4 +1222,4 @@ async function assignBacklog(sf, teamId, input) {
   return { results: out };
 }
 
-module.exports = { planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };
+module.exports = { __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };
