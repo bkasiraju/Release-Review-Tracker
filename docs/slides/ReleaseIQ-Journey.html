@@ -160,25 +160,28 @@ const SKINS=['#ffd9b8','#f1c27d','#d9a066','#b9794a','#8d5524','#6b4226'],HAIRS=
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
 let newLook=false; // the first run keeps the cast drawn at load
 // TPMs are always male (there are no female TPMs in these teams); PO, Engineer and EM are random male / female, never all the same gender.
-function newCast(){const sk=shuf(SKINS);let gs;do{gs=[0,1,2].map(()=>Math.random()<.5?'f':'m');}while(gs.every(x=>x===gs[0]));const G={'PO':gs[0],Engineer:gs[1],EM:gs[2],TPM:'m'};ROLES.forEach((r,i)=>{r.look={g:G[r.n],sk:sk[i],hair:HAIRS[Math.random()*HAIRS.length|0]};});}
-function sprite(r,crop){const L=r.look||{g:'m',sk:'#ffd2a8',hair:'#4a2c17'},sk=L.sk,dk='#23324d',ac=r.acc,f=L.g==='f';
+function newCast(){const sk=shuf(SKINS);let gs;do{gs=[0,1,2].map(()=>Math.random()<.5?'f':'m');}while(gs.every(x=>x===gs[0]));const COS={TPM:'hero',Engineer:'plumber',EM:'street'},G={'PO':gs[0],Engineer:gs[1],EM:gs[2],TPM:'m'};ROLES.forEach((r,i)=>{r.look={g:G[r.n],cos:COS[r.n]||'',sk:sk[i],hair:HAIRS[Math.random()*HAIRS.length|0]};});}
+function sprite(r,crop){const L=r.look||{g:'m',sk:'#ffd2a8',hair:'#4a2c17'},sk=L.sk,dk='#23324d',ac=r.acc,f=L.g==='f',cos=L.cos||'',hero=cos==='hero',plu=cos==='plumber',str=cos==='street',SK=hero?'#6cc24a':sk,sh=hero?'#7b3fa0':plu?'#e52521':str?'#f4f4f4':r.shirt,cp=hero?'#2b2b2b':plu?'#e52521':str?'#161616':r.cap,lg=hero?'#7b3fa0':plu?'#2a52be':dk;
  const hairBack=f?`<path d="M30 50C22 76 26 100 40 106L51 96V60zM90 50C98 76 94 100 80 106L69 96V60z" fill="${L.hair}"/>`:`<path d="M33 48q0 10 3 17M87 48q0 10-3 17" fill="none" stroke="${L.hair}" stroke-width="5" stroke-linecap="round"/>`;
  const lashes=f?`<path d="M44 55l-3-2M48 53l-1-3M76 55l3-2M72 53l1-3" stroke="${dk}" stroke-width="2" stroke-linecap="round"/>`:'';
  const glasses=`<g fill="none" stroke="${dk}" stroke-width="3"><circle cx="49" cy="58" r="9"/><circle cx="71" cy="58" r="9"/><path d="M58 58h4"/></g>`;
  const headset=`<g fill="none" stroke="${dk}" stroke-width="4" stroke-linecap="round"><path d="M32 56a28 28 0 0 1 56 0"/><path d="M88 58v8q0 6-8 7"/></g><rect x="27" y="52" width="9" height="16" rx="4" fill="${dk}"/><rect x="84" y="52" width="9" height="16" rx="4" fill="${dk}"/>`;
  const roll=ac===3?`<g transform="rotate(-25 99 112)"><rect x="92" y="96" width="14" height="36" rx="7" fill="#fff" stroke="${dk}" stroke-width="2.5"/><path d="M95 106h8M95 113h8M95 120h8" stroke="${r.cap}" stroke-width="2.5" stroke-linecap="round"/></g>`:'';
  const clip=ac===2?`<g><rect x="88" y="100" width="22" height="30" rx="4" fill="#fff" stroke="${dk}" stroke-width="2.5"/><path d="M93 109h12M93 116h12M93 123h8" stroke="${r.cap}" stroke-width="2.5" stroke-linecap="round"/></g>`:'';
+ const extras=hero?`<path d="M41 49l14 6M79 49l-14 6" stroke="${dk}" stroke-width="4.5" stroke-linecap="round"/>`
+  :plu?`<path d="M42 98h36v24q0 4-4 4H46q-4 0-4-4z" fill="#2a52be"/><path d="M46 82v16M74 82v16" stroke="#2a52be" stroke-width="7"/><circle cx="46" cy="98" r="3" fill="#ffd500"/><circle cx="74" cy="98" r="3" fill="#ffd500"/><circle cx="60" cy="30" r="8" fill="#fff"/>${f?'':'<path d="M47 69q6-5 13 0q7-5 13 0q-6 7-13 3q-7 4-13-3z" fill="#3a2418"/>'}`
+  :str?`<path d="M36 54h48v8q-2 7-10 7t-10-6h-8q-2 6-10 6t-10-7z" fill="#111"/><path d="M48 84q12 16 24 0" fill="none" stroke="#f5c518" stroke-width="3.5"/><circle cx="60" cy="97" r="4" fill="#f5c518"/>`:'';
  return `<svg viewBox="${crop?'18 12 84 98':'0 0 120 160'}"><ellipse cx="60" cy="156" rx="30" ry="4.5" fill="rgba(0,0,0,.22)"/>
- <g class="lg l1"><rect x="44" y="112" width="14" height="34" rx="7" fill="${dk}"/><path d="M38 146q0-9 10-9h12v13H40z" fill="#fff" stroke="${dk}" stroke-width="2.5" stroke-linejoin="round"/></g>
- <g class="lg l2"><rect x="62" y="112" width="14" height="34" rx="7" fill="${dk}"/><path d="M56 146q0-9 10-9h12v13H58z" fill="#fff" stroke="${dk}" stroke-width="2.5" stroke-linejoin="round"/></g>
- <g class="arm a1"><rect x="26" y="86" width="14" height="32" rx="7" fill="${r.shirt}"/><circle cx="33" cy="120" r="7" fill="${sk}"/></g>
- <rect x="36" y="80" width="48" height="42" rx="16" fill="${r.shirt}"/><circle cx="60" cy="101" r="11" fill="#fff" opacity=".95"/><path d="M60 95l-8 4 8 4 8-4zM52 104l8 4 8-4" fill="none" stroke="${r.shirt}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
- <g class="arm a2"><rect x="80" y="86" width="14" height="32" rx="7" fill="${r.shirt}"/><circle cx="87" cy="120" r="7" fill="${sk}"/>${clip}${roll}</g>
- ${hairBack}<circle cx="32" cy="56" r="6" fill="${sk}"/><circle cx="88" cy="56" r="6" fill="${sk}"/>
- <circle cx="60" cy="54" r="28" fill="${sk}"/>
- <path d="M31 50q-1-32 29-32t29 32q-14-10-29-10T31 50z" fill="${r.cap}"/><path d="M60 41h42q7 0 7 5-2 5-10 5H60z" fill="${r.cap}" stroke="rgba(0,0,0,.18)" stroke-width="2"/>
+ <g class="lg l1"><rect x="44" y="112" width="14" height="34" rx="7" fill="${lg}"/><path d="M38 146q0-9 10-9h12v13H40z" fill="#fff" stroke="${dk}" stroke-width="2.5" stroke-linejoin="round"/></g>
+ <g class="lg l2"><rect x="62" y="112" width="14" height="34" rx="7" fill="${lg}"/><path d="M56 146q0-9 10-9h12v13H58z" fill="#fff" stroke="${dk}" stroke-width="2.5" stroke-linejoin="round"/></g>
+ <g class="arm a1"><rect x="26" y="86" width="14" height="32" rx="7" fill="${sh}"/><circle cx="33" cy="120" r="7" fill="${SK}"/></g>
+ <rect x="36" y="80" width="48" height="42" rx="16" fill="${sh}"/>${cos?'':`<circle cx="60" cy="101" r="11" fill="#fff" opacity=".95"/><path d="M60 95l-8 4 8 4 8-4zM52 104l8 4 8-4" fill="none" stroke="${sh}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`}
+ <g class="arm a2"><rect x="80" y="86" width="14" height="32" rx="7" fill="${sh}"/><circle cx="87" cy="120" r="7" fill="${SK}"/>${clip}${roll}</g>
+ ${hairBack}<circle cx="32" cy="56" r="6" fill="${SK}"/><circle cx="88" cy="56" r="6" fill="${SK}"/>
+ <circle cx="60" cy="54" r="28" fill="${SK}"/>
+ <path d="M31 50q-1-32 29-32t29 32q-14-10-29-10T31 50z" fill="${cp}"/>${hero?'':`<path d="M60 41h42q7 0 7 5-2 5-10 5H60z" fill="${cp}" stroke="rgba(0,0,0,.18)" stroke-width="2"/>`}
  <ellipse cx="50" cy="60" rx="4" ry="5.5" fill="${dk}"/><ellipse cx="70" cy="60" rx="4" ry="5.5" fill="${dk}"/><circle cx="51.500" cy="58" r="1.6" fill="#fff"/><circle cx="71.500" cy="58" r="1.6" fill="#fff"/>${lashes}
- ${ac===0?glasses:''}<path d="M52 72q8 8 16 0" fill="none" stroke="${dk}" stroke-width="3" stroke-linecap="round"/><circle cx="43" cy="70" r="4" fill="#ff9a9a" opacity=".4"/><circle cx="77" cy="70" r="4" fill="#ff9a9a" opacity=".4"/>${ac===1?headset:''}</svg>`;}
+ ${ac===0&&!cos?glasses:''}<path d="M52 72q8 8 16 0" fill="none" stroke="${dk}" stroke-width="3" stroke-linecap="round"/><circle cx="43" cy="70" r="4" fill="#ff9a9a" opacity=".4"/><circle cx="77" cy="70" r="4" fill="#ff9a9a" opacity=".4"/>${ac===1&&!cos?headset:''}${extras}</svg>`;}
 const W=423,G=28,X0=72,cx=k=>X0+W/2+k*(W+G);
 // world
 document.getElementById('stars').innerHTML=Array.from({length:60},()=>`<i style="left:${Math.random()*1920}px;top:${Math.random()*560}px;animation-delay:-${Math.random()*3}s"></i>`).join('');
