@@ -1,3 +1,7 @@
+### 9.0.0-GA r3 (folded)
+- Esc leaves the "comments on this project's epics" filter and returns to the full list of epics.
+- Planner toolbar: Collapse all / Expand all and Full screen are buttons next to the View menu instead of items inside it.
+
 ### 9.0.0-GA r2 (folded)
 - Projects are per team: a project one team creates or imports is no longer published to the shared catalog, so other teams never see it. Only the seeded HRP projects remain shared. Projects that older builds had published are moved out of the catalog, and their empty unlinked copies (including the "(unnamed project) – GUS project" rows) are dropped from other teams' plans. A copy with epics or a GUS link is kept.
 - Projects and Epics menus: sortable columns, a filter under each column, and checking a row (or select all) keeps the scroll position. Select all applies to the filtered rows.
