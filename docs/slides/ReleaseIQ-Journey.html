@@ -162,8 +162,8 @@ const ROLES=[
  [['Workstreams','link','Shape the work breakdown'],['Dependencies','dep','Spot design risks early'],['Sprints','sprints','Check delivery against plan']],
  [['Review','review','Confirm scope and outcomes'],['Health','quality','Quality and risk signals'],['Comments','chat','Record decisions on epics']],
  [['AI Slides','ai','Summaries for stakeholders'],['Dashboard','dash','One live view of progress'],['Audit log','audit','Decisions on the record']]]}];
-// Every run draws a fresh, diverse cast: two male and two female, in four different skin tones and random hair colours.
-const SKINS=['#ffd9b8','#f1c27d','#d9a066','#b9794a','#8d5524','#6b4226'],HAIRS=['#1f1a17','#4a2c17','#8a4b1f','#d9a441','#6e6e73'];
+// Every run draws a fresh cast: four different light-to-brown skin tones (no dark skin) and random hair colours.
+const SKINS=['#ffd9b8','#f1c27d','#d9a066','#b9794a'],HAIRS=['#1f1a17','#4a2c17','#8a4b1f','#d9a441','#6e6e73'];
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
 let newLook=false; // the first run keeps the cast drawn at load
 // Engineer, EM and TPM are male; Engineer is the princess-style character.
