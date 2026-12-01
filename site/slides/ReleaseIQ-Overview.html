@@ -102,4 +102,5 @@ function setTheme(t){root.dataset.theme=t;tb.textContent=t==='light'?'◐ dark':
 function toggleTheme(){setTheme(root.dataset.theme==='light'?'dark':'light');}
 setTheme((()=>{try{return localStorage.getItem('riq-theme');}catch(_){return null;}})()||'light');
 addEventListener('keydown',e=>{if(e.key==='t'||e.key==='T')toggleTheme();if(e.key==='r'||e.key==='R')play();});
-</script></body></html>
+</script><script>if(parent!==window&&typeof setTheme==='function'){const _s=setTheme;window.setTheme=function(t){_s(t);parent.postMessage({riq:'theme',t},'*');};addEventListener('message',e=>{const t=e.data&&e.data.riqTheme;if(t&&document.documentElement.dataset.theme!==t)_s(t);});}</script>
+</body></html>

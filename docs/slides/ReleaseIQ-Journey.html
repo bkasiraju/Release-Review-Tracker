@@ -220,4 +220,5 @@ fsb.onclick=toggleFs;
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{fsb.textContent=(document.fullscreenElement||document.webkitFullscreenElement)?'⤢ exit full screen':'⛶ full screen';}));
 addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F')toggleFs();});
 
-</script></body></html>
+</script><script>if(parent!==window&&typeof setTheme==='function'){const _s=setTheme;window.setTheme=function(t){_s(t);parent.postMessage({riq:'theme',t},'*');};addEventListener('message',e=>{const t=e.data&&e.data.riqTheme;if(t&&document.documentElement.dataset.theme!==t)_s(t);});}</script>
+</body></html>

@@ -11,17 +11,25 @@ iframe.on{opacity:1;pointer-events:auto}
 #bar span{min-width:44px;text-align:center;letter-spacing:.08em}
 </style></head><body>
 <iframe id="s0" src="ReleaseIQ-Overview.html" title="Slide 1 · Overview" class="on"></iframe>
-<iframe id="s1" src="ReleaseIQ-Journey.html" title="Slide 2 · Journey"></iframe>
+<iframe id="s1" data-src="ReleaseIQ-Journey.html" title="Slide 2 · Journey"></iframe>
 <div id="bar"><button id="pv" title="Previous (←)">‹</button><span id="pn">1 / 2</span><button id="nx" title="Next (→)">›</button><button id="fs" title="Full screen (F)">⛶</button></div>
 <script>
-const fr=[s0,s1];let cur=0,t;
-function go(n){cur=Math.max(0,Math.min(fr.length-1,n));fr.forEach((f,i)=>f.classList.toggle('on',i===cur));pn.textContent=(cur+1)+' / '+fr.length;try{fr[cur].contentWindow.focus();}catch(_){}wake();}
+const fr=[s0,s1];let cur=0,t,theme=(()=>{try{return localStorage.getItem('riq-theme');}catch(_){return null;}})()||'light';
+const push=f=>{try{f.contentWindow.postMessage({riqTheme:theme},'*');}catch(_){}};
+fr.forEach(f=>f.addEventListener('load',()=>push(f)));
+function go(n){const was=cur;cur=Math.max(0,Math.min(fr.length-1,n));
+ fr.forEach((f,i)=>{
+  if(f.dataset.src){ // the journey slide loads only when opened (so it starts from the first role) and unloads when left
+   if(i===cur&&(i!==was||!f.getAttribute('src'))){f.classList.remove('on');f.onload=()=>{if(cur===i){f.classList.add('on');try{f.contentWindow.focus();}catch(_){}}};f.src=f.dataset.src;}
+   else if(i!==cur){f.classList.remove('on');f.onload=null;f.removeAttribute('src');}
+  }else f.classList.toggle('on',i===cur);});
+ pn.textContent=(cur+1)+' / '+fr.length;try{fr[cur].contentWindow.focus();}catch(_){}wake();}
 function fs(){const d=document;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const e=d.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e);}}
 function key(k){if(k==='ArrowRight'||k==='PageDown')go(cur+1);else if(k==='ArrowLeft'||k==='PageUp')go(cur-1);else if(k==='Home')go(0);else if(k==='End')go(fr.length-1);else if(k==='f'||k==='F')fs();}
 function wake(){bar.classList.remove('hide');clearTimeout(t);t=setTimeout(()=>bar.classList.add('hide'),2800);}
 pv.onclick=()=>go(cur-1);nx.onclick=()=>go(cur+1);document.getElementById('fs').onclick=fs;
 addEventListener('keydown',e=>key(e.key));
-addEventListener('message',e=>{if(e.data&&e.data.riq)key(e.data.riq);});
+addEventListener('message',e=>{if(!e.data||!e.data.riq)return;if(e.data.riq==='theme'){theme=e.data.t;try{localStorage.setItem('riq-theme',theme);}catch(_){}fr.forEach(f=>{if(f.contentWindow!==e.source)push(f);});return;}key(e.data.riq);});
 addEventListener('mousemove',wake);
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{document.getElementById('fs').textContent=(document.fullscreenElement||document.webkitFullscreenElement)?'⤢':'⛶';}));
 go(0);
