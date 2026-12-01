@@ -1,3 +1,6 @@
+### 9.0.0-GA r14 (folded)
+- Dark mode: profile photos (team avatars) are shown in their real colours instead of inverted; an image inside an avatar is no longer flipped a second time.
+
 ### 9.0.0-GA r13 (folded)
 - Planner: a measure that appeared twice (the seeded HRP project and the same measure imported with its epics, e.g. under Caching Services) is merged into one row. The row with the epics is kept and nothing is lost. Measures with different names are left alone.
 

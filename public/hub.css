@@ -3869,6 +3869,8 @@ html body .dashboard-bar .review-picker>svg.flat-i{color:#16324a}
 html{color-scheme:light}
 html[data-theme=dark]{color-scheme:dark;background:#fff;filter:invert(.93) hue-rotate(180deg)}
 html[data-theme=dark] :is(img,video,canvas,.cfs-icon,.avatar,[class*=avatar],[class*=-av],.ri-hlogo,.rail-button svg){filter:invert(1) hue-rotate(180deg)}
+/* an image inside an already re-inverted avatar must not be flipped a second time */
+html[data-theme=dark] :is(.avatar,[class*=avatar],[class*=-av]) :is(img,video,canvas){filter:none}
 html body .topbar-right .theme-toggle{height:28px;width:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#fff;border:1px solid #d6d6d6;border-radius:7px;color:#16324a;cursor:pointer;flex:none}
 html body .topbar-right .theme-toggle:hover{background:#f3f6f9;border-color:#b9cfe0}
 html body .topbar-right .theme-toggle:focus-visible{outline:3px solid #95caef;outline-offset:2px}
