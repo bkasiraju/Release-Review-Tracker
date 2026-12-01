@@ -1,3 +1,6 @@
+### 9.0.0-GA r8 (folded)
+- Review: undated GUS content ("General update · Undated" and "Month not identified") now appears only in the selected review month's column. The "Undated notes" chip on the epic name and the "Undated notes · preserved" section in the update drawer are removed; the text is still preserved when updates are saved.
+
 ### 9.0.0-GA r7 (folded)
 - Theme: the dashboard now opens in the light theme by default instead of following the system dark setting. Dark is still available from the sun/moon toggle and is remembered per browser.
 
