@@ -102,8 +102,8 @@ html[data-theme=dark] .tag{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 
 /* merged: full product features per stage, highlighted for the active role */
 #panel{grid-template-columns:repeat(4,1fr);gap:28px;top:658px;bottom:50px;left:72px;right:72px}
-.col{display:flex;flex-direction:column;gap:10px;opacity:.55;transition:opacity .4s,transform .4s}
-.col.seen{opacity:.85}.col.on{opacity:1;transform:translateY(-6px)}
+.col{display:flex;flex-direction:column;gap:10px;opacity:0;transform:translateY(22px) scale(.97);transition:opacity .4s,transform .45s cubic-bezier(.2,.9,.25,1.2)} /* a stage's cards appear only when the runner bumps its block */
+.col.seen{opacity:.85;transform:none}.col.on{opacity:1;transform:translateY(-6px)}
 .fc{position:relative;flex:none;height:82px;display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center;padding:0 22px;border-radius:20px;background:var(--card);border:1px solid var(--bd);box-shadow:var(--sh);overflow:hidden}
 .fc:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
 .fc .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,var(--c),color-mix(in srgb,var(--c) 45%,#000));box-shadow:0 8px 18px -4px var(--c)}
