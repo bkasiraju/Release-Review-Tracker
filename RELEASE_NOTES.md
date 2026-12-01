@@ -1,3 +1,6 @@
+### 9.0.0-GA r6 (folded)
+- V2MOM Updates: "Request timed out (25 seconds)" fixed. The summary plan is now requested in chunks of 12 epics (the new optional `epicIds` on `executive-plan`) instead of one call for every selected release; each chunk caches its progress, so it stays under the GUS Apps 25 s limit.
+
 ### 9.0.0-GA r5 (folded)
 - Home: PD on-call and Trust Hero now show whenever they are set. They no longer wait for (or disappear with) the sprint summary, the Trust Hero falls back to the team's Trust Champion, the "today" date uses local time instead of UTC, and saving a Trust Champion or rota refreshes the cached home data immediately.
 

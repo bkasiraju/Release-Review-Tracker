@@ -111,7 +111,9 @@ class Service{
     validMonth(data.month);
     if(!Array.isArray(data.releaseIds)||!data.releaseIds.length||data.releaseIds.length>100)throw Error('Choose releases before generating a summary.');
     const catalog=activeReleases(await this.releaseCatalog()),releases=data.releaseIds.map(id=>{const r=catalog.find(r=>r.id===id);if(!r)throw Error('Release no longer available. Refresh and retry.');return r;});
-    const ids=[...new Set(releases.flatMap(r=>r.epicIds))],groups=new Map(),blocked=[];
+    let ids=[...new Set(releases.flatMap(r=>r.epicIds))];const groups=new Map(),blocked=[];
+    // The host stops a request after 25 s, so the browser asks for the epics in small chunks (progress is cached per epic).
+    if(data.epicIds!==undefined){if(!Array.isArray(data.epicIds)||data.epicIds.length>100)throw Error('Choose up to 100 epics per request.');const want=new Set(data.epicIds.map(validId));ids=ids.filter(id=>want.has(id));}
     if(ids.length>500)throw Error('Choose releases containing up to 500 unique epics.');
     for(let start=0;start<ids.length;start+=50){const batch=ids.slice(start,start+50),result=await require('./summary-cache').snapshots(this,batch,releases,data.month);
       for(const id of result.missing||[])blocked.push({epicId:id,name:id,error:'Epic is not visible to you in GUS (check your access or refresh the release).'});
