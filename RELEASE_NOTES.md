@@ -1,3 +1,6 @@
+### 9.0.0-GA r13 (folded)
+- Planner: a measure that appeared twice (the seeded HRP project and the same measure imported with its epics, e.g. under Caching Services) is merged into one row. The row with the epics is kept and nothing is lost. Measures with different names are left alone.
+
 ### 9.0.0-GA r12 (folded)
 - Shared HRP program: the 24 HRP measures now live once, in the GUS program "HRP - 268", instead of five copies (MAPS, MQ, VegaCache, VegaCache FACE, VegaStore). The planner links, lists and saves HRP measures from that program and never creates copies; teams still create their own custom projects in their own program. If "HRP - 268" is missing in GUS the planner behaves exactly as before.
 - Review month: the month picker is saved in the browser and used the next time the dashboard opens; change it any time.

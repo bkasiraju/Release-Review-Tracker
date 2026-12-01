@@ -2204,7 +2204,23 @@ function showResult(r){
 
 // ── Page ────────────────────────────────────────────────────────────────────
 // The shared HRP projects exist in each team's own GUS program: link them here by exact name so epics commit under the team's own project.
+// One measure, one row: dashboard projects with the same name (a seeded HRP measure and the same measure imported with its epics) are merged into the one with the most epics.
+function mergeDuplicateProjects(){
+  const pl=P.plan;if(!pl)return 0;const nk=p=>String(p.name||'').trim().toLowerCase();let n=0;
+  const count=id=>pl.epics.filter(e=>e.projectId===id).length,groups=new Map();
+  for(const p of pl.projects){const k=nk(p);if(!k)continue;(groups.get(k)||groups.set(k,[]).get(k)).push(p);}
+  for(const list of groups.values()){if(list.length<2)continue;
+    const keep=[...list].sort((a,b)=>count(b.id)-count(a.id)||(b.gusId?1:0)-(a.gusId?1:0))[0];
+    for(const d of list){if(d===keep)continue;
+      pl.epics.forEach(e=>{if(e.projectId===d.id)e.projectId=keep.id;});
+      for(const f of ['gusId','programId','programName','method','short','theme'])if(!keep[f]&&d[f])keep[f]=d[f];
+      pl.projects.splice(pl.projects.indexOf(d),1);n++;}}
+  return n;
+}
 function linkSharedProjects(){
+  const r=linkSharedProjects0()||0;return r+mergeDuplicateProjects();
+}
+function linkSharedProjects0(){
   const prog=P.refs&&P.refs.program,com=P.refs&&P.refs.common;if(!(prog||com)||!P.plan)return;let n=0;
   // HRP measures live once in the common program when GUS has it: link (or re-link a team copy) to that one.
   if(com){const cn=new Map((P.refs.projects||[]).filter(r=>r.programId===com.id).map(r=>[r.name,r]));
