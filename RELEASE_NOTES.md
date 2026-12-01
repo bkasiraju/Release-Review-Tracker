@@ -1,3 +1,8 @@
+### 9.0.0-GA r2 (folded)
+- Projects are per team: a project one team creates or imports is no longer published to the shared catalog, so other teams never see it. Only the seeded HRP projects remain shared. Projects that older builds had published are moved out of the catalog, and their empty unlinked copies (including the "(unnamed project) – GUS project" rows) are dropped from other teams' plans. A copy with epics or a GUS link is kept.
+- Projects and Epics menus: sortable columns, a filter under each column, and checking a row (or select all) keeps the scroll position. Select all applies to the filtered rows.
+- AI Summary slides button shows a spinner while the deck is written and downloaded.
+
 ### 9.0.0-GA r1 (GOLDEN BUILD)
 - Designated GOLDEN BUILD and best working version (30 November 2026). Contains everything through 8.0.0-GA r211: bulk epic delete with audited GUS-delete justification, Onboard Team leaders fix, GUS planned releases in the Review picker, Pull from GUS epic listing fix, top-bar TEAM placement and column-level filters. 8.0.0-GA is retained immutable at r211 (tag `GOLDEN-BUILD-8.0.0-GA-r211`).
 

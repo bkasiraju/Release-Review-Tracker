@@ -156,3 +156,25 @@ test('moveWorkstream re-parents the story under another epic of the team and ref
   await assert.rejects(()=>plan.moveWorkstream(sf,A,{gusId:WS,epicGusId:'a3Q000000000009AAA'}),/does not belong/);
   await assert.rejects(()=>plan.moveWorkstream(sf,A,{gusId:'',epicGusId:E2}),/must be in GUS/);
 });
+
+test('a project one team creates or imports is never visible to another team',async()=>{
+  const store=mkStore(),a=(await plan.getPlan(store,A)).plan;
+  a.projects.push({id:'p_own1',name:'Team A only',short:'A1',theme:'',gusId:'a1A000000000001',method:'',programId:'a2B000000000001',programName:'A - 268'});
+  await plan.savePlan(store,A,a,null);
+  assert.ok((await plan.getPlan(store,A)).plan.projects.some(p=>p.id==='p_own1'));
+  const b=(await plan.getPlan(store,B)).plan;assert.ok(!b.projects.some(p=>p.id==='p_own1'));assert.equal(b.projects.length,24);
+});
+
+test('projects an older build published to the shared catalog are moved out and their empty copies dropped',async()=>{
+  const store=mkStore();
+  store.mem['plan-projects']={projects:[...SEED_PROJECTS,{id:'p_old1',name:'',short:'GUS project',theme:'',gusId:'',method:''},{id:'p_old2',name:'Other team',short:'OT',theme:'',gusId:'',method:''}],seedVersion:1,revision:'r0'};
+  const a=(await plan.getPlan(store,A)).plan;
+  assert.equal(a.projects.length,24);assert.ok(!a.projects.some(p=>/^p_old/.test(p.id)));
+  // a copy already saved in another team's plan is dropped when empty and unlinked, but kept when it has epics or a GUS link
+  const own={id:'p_old2',name:'Other team',short:'OT',theme:'',gusId:'a1A000000000009',method:''};
+  store.mem['plan-'+B]=undefined;
+  const b=(await plan.getPlan(store,B)).plan;b.projects.push(own,{id:'p_old1',name:'',short:'GUS project',theme:'',gusId:'',method:''});
+  const saved=await plan.savePlan(store,B,b,null);
+  assert.ok(saved.plan.projects.some(p=>p.id==='p_old2'));assert.ok(!saved.plan.projects.some(p=>p.id==='p_old1'));
+  assert.deepEqual(store.mem['plan-projects'].projects.map(p=>p.id).sort(),SEED_PROJECTS.map(p=>p.id).sort());
+});

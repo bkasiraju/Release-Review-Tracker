@@ -162,30 +162,42 @@ const CATALOG_KEY = 'plan-projects';
 const PFIELDS = ['name', 'short', 'method', 'theme'];
 const teamLess = c => ({ ...c, gusId: '', programId: '', programName: '' });
 const sameProject = (a, b) => !!a && !!b && PFIELDS.every(k => (a[k] || '') === (b[k] || ''));
-async function getCatalog(store) {
+// Only the seeded HRP projects are shared. A project a team creates or imports lives in that team's own plan and is never published, so no other team sees it.
+// Earlier builds published every team's projects to the catalog: those entries are moved out (their ids are kept in `leaked`) and copies that leaked into other teams' plans are dropped on read.
+const SEED_IDS = new Set(SEED_PROJECTS.map(x => x.id));
+const putCatalog = (store, projects, leaked) => store.put('settings', CATALOG_KEY, { projects: projects.slice(0, MAX.projects), leaked: [...new Set(leaked)].slice(0, 5000), seedVersion: SEED_VERSION, scoped: true });
+async function readCatalog(store) {
   const doc = await store.get('settings', CATALOG_KEY);
-  let list = doc && Array.isArray(doc.projects) ? doc.projects : [];
-  if (!doc || doc.seedVersion !== SEED_VERSION) { // first read after a seed bump: add the missing seed projects once
-    const have = new Set(list.map(x => x && x.id));
-    list = [...list, ...SEED_PROJECTS.filter(x => !have.has(x.id))].slice(0, MAX.projects);
-    try { await store.put('settings', CATALOG_KEY, { projects: list, seedVersion: SEED_VERSION }); } catch (_) { /* seeded in memory; retried on the next read */ }
+  let list = doc && Array.isArray(doc.projects) ? doc.projects.filter(Boolean) : [];
+  const leaked = new Set(doc && Array.isArray(doc.leaked) ? doc.leaked : []);
+  const foreign = list.filter(x => !SEED_IDS.has(x.id));
+  foreign.forEach(x => leaked.add(x.id));
+  const have = new Set(list.map(x => x.id)), missing = SEED_PROJECTS.filter(x => !have.has(x.id));
+  list = [...list.filter(x => SEED_IDS.has(x.id)), ...missing];
+  if (!doc || doc.seedVersion !== SEED_VERSION || foreign.length || !doc.scoped) { // first read after a seed bump or the scoping fix: persist once
+    try { await putCatalog(store, list, [...leaked]); } catch (_) { /* in memory for now; retried on the next read */ }
   }
-  return cleanPlan({ projects: list }).projects;
+  return { projects: cleanPlan({ projects: list }).projects, leaked };
 }
-function mergeCatalog(plan, catalog) {
+const getCatalog = async store => (await readCatalog(store)).projects;
+// A placeholder project from the old import (no name, "GUS project", no GUS link, no epics) is never worth keeping.
+const placeholder = (p, used) => !p.name && p.short === 'GUS project' && !p.gusId && !used.has(p.id);
+function mergeCatalog(plan, catalog, leaked) {
   const byId = new Map(catalog.map(c => [c.id, c]));
   const hidden = new Set(plan.hiddenProjects || []), used = new Set(plan.epics.map(e => e.projectId));
-  const projects = plan.projects.filter(p => !hidden.has(p.id) || used.has(p.id)).map(p => byId.has(p.id) ? { ...p, ...Object.fromEntries(PFIELDS.map(k => [k, byId.get(p.id)[k]])) } : p);
+  // An unlinked, empty copy of a project another team once published is dropped from this team's plan.
+  const gone = p => placeholder(p, used) || (leaked && leaked.has(p.id) && !p.gusId && !used.has(p.id));
+  const projects = plan.projects.filter(p => !gone(p) && (!hidden.has(p.id) || used.has(p.id))).map(p => byId.has(p.id) ? { ...p, ...Object.fromEntries(PFIELDS.map(k => [k, byId.get(p.id)[k]])) } : p);
   const have = new Set(projects.map(p => p.id));
   for (const c of catalog) if (!have.has(c.id) && (!hidden.has(c.id) || used.has(c.id)) && projects.length < MAX.projects) projects.push(teamLess(c));
   return { ...plan, projects };
 }
 // startEmpty (optional async fn) is asked only when the team has no saved plan yet; true hides every shared catalog project for this team.
 async function getPlan(store, teamId, startEmpty) {
-  const [doc, catalog] = await Promise.all([store.get('settings', planKey(teamId)), getCatalog(store).catch(() => [])]);
+  const [doc, cat] = await Promise.all([store.get('settings', planKey(teamId)), readCatalog(store).catch(() => ({ projects: [], leaked: new Set() }))]), catalog = cat.projects;
   const base = cleanPlan(doc && doc.plan);
   if (!doc && startEmpty && await startEmpty().catch(() => false)) base.hiddenProjects = catalog.map(c => c.id).filter(id => LOCAL.test(id)).slice(0, MAX.projects);
-  return { plan: mergeCatalog(base, catalog), revision: (doc && doc.revision) || null, updatedAt: (doc && doc.updatedAt) || null };
+  return { plan: mergeCatalog(base, catalog, cat.leaked), revision: (doc && doc.revision) || null, updatedAt: (doc && doc.updatedAt) || null };
 }
 // Human-readable list of what a plan save changed (for the audit log): added / removed / edited projects, epics and workstreams with old → new values.
 const PRI = v => (v == null || v === '' ? 'none' : 'P' + v);
@@ -219,14 +231,16 @@ async function savePlan(store, teamId, plan, expected) {
   const key = planKey(teamId), next = cleanPlan(plan);
   const prevDoc = await store.get('settings', key), prevPlan = cleanPlan(prevDoc && prevDoc.plan), prev = new Map(prevPlan.projects.map(p => [p.id, p]));
   const saved = await store.put('settings', key, { plan: next }, expected === undefined ? undefined : expected);
-  // Publish what this save changed (added or edited projects) to the shared catalog so other teams see it. Removing a project only hides it for this team (hiddenProjects).
+  // Only edits to the shared seeded projects (name, short name, method, theme) are published. Projects a team adds or imports stay in its own plan.
+  let cat = { projects: [], leaked: new Set() };
   try {
-    const cat = new Map((await getCatalog(store)).map(c => [c.id, c]));
+    cat = await readCatalog(store);
+    const byId = new Map(cat.projects.map(c => [c.id, c]));
     let dirty = false;
-    for (const p of next.projects) if (!sameProject(prev.get(p.id), p) && !sameProject(cat.get(p.id), p)) { cat.set(p.id, teamLess(p)); dirty = true; }
-    if (dirty) await store.put('settings', CATALOG_KEY, { projects: [...cat.values()].slice(0, MAX.projects), seedVersion: SEED_VERSION }); // keep seedVersion or the next read re-seeds and rewrites the catalog
+    for (const p of next.projects) if (SEED_IDS.has(p.id) && byId.has(p.id) && !sameProject(prev.get(p.id), p) && !sameProject(byId.get(p.id), p)) { byId.set(p.id, teamLess(p)); dirty = true; }
+    if (dirty) { cat = { projects: [...byId.values()], leaked: cat.leaked }; await putCatalog(store, cat.projects, [...cat.leaked]); }
   } catch (_) { /* the team plan is saved; the catalog catches up on the next save */ }
-  return { plan: mergeCatalog(cleanPlan(saved.plan), await getCatalog(store).catch(() => [])), revision: saved.revision, updatedAt: saved.updatedAt, auditChanges: planChanges(prevPlan, next) };
+  return { plan: mergeCatalog(cleanPlan(saved.plan), cat.projects, cat.leaked), revision: saved.revision, updatedAt: saved.updatedAt, auditChanges: planChanges(prevPlan, next) };
 }
 
 // Reference data for the pickers. Each lookup fails soft so the planner still opens.

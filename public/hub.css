@@ -4194,3 +4194,16 @@ html body .pl-modal .pl-why{display:flex;flex-direction:column;gap:4px;margin-to
 html body .pl-modal .pl-why small{font-weight:400;color:#5b6f82}
 html body .pl-modal .pl-why textarea{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #b9c7d4;border-radius:6px;font:inherit;font-weight:400;resize:vertical}
 html body .pl-modal .pl-del-list{margin:6px 0 10px;padding-left:20px;font-size:13px}
+
+/* r2 Projects / Epics menus: sortable headers and per-column filters */
+html body .pl-pmenu .pl-sort{all:unset;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit}
+html body .pl-pmenu .pl-sort:hover,html body .pl-pmenu .pl-sort.on{color:#0b5cab}
+html body .pl-pmenu .pl-sort:focus-visible{outline:2px solid #0b5cab;outline-offset:2px;border-radius:4px}
+html body .pl-pmenu .pl-sort i{font-style:normal;font-size:10px;opacity:.7}
+html body .pl-pmenu .pl-pf input.pl-mf{width:100%;min-width:0;height:28px;box-sizing:border-box;padding:0 8px;border:1px solid #b9c9d9;border-radius:6px;background:#fff;font-size:12px;font-weight:400;text-transform:none;letter-spacing:0}
+
+/* r2 AI summary slides: the button shows a spinner while the deck is written and downloaded */
+.pl-spin{display:inline-block;width:16px;height:16px;border:2px solid #b9d3e8;border-top-color:#0b5cab;border-radius:50%;animation:plSpin .8s linear infinite;vertical-align:middle}
+@keyframes plSpin{to{transform:rotate(360deg)}}
+button.pl-busy{cursor:progress;opacity:1}
+@media(prefers-reduced-motion:reduce){.pl-spin{animation-duration:2.4s}}
