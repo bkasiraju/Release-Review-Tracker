@@ -4289,3 +4289,17 @@ html body .topbar .topbar-right>*{flex:none}
 html body .topbar .product-heading{flex-direction:column!important;align-items:flex-start!important;gap:1px!important}
 html body .topbar .product-heading .subtitle{flex:none!important;max-width:100%;font-size:12px;line-height:16px;color:#5b6b7b}
 html body .topbar .product-heading .subtitle::before{content:none!important}
+
+/* plan r36: Release Review toolbar: Expand all / Full screen pills beside the Updates / Notify / View menus */
+html body .epic-toolbar .tbm-pill{white-space:nowrap}
+html body .epic-toolbar .tbm-pill:disabled{opacity:.5;cursor:default}
+/* plan r36: no translucent rows. Every row had opacity < 1, which makes the browser give each of hundreds of rows its own compositing layer; on a real GPU that leaves tiles unpainted (blank rows). Rows are fully opaque, so the grid paints as one layer. */
+html body:not(#_) .pl-grid tbody tr,html body:not(#_) .pl-grid tbody tr.pl-g-proj,html body:not(#_) .pl-grid tbody tr.pl-g-proj:not(:hover):not(.pl-row-on){opacity:1!important;transition:none!important}
+html body:not(#_) .pl-grid tbody tr.pl-g-proj .pl-pj-add.pl-pj-add-empty{animation:none!important}
+html body .epic-toolbar .tbm-pill{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;flex:none}
+/* plan r36: once the page has settled the full-screen loader is gone entirely (it kept a viewport-sized blur layer alive behind everything, which the GPU re-rasterised on every scroll) */
+html body[data-settled] #hub-boot{display:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html body .epic-toolbar .tbm-pill{width:auto!important;min-width:0!important;max-width:none!important;flex:none!important}
+html body .epic-toolbar .tbm-pill:not(#_){background:#fff!important;border:1px solid #c9c9c9!important;color:#16324a!important;margin:0 0 0 8px!important;font-size:13px!important;line-height:1!important}
+html body .epic-toolbar .tbm-pill:not(#_):hover{background:#eef4fb!important;border-color:#8fb3d9!important}
+html body .epic-toolbar .tbm-pill:not(#_),html body .epic-toolbar .tbm-pill:not(#_) span{font-size:12px!important;font-weight:600!important;height:28px!important;padding:0 11px!important}

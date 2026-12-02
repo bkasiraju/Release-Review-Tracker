@@ -1,3 +1,7 @@
+### 1.0.0-LIVE r36 (folded)
+- Root-cause fix for blank/unpainted rows on a real GPU, in every Group by view and the default view: every grid row was semi-transparent (opacity .65), which gives each of hundreds of rows its own compositing layer. Rows are now fully opaque with no transitions, so the grid paints as one layer. The hidden full-screen loader (with a blur layer) is also removed once the page has loaded.
+- Release Review toolbar now has Expand all / Collapse all and Full screen buttons beside Updates, Notify and View, like the Release Planner.
+
 ### 1.0.0-LIVE r35 (folded)
 - Fixes blank/unpainted rows after changing Group by (Outcome and the others). The grid is back in its own bounded scroll panel with a pinned header (the full-page-height scroller was what Chrome failed to paint) and keeps the row windowing, so only the rows near the view are in the page for every grouping.
 

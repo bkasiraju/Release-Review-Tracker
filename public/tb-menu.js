@@ -63,6 +63,14 @@ function review(){
                menuFrom('Notify',[bar.querySelector('[data-do="slack-followups"]')],'Notify: remind Development Leads in Slack'),
                menuFrom('View',[$('columns-button'),$('toggle-all-epics'),$('expand-button')],'View: columns, expand rows, full screen')];
   {const ref=spacer?spacer.nextSibling:null;menus.forEach(m=>bar.insertBefore(m,ref));}
+  // Same toolbar as the Release Planner: Expand all / Collapse all and Full screen sit beside the menus as direct buttons.
+  {const ea=$('toggle-all-epics'),fx=$('expand-button'),ref=spacer?spacer.nextSibling:null,last=menus[2].nextSibling;
+   const mk=(id,t,fn)=>{const b=document.createElement('button');b.type='button';b.className='button tbm-pill';b.id=id;b.innerHTML='<span>'+t+'</span>';b.onclick=fn;return b;};
+   const ex=mk('tb-expand-all','Expand all',()=>{if(ea)ea.click();});
+   const fb=mk('tb-full-screen','Full screen',()=>{if(fx)fx.click();});
+   bar.insertBefore(ex,last);bar.insertBefore(fb,last);
+   const sync=()=>{if(ea){const o=ea.getAttribute('aria-expanded')==='true';ex.firstChild.textContent=o?'Collapse all':'Expand all';ex.disabled=ea.disabled;}if(fx){const o=fx.getAttribute('aria-pressed')==='true';fb.firstChild.textContent=o?'Exit full screen':'Full screen';}};
+   [ea,fx].forEach(x=>{if(x)new MutationObserver(sync).observe(x,{attributes:true});});sync();}
   // Group by lives in the View menu; the multi-select is built after load, so move it when it appears.
   const vp=menus[2].querySelector('.tbm-p'),mv=()=>{const w=bar.querySelector('.multi-select:has(#group-by)');if(w){vp.insertBefore(w,vp.firstChild);return true;}return false;};
   if(!mv()){const ob=new MutationObserver(()=>{if(mv())ob.disconnect();});ob.observe(bar,{childList:true});}
