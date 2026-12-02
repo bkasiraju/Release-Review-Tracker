@@ -1,3 +1,11 @@
+### 9.0.0-GA r28 (folded)
+- Development Lead, Quality Lead (and other role columns) and Workstream Owner(s) now show avatars (photo, else initials, up to 3 plus a +N chip; a dashed "+" when unassigned). Hovering shows every assigned name in the shared light tooltip; the dropdown still lists names and the avatars refresh as soon as a selection is saved. Avatar HTML is memoised, so Expand all on 60 epics / 600 workstreams (about 1,900 avatars) rendered in the same time as before (about 0.8s).
+- The Project, Epic and Workstream headers are merged into one hierarchy header ("Project › Epic › Workstream", or "Priority › …", "Development Lead › …", "Outcome › …" for the other groupings) so it lines up with the shared left edge of the rows; each level keeps its own column search underneath.
+
+### 9.0.0-GA r27 (folded)
+- Fixes the planner showing blank rows and empty gaps after Expand all: the one-page "fit" used CSS zoom on the whole table, which browsers fail to paint on large grids. Fit is now off by default (opt-in under View); the table scrolls sideways natively and no longer observes the whole page for changes.
+- Row actions: each row shows a single ⋯ menu (add workstream, move, delete) instead of 3-4 icons, the Actions column stays pinned on the right while scrolling, and on screens 1500px+ a quick "+" appears on hover.
+
 ### 9.0.0-GA r26 (folded)
 - Planner grid scrolls sideways again: an inherited overflow:clip had frozen it, so "Slide for Actions" and trackpad/touch swiping did nothing. The button now slides right, and swiping works in the table.
 
