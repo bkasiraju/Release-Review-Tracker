@@ -4222,3 +4222,12 @@ html body .pl-cm .cm-head{margin:0;display:flex;align-items:baseline;gap:12px;fl
 html body .pl-cm .cm-fix{flex:none;border:1px solid #f0b8b4;background:#fff5f4;border-radius:10px;padding:10px 14px;font-size:13px;color:#7a1f1b}html body .pl-cm .cm-fix b{display:block;margin-bottom:4px}html body .pl-cm .cm-fix ul{margin:0;padding-left:18px}html body .pl-cm .cm-fix li span{font-weight:600}html body .pl-cm .cm-fix em{font-style:normal;margin-left:8px;opacity:.9}html body .pl-cm .cm-fix em:before{content:"· "}
 html body .pl-cm .pl-rv>summary{display:flex;gap:10px}html body .pl-cm .pl-rv>summary b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html body .pl-cm .pl-rv-eff{min-width:60px}
 html body .pl-cm .pl-rv-tag.fix{background:#fde8e6;color:#9a2420}
+
+/* plan r24: below-the-line epics get their own muted section in Epic review */
+html body .pl-epv-btlh{margin-top:18px;border-top:2px dashed #cbd5e1;padding-top:10px;color:#64748b}
+html body .pl-epv-btl{opacity:.82;background:#f8fafc;border-radius:8px}
+html body .pl-epv-btl .pl-epv-e>summary{border-left-color:#94a3b8}
+html body .pl-epv-btl .pl-epv-n b{color:#475569}
+html[data-theme=dark] body .pl-epv-btl{background:transparent}
+/* plan r26: the grid frame must really scroll sideways (an inherited overflow:clip froze it, so "Slide for Actions" and swiping did nothing) */
+html body:not(#_) .pl-grid-wrap{overflow-x:auto!important;overflow-y:visible!important;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}

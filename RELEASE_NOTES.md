@@ -1,3 +1,19 @@
+### 9.0.0-GA r26 (folded)
+- Planner grid scrolls sideways again: an inherited overflow:clip had frozen it, so "Slide for Actions" and trackpad/touch swiping did nothing. The button now slides right, and swiping works in the table.
+
+### 9.0.0-GA r25 (folded)
+- Expanding or collapsing epics and projects no longer makes the grid zoom or jump: the column fit is applied in the same step as the redraw (it used to be re-applied ~0.1s later) and ignores tiny width changes.
+
+### 9.0.0-GA r24 (folded)
+- Planned release summary: below-the-line epics get their own muted section after the above-the-line epics in Epic review, with their count and points, and are kept out of the headline and payload totals. Group by still works as before.
+
+### 9.0.0-GA r23 (folded)
+- Timeouts: the planner now paints from the saved plan first and loads GUS lists (releases, programs, projects, people) behind it; every GUS lookup in `plan-refs` is capped at 12s and fails soft, and the dependent project queries run in parallel, so no request nears the 25s platform limit.
+- Planner grid refits when rows load, fonts settle or the window resizes (one-page fit stays correct after first paint).
+- Group by Outcome keeps groups, measures and epics in HRP measure-number order.
+- Teammate-edit alerts no longer fire for GUS-sync bookkeeping (baselines, stamps) that every open copy rewrites on its own.
+- Local preview server serves every public asset (planner page can be run and tested locally).
+
 ### 9.0.0-GA r22 (folded)
 - Planner: all columns fit on screen at 100% browser zoom. When the grid is wider than its frame it is scaled down automatically (never below 60%). Turn it off in View > "Fit all columns to the screen"; the Columns chooser still lets you hide columns you do not use.
 

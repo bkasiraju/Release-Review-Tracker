@@ -791,7 +791,7 @@ function drawRps(){
   const RV=[['overview','Overview'],['board','Priority board',epics.length],['epics','Epic review',epics.length],['eng','Engineer View',engList.filter(x=>x.id).length],['saved','GUS Summary',saved.length+'/'+epics.length]];
   const rv=RV.some(x=>x[0]===P.rv)?P.rv:'overview',abl=epics.filter(e=>e.line==='ABL').length;
   const risks=[noOwner&&`${noOwner} epic${noOwner===1?'':'s'} without an owner`,noRel&&`${noRel} without a release`,unas&&`${unas} unassigned workstream${unas===1?'':'s'}`,load>100&&`capacity ${load}% used`].filter(Boolean);
-  const headline=`<div class="pl-rv-head ${risks.length?'warn':'ok'}"><b>${epics.length} epic${epics.length===1?'':'s'}</b> planned (${abl} above the line), <b>${fmt(tot)} pts</b> across ${ts.length} theme${ts.length===1?'':'s'}. ${risks.length?'<b>Needs attention:</b> '+esc(risks.join(' · '))+'.':'No planning gaps found.'} </div>`;
+  const headline=`<div class="pl-rv-head ${risks.length?'warn':'ok'}"><b>${abl} epic${abl===1?'':'s'}</b> planned above the line${epics.length>abl?` (plus ${epics.length-abl} below the line, shown separately)`:''}, <b>${fmt(tot)} pts</b> across ${ts.length} theme${ts.length===1?'':'s'}. ${risks.length?'<b>Needs attention:</b> '+esc(risks.join(' · '))+'.':'No planning gaps found.'} </div>`;
   // Data for "AI Plan Summary": read when the button is pressed, so it always matches the filters shown.
   P.rvAi=()=>({team:H.team.Name,release:(()=>{const x=[...epics.reduce((q,e)=>e.releaseName?q.set(e.releaseName,(q.get(e.releaseName)||0)+1):q,new Map())].sort((u,v)=>v[1]-u[1])[0];return x?x[0]:'Release plan';})(),
     window:((pl.window||{}).start&&(pl.window||{}).end)?pl.window.start+' to '+pl.window.end:'',tot,ablN:abl,B,btlPts:r2(B.b+B[3]),load,avail:M.avail,planned:M.total,room:r2(M.avail-M.total),wsN:epics.reduce((a,e)=>a+e.workstreams.length,0),unas,risks,
@@ -814,9 +814,12 @@ function drawRps(){
   const fbar=`<div class="pl-rfbar" role="group" aria-label="Filters for all summary views"><label class="pl-rf pl-rf-q"><span>Search</span><input type="search" data-rf="q" value="${esc(F.q)}" placeholder="Epic, workstream, theme…" aria-label="Search epics and workstreams"></label>${fsel('project','Project (Measure)')}${fsel('theme','Theme')}${fsel('line','ATL/BTL')}${fsel('pri','Priority')}${fsel('eng','Engineer')}${fsel('status','Status')}${fsel('rel','Release')}${['board','eng','saved'].includes(rv)?`<label class="pl-rf"><span>Group by</span><select data-rf="group" aria-label="Group by">${[['','Default'],['none','None'],['line','ATL/BTL'],['project','Project'],['theme','Theme'],['priority','Priority'],['release','Release'],['status','Status'],['owner','Owner']].map(([v,l])=>opt(v,l,F.group===v)).join('')}</select></label>`:''}<span class="pl-rf-n">Showing ${epics.length} of ${all.length} epics</span>${active?'<button type="button" class="text-button" data-rf-clear>Clear filters</button>':''}</div>`;
   const stCls=st=>({'In Progress':'ip','Completed':'dn','On Hold':'oh'})[st]||'pl';
   const epvRow=e=>{const ws=e.workstreams,st=e.status||'Planned',pn=prank(e);
-    return `<details class="pl-epv-e"><summary><span class="pl-epv-n"><b>${esc(e.name||'(unnamed epic)')}</b><small>${ws.length} workstream${ws.length===1?'':'s'} · ${esc(shortProj((prjm.get(e.projectId)||{}).name))} · ${esc(rn(e))}</small></span><span class="pl-epv-t">${esc(epicTheme(e))}</span><span class="pl-epv-p p${Math.min(pn,3)}">P${pn}</span><span class="pl-epv-o">${esc(owners(e))}</span><span class="pl-epv-s ${stCls(st)}">${esc(st)}</span><span class="pl-epv-d">${fmt(epicDays(e))} pts</span><button type="button" class="pl-epv-go" data-rps="e:${esc(e.id)}" title="Open full screen">⤢</button></summary>${ws.length?ws.map(w=>`<div class="pl-epv-w"><span class="pl-epv-n"><i>└</i>${esc(w.name||'(unnamed)')}</span><span class="pl-epv-t">${esc(epicTheme(e))}</span><span class="pl-epv-p p${Math.min(pn,3)}">P${pn}</span><span class="pl-epv-o">${esc(wsNames(w).join(', ')||'Unassigned')}</span><span class="pl-epv-s ${stCls(w.status||'Planned')}">${esc(w.status||'Planned')}</span><span class="pl-epv-d">${fmt(w.days)} pts</span><span></span></div>`).join(''):'<p class="note pl-epv-none">No workstreams.</p>'}</details>`;};
+    return `<details class="pl-epv-e"><summary><span class="pl-epv-n"><b>${esc(e.name||'(unnamed epic)')}</b><small>${ws.length} workstream${ws.length===1?'':'s'} · ${esc(shortProj((prjm.get(e.projectId)||{}).name))} · ${esc(rn(e))}</small></span><span class="pl-epv-t">${esc(epicTheme(e))}</span><span class="pl-epv-p p${Math.min(pn,3)}">P${pn}</span><span class="pl-epv-o">${esc(owners(e))}</span><span class="pl-epv-s ${stCls(st)}">${esc(st)}</span><span class="pl-epv-d">${fmt(e.line==="ABL"?epicDays(e):ws.reduce((n,w)=>n+(Number(w.days)||0),0))} pts</span><button type="button" class="pl-epv-go" data-rps="e:${esc(e.id)}" title="Open full screen">⤢</button></summary>${ws.length?ws.map(w=>`<div class="pl-epv-w"><span class="pl-epv-n"><i>└</i>${esc(w.name||'(unnamed)')}</span><span class="pl-epv-t">${esc(epicTheme(e))}</span><span class="pl-epv-p p${Math.min(pn,3)}">P${pn}</span><span class="pl-epv-o">${esc(wsNames(w).join(', ')||'Unassigned')}</span><span class="pl-epv-s ${stCls(w.status||'Planned')}">${esc(w.status||'Planned')}</span><span class="pl-epv-d">${fmt(w.days)} pts</span><span></span></div>`).join(''):'<p class="note pl-epv-none">No workstreams.</p>'}</details>`;};
   const epvBase=RS.epics?rsort('epics',epics):epics.slice().sort((a,b)=>prank(a)-prank(b)),epvList=gfn?epvBase.slice().sort((a,b)=>String(gfn(a)).localeCompare(String(gfn(b)),undefined,{numeric:true})):epvBase;
-  const epicsHtml=`<section class="pl-card pl-epv"><h3>${icon('stack','violet')} Epic review <small>${epics.length} epic${epics.length===1?'':'s'} · ${fmt(tot)} ABL pts</small><span class="pl-ev-ctl"><button type="button" class="text-button" data-evall="1">Expand all</button><button type="button" class="text-button" data-evall="0">Collapse all</button></span></h3><p class="note">Click an epic to expand its workstreams; ⤢ opens the epic full screen. Use the filters and Group by above to narrow the list.</p><div class="pl-epv-h"><span aria-sort="${rsAria('epics','title')}">${rsBtn('epics','title','Title / workstream')}</span><span aria-sort="${rsAria('epics','theme')}">${rsBtn('epics','theme','Theme')}</span><span aria-sort="${rsAria('epics','pri')}">${rsBtn('epics','pri','Priority')}</span><span aria-sort="${rsAria('epics','owner')}">${rsBtn('epics','owner','Owner(s)')}</span><span aria-sort="${rsAria('epics','status')}">${rsBtn('epics','status','Status')}</span><span aria-sort="${rsAria('epics','pts')}">${rsBtn('epics','pts','Points')}</span><span></span></div>${epvList.map((e,i,a)=>(gfn&&(i===0||gfn(a[i-1])!==gfn(e))?`<div class="pl-grp-h pl-epv-g">${esc(gfn(e))} <small>${a.filter(x=>gfn(x)===gfn(e)).length}</small></div>`:'')+epvRow(e)).join('')||'<p class="note">No epics match the filters.</p>'}</section>`;
+  const epvAbl=gfn?epvList:epvList.filter(e=>e.line==='ABL'),epvBtl=gfn?[]:epvList.filter(e=>e.line!=='ABL'),btlOf=e=>e.workstreams.reduce((n,w)=>n+(Number(w.days)||0),0),btlPts=epvBtl.reduce((n,e)=>n+btlOf(e),0);
+  const epvBody=(epvAbl.map((e,i,a)=>(gfn&&(i===0||gfn(a[i-1])!==gfn(e))?`<div class="pl-grp-h pl-epv-g">${esc(gfn(e))} <small>${a.filter(x=>gfn(x)===gfn(e)).length}</small></div>`:'')+epvRow(e)).join('')||(epvBtl.length?'<p class="note">No above-the-line epics match the filters.</p>':'<p class="note">No epics match the filters.</p>'))+
+    (epvBtl.length?`<div class="pl-grp-h pl-epv-g pl-epv-btlh">Below the line <small>${epvBtl.length} epic${epvBtl.length===1?'':'s'} · ${fmt(btlPts)} pts · not counted in the payload</small></div><div class="pl-epv-btl">${epvBtl.map(epvRow).join('')}</div>`:'');
+  const epicsHtml=`<section class="pl-card pl-epv"><h3>${icon('stack','violet')} Epic review <small>${ablN} above the line · ${fmt(tot)} ABL pts${epics.length>ablN?` · ${epics.length-ablN} below the line · ${fmt(r2(epics.filter(e=>e.line!=='ABL').reduce((n,e)=>n+e.workstreams.reduce((m,w)=>m+(Number(w.days)||0),0),0)))} BTL pts`:''}</small><span class="pl-ev-ctl"><button type="button" class="text-button" data-evall="1">Expand all</button><button type="button" class="text-button" data-evall="0">Collapse all</button></span></h3><p class="note">Click an epic to expand its workstreams; ⤢ opens the epic full screen. Use the filters and Group by above to narrow the list.</p><div class="pl-epv-h"><span aria-sort="${rsAria('epics','title')}">${rsBtn('epics','title','Title / workstream')}</span><span aria-sort="${rsAria('epics','theme')}">${rsBtn('epics','theme','Theme')}</span><span aria-sort="${rsAria('epics','pri')}">${rsBtn('epics','pri','Priority')}</span><span aria-sort="${rsAria('epics','owner')}">${rsBtn('epics','owner','Owner(s)')}</span><span aria-sort="${rsAria('epics','status')}">${rsBtn('epics','status','Status')}</span><span aria-sort="${rsAria('epics','pts')}">${rsBtn('epics','pts','Points')}</span><span></span></div>${epvBody}</section>`;
   const bodies={epics:epicsHtml,overview:`${stripH}<div class="pl-rps-top">${donut}${prio}</div>`,board:boardHtml,saved:savedHtml,eng:engHtml};
   el.innerHTML=`<div class="pl-rv-bar">${nav}${headline}</div>`+(rv==='board'||rv==='saved'?(active?'<p class="note pl-rf-held">Filters from other tabs are still applied here. <button type="button" class="text-button" data-rf-clear>Clear them</button></p>':''):fbar)+`<div class="pl-rv-body">${bodies[rv]}</div>`;
   el.querySelectorAll('.pl-rfbar select').forEach(x=>H.customSelect(x));if(window.PlCf)PlCf.apply(el);
@@ -1690,7 +1693,12 @@ function drawPlanner(){
     P.gkeys=[];
     if(GROUPS[V.group]){
       const by=new Map();shown.forEach(e=>{const [k,label,ord]=gOf(e);if(!by.has(k))by.set(k,{label,ord,k,es:[]});by.get(k).es.push(e);});
-      [...by.values()].sort((a,b)=>a.ord-b.ord||(V.group==='priority'?a.k-b.k:String(a.label).localeCompare(String(b.label)))).forEach(g=>{P.gkeys.push(g.k);const open=!fold.has('g:'+g.k);rows.push(grpRow(g.k,g.label,g.es,open));depth=V.group==='outcome'?(V.ogrp==='projects'?' pl-d-op':' pl-d-o'):'';
+      // Grouped by outcome, groups (and the measures and epics inside them) still follow the HRP measure number: M1.1.1 < M1.2.4 < M1.2.10 < M2.2.1.
+      const mno=pid=>{const p=prj.get(pid)||{},m=/(\d+(?:\.\d+)*)/.exec(projShort(p)||p.name||'');return m?m[1].split('.').map(Number):null;};
+      const cmpNo=(x,y)=>{if(x&&y){for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]??-1)-(y[i]??-1);if(d)return d;}return 0;}return x?-1:y?1:0;};
+      const lowNo=es=>es.map(e=>mno(e.projectId)).filter(Boolean).sort(cmpNo)[0]||null;
+      if(V.group==='outcome')by.forEach(g=>{g.es.sort((a,b)=>cmpNo(mno(a.projectId),mno(b.projectId)));g.no=lowNo(g.es);});
+      [...by.values()].sort((a,b)=>a.ord-b.ord||(V.group==='outcome'?cmpNo(a.no,b.no):0)||(V.group==='priority'?a.k-b.k:String(a.label).localeCompare(String(b.label)))).forEach(g=>{P.gkeys.push(g.k);const open=!fold.has('g:'+g.k);rows.push(grpRow(g.k,g.label,g.es,open));depth=V.group==='outcome'?(V.ogrp==='projects'?' pl-d-op':' pl-d-o'):'';
         if(open&&V.group==='outcome'&&V.ogrp==='projects'){const bp=new Map();g.es.forEach(e=>{if(!bp.has(e.projectId))bp.set(e.projectId,[]);bp.get(e.projectId).push(e);});
           bp.forEach((pes,pid)=>{const fk='op:'+g.k+'|'+pid,po=!fold.has(fk);rows.push(projRow(pid,pes,po,fk,true).replace('class="pl-g-proj"','class="pl-g-proj pl-g-sub"'));if(po)pes.forEach(emit);});}
         else if(open)g.es.forEach(emit);});
@@ -1724,7 +1732,7 @@ function hoistTools(){
 function quietDraw(){const pe=P.el.querySelector('#pl-planner'),sy=window.scrollY,sc=[];for(let n=pe;n;n=n.parentElement)if(n.scrollTop)sc.push([n,n.scrollTop]);
   // the rebuilt rows must not replay their fade-in (pl-still, until the next full draw) and the row the pointer is on keeps its full opacity
   const on=pe&&pe.querySelector('tr:hover')||pe.querySelector('tr.pl-row-on'),key=on?(on.dataset.wr?'[data-wr="'+on.dataset.wr+'"]':on.dataset.e?'[data-e="'+on.dataset.e+'"]:not([data-wr])':on.dataset.p?'[data-p="'+on.dataset.p+'"]':''):'';
-  if(pe)pe.classList.add('pl-nofx','pl-still');drawPlanner();wire();window.scrollTo(window.scrollX,sy);sc.forEach(([n,t])=>{n.scrollTop=t;});
+  if(pe)pe.classList.add('pl-nofx','pl-still');drawPlanner();wire();fitGrid();window.scrollTo(window.scrollX,sy);sc.forEach(([n,t])=>{n.scrollTop=t;});
   if(pe&&key){try{const r=pe.querySelector('tr'+key);if(r)r.classList.add('pl-row-on');}catch(_){/* row gone */}}
   if(pe){clearTimeout(P.nofxT);P.nofxT=setTimeout(()=>pe.classList.remove('pl-nofx'),350);}}
 const wire=()=>{P.el.querySelectorAll('#pl-planner select').forEach(s=>H.customSelect(s));wireColFilters();};
@@ -1810,12 +1818,17 @@ function drawPdiff(){const box=P.el&&P.el.querySelector('#pl-tools');if(!box)ret
   box.querySelector('[data-pfix-all]').onclick=()=>{let n=0;live.forEach(id=>{if(fixProject(id))n++;});if(n){queueSave();draw();window.toast?.(`Moved ${n} epic${n===1?'':'s'} to the project GUS has them in.`,false);}};}
 // Fit all columns: when the grid is wider than its frame at 100% browser zoom, shrink it (never below 60%) so every column is visible without sideways scrolling. On by default; View > "Fit all columns" turns it off.
 const FITKEY='ri-fit-cols',fitOn=()=>{try{return localStorage.getItem(FITKEY)!=='0';}catch(_){return true;}};
-function fitGrid(){
-  const g=P.el&&P.el.querySelector('.pl-grid'),w=g&&g.closest('.pl-grid-wrap');if(!g||!w)return;
-  g.style.zoom='';if(!fitOn())return;
-  const avail=w.clientWidth,need=g.scrollWidth;if(avail>40&&need>avail+2)g.style.zoom=String(Math.max(.6,Math.floor(avail/need*100)/100));
-}
-let fitT=0;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(()=>{if(H.current==='plan')fitGrid();},120);});
+function fitGrid(){const g=P.el&&P.el.querySelector('.pl-grid'),w=g&&g.closest('.pl-grid-wrap');if(!g||!w)return;
+  if(!fitOn()){if(g.style.zoom)g.style.zoom='';return;}
+  // scrollWidth is the unzoomed natural width, so the zoom is computed without resetting it first (no flash); a tiny change keeps the current zoom so expanding or collapsing rows never makes the grid twitch
+  const avail=w.clientWidth,need=g.scrollWidth,cur=Number(g.style.zoom)||1;if(avail<=40)return;
+  const want=need>avail+2?Math.max(.6,Math.floor(avail/need*100)/100):1;
+  if(Math.abs(want-cur)<.03&&(want>=cur||need*cur<=avail+2))return;
+  g.style.zoom=want<1?String(want):'';}
+// The grid grows after first paint (leads, workstreams, chat counts, fonts) and with the window, so refit whenever its rows change or the window resizes.
+let fitT=0;const fitSoon=()=>{clearTimeout(fitT);fitT=setTimeout(()=>{if(H.current==='plan'&&P.el&&P.el.isConnected)fitGrid();},120);};
+addEventListener('resize',fitSoon);
+new MutationObserver(fitSoon).observe(document.body,{childList:true,subtree:true,characterData:true});
 document.addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('[data-fit]');if(!c)return;try{localStorage.setItem(FITKEY,c.checked?'1':'0');}catch(_){}fitGrid();});
 function draw(){const pe=P.el.querySelector('#pl-planner');if(pe)pe.classList.remove('pl-still');drawSummary();drawTools();drawPlanner();drawPdiff();wire();fitGrid();}
 
@@ -2255,13 +2268,20 @@ async function load(el){
   const my=++P.seq;clearTimeout(P.timer);P.state='idle';P.plan=null;el.classList.add('pl-loading');
   el.querySelector('#pl-sum').innerHTML='<div class="hub-loading" role="status"><span class="executive-spinner" aria-hidden="true"></span> Loading plan…</div>';el.querySelector('#pl-planner').innerHTML='';
   try{
-    const id=H.team.Id,[g,refs,members]=await Promise.all([call('plan-get',{teamId:id}),call('plan-refs',{teamId:id}).catch(e=>({releases:[],programs:[],projects:[],sprints:[],warnings:[e.message]})),H.members().catch(()=>[])]);
+    // The saved plan comes from the store (fast) and is shown first; the GUS lookups (releases, programs, projects, people) fill in behind it so a slow GUS never blocks or times out the page.
+    const id=H.team.Id,noRefs={releases:[],programs:[],projects:[],sprints:[],warnings:[]};
+    const refsP=call('plan-refs',{teamId:id}).catch(e=>({...noRefs,warnings:[e.message]})),memP=H.members().catch(()=>[]);
+    const g=await call('plan-get',{teamId:id});
     if(my!==P.seq)return;
-    P.noGusSync=false;P.plan=g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window};setTimeout(snapGus,0);P.rev=g.revision;setBase();P.plan.epics.forEach(deriveLine);P.refs=refs;P.members=members;syncExtraEng();const linked=(linkSharedProjects()||0)+(syncWindowToRelease()?1:0);
-    const w=refs.warnings||[];el.querySelector('#pl-warn').innerHTML=w.length?`<p class="note pl-warn">Some GUS lists did not load (${esc(w.join('; '))}). Pickers may be incomplete.</p>`:'';
-    fillRel();syncCommitBtn();
+    P.noGusSync=false;P.plan=g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window};setTimeout(snapGus,0);P.rev=g.revision;setBase();P.plan.epics.forEach(deriveLine);P.refs=noRefs;P.members=[];
     {const n=document.getElementById('ri-lastgus');if(n){const lc=P.plan.lastCommit,t=lc&&lc.at?new Date(lc.at):null;n.textContent=t?'GUS saved '+t.toLocaleDateString([],{month:'short',day:'numeric'})+', '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';n.title=t?`Last saved to GUS ${t.toLocaleString()} (${lc.created} created, ${lc.updated} updated)`:'';}}
-    draw();setState('idle');showSaved(g.updatedAt,false);if(linked)queueSave(); // after idle, or the save would be skipped
+    fillRel();syncCommitBtn();draw();setState('idle');showSaved(g.updatedAt,false);el.classList.remove('pl-loading');
+    el.querySelector('#pl-warn').innerHTML='<p class="note pl-warn">Loading GUS lists…</p>';
+    const [refs,members]=await Promise.all([refsP,memP]);
+    if(my!==P.seq)return;
+    P.refs=refs;P.members=members;syncExtraEng();const linked=(linkSharedProjects()||0)+(syncWindowToRelease()?1:0);
+    const w=refs.warnings||[];el.querySelector('#pl-warn').innerHTML=w.length?`<p class="note pl-warn">Some GUS lists did not load (${esc(w.join('; '))}). Pickers may be incomplete.</p>`:'';
+    fillRel();syncCommitBtn();draw();if(linked)queueSave();
     fillLeads();fetchWs(true);loadChatCounts();
   }catch(e){if(my===P.seq)el.querySelector('#pl-sum').innerHTML=`<div class="empty-state hub-empty"><h3>Could not load the plan</h3><p>${esc(e.message)}</p></div>`;}
   finally{if(my===P.seq)el.classList.remove('pl-loading');}

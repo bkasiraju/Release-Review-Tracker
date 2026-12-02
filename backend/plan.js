@@ -253,22 +253,24 @@ async function getRefs(sf, teamId) {
   return v;
 }
 async function loadRefs(sf, teamId) {
-  const warnings = [], safe = (label, p) => p.then(r => (r && r.records) || [], e => { warnings.push(label + ': ' + (e && e.message || 'unavailable')); return []; });
+  const warnings = [], budget = (p, ms = 12000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('GUS was too slow (over ' + ms / 1000 + 's)')), ms).unref())]);
+  const safe = (label, p) => budget(Promise.resolve(p)).then(r => (r && r.records) || [], e => { warnings.push(label + ': ' + (e && e.message || 'unavailable')); return []; });
   const [releases, programs, used, sprints, teamProg, tags, common] = await Promise.all([
     safe('Planned releases', teamReleases(sf, teamId, true).then(r => ({ records: r }))),
     safe('Programs', sf.query(`SELECT Id, Name FROM PPM_Program__c WHERE Name LIKE '% - ${PROGRAM_RELEASE}' ORDER BY Name LIMIT 200`)),
     safe('Projects', sf.query(`SELECT Project__c p, Project__r.Name n, Project__r.Program__c g, Project__r.Program__r.Name gn FROM ADM_Epic__c WHERE Team__c = '${teamId}' AND Project__c != null GROUP BY Project__c, Project__r.Name, Project__r.Program__c, Project__r.Program__r.Name LIMIT 500`)),
     safe('Sprints', sf.query(`SELECT Name, Start_Date__c, End_Date__c FROM ADM_Sprint__c WHERE Scrum_Team__c = '${teamId}' AND End_Date__c >= LAST_N_DAYS:14 ORDER BY Start_Date__c LIMIT 16`)),
-    teamProgram(sf, teamId),
+    budget(teamProgram(sf, teamId)).catch(() => null),
     safe('Product tags', sf.query(`SELECT Id, Name FROM ADM_Product_Tag__c WHERE Team__c = '${teamId}' AND Active__c = true ORDER BY Name LIMIT 200`)),
-    commonProgram(sf).catch(() => null)
+    budget(commonProgram(sf)).catch(() => null)
   ]);
   // Projects already in the team's program (not only those with this team's epics), so they can be picked rather than retyped.
-  const inProg = teamProg ? await safe('Program projects', sf.query(`SELECT Id, Name, V2MOM_Method__c FROM PPM_Project__c WHERE Program__c = '${teamProg.id}' ORDER BY Name LIMIT 500`)) : [];
+  const inProgP = teamProg ? safe('Program projects', sf.query(`SELECT Id, Name, V2MOM_Method__c FROM PPM_Project__c WHERE Program__c = '${teamProg.id}' ORDER BY Name LIMIT 500`)) : Promise.resolve([]);
   // Only projects tagged to the team's R268 program are offered (projects from other programs or releases are left out).
   const in268 = r => !!teamProg && (r.g === teamProg.id || (!!common && r.g === common.id));
   const seen = new Map(used.filter(in268).map(r => [r.p, { id: r.p, name: r.n, programId: r.g || '', programName: r.gn || '' }]));
-  const shared = common ? await safe('HRP projects', sf.query(`SELECT Id, Name, V2MOM_Method__c FROM PPM_Project__c WHERE Program__c = '${common.id}' ORDER BY Name LIMIT 500`)) : [];
+  const sharedP = common ? safe('HRP projects', sf.query(`SELECT Id, Name, V2MOM_Method__c FROM PPM_Project__c WHERE Program__c = '${common.id}' ORDER BY Name LIMIT 500`)) : Promise.resolve([]);
+  const [inProg, shared] = await Promise.all([inProgP, sharedP]);
   const sharedNames = new Set(shared.map(r => String(r.Name || '').trim().toLowerCase()));
   for (const r of inProg) seen.set(r.Id, { ...(seen.get(r.Id) || { id: r.Id, name: r.Name, programId: teamProg.id, programName: teamProg.name }), method: r.V2MOM_Method__c || '' });
   return {

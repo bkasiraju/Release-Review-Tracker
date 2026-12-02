@@ -7,6 +7,9 @@ const isO=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const idArr=a=>Array.isArray(a)&&a.length>0&&a.every(x=>isO(x)&&x.id!=null);
 const prim=a=>Array.isArray(a)&&a.every(x=>x==null||typeof x!=='object');
+// Bookkeeping that every open copy of the planner rewrites on its own (GUS baselines, sync stamps): never a teammate's edit, so it never raises an overlap alert. Theirs (already saved) wins.
+const SYS=new Set(['gf','gb','lastCommit','gusAt','syncedAt','updatedAt']);
+const core=v=>Array.isArray(v)?v.map(core):isO(v)?Object.fromEntries(Object.entries(v).filter(([k])=>!SYS.has(k)).map(([k,x])=>[k,core(x)])):v;
 const nm=v=>isO(v)?(v.name||v.text||''):'';
 function merge3(base,mine,theirs){
   const conflicts=[];
@@ -18,6 +21,7 @@ function merge3(base,mine,theirs){
       const bb=isO(b)?b:{},out={},lab=nm(a)||nm(t)||label;
       for(const k of new Set([...Object.keys(a),...Object.keys(t)])){
         const inA=k in a,inT=k in t;
+        if(SYS.has(k)){const v=inT?t[k]:a[k];if(v!==undefined)out[k]=v;continue;}
         if(!inA&&!(k in bb)){out[k]=t[k];continue;}
         if(!inT&&!(k in bb)){out[k]=a[k];continue;}
         const v=m(bb[k],inA?a[k]:undefined,inT?t[k]:undefined,path.concat(k),lab);
@@ -35,7 +39,7 @@ function merge3(base,mine,theirs){
         if(x&&y){out.push(m(z,x,y,path.concat(id),nm(x)||label));continue;}
         const kept=x||y;if(!kept)continue;
         if(!z){out.push(kept);continue;}
-        if(eq(z,kept))continue;
+        if(eq(z,kept)||eq(core(z),core(kept)))continue;
         conflicts.push({p:path.concat(id),path:path.concat(id).join('/'),label:(nm(kept)||label||'item')+' (deleted by '+(x?'someone else':'you')+', but edited by '+(x?'you':'someone else')+')',mine:x?'edited':'(deleted)',theirs:y?'edited':'(deleted)',deleted:true});
         out.push(kept);
       }
