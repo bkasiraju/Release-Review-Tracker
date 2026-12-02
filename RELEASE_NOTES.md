@@ -1,3 +1,7 @@
+### 1.0.0-LIVE r37 (folded)
+- Row actions are now visible directly on the row, with no "..." menu: the 6-dot drag handle for a workstream sits on the left beside its name (like the epic's), "+ workstream" is an always-visible button on the left of every workstream row (and on an epic that has none yet), and the move-to-project and delete buttons stay in the Actions column on the right.
+- Narrower Theme / Development Lead columns and capped name inputs so the default column set fits one page from 1440px wide; narrower screens still scroll sideways.
+
 ### 1.0.0-LIVE r36 (folded)
 - Root-cause fix for blank/unpainted rows on a real GPU, in every Group by view and the default view: every grid row was semi-transparent (opacity .65), which gives each of hundreds of rows its own compositing layer. Rows are now fully opaque with no transitions, so the grid paints as one layer. The hidden full-screen loader (with a blur layer) is also removed once the page has loaded.
 - Release Review toolbar now has Expand all / Collapse all and Full screen buttons beside Updates, Notify and View, like the Release Planner.

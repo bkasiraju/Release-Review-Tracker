@@ -4232,18 +4232,9 @@ html[data-theme=dark] body .pl-epv-btl{background:transparent}
 /* plan r26: the grid frame must really scroll sideways (an inherited overflow:clip froze it, so "Slide for Actions" and swiping did nothing) */
 html body:not(#_) .pl-grid-wrap{overflow-x:auto!important;overflow-y:visible!important;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
 /* plan r27: one "⋯" row menu instead of 3-4 icons, and a narrow Actions column */
-html body .pl-acts{position:relative;gap:0}
-html body .pl-acts>.pl-ib:not(.pl-grip):not(.pl-more-b){display:none}
-html body .pl-ib.pl-more-b{color:#3d5a78!important}
-html body .pl-ib.pl-more-b[aria-expanded=true]{background:#e3f1fb;border-color:#9cc3e0}
 /* not position:sticky: hundreds of sticky cells make Chromium skip painting rows after Expand all */
 html body .pl-g-act{width:1%}
 html body .pl-grid thead th.c-actions{width:1%}
-@media (min-width:1500px){
-  /* large screens: the most used action (+ workstream) also appears on hover, floated over the row so the column does not widen */
-  html body .pl-acts>.pl-ib.pl-add:not(.pl-ib-off){display:inline-flex;position:absolute;right:30px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;background:#fff;border-color:#c9dcec;box-shadow:0 1px 4px rgba(15,40,70,.18)}
-  html body .pl-grid tr:hover .pl-acts>.pl-ib.pl-add,html body .pl-grid tr:focus-within .pl-acts>.pl-ib.pl-add{opacity:1;pointer-events:auto}
-}
 .pl-rowmenu{position:fixed;z-index:10000;min-width:200px;padding:6px;background:#fff;border:1px solid #d8e2ec;border-radius:12px;box-shadow:0 12px 32px rgba(15,40,70,.22);display:flex;flex-direction:column;gap:2px}
 .pl-rowmenu .pl-rm-i{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;color:#16324a;text-align:left;cursor:pointer}
 .pl-rowmenu .pl-rm-i svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -4303,3 +4294,35 @@ html body .epic-toolbar .tbm-pill{width:auto!important;min-width:0!important;max
 html body .epic-toolbar .tbm-pill:not(#_){background:#fff!important;border:1px solid #c9c9c9!important;color:#16324a!important;margin:0 0 0 8px!important;font-size:13px!important;line-height:1!important}
 html body .epic-toolbar .tbm-pill:not(#_):hover{background:#eef4fb!important;border-color:#8fb3d9!important}
 html body .epic-toolbar .tbm-pill:not(#_),html body .epic-toolbar .tbm-pill:not(#_) span{font-size:12px!important;font-weight:600!important;height:28px!important;padding:0 11px!important}
+
+/* plan r37: row actions shown directly (no ··· menu), ws grip on the left like the epic grip, columns fit one page */
+html body .pl-acts{display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;position:static}
+html body .pl-acts>.pl-ib{display:inline-flex;width:24px!important;height:24px!important;border:1px solid #d3e0ec;background:#fff;opacity:1}
+html body .pl-acts>.pl-ib.pl-ib-off{display:none}
+html body .pl-acts>.pl-ib svg{width:14px!important;height:14px!important}
+html body .pl-acts>.pl-ib.pl-add{color:#0b6fa8!important;border-color:#9cc3e0;background:#eef6fc}
+html body .pl-acts>.pl-ib.pl-mv{color:#3d5a78!important}
+html body .pl-acts>.pl-ib.pl-rm,html body .pl-acts>.pl-ib.pl-trash{color:#b3261e!important}
+html body .pl-acts>.pl-ib:hover{background:#e3f1fb;border-color:#6aa6d0}
+html body .pl-acts>.pl-ib.pl-rm:hover,html body .pl-acts>.pl-ib.pl-trash:hover{background:#fdecea;border-color:#f3c2be}
+html body .pl-g-act{width:1%;white-space:nowrap;padding-left:4px!important;padding-right:6px!important}
+.pl-wsw{display:flex;align-items:center;gap:2px;min-width:0}
+.pl-wsw .pl-grip{flex:none;width:20px!important;height:24px!important}
+.pl-wsw input.hub-inline{min-width:0;flex:1 1 auto;width:100%;text-overflow:ellipsis}
+html body .pl-grid td.c-ws,html body .pl-grid th.c-ws{max-width:230px;width:200px;padding-left:4px}
+html body .pl-grid td,html body .pl-grid th{padding-left:6px;padding-right:6px}
+/* plan r37: "+" sits on the left beside the grip; the right Actions column keeps only move / delete */
+html body .pl-wsw>.pl-ib.pl-wsadd{display:inline-flex;flex:none;width:22px!important;height:22px!important;border:1px solid #9cc3e0;background:#eef6fc;color:#0b6fa8!important;border-radius:6px}
+html body .pl-wsw>.pl-ib.pl-wsadd svg{width:13px!important;height:13px!important}
+html body .pl-wsw>.pl-ib.pl-wsadd:hover{background:#d8ebf8;border-color:#5f9fcb}
+/* plan r37: trim the widest columns so the default column set fits one page at 1440px+ */
+html body .pl-grid th.c-theme,html body .pl-grid td.c-theme{width:150px;max-width:150px}
+html body .pl-grid td.c-theme input,html body .pl-grid td.c-theme .cs-btn{max-width:100%;min-width:0;box-sizing:border-box;width:100%}
+html body .pl-grid th.c-engs,html body .pl-grid td.c-engs{max-width:120px}
+html body .pl-grid .pl-nmw input.hub-inline[data-f=name]{max-width:min(100%,34ch);min-width:8ch;text-overflow:ellipsis}
+html body .pl-grid td.c-theme *{min-width:0!important}
+html body .pl-grid col.w-grow{min-width:0}
+html body .pl-grid-wrap .pl-grid th.c-theme,html body .pl-grid-wrap .pl-grid td.c-theme{width:150px!important;min-width:150px!important;max-width:150px}
+html body[data-hub=plan] .pl-grid td.c-theme input{min-width:0!important;width:100%!important}
+html body .pl-grid-wrap .pl-grid td.c-name input,html body .pl-grid-wrap .pl-grid td.c-ws input{min-width:150px!important}
+html body[data-hub=plan] .pl-grid-wrap .pl-grid td.c-ws .pl-wsw input{min-width:0!important}
