@@ -5,7 +5,7 @@
   "artifact": "cfs-release-review-tracker.zip",
   "sha256": "1990900545e69cd7624ae72e39356eb85d993ed9903463eed72e368d24b38853",
   "sourceBuild": "9.0.0-GA r34",
-  "sourceCommit": "b3543ae",
+  "sourceCommit": "65cfc17",
   "gitTags": [
     "v1.0.0-LIVE",
     "GOLDEN-LIVE-BUILD-1.0.0"
