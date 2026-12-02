@@ -1,3 +1,6 @@
+### 1.0.0-LIVE: GOLDEN-LIVE BUILD (2026-12-02)
+- Designated by the user as the best working build (9.0.0-GA r32 contents, unchanged). Revert target for any future issue: tag GOLDEN-LIVE-BUILD-1.0.0, archive releases/1.0.0-LIVE/.
+
 ### 9.0.0-GA r32 (folded)
 - The top banner is a single line: logo, ReleaseIQ and the tagline on the left (the tagline shortens with an ellipsis when space runs out), connection status, team picker and buttons on the right.
 
