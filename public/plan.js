@@ -884,7 +884,8 @@ setInterval(()=>{if(P.plan&&P.el&&P.el.isConnected&&(P.state==='dirty'||P.state=
 /** Keep the dashboard current with GUS: a quiet two-way sync every minute while the planner is open and nothing is unsaved, and whenever the tab comes back into view. */
 const gusPoll=()=>{if(P.plan&&P.el&&P.el.isConnected&&P.state==='saved'&&!P.autoBusy&&!document.hidden&&!document.querySelector('.pl-modal,.nd-overlay')){P.autoBusy=true;Promise.resolve(refreshFromGus(null,true)).catch(()=>{}).finally(()=>{P.autoBusy=false;});}};
 setInterval(gusPoll,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(gusPoll,500);});
-window.addEventListener('beforeunload',ev=>{if(P.state==='dirty'||P.state==='error'){ev.preventDefault();ev.returnValue='';}});
+// Only warn when the plan really differs from what was last saved (a stale 'dirty'/'error' flag with nothing to lose must not block a reload); also push any pending save out now.
+window.addEventListener('beforeunload',ev=>{if(!P.plan||!/^(dirty|saving|error)$/.test(P.state))return;let diff=true;try{diff=P.base==null||JSON.stringify(P.plan)!==P.base;}catch(_){}if(!diff)return;if(P.state!=='saving')try{flush(true);}catch(_){}ev.preventDefault();ev.returnValue='';});
 // Edits to epics that exist in GUS are written through to GUS after each plan save (administrators only).
 const gusProj=e=>((P.plan&&P.plan.projects||[]).find(p=>p.id===e.projectId)||{}).gusId||'';
 const gusSnap=e=>({name:e.name||'',projectId:gusProj(e),leadId:(e.owners&&e.owners[0])||'',releaseId:e.releaseId||'',roles:Object.fromEntries(Object.keys(ROLES).map(k=>[k,(e.roles&&e.roles[k]&&e.roles[k].id)||''])),effort:Math.round(e.workstreams.reduce((a,w)=>a+(Number(w.days)||0),0)*100)/100});
@@ -2425,7 +2426,7 @@ H.onEsc('plan',()=>{
   if(P.tab==='rps'&&P.rf&&['q','project','theme','line','pri','eng','status','rel'].some(k=>P.rf[k])){Object.assign(P.rf,{q:'',project:'',theme:'',line:'',pri:'',eng:'',status:'',rel:''});drawRps();return true;}
   const V=P.view;if(V&&(V.q||V.kpi||['tok','release','line','eng','theme'].some(k=>(V[k]||[]).length)||Object.values(V.col||{}).some(Boolean))){Object.assign(V,{q:'',tok:[],release:[],line:[],eng:[],theme:[],col:{}});saveFilters();draw();return true;}
   return false;});
-window.addEventListener('beforeunload',e=>{if(P.state==='dirty'||P.state==='saving'){e.preventDefault();e.returnValue='';}});
+
 window.addEventListener('hub:team',()=>{closeModal();clearTimeout(P.timer);});
 
 /** Hovering a project, epic or workstream name shows its full text in a bright tooltip; clicking a row keeps it at full opacity. */

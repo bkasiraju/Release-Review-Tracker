@@ -1,3 +1,6 @@
+### 9.0.0-GA r31 (folded)
+- Reloading no longer shows "Leave site? Changes that you made may not be saved" unless the plan really differs from what was last saved (an automatic GUS refresh or a stale flag no longer triggers it); a pending save is pushed out as the page unloads.
+
 ### 9.0.0-GA r30 (folded)
 - Simplified the planner layout: the page itself scrolls (no inner vertical scroller and no sticky header, which Chrome failed to paint on large plans), only the table scrolls sideways. Rows near the viewport are kept in the page and refreshed as you scroll, with heights re-measured so rows land where the scrollbar says; jumping far (dragging the scrollbar) catches up in about 0.3 s.
 
