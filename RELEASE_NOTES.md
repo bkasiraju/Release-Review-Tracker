@@ -1,3 +1,6 @@
+### 9.0.0-GA r19 (folded)
+- Planner: the epic drag grip floats in the left margin so the Project > Epic > Workstream indentation is unchanged.
+
 ### 9.0.0-GA r18 (folded)
 - Save to GUS dialog simplified: one headline (epics to save, new vs updated), a single red list of what must be fixed before saving, and epic rows collapsed by default (open one for its details).
 
