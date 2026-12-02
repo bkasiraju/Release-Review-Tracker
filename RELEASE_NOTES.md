@@ -1,3 +1,6 @@
+### 9.0.0-GA r20 (folded)
+- Planner: the epic drag handle is a clear six-dot grip (same style as workstreams), darker and larger.
+
 ### 9.0.0-GA r19 (folded)
 - Planner: the epic drag grip floats in the left margin so the Project > Epic > Workstream indentation is unchanged.
 
