@@ -35,6 +35,8 @@ function moveWs(wid,toE,idx){
   const te=pl.epics.find(e=>e.id===toE);if(!w||!te)return false;
   te.workstreams.splice(idx==null||idx<0?te.workstreams.length:Math.min(idx,te.workstreams.length),0,w);return true;
 }
+// Save right away (no 1.5 s wait) so a reload straight after a reorder cannot lose it.
+const saveNow=()=>{setState('dirty');flush(true);};
 // Reorder an epic among the epics of its own project (the grid lists a project's epics in plan order).
 function moveEpic(id,refId,after){
   const eps=P.plan.epics,e=eps.find(x=>x.id===id),t=eps.find(x=>x.id===refId);if(!e||!t||e===t||e.projectId!==t.projectId)return false;
@@ -48,7 +50,7 @@ function wireDrag(el){
     const rows=[...el.querySelectorAll(`.pl-grid tbody tr[data-e="${CSS.escape(t.id)}"]`)],top=rows[0].getBoundingClientRect().top,bot=rows[rows.length-1].getBoundingClientRect().bottom;return {rows,after:ev.clientY>(top+bot)/2};};
   el.ondragend=()=>{P.drag=null;clear();};
   el.ondragover=ev=>{if(!P.drag)return;if(P.drag.e){const tr=ev.target.closest('.pl-grid tbody tr[data-e]'),te=tr&&epicDrop(tr,ev);el.querySelectorAll('.pl-drop-above,.pl-drop-below').forEach(x=>x.classList.remove('pl-drop-above','pl-drop-below'));if(!te)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';(te.after?te.rows[te.rows.length-1]:te.rows[0]).classList.add(te.after?'pl-drop-below':'pl-drop-above');return;}const tr=ev.target.closest('.pl-grid tbody tr[data-e]');if(!tr)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';const r=tr.getBoundingClientRect(),after=ev.clientY>r.top+r.height/2;el.querySelectorAll('.pl-drop-above,.pl-drop-below').forEach(x=>x.classList.remove('pl-drop-above','pl-drop-below'));tr.classList.add(after?'pl-drop-below':'pl-drop-above');};
-  el.ondrop=ev=>{if(!P.drag)return;if(P.drag.e){const tr=ev.target.closest('.pl-grid tbody tr[data-e]'),te=tr&&epicDrop(tr,ev),id=P.drag.e;P.drag=null;clear();if(!te)return;ev.preventDefault();if(moveEpic(id,tr.dataset.e,te.after)){draw();queueSave();}return;}const tr=ev.target.closest('.pl-grid tbody tr[data-e]');if(!tr)return;ev.preventDefault();
+  el.ondrop=ev=>{if(!P.drag)return;if(P.drag.e){const tr=ev.target.closest('.pl-grid tbody tr[data-e]'),te=tr&&epicDrop(tr,ev),id=P.drag.e;P.drag=null;clear();if(!te)return;ev.preventDefault();if(moveEpic(id,tr.dataset.e,te.after)){draw();saveNow();}return;}const tr=ev.target.closest('.pl-grid tbody tr[data-e]');if(!tr)return;ev.preventDefault();
     const r=tr.getBoundingClientRect(),after=ev.clientY>r.top+r.height/2,wid=P.drag.w,toE=tr.dataset.e,ref=tr.dataset.wr;P.drag=null;
     if(ref===wid){clear();return;}
     const te=P.plan.epics.find(e=>e.id===toE);if(!te)return;
@@ -61,7 +63,7 @@ function wireDrag(el){
     if(moveWs(wid,toE,idx)){draw();queueSave();
       if(gusMove)call('plan-move-workstream',{teamId:H.team.Id,workstream:{gusId:w.gusId,epicGusId:te.gusId}}).then(()=>window.toast?.('Moved “'+(w.name||'workstream')+'” to “'+(te.name||'epic')+'” in GUS too.'),err=>{moveWs(wid,fe.id,oi);draw();queueSave();window.toast?.('Could not move it in GUS, so it was put back: '+String(err&&err.message||err),true);});}
   };
-  el.onkeydown=ev=>{const eg=ev.target.closest&&ev.target.closest('[data-egrip]');if(eg&&(ev.key==='ArrowUp'||ev.key==='ArrowDown')){ev.preventDefault();const id=eg.dataset.egrip,eps=P.plan.epics,e=eps.find(x=>x.id===id),sib=e&&eps.filter(x=>x.projectId===e.projectId),k=sib?sib.indexOf(e):-1,n=sib&&sib[k+(ev.key==='ArrowUp'?-1:1)];if(n&&moveEpic(id,n.id,ev.key==='ArrowDown')){draw();queueSave();P.el.querySelector(`[data-egrip="${CSS.escape(id)}"]`)?.focus();}return;}
+  el.onkeydown=ev=>{const eg=ev.target.closest&&ev.target.closest('[data-egrip]');if(eg&&(ev.key==='ArrowUp'||ev.key==='ArrowDown')){ev.preventDefault();const id=eg.dataset.egrip,eps=P.plan.epics,e=eps.find(x=>x.id===id),sib=e&&eps.filter(x=>x.projectId===e.projectId),k=sib?sib.indexOf(e):-1,n=sib&&sib[k+(ev.key==='ArrowUp'?-1:1)];if(n&&moveEpic(id,n.id,ev.key==='ArrowDown')){draw();saveNow();P.el.querySelector(`[data-egrip="${CSS.escape(id)}"]`)?.focus();}return;}
     const g=ev.target.closest&&ev.target.closest('[data-grip]');if(!g||(ev.key!=='ArrowUp'&&ev.key!=='ArrowDown'))return;ev.preventDefault();
     const wid=g.closest('[data-w]').dataset.w,e=P.plan.epics.find(x=>x.workstreams.some(w=>w.id===wid));if(!e)return;
     const k=e.workstreams.findIndex(w=>w.id===wid),n=k+(ev.key==='ArrowUp'?-1:1);if(n<0||n>=e.workstreams.length)return;

@@ -1,5 +1,5 @@
 ### 9.0.0-GA r15 (folded)
-- Planner: epics can be dragged up and down within their project (grip at the left of the epic name, or focus it and press Up/Down). The order is saved with the plan. Epics stay under their own project/measure.
+- Planner: epics can be dragged up and down within their project (grip at the left of the epic name, or focus it and press Up/Down). The order is saved with the plan immediately (no autosave delay). Epics stay under their own project/measure.
 - Release Planning with several teams ticked now shows a read-only roll-up of each team's plan (epics, ABL/BTL, owners, days) instead of "Select a team"; pick one team to edit.
 
 ### 9.0.0-GA r14 (folded)
