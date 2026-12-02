@@ -4281,3 +4281,8 @@ html body .topbar .product-heading h1{flex:none;margin:0!important;white-space:n
 html body .topbar .product-heading .subtitle{margin:0!important;min-width:0;flex:1 1 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html body .topbar .topbar-right{flex:none!important;flex-wrap:nowrap!important;white-space:nowrap;gap:8px;margin:0!important}
 html body .topbar .topbar-right>*{flex:none}
+
+/* plan r33: title on the first line, the tagline as subtext on the second */
+html body .topbar .product-heading{flex-direction:column!important;align-items:flex-start!important;gap:1px!important}
+html body .topbar .product-heading .subtitle{flex:none!important;max-width:100%;font-size:12px;line-height:16px;color:#5b6b7b}
+html body .topbar .product-heading .subtitle::before{content:none!important}

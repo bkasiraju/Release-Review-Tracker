@@ -1,3 +1,6 @@
+### 1.0.0-LIVE r33 (folded)
+- The top banner shows ReleaseIQ on the first line and the tagline as subtext on the second.
+
 ### 1.0.0-LIVE: GOLDEN-LIVE BUILD (2026-12-02)
 - Designated by the user as the best working build (9.0.0-GA r32 contents, unchanged). Revert target for any future issue: tag GOLDEN-LIVE-BUILD-1.0.0, archive releases/1.0.0-LIVE/.
 
