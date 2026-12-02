@@ -4269,3 +4269,7 @@ html body .pl-grid thead th{top:0}
 html body .pl-grid thead .pl-cf-row th{top:33px}
 /* plan r28: no animations or transitions inside the grid: rows and cells change instantly, so nothing flickers or flashes while editing */
 html body .pl-grid,html body .pl-grid *,html body .pl-grid *::before,html body .pl-grid *::after{transition:none!important;animation:none!important}
+
+/* plan r30: the page scrolls (no inner vertical scroller, no sticky), so rows always paint; only the table scrolls sideways */
+html body:not(#_) .pl-grid-wrap{max-height:none!important;overflow-y:visible!important;overflow-x:auto!important;overscroll-behavior:auto}
+html body .pl-grid thead th,html body .pl-grid .pl-cf-row th{position:static!important}

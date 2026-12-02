@@ -1,3 +1,6 @@
+### 9.0.0-GA r30 (folded)
+- Simplified the planner layout: the page itself scrolls (no inner vertical scroller and no sticky header, which Chrome failed to paint on large plans), only the table scrolls sideways. Rows near the viewport are kept in the page and refreshed as you scroll, with heights re-measured so rows land where the scrollbar says; jumping far (dragging the scrollbar) catches up in about 0.3 s.
+
 ### 9.0.0-GA r29 (folded)
 - Fixes blank and half-painted rows after Expand all and while scrolling (all teams, full screen). Big plans now render only the rows near the viewport (plus a buffer) and keep the full scroll height with spacer rows, so Chrome never has to paint thousands of form controls; rows are added and removed as you scroll without rebuilding the table. Expand all / Collapse all stay instant.
 - The grid scrolls inside its own bounded panel with a sticky header, the pinned Actions column is gone (it caused repaint flicker), and all transitions and animations inside the grid are off so rows and cells no longer flash.

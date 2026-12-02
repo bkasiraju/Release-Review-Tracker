@@ -1623,19 +1623,19 @@ function keepMenuScroll(fn){
 }
 
 // ---- Row windowing: a big plan keeps only the rows near the viewport in the DOM (each row carries native selects/inputs, and thousands of them leave Chrome painting blank tiles). Spacer rows keep the scroll height.
-const WIN_MIN=120,WIN_BUF=40;
+const WIN_MIN=120,WIN_BUF=45;
 const rowEst=h=>/class="pl-g-proj|class="pl-g-grp|pl-g-sep/.test(h.slice(0,200))?34:/data-wr=/.test(h.slice(0,120))?30:33;
 function winHtml(rows,span){
   P.win=null;if(rows.length<WIN_MIN)return rows.join('');
-  const hs=rows.map(rowEst),pre=[0];hs.forEach((h,i)=>pre.push(pre[i]+h));
+  const hs=rows.map(rowEst);const hk=h=>rowEst(h),pre=[0];hs.forEach((h,i)=>pre.push(pre[i]+h));
   P.win={rows:rows.map((h,i)=>h.replace('<tr','<tr data-ri="'+i+'"')),hs,pre,span,lo:0,hi:0,set:false};
   return '<tr class="pl-sp pl-sp-t" aria-hidden="true"><td colspan="'+span+'" style="height:0;padding:0;border:0"></td></tr><tr class="pl-sp pl-sp-b" aria-hidden="true"><td colspan="'+span+'" style="height:'+pre[rows.length]+'px;padding:0;border:0"></td></tr>';
 }
 /** Bring the DOM rows in line with the scroll position: drop rows that left the buffered range, add the ones that entered it (no full rebuild, so focus and open controls survive). */
-function winSync(force){
+function winSync(force,depth=0){
   const W=P.win,wrap=P.el&&P.el.querySelector('.pl-grid-wrap'),tb=wrap&&wrap.querySelector('tbody');if(!W||!tb||!wrap.isConnected)return;
   const top=tb.querySelector('.pl-sp-t'),bot=tb.querySelector('.pl-sp-b');if(!top||!bot)return;
-  const n=W.rows.length,st=Math.max(0,wrap.scrollTop-(tb.offsetTop||0)),vh=wrap.clientHeight||innerHeight;
+  const n=W.rows.length,st=Math.max(0,-tb.getBoundingClientRect().top),vh=innerHeight;
   const find=y=>{let a=0,b=n;while(a<b){const m=(a+b)>>1;if(W.pre[m+1]<=y)a=m+1;else b=m;}return Math.min(a,n-1);};
   const lo=Math.max(0,find(st)-WIN_BUF),hi=Math.min(n,find(st+vh)+WIN_BUF+1);
   if(!force&&W.set&&lo>=W.lo&&hi<=W.hi&&W.hi-W.lo<=(hi-lo)+WIN_BUF*3)return;
@@ -1655,10 +1655,12 @@ function winSync(force){
   if(ch){let s=0;W.pre=[0];W.hs.forEach(h=>{s+=h;W.pre.push(s);});}
   top.firstChild.style.height=W.pre[a]+'px';bot.firstChild.style.height=(W.pre[n]-W.pre[b])+'px';
   tb.querySelectorAll('select:not(.cs-native)').forEach(x=>{try{H.customSelect(x);}catch(_){}});
+  // estimates were off: positions moved, so re-check the range against the corrected heights
+  if(ch&&depth<4)winSync(false,depth+1);
 }
 function winWire(){
   const W=P.win,wrap=P.el&&P.el.querySelector('.pl-grid-wrap');if(!W||!wrap)return;
-  let q=0;wrap.addEventListener('scroll',()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;winSync();});},{passive:true});
+  if(P.winH){removeEventListener('scroll',P.winH);removeEventListener('resize',P.winH);}let q=0;P.winH=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;winSync();});};addEventListener('scroll',P.winH,{passive:true});addEventListener('resize',P.winH);
   winSync(true);
 }
 function drawPlanner(){
