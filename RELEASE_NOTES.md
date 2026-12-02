@@ -1,3 +1,6 @@
+### 9.0.0-GA r32 (folded)
+- The top banner is a single line: logo, ReleaseIQ and the tagline on the left (the tagline shortens with an ellipsis when space runs out), connection status, team picker and buttons on the right.
+
 ### 9.0.0-GA r31 (folded)
 - Reloading no longer shows "Leave site? Changes that you made may not be saved" unless the plan really differs from what was last saved (an automatic GUS refresh or a stale flag no longer triggers it); a pending save is pushed out as the page unloads.
 

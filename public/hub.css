@@ -4273,3 +4273,11 @@ html body .pl-grid,html body .pl-grid *,html body .pl-grid *::before,html body .
 /* plan r30: the page scrolls (no inner vertical scroller, no sticky), so rows always paint; only the table scrolls sideways */
 html body:not(#_) .pl-grid-wrap{max-height:none!important;overflow-y:visible!important;overflow-x:auto!important;overscroll-behavior:auto}
 html body .pl-grid thead th,html body .pl-grid .pl-cf-row th{position:static!important}
+
+/* plan r32: the top banner is one line: logo + title + tagline on the left (tagline shortens with … when space runs out), status and controls on the right */
+html body:not(#_) .topbar{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:16px;min-height:0!important;padding-top:8px!important;padding-bottom:8px!important}
+html body .topbar .product-heading{display:flex!important;align-items:center!important;flex:1 1 0!important;min-width:0!important;gap:10px;margin:0!important}
+html body .topbar .product-heading h1{flex:none;margin:0!important;white-space:nowrap}
+html body .topbar .product-heading .subtitle{margin:0!important;min-width:0;flex:1 1 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .topbar .topbar-right{flex:none!important;flex-wrap:nowrap!important;white-space:nowrap;gap:8px;margin:0!important}
+html body .topbar .topbar-right>*{flex:none}
