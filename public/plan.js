@@ -1636,7 +1636,7 @@ function winHtml(rows,span){
 function winSync(force,depth=0){
   const W=P.win,wrap=P.el&&P.el.querySelector('.pl-grid-wrap'),tb=wrap&&wrap.querySelector('tbody');if(!W||!tb||!wrap.isConnected)return;
   const top=tb.querySelector('.pl-sp-t'),bot=tb.querySelector('.pl-sp-b');if(!top||!bot)return;
-  const n=W.rows.length,st=Math.max(0,-tb.getBoundingClientRect().top),vh=innerHeight;
+  const n=W.rows.length,st=Math.max(0,wrap.getBoundingClientRect().top-tb.getBoundingClientRect().top),vh=wrap.clientHeight||innerHeight;
   const find=y=>{let a=0,b=n;while(a<b){const m=(a+b)>>1;if(W.pre[m+1]<=y)a=m+1;else b=m;}return Math.min(a,n-1);};
   const lo=Math.max(0,find(st)-WIN_BUF),hi=Math.min(n,find(st+vh)+WIN_BUF+1);
   if(!force&&W.set&&lo>=W.lo&&hi<=W.hi&&W.hi-W.lo<=(hi-lo)+WIN_BUF*3)return;
@@ -1661,7 +1661,7 @@ function winSync(force,depth=0){
 }
 function winWire(){
   const W=P.win,wrap=P.el&&P.el.querySelector('.pl-grid-wrap');if(!W||!wrap)return;
-  if(P.winH){removeEventListener('scroll',P.winH);removeEventListener('resize',P.winH);}let q=0;P.winH=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;winSync();});};addEventListener('scroll',P.winH,{passive:true});addEventListener('resize',P.winH);
+  if(P.winH)removeEventListener('resize',P.winH);let q=0;P.winH=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;winSync();});};wrap.addEventListener('scroll',P.winH,{passive:true});addEventListener('resize',P.winH);
   winSync(true);
 }
 function drawPlanner(){

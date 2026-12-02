@@ -1,3 +1,6 @@
+### 1.0.0-LIVE r35 (folded)
+- Fixes blank/unpainted rows after changing Group by (Outcome and the others). The grid is back in its own bounded scroll panel with a pinned header (the full-page-height scroller was what Chrome failed to paint) and keeps the row windowing, so only the rows near the view are in the page for every grouping.
+
 ### 1.0.0-LIVE r34 (folded)
 - The footer now shows v1.0.0-LIVE.
 
