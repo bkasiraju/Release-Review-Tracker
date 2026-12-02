@@ -1973,7 +1973,7 @@ function delItemDlg(kind,e,w,opener){
     <p class="note">${isWs?'This workstream is also a story in GUS.':'This epic is also in GUS'+(e.workstreams.length?`, with ${e.workstreams.length} workstream${e.workstreams.length===1?'':'s'}`:'')+'.'} Where should it be removed?</p>
     <label class="pl-del-row"><input type="radio" name="dsc" value="dash" checked><span><b>Remove from the dashboard only</b> — it stays in GUS.</span></label>
     ${canGus?`<label class="pl-del-row"><input type="radio" name="dsc" value="gus"><span><b>Delete in GUS as well</b> — removes it from GUS and the dashboard.</span></label>
-    <div data-ack hidden><label class="pl-del-row pl-del-ack"><input type="checkbox" data-ackc><span>I understand this permanently deletes ${isWs?'the story':'the epic'} in GUS and cannot be undone. GUS only allows it when no other work items are under it${isWs?'':' (its own workstream stories are deleted with it)'}.</span></label>${whyHtml()}</div>`:`<p class="note">This epic belongs to another team, so it can only be removed from the dashboard.</p>`}
+    <div data-ack hidden><label class="pl-del-row pl-del-ack"><input type="checkbox" data-ackc><span>I understand this permanently deletes ${isWs?'the story':'the epic'} in GUS and cannot be undone. GUS only allows it when no other work items are under it${isWs?'':' (its own workstream stories are deleted with it)'}. ${isWs?'':'If GUS does not allow the delete, the epic is untagged from its planned release and marked Never instead.'}</span></label>${whyHtml()}</div>`:`<p class="note">This epic belongs to another team, so it can only be removed from the dashboard.</p>`}
     <p class="pl-del-err" role="alert" hidden></p>
     <div class="nd-actions"><button type="button" class="button" data-close>Cancel</button><button type="button" class="button primary" data-idel>Remove from dashboard</button></div>`,opener);
   const radios=[...el.querySelectorAll('[name=dsc]')],ack=el.querySelector('[data-ackc]'),go=el.querySelector('[data-idel]'),err=el.querySelector('.pl-del-err');
@@ -1985,8 +1985,8 @@ function delItemDlg(kind,e,w,opener){
       if(g){
         let r={};
         if(isWs)r=await call('plan-delete-workstream',{teamId:H.team.Id,workstream:{gusId:w.gusId,name:w.name||''},justification:whyVal(el)});
-        else await call('plan-delete-epic',{teamId:H.team.Id,epic:{gusId:e.gusId,name:e.name||'',workstreamIds:wsIds},justification:whyVal(el)});
-        msg=r&&r.closed?`GUS does not let you delete “${label}”, so it was set to status Never in GUS and removed from the dashboard. GUS said: ${r.reason||'not permitted'}. Delete it in GUS yourself if your profile allows it.`:`Deleted “${label}” in GUS and removed it from the dashboard.`;
+        else r=await call('plan-delete-epic',{teamId:H.team.Id,epic:{gusId:e.gusId,name:e.name||'',workstreamIds:wsIds},justification:whyVal(el)});
+        msg=r&&r.closed?`GUS does not let you delete “${label}”, so ${isWs?'it was set to status Never in GUS':`it was untagged from its planned release${r.status?` and marked ${r.status}`:''} in GUS`} and removed from the dashboard. GUS said: ${r.reason||'not permitted'}. Delete it in GUS yourself if your profile allows it.`:`Deleted “${label}” in GUS and removed it from the dashboard.`;
       }
       if(isWs)e.workstreams=e.workstreams.filter(x=>x.id!==w.id);else pl.epics=pl.epics.filter(x=>x.id!==e.id);
       closeModal();draw();queueSave();window.toast?.(msg,false);
@@ -2010,10 +2010,10 @@ function delEpicsDlg(ids,opener){
   const gus=()=>{const r=radios.find(x=>x.checked);return !!r&&r.value==='gus';};
   const sync=()=>{const g=gus(),a=el.querySelector('[data-ack]');if(a)a.hidden=!g;go.textContent=g?`Delete ${eps.length} in GUS and dashboard`:`Remove ${eps.length} from dashboard`;go.disabled=g&&!(ack&&ack.checked&&whyVal(el).length>=WHY_MIN);go.classList.toggle('pl-danger',g);};
   radios.forEach(r=>r.addEventListener('change',()=>{if(ack)ack.checked=false;sync();}));ack&&ack.addEventListener('change',sync);el.querySelector('[data-why]')&&el.querySelector('[data-why]').addEventListener('input',sync);sync();
-  go.onclick=async()=>{err.hidden=true;go.disabled=true;const g=gus(),why=whyVal(el),done=new Set(),failed=[];
+  go.onclick=async()=>{err.hidden=true;go.disabled=true;const g=gus(),why=whyVal(el),done=new Set(),failed=[];let retired=0;
     for(const e of eps){
       if(g&&e.gusId&&!e.foreign){
-        try{await call('plan-delete-epic',{teamId:H.team.Id,epic:{gusId:e.gusId,name:e.name||'',workstreamIds:e.workstreams.filter(x=>x.gusId).map(x=>x.gusId)},justification:why});}
+        try{const r=await call('plan-delete-epic',{teamId:H.team.Id,epic:{gusId:e.gusId,name:e.name||'',workstreamIds:e.workstreams.filter(x=>x.gusId).map(x=>x.gusId)},justification:why});if(r&&r.closed)retired++;}
         catch(x){failed.push(`${e.name||'(unnamed epic)'}: ${String(x&&x.message||x)}`);continue;}
       }
       done.add(e.id);
@@ -2021,7 +2021,7 @@ function delEpicsDlg(ids,opener){
     if(done.size){pl.epics=pl.epics.filter(e=>!done.has(e.id));P.esel=new Set([...(P.esel||[])].filter(id=>!done.has(id)));draw();queueSave();}
     const what=g?'Deleted':'Removed',where=g?' (in GUS where it exists) and from the dashboard':' from the dashboard';
     if(failed.length){err.innerHTML=`${esc(what)} ${done.size} of ${eps.length}. Kept on the dashboard:<br>${failed.map(esc).join('<br>')}`;err.hidden=false;go.disabled=true;go.textContent='Done';window.toast?.(`${failed.length} epic${failed.length===1?'':'s'} could not be deleted and ${failed.length===1?'was':'were'} kept.`,true);return;}
-    closeModal();window.toast?.(`${what} ${done.size} epic${done.size===1?'':'s'}${where}.`,false);};
+    closeModal();window.toast?.(`${what} ${done.size} epic${done.size===1?'':'s'}${where}.${retired?` GUS would not delete ${retired}, so ${retired===1?'it was':'they were'} untagged from the planned release and marked Never/Canceled instead.`:''}`,false);};
 }
 // Delete several projects at once from this team's dashboard (with their epics). GUS and other teams are untouched.
 function delProjectsDlg(ids,opener,title){

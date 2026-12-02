@@ -1,3 +1,6 @@
+### 9.0.0-GA r21 (folded)
+- Delete epic in GUS: when GUS refuses the delete (no permission, or records still attached), the epic is no longer left as is. It is untagged from its planned release and marked Never (Canceled if the Status list has no Never), then removed from the dashboard. The audit log records which happened.
+
 ### 9.0.0-GA r20 (folded)
 - Planner: the epic drag handle is a clear six-dot grip (same style as workstreams), darker and larger.
 

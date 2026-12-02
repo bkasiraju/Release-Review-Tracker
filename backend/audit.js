@@ -28,7 +28,7 @@ const RULES={
   'plan-delete-project':{area:'Epics & workstreams',say:b=>'Deleted project in GUS'+q(nm(b.project)),detail:why},
   'plan-create-epic':{area:'Epics & workstreams',say:b=>'Created epic'+q(nm(b.epic))},
   'plan-adopt-epic':{area:'Epics & workstreams',say:b=>'Adopted epic'+q(nm(b.epic))},
-  'plan-delete-epic':{area:'Epics & workstreams',say:b=>'Deleted epic in GUS'+q(nm(b.epic)),detail:why},
+  'plan-delete-epic':{area:'Epics & workstreams',say:(b,p)=>(p&&p.closed?'GUS refused the delete: untagged epic from its planned release and marked it '+(p.status||'unchanged')+' in GUS':'Deleted epic in GUS')+q(nm(b.epic)),detail:why},
   'plan-create-workstream':{area:'Epics & workstreams',say:b=>'Created workstream'+q(nm(b.workstream))},
   'plan-backlog-assign':{area:'Epics & workstreams',say:(b,p)=>{const r=(p&&p.results||[]).filter(x=>x.ok).length;return `Pulled ${r} TD/CARR item(s) into an epic as workstreams`;}},
   'plan-move-workstream':{area:'Epics & workstreams',say:b=>'Moved workstream'+q(nm(b.workstream))},

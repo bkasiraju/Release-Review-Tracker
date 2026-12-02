@@ -475,9 +475,22 @@ async function deleteEpic(sf, teamId, input) {
   // The epic's own workstream stories go first (only when nothing sits under them); any other work item blocks the delete.
   const ws = Array.isArray(input && input.workstreamIds) ? input.workstreamIds.map(gid).filter(Boolean).slice(0, 50) : [], gone = [];
   for (const w of ws) { await deleteWorkstream(sf, teamId, { gusId: w }); gone.push(w); }
-  const n = ((await sf.query(`SELECT COUNT() FROM ADM_Work__c WHERE Epic__c = '${id}'`)).totalSize) || 0;
+  const n = ((await sf.query(`SELECT COUNT() FROM ADM_Work__c WHERE Epic__c = '${id}' AND Status__c NOT IN ('Never', 'Duplicate')`)).totalSize) || 0;
   if (n) throw new Error(`“${hit.Name}” still has ${n} work item${n === 1 ? '' : 's'} in GUS${gone.length ? ` (its ${gone.length} workstream${gone.length === 1 ? '' : 's'} were deleted)` : ''}. Move or delete them in GUS first; the epic was not deleted.`);
-  await gusDelete(sf, 'ADM_Epic__c', id);
+  try { await gusDelete(sf, 'ADM_Epic__c', id); }
+  catch (e) {
+    // Most GUS users cannot delete epics. Retire it instead: untag it from its planned release and mark it Never (or Canceled where the picklist has no Never).
+    if (!/insufficient access|access rights|not allowed|cannot delete|permission|child records|in use|DELETE_FAILED/i.test(e.message)) throw e;
+    let status = '', last = null;
+    for (const v of ['Never', 'Canceled']) {
+      try { await sf.update('ADM_Epic__c', id, { Health__c: v, Planned_Release__c: null }); status = v; break; } catch (e2) { last = e2; }
+    }
+    if (!status) {
+      try { await sf.update('ADM_Epic__c', id, { Planned_Release__c: null }); } catch (e3) { throw new Error(e.message + ' It could not be retired either: ' + String(last && last.message || last || e3 && e3.message)); }
+    }
+    refsCache.delete(teamId);
+    return { deleted: false, closed: true, status, gusId: id, name: hit.Name, workstreamsDeleted: gone.length, reason: text(String(e.message).replace(/^GUS refused the delete:\s*/, ''), 200) };
+  }
   refsCache.delete(teamId);
   return { deleted: true, gusId: id, name: hit.Name, workstreamsDeleted: gone.length };
 }
