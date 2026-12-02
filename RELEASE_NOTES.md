@@ -1,3 +1,6 @@
+### 9.0.0-GA r22 (folded)
+- Planner: all columns fit on screen at 100% browser zoom. When the grid is wider than its frame it is scaled down automatically (never below 60%). Turn it off in View > "Fit all columns to the screen"; the Columns chooser still lets you hide columns you do not use.
+
 ### 9.0.0-GA r21 (folded)
 - Delete epic in GUS: when GUS refuses the delete (no permission, or records still attached), the epic is no longer left as is. It is untagged from its planned release and marked Never (Canceled if the Status list has no Never), then removed from the dashboard. The audit log records which happened.
 
