@@ -1,3 +1,6 @@
+### 1.0.0-LIVE r34 (folded)
+- The footer now shows v1.0.0-LIVE.
+
 ### 1.0.0-LIVE r33 (folded)
 - The top banner shows ReleaseIQ on the first line and the tagline as subtext on the second.
 
