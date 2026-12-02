@@ -4231,13 +4231,14 @@ html body .pl-epv-btl .pl-epv-n b{color:#475569}
 html[data-theme=dark] body .pl-epv-btl{background:transparent}
 /* plan r26: the grid frame must really scroll sideways (an inherited overflow:clip froze it, so "Slide for Actions" and swiping did nothing) */
 html body:not(#_) .pl-grid-wrap{overflow-x:auto!important;overflow-y:visible!important;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
-/* plan r27: one "⋯" row menu instead of 3-4 icons, and the Actions column pinned to the right edge so it is never cut off */
+/* plan r27: one "⋯" row menu instead of 3-4 icons, and a narrow Actions column */
 html body .pl-acts{position:relative;gap:0}
 html body .pl-acts>.pl-ib:not(.pl-grip):not(.pl-more-b){display:none}
 html body .pl-ib.pl-more-b{color:#3d5a78!important}
 html body .pl-ib.pl-more-b[aria-expanded=true]{background:#e3f1fb;border-color:#9cc3e0}
-html body .pl-g-act{position:sticky;right:0;z-index:3;background:#fff;box-shadow:-8px 0 8px -8px rgba(15,40,70,.22);width:1%}
-html body .pl-grid thead th.c-actions{position:sticky;right:0;z-index:4;background:inherit;width:1%}
+/* not position:sticky: hundreds of sticky cells make Chromium skip painting rows after Expand all */
+html body .pl-g-act{width:1%}
+html body .pl-grid thead th.c-actions{width:1%}
 @media (min-width:1500px){
   /* large screens: the most used action (+ workstream) also appears on hover, floated over the row so the column does not widen */
   html body .pl-acts>.pl-ib.pl-add:not(.pl-ib-off){display:inline-flex;position:absolute;right:30px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;background:#fff;border-color:#c9dcec;box-shadow:0 1px 4px rgba(15,40,70,.18)}
@@ -4261,3 +4262,10 @@ html body .pl-grid .cs-btn.pl-msb{gap:4px;padding:0 6px 0 4px;min-width:34px;jus
 html body .pl-grid thead th.pl-hmerge{text-align:left!important;white-space:nowrap}
 .pl-hmerge i{font-style:normal;color:#8aa0b6;font-weight:400;padding:0 2px}
 .pl-cfw{display:flex;gap:6px}.pl-cfw .pl-cf{flex:1 1 0;min-width:70px}
+/* plan r28: the grid is its own bounded scroller (header stays pinned, sideways bar always visible). An unbounded 20,000px scroller made Chromium leave tiles unpainted after Expand all, so rows looked blank until scrolled. */
+html body:not(#_) .pl-grid-wrap{overflow:auto!important;max-height:calc(100vh - 170px);overscroll-behavior:contain}
+html body:not(#_) .pl-fs-on .pl-grid-wrap{max-height:calc(100vh - 110px)}
+html body .pl-grid thead th{top:0}
+html body .pl-grid thead .pl-cf-row th{top:33px}
+/* plan r28: no animations or transitions inside the grid: rows and cells change instantly, so nothing flickers or flashes while editing */
+html body .pl-grid,html body .pl-grid *,html body .pl-grid *::before,html body .pl-grid *::after{transition:none!important;animation:none!important}

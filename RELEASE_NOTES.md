@@ -1,3 +1,7 @@
+### 9.0.0-GA r29 (folded)
+- Fixes blank and half-painted rows after Expand all and while scrolling (all teams, full screen). Big plans now render only the rows near the viewport (plus a buffer) and keep the full scroll height with spacer rows, so Chrome never has to paint thousands of form controls; rows are added and removed as you scroll without rebuilding the table. Expand all / Collapse all stay instant.
+- The grid scrolls inside its own bounded panel with a sticky header, the pinned Actions column is gone (it caused repaint flicker), and all transitions and animations inside the grid are off so rows and cells no longer flash.
+
 ### 9.0.0-GA r28 (folded)
 - Development Lead, Quality Lead (and other role columns) and Workstream Owner(s) now show avatars (photo, else initials, up to 3 plus a +N chip; a dashed "+" when unassigned). Hovering shows every assigned name in the shared light tooltip; the dropdown still lists names and the avatars refresh as soon as a selection is saved. Avatar HTML is memoised, so Expand all on 60 epics / 600 workstreams (about 1,900 avatars) rendered in the same time as before (about 0.8s).
 - The Project, Epic and Workstream headers are merged into one hierarchy header ("Project › Epic › Workstream", or "Priority › …", "Development Lead › …", "Outcome › …" for the other groupings) so it lines up with the shared left edge of the rows; each level keeps its own column search underneath.
