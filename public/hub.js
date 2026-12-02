@@ -94,7 +94,7 @@ function legacy(view){const b=document.querySelector(`[data-view="${view}"]`);if
 function renderCurrent(){
   const p=H.pages.get(H.current);if(!p||p.legacy)return;
   parkOverview();const el=$('hub-page');el.innerHTML=''; // overview-panel is app.js-owned: never let a page re-render destroy it
-  if(p.needsTeam&&H.needTeam(el))return;
+  if(p.needsTeam&&!(p.multi&&H.team.multi)&&H.needTeam(el))return;
   try{p.render(el,H);}catch(e){el.innerHTML=`<div class="empty-state hub-empty"><h3>Could not load ${esc(p.label)}</h3><p>${esc(e.message)}</p></div>`;}
 }
 /** "Open in GUS" shortcuts per page: create / list the records that page is about. */
