@@ -4477,3 +4477,4 @@ html body .pl-rfbar .pl-rf .cs-btn{min-height:28px;height:28px;padding:0 8px;fon
 html body .pl-rfbar .pl-rf-q input{height:28px;padding:0 8px 0 28px;font-size:12px;border-radius:8px;background-position:9px center;background-size:13px}
 html body .pl-rfbar .pl-rf-n{flex:0 0 auto;grid-column:auto;border-top:0;padding:0 0 6px 4px;margin:0;font-size:11px;white-space:nowrap;justify-content:flex-start}
 html body .pl-rfbar>.text-button{flex:0 0 auto;margin:0 0 5px;font-size:11px}
+html body #pl-rps.pl-fs-on .pl-rfbar{display:none}
