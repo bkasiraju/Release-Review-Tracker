@@ -98,7 +98,7 @@ function runPaint(){
   const pct=r.total?Math.min(100,Math.round(100*(r.done||0)/r.total)):0,stalled=r.state==='running'&&!runActive(r);
   const who=r.by&&!r.mine?` by ${esc(r.by)}`:'',at=r.finishedAt?new Date(r.finishedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
   b.className='pl-run '+(stalled?'warn':r.state);
-  b.innerHTML=r.state==='running'?(stalled?`<b>Save to GUS${who} stopped reporting.</b> It may have been interrupted; you can save again.`:`<b>Saving to GUS${who}… ${pct}%</b><progress max="100" value="${pct}"></progress><span>${r.done||0} of ${r.total||0} epics${r.failed?` · ${r.failed} failed`:''}</span>`)
+  b.innerHTML=r.state==='running'?(stalled?`<b>Save to GUS${who} stopped reporting.</b> It may have been interrupted; you can save again.`:`<b>Saving to GUS${who}… ${pct}%</b><progress max="100" value="${pct}"></progress><span>${r.done||0} of ${r.total||0} epics${r.mine&&P.gs&&P.gs.live?` · ${P.gs.live} saving now`:''}${r.failed?` · ${r.failed} failed`:''}</span>`)
    :r.state==='done'?`<b>✓ Completed saving to GUS${who}</b><span>${r.total||0} epic${r.total===1?'':'s'} at ${esc(at)}</span><button type="button" data-rundismiss>Dismiss</button>`
    :`<b>Completed saving to GUS with errors${who}</b><span>${r.failed||0} of ${r.total||0} epics failed${at?' · '+esc(at):''}</span>${r.mine&&P.runResult?'<button type="button" data-runview>View details</button>':''}<button type="button" data-rundismiss>Dismiss</button>`;
   const d=document.getElementById('pl-commit');if(d)d.disabled=r.state==='running'&&!stalled&&!r.mine?true:d.disabled;
@@ -134,7 +134,7 @@ const SAVE_PAR=3; // Save to GUS requests in flight at once (the page sends at m
 async function commitChunked(btl,epicIds){
   SYNC.save++;syncBadge();
   const res=[];let failed=0,pending=0;const t0=Date.now(),names=new Map(P.plan.epics.map(e=>[e.id,e.name])),nm=id=>names.get(id)||'epic';
-  const G=P.gs=P.gs||{};G.state='syncing';G.step='commit';G.total=epicIds.length;G.done=0;G.at=Date.now();P.gsPaint&&P.gsPaint();
+  const G=P.gs=P.gs||{};G.live=0;G.state='syncing';G.step='commit';G.total=epicIds.length;G.done=0;G.at=Date.now();P.gsPaint&&P.gsPaint();
   const prog=(i,note)=>{const t=`Saving to GUS… ${i} of ${epicIds.length} done${failed?` · ${failed} failed`:''}${note?' · '+note:''}`;const b=document.getElementById('pl-confirm');if(b&&b.isConnected)b.textContent=t;G.done=i;P.gsPaint&&P.gsPaint();runPush({state:'running',total:epicIds.length,done:i,failed});runPaint();};
   let persisting=null;const persist=async()=>{while(persisting)await persisting;if(!pending||!same())return;pending=0;setState('dirty');runPush({},true);persisting=flush(true).catch(()=>{});try{await persisting;}finally{persisting=null;}}; // one plan save at a time from this run
   const tid=(P.run&&P.run.teamId)||H.team.Id,runId=P.run&&P.run.id,gen=P.seq,same=()=>!!(P.plan&&H.team&&H.team.Id===tid&&P.seq===gen);let stop=''; // same team and same load: a merge after a teammate's save keeps the run going
@@ -149,11 +149,11 @@ async function commitChunked(btl,epicIds){
       else if(!stop&&!same())stop='The team or plan changed during Save to GUS, so it stopped.';
       if(stop){failed++;halted.add(id);res.push({ok:false,epicId:id,name:nm(id),error:stop+' Not saved: run Save to GUS again.'});prog(++done);return;}
       const src=P.plan.epics.find(e=>e.id===id),pre={};if(src)pre[src.id]=JSON.parse(JSON.stringify(src));
-      let r=null,err='';
-      for(let a=0;a<2&&!r;a++){
+      let r=null,err='';G.live=(G.live||0)+1;runPaint();
+      try{for(let a=0;a<2&&!r;a++){
         try{r=await call('plan-commit',{teamId:tid,confirm:true,includeBtl:!!btl,acknowledged:true,defer:true,only:[id]});}
         catch(e){err=String(e&&e.message||e);if(a===0&&isSlow(err)){prog(done,'retrying '+nm(id));await wait(4000);}else break;} // retry only a host cut-off, after the first request has surely ended
-      }
+      }}finally{G.live--;}
       if(r){res.push(...(r.results||[]).map(x=>({epicId:id,...x})));failed+=r.failed||0;if(same())pending+=applyCommit(r.records,pre);}
       else{failed++;res.push({ok:false,epicId:id,name:nm(id),error:isSlow(err)?`${err} — it may still have reached GUS; Save to GUS again to confirm (nothing is duplicated).`:err});}
       prog(++done);
@@ -1041,12 +1041,12 @@ function setTab(t){P.tab=t;const q=s=>P.el.querySelector(s);q('#pl-main').hidden
 const tone=pct=>pct>100?'over':pct>85?'warn':'ok';
 
 // ── Persistence ─────────────────────────────────────────────────────────────
-const stateText=()=>({idle:'',dirty:'Saving…',saving:'Saving…',saved:'✓ Saved '+P.stateAt,conflict:'Someone else changed this plan. <button type="button" class="text-button" data-reload>Reload</button>',error:'Could not save. <button type="button" class="text-button" data-retry>Retry</button>'}[P.state]||'');
+const stateText=()=>({idle:'',dirty:'Saving…',saving:'Saving…',saved:'✓ Saved '+P.stateAt,conflict:'Merging a teammate’s edit…',error:'Could not save. <button type="button" class="text-button" data-retry>Retry</button>'}[P.state]||'');
 /** The save status lives in the top bar, just before the team dropdown. */
 function stateEl(){let c=document.getElementById('pl-state');if(!c){const t=document.querySelector('.topbar-right .hub-team');if(!t)return null;c=document.createElement('span');c.id='pl-state';c.className='pl-state';c.setAttribute('role','status');c.setAttribute('aria-live','polite');t.parentNode.insertBefore(c,t);}return c;}
 /** Header label next to the team picker: when the shared plan was last saved to GUS Apps; it flashes softly on each new save. */
 function showSaved(d,flash){const n=document.getElementById('ri-saved');if(!n||!d)return;const t=new Date(d);if(isNaN(t))return;n.hidden=false;n.textContent='Saved '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});n.title='Saved to GUS Apps '+t.toLocaleString();n.classList.remove('flash');if(flash){void n.offsetWidth;n.classList.add('flash');}}
-function setState(s){P.state=s;if(s==='saved'){P.stateAt=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});showSaved(new Date(),true);}const c=stateEl();if(c){c.className='pl-state '+s;c.innerHTML=stateText();}if(P.gsPaint)P.gsPaint();if(s==='error'||s==='conflict'){clearTimeout(P.nfT);P.nfT=setTimeout(()=>{if(P.state==='error')notify('autosave','error','Plan not saved','Your last change is kept in this browser. Retry saves it again.');else if(P.state==='conflict')notify('autosave','error','A teammate changed this plan','Reload to get their changes, then make your edit again.');},15000);}else if(s==='saved'){clearTimeout(P.nfT);notify('autosave','ok');}}
+function setState(s){P.state=s;try{syncCommitBtn();}catch(_){}if(s==='saved'){P.stateAt=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});showSaved(new Date(),true);}const c=stateEl();if(c){c.className='pl-state '+s;c.innerHTML=stateText();}if(P.gsPaint)P.gsPaint();if(s==='error'||s==='conflict'){clearTimeout(P.nfT);P.nfT=setTimeout(()=>{if(P.state==='error')notify('autosave','error','Plan not saved','Your last change is kept in this browser. Retry saves it again.');else if(P.state==='conflict'){const c=P.clash||{};notify('autosave','error',`${c.who||'A teammate'} edited the plan at the same time`,`${c.what?'Changed: '+c.what+'. ':''}Your edit is kept and merges on the next sync.`);}},15000);}else if(s==='saved'){clearTimeout(P.nfT);notify('autosave','ok');}}
 // Auto-save: every edit is saved quietly in the background shortly after the last change, and a 2-minute heartbeat retries anything still unsaved.
 const AUTOSAVE_MS=0,HEARTBEAT_MS=120000;
 // Typing saves 1.5 s after the last keystroke; leaving the field (change/blur), any click-through action and leaving the tab save at once. Each save then syncs the changed epics and workstreams to GUS.
@@ -1054,6 +1054,7 @@ const TYPING_SAVE_MS=1500;
 function queueSave(ms){setState('dirty');clearTimeout(P.timer);P.timer=setTimeout(()=>{if(P.plan&&P.el&&P.el.isConnected)flush(true);},typeof ms==='number'?ms:AUTOSAVE_MS);}
 document.addEventListener('focusout',e=>{if(!P.plan||!P.el||!P.el.isConnected||P.state!=='dirty')return;const t=e.target;if(t&&t.closest&&(t.closest('.pl-grid,#pl-mb,.pl-card,[data-f],.pl-modal,.pl-acp,.pl-sgp,[role=dialog]')||t.matches('input,select,textarea,[contenteditable]')))queueSave(0);},true); // leaving any field (also in dialogs and pop-ups) saves at once; syncGus then pushes the saved epics, workstreams and projects to GUS
 setInterval(()=>{if(P.plan&&P.el&&P.el.isConnected&&(P.state==='dirty'||P.state==='error'))flush(true);},HEARTBEAT_MS);
+setInterval(()=>{if(P.plan&&P.el&&P.el.isConnected&&P.state==='conflict')flush(true);},10000); // a crossed save merges again by itself; no reload needed
 /** Keep the dashboard current with GUS: a quiet two-way sync every minute while the planner is open and nothing is unsaved, and whenever the tab comes back into view. */
 const AUTO_PULL_MS=300000; // background Pull from GUS at most every 5 minutes (it reads every epic; once a minute kept GUS Apps busy and rate limited)
 const gusPoll=()=>{if(P.plan&&P.el&&P.el.isConnected&&P.state==='saved'&&!P.autoBusy&&!document.hidden&&!(window.apiRateLimited&&window.apiRateLimited())&&Date.now()-(P.autoPullAt||0)>=AUTO_PULL_MS&&!document.querySelector('.pl-modal,.nd-overlay')){P.autoBusy=true;P.autoPullAt=Date.now();Promise.resolve(refreshFromGus(null,true)).catch(()=>{}).finally(()=>{P.autoBusy=false;});}};
@@ -1579,14 +1580,15 @@ function notify(kind,level,title,detail,meta){
   L.length=Math.min(L.length,40);nfSave();nfPaint();
 }
 window.addEventListener('ri-toast',e=>{const x=e.detail||{};if(x.error&&x.text)notify('app','error',String(x.text).slice(0,300),'');});
-const nfHint=t=>{t=String(t||'');
-  if(/50[234]|25 s|time.?out|took too long|gateway/i.test(t))return 'GUS took longer than the 25-second limit for this request. Nothing was lost. Retry: the dashboard reads and writes in small pieces, so a second try usually works. If the same epics keep failing, open them in GUS to check that they load.';
-  if(/40[13]|sign.?in|session|auth|login/i.test(t))return 'Your GUS session expired or the applet lost access. Reload the page to sign in again, then retry.';
-  if(/413|too large/i.test(t))return 'The request was too large for GUS Apps. Retry: it is sent in smaller pieces.';
-  if(/another team|does not belong|not under one of this team|not a workstream/i.test(t))return 'The dashboard only changes records of this team (or stories under its epics). Open the record in GUS and change it there, or move it under one of this team’s epics.';
-  if(/someone else changed|conflict|revision/i.test(t))return 'A teammate saved the plan at the same moment. Reload to get their changes, then make your edit again.';
-  if(/required|cannot be empty|invalid|field_|validation|insufficient/i.test(t))return 'GUS refused a field value. Open the epic in GUS or on the dashboard, fix the field named in the message and save again.';
-  return 'Open the affected records in GUS to check them, then retry. If it keeps failing, copy the details and share them with the ReleaseIQ owners.';};
+// Short, specific next step; names the affected epic(s) or workstream when known. Most failures clear on the next save or sync.
+const nfHint=(t,names)=>{t=String(t||'');const ws=(t.match(/workstream “([^”]{1,60})”/)||[])[1],on=names&&names.length?names.slice(0,2).map(x=>'“'+x+'”').join(', ')+(names.length>2?` +${names.length-2} more`:''):ws?'workstream “'+ws+'”':'';
+  if(/same time|someone else changed|conflict|revision/i.test(t))return 'Nothing to do: it clears on the next sync. Retry to merge now.';
+  if(/50[234]|25 s|time.?out|took too long|gateway/i.test(t))return `GUS was slow${on?' on '+on:''}. Nothing was lost; it retries on the next sync, or Retry now.`;
+  if(/413|too large/i.test(t))return 'Request too large. Retry: it is sent in smaller pieces.';
+  if(/40[13]|sign.?in|session|auth|login/i.test(t))return 'GUS session expired. Reload the page to sign in, then Retry.';
+  if(/another team|does not belong|not under one of this team|not a workstream/i.test(t))return `${on||'This record'} belongs to another team. Change it in GUS, or move it under one of this team’s epics.`;
+  if(/required|cannot be empty|invalid|field_|validation|insufficient/i.test(t))return `GUS refused a field${on?' on '+on:''}. Fix the field named above, then Retry.`;
+  return on?`Open ${on} in GUS to check it, then Retry.`:'Retry. If it fails again, Copy details and share them with the ReleaseIQ owners.';};
 const nfAgo=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?'just now':s<3600?Math.round(s/60)+' min ago':new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});};
 const nfEpic=id=>{const pl=P.plan;if(!pl)return null;return pl.epics.find(e=>e.id===id||(e.gusId&&k15n(e.gusId)===k15n(id)))||null;};
 function nfBtn(){let b=document.getElementById('ri-nf');if(b)return b;const t=document.querySelector('.topbar-right');if(!t)return null;
@@ -1600,7 +1602,7 @@ const NFDESC={Plan:'Your release plan on this dashboard (epics, workstreams, own
   GUS:'The GUS records behind the plan (projects, epics, workstreams). Save to GUS sends only what changed; Pull from GUS brings in edits made in GUS.',
   Connection:'The link between this page and GUS Apps. While it is down, edits are kept in this browser and sent when it is back.'};
 function nfRows(){const sv=document.getElementById('ri-saved'),lg=document.getElementById('ri-lastgus'),g=P.gsync||{},gs=P.gs||{},log=GSL(),cn=document.getElementById('connection'),row=(k,lab,val,tip,act)=>`<li class="ri-nf-st ${k}"${tip?` title="${esc(tip)}"`:''}><i></i><span><b>${esc(lab)}</b><small>${esc(NFDESC[lab]||'')}</small></span><em>${val}${act||''}</em></li>`,hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-  const st=P.state,plan=st==='saving'||st==='dirty'?row('run','Plan','Saving…'):st==='error'?row('bad','Plan','Not saved','','<button type="button" class="text-button" data-nf-act="flush">Retry</button>'):st==='conflict'?row('bad','Plan','Changed by a teammate','','<button type="button" class="text-button" data-nf-act="reload">Reload</button>'):row('ok','Plan',sv&&!sv.hidden?esc(sv.textContent):'Saved',sv&&sv.title);
+  const st=P.state,plan=st==='saving'||st==='dirty'?row('run','Plan','Saving…'):st==='error'?row('bad','Plan','Not saved','','<button type="button" class="text-button" data-nf-act="flush">Retry</button>'):st==='conflict'?row('run','Plan',`Merging ${esc((P.clash&&P.clash.who)||'a teammate')}’s edit…`,'','<button type="button" class="text-button" data-nf-act="flush">Retry</button>'):row('ok','Plan',sv&&!sv.hidden?esc(sv.textContent):'Saved',sv&&sv.title);
   // One GUS line: the latest of pull and push, or what is running now.
   const last=Math.max(log.length?log[0].at:0,g.t||0),tip=lg&&lg.title||'';
   const gus=P.run&&P.run.state==='running'?row('run','GUS',`Saving ${P.run.done||0} of ${P.run.total||0}…`,tip):g.s==='run'||/syncing|queued/.test(gs.state)?row('run','GUS','Syncing…',tip):gs.state==='error'?row('bad','GUS','Sync failed',tip,'<button type="button" class="text-button" data-nf-act="push">Retry</button>'):g.s==='err'?row('bad','GUS','Sync failed',tip,'<button type="button" class="text-button" data-nf-act="pull">Retry</button>'):row('ok','GUS',last?'Synced '+esc(hm(last)):'In sync',tip);
@@ -1608,12 +1610,12 @@ function nfRows(){const sv=document.getElementById('ri-saved'),lg=document.getEl
   return plan+gus+down;}
 function nfItem(n){const on=NF.sel===n.id,ep=(n.ids||[]).map(i=>({i,e:nfEpic(i)}));const kind=NFKIND[n.kind]||'Message';
   const body=on?`<div class="ri-nf-d" id="ri-nf-d-${esc(n.id)}"><p class="ri-nf-msg">${esc(n.detail||n.title)}</p>
-    <p class="ri-nf-hint"><b>What to do</b>${esc(nfHint(n.detail+' '+n.title))}</p>
+    <p class="ri-nf-hint"><b>What to do</b>${esc(nfHint(n.detail+' '+n.title,ep.map(x=>x.e&&x.e.name).filter(Boolean)))}</p>
     ${ep.length?`<div class="ri-nf-eps"><b>Affected epics (${ep.length})</b><ul>${ep.slice(0,30).map(({i,e})=>{const g=(e&&e.gusId)||(/^[a-zA-Z0-9]{15,18}$/.test(i)?i:'');return `<li><span>${esc(e?e.name||'(unnamed epic)':i)}</span>${e?`<button type="button" class="text-button" data-nf-show="${esc(e.id)}">Show in plan</button>`:''}${g?`<a href="${H.GUS}ADM_Epic__c/${esc(g)}/view" target="_blank" rel="noopener">Open in GUS ↗</a>`:''}</li>`;}).join('')}</ul>${ep.length>30?`<small>and ${ep.length-30} more</small>`:''}</div>`:''}
     <div class="ri-nf-acts">${n.fixed?'':(n.kind in {pull:1,commit:1,push:1,autosave:1})?`<button type="button" class="button small primary" data-nf-act="${n.kind==='autosave'?(/someone else/i.test(n.title)?'reload':'flush'):n.kind}" data-nf-id="${esc(n.id)}">Retry ${esc(kind)}</button>`:''}<button type="button" class="button small" data-nf-copy="${esc(n.id)}">Copy details</button><button type="button" class="button small" data-nf-del="${esc(n.id)}">Dismiss</button></div></div>`:'';
   return `<li class="ri-nf-i${n.fixed?' fixed':''}${on?' on':''}"><button type="button" class="ri-nf-h" aria-expanded="${on}"${on?` aria-controls="ri-nf-d-${esc(n.id)}"`:''} data-nf-sel="${esc(n.id)}"><i></i><span><b>${esc(n.title)}</b><small>${esc(kind)} · ${esc(nfAgo(n.at))}${n.n>1?` · ${n.n} times`:''}${n.fixed?' · resolved':''}</small></span><em aria-hidden="true">${on?'▾':'▸'}</em></button>${body}</li>`;}
 function nfPaint(tick){const b=nfBtn();if(!b)return;const s=nfStatus(),k=s.bad?'bad':s.busy?'run':'ok';
-  {let lv=document.getElementById('ri-nf-live');if(!lv){lv=document.createElement('span');lv.id='ri-nf-live';lv.className='ri-nf-live';lv.setAttribute('role','status');lv.setAttribute('aria-live','polite');b.after(lv);}const t=P.state==='error'?'Could not save the plan.':P.state==='conflict'?'Someone else changed this plan.':s.busy?'Saving and syncing…':s.open.length?s.open.length+' sync failure'+(s.open.length>1?'s':'')+'. Open Notifications and Sync.':'All saved and synced.';if(lv.textContent!==t)lv.textContent=t;} // screen readers hear the status the hidden chips used to announce
+  {let lv=document.getElementById('ri-nf-live');if(!lv){lv=document.createElement('span');lv.id='ri-nf-live';lv.className='ri-nf-live';lv.setAttribute('role','status');lv.setAttribute('aria-live','polite');b.after(lv);}const t=P.state==='error'?'Could not save the plan.':P.state==='conflict'?'Merging a teammate’s edit.':s.busy?'Saving and syncing…':s.open.length?s.open.length+' sync failure'+(s.open.length>1?'s':'')+'. Open Notifications and Sync.':'All saved and synced.';if(lv.textContent!==t)lv.textContent=t;} // screen readers hear the status the hidden chips used to announce
   b.className='ri-nf '+k;b.setAttribute('aria-expanded',String(NF.open));
   const lab='Notifications and sync: '+(s.busy?'syncing':'all saved')+(s.open.length?`, ${s.open.length} failure${s.open.length>1?'s':''}`:'');b.setAttribute('aria-label',lab);b.title=lab;
   const bh=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><i class="ri-nf-dot"></i>${s.unseen?`<b class="ri-nf-n">${s.unseen>9?'9+':s.unseen}</b>`:''}<span class="ri-nf-t">${s.busy?'Syncing…':s.open.length?'Needs attention':'All synced'}</span>`;
@@ -1654,7 +1656,7 @@ function gsPush(){
   const run=async()=>{const g=P.gs;g.state='syncing';g.step='epics';g.total=0;gsPaint();const t0=Date.now();let err='',n=0,bad=0;
     try{await syncGus();n=(P.gsLast||{}).n||0;bad=(P.gsLast||{}).bad||0;err=(P.gsLast||{}).err||'';g.step='workstreams';gsPaint();await syncWs();await syncWsEdits();}catch(e){err=String(e&&e.message||e);}
     const ok=!err&&!bad;if(!ok)notify('push','error',bad?`Sync to GUS: ${bad} epic${bad>1?'s':''} not updated in GUS`:'Sync to GUS failed',err||'GUS refused the change for these epics; see the messages listed with them.',{ids:[...(P.gsFail||new Map()).keys()]});else if(n)notify('push','ok');if(n||bad||err)GSL().unshift({at:Date.now(),n,bad,err,ok,ms:Date.now()-t0});GSL().length=Math.min(GSL().length,30);
-    g.state=ok?'done':'error';if(P.gsq===q)g.state=ok?'done':'error';gsPaint();};
+    g.state=ok?'done':'error';if(P.gsq===q)g.state=ok?'done':'error';gsPaint();syncCommitBtn();};
   const q=P.gsq=(P.gsq||Promise.resolve()).then(run,run);return q;
 }
 async function syncGus(){
@@ -1729,11 +1731,15 @@ async function syncWs(){
 /** The plan as last agreed with the server: the common ancestor for merging when two people edit at once. */
 function setBase(){P.base=P.plan?JSON.stringify(P.plan):null;}
 /** Someone else saved first. Merge their changes with ours; silent when nothing overlaps, otherwise keep ours and say what overlapped. */
-async function reconcile(my,quiet){
-  const M=window.PlanMerge;
+// Who saved the crossing change and which items it touched (short, for the notice).
+function clashOf(base,theirs){const b=new Map(((base&&base.epics)||[]).map(e=>[e.id,JSON.stringify(e)])),ch=((theirs&&theirs.epics)||[]).filter(e=>b.get(e.id)!==JSON.stringify(e)).map(e=>'“'+String(e.name||'(unnamed epic)').slice(0,40)+'”');
+  const what=ch.length?ch.slice(0,2).join(', ')+(ch.length>2?` +${ch.length-2} more`:''):'plan settings';return {who:(theirs&&theirs.savedBy&&theirs.savedBy.name)||'',what};}
+async function reconcile(my,quiet,tries){
+  const M=window.PlanMerge;tries=tries||0;
   try{
     if(!M||!P.base)throw new Error('changed');
     const g=await call('plan-get',{teamId:H.team.Id});if(my!==P.seq)return;
+    try{P.clash=clashOf(JSON.parse(P.base),g.plan);}catch(_){}
     const mine=JSON.stringify(P.plan),out=M.merge3(JSON.parse(P.base),P.plan,g.plan);
     const r=await planSaveChunked(out.plan,g.revision,JSON.stringify(g.plan));if(my!==P.seq)return;
     const keep=JSON.parse(mine),saved=r.plan.window&&r.plan.window.start?r.plan:{...r.plan,window:emptyPlan().window};
@@ -1743,7 +1749,8 @@ async function reconcile(my,quiet){
     draw();setState(typed?'dirty':'saved');if(typed)queueSave();
     if(out.conflicts.length)conflictDialog(out.conflicts);
     return gsPush();
-  }catch(e){if(my!==P.seq)return;setState(/changed/i.test(e.message)?'conflict':'error');if(!quiet&&!/changed/i.test(e.message))window.toast?.(e.message,true);}
+  }catch(e){if(my!==P.seq)return;if(/changed/i.test(e.message)&&tries<2&&M&&P.base){await wait(800+Math.random()*1600);if(my!==P.seq)return;return reconcile(my,quiet,tries+1);} // another save crossed again: merge again
+    setState(/changed/i.test(e.message)?'conflict':'error');if(!quiet&&!/changed/i.test(e.message))window.toast?.(e.message,true);}
 }
 const fmtV=v=>v==null||v===''?'(empty)':typeof v==='object'?JSON.stringify(v):String(v);
 function setAt(node,path,val){
@@ -1763,7 +1770,7 @@ function conflictDialog(list){
   };
 }
 async function flush(quiet){
-  clearTimeout(P.timer);if(P.inflight)await P.inflight;if(P.state!=='dirty'&&P.state!=='error')return P.inflight;
+  clearTimeout(P.timer);if(P.inflight)await P.inflight;if(P.state!=='dirty'&&P.state!=='error'&&P.state!=='conflict')return P.inflight;
   const my=P.seq;setState('saving');
   if(dedupeWs(P.plan))draw(); // duplicate workstreams bloat the save past the GUS Apps request limit (HTTP 413): fold them first
   const sent=JSON.stringify(P.plan);
@@ -1920,7 +1927,10 @@ function applyKpi(a){
   const g=P.el.querySelector('#pl-planner');if(g&&P.tab!=='rps')g.scrollIntoView({block:'nearest'});
 }
 // Epics are created in GUS when added and most edits sync automatically; this button creates ABL drafts (e.g. imported) and re-saves project, priority and description.
-function syncCommitBtn(){const b=P.el&&P.el.querySelector('#pl-commit');if(!b||!P.plan)return;const n=P.plan.epics.filter(e=>!e.gusId&&e.line==='ABL').length;b.hidden=false;b.textContent=n?`Save to GUS (${n} new)`:'Save to GUS';syncBadge();}
+// The badge counts only what needs this button: new ABL epics, and epics GUS refused on the automatic sync. Every other edit saves and syncs by itself.
+function syncCommitBtn(){const b=P.el&&P.el.querySelector('#pl-commit');if(!b||!P.plan)return;const F=P.gsFail||new Map(),nw=P.plan.epics.filter(e=>!e.gusId&&e.line==='ABL').length,nf=P.plan.epics.filter(e=>e.gusId&&!e.foreign&&F.has(e.gusId)).length,n=nw+nf;
+  const tip=n?`${n} change${n>1?'s':''} need${n>1?'':'s'} Save to GUS: ${[nw?nw+' new epic'+(nw>1?'s':''):'',nf?nf+' epic'+(nf>1?'s':'')+' GUS did not accept':''].filter(Boolean).join(', ')}. All other edits save and sync automatically.`:'Everything is saved. Edits save and sync to GUS automatically; Save to GUS re-checks every epic against GUS.';
+  const html=`Save to GUS${n?`<span class="pl-cnt" aria-hidden="true">${n}</span>`:''}`;if(b.innerHTML!==html)b.innerHTML=html;b.title=tip;b.setAttribute('aria-label',n?`Save to GUS, ${n} pending`:'Save to GUS');b.hidden=false;syncBadge();}
 function drawSummary(){
   syncCommitBtn();
   if(P.tab==='rps')drawRps();

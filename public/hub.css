@@ -4625,3 +4625,10 @@ html body .pl-epv-act .pl-epv-go:hover,html body .pl-epv-act .pl-epv-go:focus-vi
 .pl-eng .pl-ev-g.none span{font-weight:500;font-style:italic;color:#6b7c8d}
 .pl-eng .pl-ev-en{padding-left:22px}
 .pl-eng .pl-ev-en b{font-weight:400;color:#1f2d3d}
+
+/* Save to GUS: count of changes that need the button (new ABL epics, epics GUS did not accept) */
+html body #pl-commit .pl-cnt{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;margin-left:7px;padding:0 5px;border-radius:9px;background:#d9363e;color:#fff!important;font-size:11px;font-weight:700;line-height:1;box-sizing:border-box}
+/* Grid: room below the last row so it scrolls fully into view (clear of the floating AI button and the GUS Apps frame edge); height follows the visible viewport */
+html body:not(#_) .pl-grid-wrap{max-height:calc(100dvh - 150px)!important;scroll-padding-bottom:72px}
+html body.pl-fs-on:not(#_) .pl-grid-wrap,html body:not(#_) .pl-fs-on .pl-grid-wrap{max-height:calc(100dvh - 100px)!important}
+html body .pl-grid-wrap::after{content:"";display:block;height:72px;pointer-events:none}

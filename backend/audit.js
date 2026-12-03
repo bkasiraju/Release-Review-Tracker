@@ -91,4 +91,4 @@ async function read(store,b){
   return {events:events.slice(0,MAX_EVENTS),days,retentionDays:RETENTION_DAYS,areas:AREAS,truncated:events.length>MAX_EVENTS};
 }
 
-module.exports={failure,record,read,describe,audited,AREAS,RETENTION_DAYS,__test:{prune,RULES}};
+module.exports={failure,record,read,describe,audited,actor,AREAS,RETENTION_DAYS,__test:{prune,RULES}};

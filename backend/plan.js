@@ -139,6 +139,8 @@ function cleanPlan(input) {
     if (!SF_ID.test(k)) continue;
     people[k] = { name: text(v && v.name, 80), leave: days(v && v.leave), holiday: days(v && v.holiday), oncall: days(v && v.oncall), ...(v && v.total != null && v.total !== '' ? { total: days(v.total) } : {}) };
   }
+  // Who saved the plan last (name only): a teammate whose save crossed ours is named in the merge notice.
+  const savedBy = p.savedBy && typeof p.savedBy === 'object' && text(p.savedBy.name, 80) ? { name: text(p.savedBy.name, 80) } : null;
   const last = p.lastCommit && typeof p.lastCommit === 'object' ? { at: text(p.lastCommit.at, 40), created: Number(p.lastCommit.created) || 0, updated: Number(p.lastCommit.updated) || 0 } : null;
   // Catalog projects this team removed from its own dashboard (the shared catalog and other teams are untouched)
   const hiddenProjects = [...new Set((Array.isArray(p.hiddenProjects) ? p.hiddenProjects : []).filter(v => LOCAL.test(String(v || ''))).map(String))].slice(0, MAX.projects);
@@ -154,7 +156,7 @@ function cleanPlan(input) {
     notes: Object.fromEntries(Object.entries(dk.notes && typeof dk.notes === 'object' ? dk.notes : {}).filter(([k, v]) => /^[A-Za-z0-9_-]{1,40}$/.test(k) && String(v || '').trim()).slice(0, 300).map(([k, v]) => [k, String(v).slice(0, 1200)])),
     asks: (Array.isArray(dk.asks) ? dk.asks : []).slice(0, 12).map(x => ({ type: x && x.type === 'Decision' ? 'Decision' : 'Ask', q: String((x && x.q) || '').slice(0, 200), d: String((x && x.d) || '').slice(0, 600), who: String((x && x.who) || '').slice(0, 100) })).filter(x => x.q.trim()),
   } : undefined;
-  return { window: { start: ISO.test(w.start) ? w.start : '', end: ISO.test(w.end) ? w.end : '', releaseId: gid(w.releaseId) }, people, projects, epics: dead.size ? epics.filter(e => !(e.gusId && dead.has(e.gusId.slice(0, 15)))) : epics, ...(deleted.length ? { deleted } : {}), hiddenProjects, hiddenEng, extraEng, lastCommit: last, ...(syncFields ? { syncFields } : {}), ...(deck ? { deck } : {}) };
+  return { window: { start: ISO.test(w.start) ? w.start : '', end: ISO.test(w.end) ? w.end : '', releaseId: gid(w.releaseId) }, people, projects, epics: dead.size ? epics.filter(e => !(e.gusId && dead.has(e.gusId.slice(0, 15)))) : epics, ...(deleted.length ? { deleted } : {}), hiddenProjects, hiddenEng, extraEng, lastCommit: last, ...(savedBy ? { savedBy } : {}), ...(syncFields ? { syncFields } : {}), ...(deck ? { deck } : {}) };
 }
 
 // Programs are per team and release, named "<Team> - <release>" in GUS
@@ -244,12 +246,12 @@ async function applyPatch(store, teamId, patch) {
   if (Array.isArray(patch.keep)) rest = Object.fromEntries(Object.entries(rest).filter(([k]) => patch.keep.includes(k)));
   return { ...rest, epics: order.map(id => by.get(id)).filter(Boolean) };
 }
-async function savePlan(store, teamId, plan, expected, undelete) {
+async function savePlan(store, teamId, plan, expected, undelete, by) {
   const key = planKey(teamId);
   const prevDoc = await store.get('settings', key), prevPlan = cleanPlan(prevDoc && prevDoc.plan), prev = new Map(prevPlan.projects.map(p => [p.id, p]));
   // Deleted-epic markers only grow, so a stale copy of the plan can never bring a deleted epic back; `undelete` lists GUS ids the user deliberately re-added.
   const back = new Set((Array.isArray(undelete) ? undelete : []).map(v => gid(v).slice(0, 15)).filter(Boolean));
-  const next = cleanPlan({ ...(plan || {}), deleted: [...(prevPlan.deleted || []), ...((plan && plan.deleted) || [])].filter(d => !back.has(String(d.gusId).slice(0, 15))) });
+  const next = cleanPlan({ ...(plan || {}), ...(by ? { savedBy: { name: by } } : {}), deleted: [...(prevPlan.deleted || []), ...((plan && plan.deleted) || [])].filter(d => !back.has(String(d.gusId).slice(0, 15))) });
   if (back.size) { const keep = cleanPlan({ ...(plan || {}), deleted: [] }); next.epics = keep.epics; }
   const saved = await store.put('settings', key, { plan: next }, expected === undefined ? undefined : expected);
   // Only edits to the shared seeded projects (name, short name, method, theme) are published. Projects a team adds or imports stay in its own plan.

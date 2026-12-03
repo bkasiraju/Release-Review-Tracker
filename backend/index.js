@@ -132,7 +132,7 @@ async function handleRequest(ctx){
       case 'pref-get':payload=await pref.getPref(sf,store);break;
       case 'pref-set':payload=await pref.setPref(sf,store,b.defaultTeam||null);break;
       case 'plan-get':payload=await planner.getPlan(store,b.teamId,async()=>{const e=require('./teams.config').entryFor(await planner.teamName(sf,b.teamId));return !!(e&&e.noSharedProjects);});break;
-      case 'plan-save':payload=await planner.savePlan(store,b.teamId,b.patch?await planner.applyPatch(store,b.teamId,b.patch):b.plan,b.revision,b.undelete);break;
+      case 'plan-save':{const by=await audit.actor(sf).then(a=>a&&a.name!=='Unknown user'?a.name:'',()=>'');payload=await planner.savePlan(store,b.teamId,b.patch?await planner.applyPatch(store,b.teamId,b.patch):b.plan,b.revision,b.undelete,by);break;}
       case 'plan-refs':payload=await planner.getRefs(sf,b.teamId);break;
       case 'plan-commit':payload=await planner.commitPlan(sf,store,b.teamId,b.confirm===true,b.includeBtl===true,b.confirm===true?b.acknowledged===true:undefined,Array.isArray(b.only)?b.only.slice(0,50):undefined,b.defer===true);break;
       case 'plan-v2mom-parse':{const v2=require('./v2mom-import'),sheets=b.sheets&&typeof b.sheets==='object'?b.sheets:await v2.readSheetUrl(b.url,b.tabs,ctx.googleSheets||ctx.google?.sheets);const parsed=v2.parseSheets(sheets,{owners:b.owners});const prog=await planner.resolveProgram(sf,b.teamId,'').catch(()=>null);payload={...parsed,teamProgram:prog};break;}
