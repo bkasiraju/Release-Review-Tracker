@@ -359,3 +359,38 @@ test('deferred commit writes GUS only, returns the GUS ids for the browser to sa
   assert.equal((await plan.getPlan(store,T)).revision,before,'the dashboard plan is not rewritten per epic');
   assert.deepEqual(log.filter(x=>x[0]==='c').map(x=>x[1]),['PPM_Project__c','ADM_Epic__c']);
 });
+
+test('Outcome: kept below the SMART goal at the top of the GUS Description (plain and rich text), and stripped on read', async () => {
+  const { withOutcomeDesc, withSmartGoal, descHead, epicDescription } = plan;
+  assert.equal(withOutcomeDesc('SMART Goal: G\n\nBody', 'Faster  restores'), 'SMART Goal: G\n\nOutcome: Faster restores\n\nBody');
+  assert.equal(withOutcomeDesc('Body', 'O'), 'Outcome: O\n\nBody');
+  assert.equal(withOutcomeDesc('SMART Goal: G\n\nOutcome: old\n\nBody', 'new'), 'SMART Goal: G\n\nOutcome: new\n\nBody');
+  assert.equal(withOutcomeDesc('SMART Goal: G\n\nOutcome: old\n\nBody', ''), 'SMART Goal: G\n\nBody');
+  assert.equal(withOutcomeDesc('<p>SMART Goal: G</p><p>Body &amp; more</p>', 'A<B'), '<p>SMART Goal: G</p><p>Outcome: A&lt;B</p><p>Body &amp; more</p>');
+  assert.equal(withSmartGoal('Outcome: O\n\nBody', 'New goal'), 'SMART Goal: New goal\n\nOutcome: O\n\nBody');
+  assert.deepEqual(descHead('<p>SMART Goal: G</p><p>Outcome: O &amp; P</p><p>Body</p>'), { goal: 'G', outcome: 'O & P', rest: '<p>Body</p>' });
+  const e = { name: 'E', line: 'ABL', smartGoal: 'G', outcome: 'O', description: '<p>Body</p>', workstreams: [] };
+  assert.equal(epicDescription(e, null, false), '<p>SMART Goal: G</p><p>Outcome: O</p><p>Body</p>');
+  assert.match(epicDescription({ ...e, description: '' }, null, false), /^SMART Goal: G\n\nOutcome: O\n\n/);
+  assert.equal(epicDescription({ ...e, smartGoal: '', outcome: '' }, null, false), '<p>Body</p>');
+  // dashboard edit: Epic Health Comments and Description written together
+  const EP = 'a0XEE00000EPC0001A', upd = [];
+  const sf = { async query(q) { if (/Epic_Health_Comments__c, Description__c/.test(q)) return { records: [{ Id: EP, Epic_Health_Comments__c: 'Nov: ok', Description__c: 'SMART Goal: G\n\nBody' }] }; return { records: [{ Id: EP }] }; }, async update(o, id, f) { upd.push(f); return { success: true }; } };
+  const r = await plan.syncEpics(sf, T, [{ gusId: EP, outcome: 'Faster restores' }]);
+  assert.equal(r.results[0].ok, true, r.results[0].err);
+  const last = upd[upd.length - 1];
+  assert.equal(last.Epic_Health_Comments__c, 'Outcome: Faster restores\nNov: ok');
+  assert.equal(last.Description__c, 'SMART Goal: G\n\nOutcome: Faster restores\n\nBody');
+});
+
+test('Outcome / SMART goal edits replace only their own blocks: repeated edits never append, duplicates collapse, body untouched', () => {
+  const { withOutcomeDesc, withSmartGoal } = plan;
+  const body = '<p>Body <b>rich</b></p><p>Outcome: in the body stays</p>';
+  let d = body;
+  for (const o of ['one', 'two', 'three']) d = withOutcomeDesc(d, o);
+  for (const g of ['g1', 'g2']) d = withSmartGoal(d, g);
+  d = withOutcomeDesc(d, 'final');
+  assert.equal(d, '<p>SMART Goal: g2</p><p>Outcome: final</p>' + body);
+  assert.equal(withOutcomeDesc('Outcome: a\n\nOutcome: b\n\nSMART Goal: G\n\nBody', 'c'), 'SMART Goal: G\n\nOutcome: c\n\nBody');
+  assert.equal(withSmartGoal(withOutcomeDesc('Body', ''), ''), 'Body');
+});

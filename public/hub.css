@@ -4596,3 +4596,7 @@ html body:not([data-hub=plan]) .ri-nf{display:none}
 tr.ri-nf-flash>td{animation:rinff 2.4s ease-out}
 @keyframes rinff{0%,40%{background:#fff3c4}}
 .ri-nf-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ri-nf-pop{width:340px}
+.ri-nf-st{grid-template-columns:10px auto minmax(0,1fr);padding:8px 2px}
+.ri-nf-st:last-child{border-bottom:0}
+.ri-nf-st em{justify-self:end}

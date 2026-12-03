@@ -101,7 +101,8 @@ async function liveInSync(sf, plan, includeBtl) {
     if (f.Priority__c != null && Number(g.Priority__c) !== Number(f.Priority__c)) continue;
     if (x.Development_Lead__c && id15(g.Development_Lead__c) !== id15(x.Development_Lead__c)) continue;
     if (Object.values(ROLE_FIELDS).some(([f]) => x[f] && id15(g[f]) !== id15(x[f]))) continue;
-    if (plainText(String(g.Description__c || '').replace(SMART_RE, '')) !== plainText(String(x.Description__c || '').replace(SMART_RE, ''))) continue;
+    const gh = descHead(g.Description__c), xh = descHead(x.Description__c);
+    if (plainText(gh.rest) !== plainText(xh.rest) || gh.outcome !== xh.outcome) continue; // the Outcome in the description must match too
     same.add(e.id);
   }
   same.rows = rows; // the live GUS values, so a save sends only the fields that differ
@@ -791,10 +792,14 @@ async function syncEpics(sf, teamId, epics) {
         if (r && !ok(r)) throw new Error(plain(errText(r)) || 'GUS rejected the update.');
       }
       const res = { gusId: id, ok: true };
-      if (typeof x.outcome === 'string') { // Outcome → first line of Epic Health Comments, written at once when it is edited on the dashboard
-        const cur = ((await sf.query(`SELECT Id, Epic_Health_Comments__c FROM ADM_Epic__c WHERE Id = '${id}'`)).records || [])[0];
-        const was = cur ? cur.Epic_Health_Comments__c || '' : '', next = withOutcome(was, x.outcome.slice(0, 500));
-        if (next !== was) { const u = await sf.update('ADM_Epic__c', id, { Epic_Health_Comments__c: next }); if (u && !ok(u)) throw new Error('Outcome not written to Epic Health Comments: ' + plain(errText(u))); }
+      if (typeof x.outcome === 'string') { // Outcome → first line of Epic Health Comments and below the SMART goal in the Description, written at once when it is edited on the dashboard
+        const cur = ((await sf.query(`SELECT Id, Epic_Health_Comments__c, Description__c FROM ADM_Epic__c WHERE Id = '${id}'`)).records || [])[0];
+        const o = x.outcome.slice(0, 500), up = {};
+        const was = cur ? cur.Epic_Health_Comments__c || '' : '', next = withOutcome(was, o);
+        if (next !== was) up.Epic_Health_Comments__c = next;
+        const wasD = cur ? cur.Description__c || '' : '', nextD = withOutcomeDesc(wasD, o).slice(0, 30000);
+        if (nextD !== wasD) up.Description__c = nextD;
+        if (Object.keys(up).length) { const u = await sf.update('ADM_Epic__c', id, up); if (u && !ok(u)) throw new Error('Outcome not written to the epic: ' + plain(errText(u))); }
       }
       out.push(res);
     } catch (e) { out.push({ gusId: id, ok: false, err: String(e && e.message || e) }); }
@@ -850,8 +855,8 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   }
   const foreignProjects = [...foreign.values()];
   return { epics: rows.map(r => {
-    const d = String(r.Description__c || ''), sm = /^\s*(?:<p>\s*)?SMART Goal:\s*([\s\S]*?)(?:<\/p>|\n[ \t]*\n|$)/i.exec(d);
-    return { ...ownProject(epicRow(r), tprog), priority: r.Priority__c == null ? null : Number(r.Priority__c), points: Number(r.Planned_Story_Points__c) || 0, gf: { health: r.Health__c || '', start: r.Planned_Start_Date__c || '', end: r.Planned_End_Date__c || '', success: plain(r.Success_Criteria__c || '') }, smartGoal: sm ? goalText(plain(sm[1])) : '', descriptionHtml: richHtml(d.replace(/^\s*<p>\s*SMART Goal:[\s\S]*?<\/p>\s*/i, '').replace(SMART_RE, ''), 30000) };
+    const h = descHead(r.Description__c); // SMART goal and Outcome sit at the top; the description shown is the rest
+    return { ...ownProject(epicRow(r), tprog), priority: r.Priority__c == null ? null : Number(r.Priority__c), points: Number(r.Planned_Story_Points__c) || 0, gf: { health: r.Health__c || '', start: r.Planned_Start_Date__c || '', end: r.Planned_End_Date__c || '', success: plain(r.Success_Criteria__c || '') }, smartGoal: h.goal ? goalText(plain(h.goal)) : '', descriptionHtml: richHtml(h.rest, 30000) };
   }), projects, projectsError, foreignProjects, workstreams, stories, wsOk, storiesOk };
 }
 
@@ -861,10 +866,36 @@ const SMART_KEYS = ['Specific', 'Measurable', 'Achievable', 'Relevant', 'Time-bo
 /** Keep line breaks (one per SMART element), squeeze spaces. */
 const goalText = v => String(v == null ? '' : v).replace(/\r/g, '').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n');
 /** Put the goal at the very top of a GUS epic description, replacing an earlier SMART Goal block. */
-const withSmartGoal = (desc, goal) => {
-  const g = goalText(goal), rest = String(desc || '').replace(SMART_RE, '');
-  return (g ? (/^SMART Goal:/.test(g) ? g : 'SMART Goal: ' + g) + '\n\n' : '') + rest;
-};
+// The top of a GUS epic Description carries "SMART Goal: …" then "Outcome: …" (each a <p> in rich text, or a paragraph in plain text); the rest is the description.
+const OUTCOME_D_RE = /^Outcome:[^\n]*(?:\n[ \t]*\n|\n|$)\s*/;
+const HEAD_RES = [['goal', /^<p>\s*SMART Goal:\s*([\s\S]*?)<\/p>\s*/i], ['goal', /^SMART Goal:\s*([\s\S]*?)(?:\n[ \t]*\n|$)\s*/], ['outcome', /^<p>\s*Outcome:\s*([\s\S]*?)<\/p>\s*/i], ['outcome', /^Outcome:[ \t]*([^\n]*)(?:\n[ \t]*\n|\n|$)\s*/]];
+const unHtml = v => String(v || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+/** Split a GUS epic Description into its SMART goal, Outcome and the remaining description. */
+function descHead(desc) {
+  let rest = String(desc || '').replace(/^\s+/, ''), goal = '', outcome = '', hit = true;
+  while (hit) {
+    hit = false;
+    for (const [k, re] of HEAD_RES) {
+      const m = re.exec(rest); if (!m) continue;
+      const v = k === 'goal' ? goalText(unHtml(m[1])) : unHtml(m[1]).replace(/\s+/g, ' ').trim();
+      if (k === 'goal' && !goal) goal = v; else if (k === 'outcome' && !outcome) outcome = v;
+      rest = rest.slice(m[0].length).replace(/^\s+/, ''); hit = true; break;
+    }
+  }
+  return { goal, outcome, rest };
+}
+const escH = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** Build a Description: SMART goal (if any), Outcome (if any), then the rest; rich-text descriptions get <p> blocks. */
+function composeDesc(goal, outcome, rest, html) {
+  const g = goalText(goal).replace(/^SMART Goal:\s*/i, ''), o = String(outcome || '').replace(/\s+/g, ' ').trim();
+  const isHtml = html == null ? /<\/?[a-z][^>]*>/i.test(rest || '') : html;
+  if (isHtml) return (g ? '<p>SMART Goal: ' + escH(g) + '</p>' : '') + (o ? '<p>Outcome: ' + escH(o) + '</p>' : '') + (rest || '');
+  return (g ? 'SMART Goal: ' + g + '\n\n' : '') + (o ? 'Outcome: ' + o + '\n\n' : '') + (rest || '');
+}
+/** Put the goal at the very top of a GUS epic description, replacing an earlier SMART Goal block (the Outcome below it is kept). */
+const withSmartGoal = (desc, goal) => { const h = descHead(desc); return composeDesc(goal, h.outcome, h.rest); };
+/** Put the Outcome right below the SMART goal at the top of a GUS epic description (cleared when empty). */
+const withOutcomeDesc = (desc, outcome) => { const h = descHead(desc); return composeDesc(h.goal, outcome, h.rest); };
 async function ownEpic(sf, teamId, id) {
   const r = ((await sf.query(`SELECT Id, Name, Description__c FROM ADM_Epic__c WHERE Id = '${id}' AND Team__c = '${teamId}' LIMIT 1`)).records || [])[0];
   if (!r) throw new Error('Epic does not belong to this team.');
@@ -876,7 +907,7 @@ async function epicDescriptionHtml(sf, teamId, id) {
   const gidv = gid(id);
   if (!gidv) throw new Error('Epic id is required.');
   const r = ((await sf.query(`SELECT Id, Description__c FROM ADM_Epic__c WHERE Id = '${gidv}' LIMIT 1`)).records || [])[0];
-  let d = String(r && r.Description__c || '').replace(/^\s*<p>\s*SMART Goal:[\s\S]*?<\/p>\s*/i, '').replace(SMART_RE, '');
+  let d = descHead(r && r.Description__c).rest;
   if (!/<\/?[a-z][^>]*>/i.test(d)) d = d.trim() ? '<p>' + d.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>') + '</p>' : '';
   return { html: richHtml(d, 8000) };
 }
@@ -919,7 +950,7 @@ async function generateSmartGoal(sf, teamId, x) {
   if (!i.name) throw new Error('Name the epic first.');
   let desc = '';
   const id = gid(x && x.gusId);
-  if (id) { try { desc = String((await ownEpic(sf, teamId, id)).Description__c || '').replace(SMART_RE, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 3000); } catch (_) {} }
+  if (id) { try { desc = descHead((await ownEpic(sf, teamId, id)).Description__c).rest.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 3000); } catch (_) {} }
   const total = Math.round(i.workstreams.reduce((a, w) => a + (Number(w.days) || 0), 0) * 100) / 100;
   const prompt = `Write the SMART goal as ONE sentence of at most ${SMART_WORDS} words, in the style of: "Reduce p95 checkout API response time from 650 ms to under 250 ms by caching product pricing and optimizing SQL queries before the end of Q4."\n` +
     'Take any technical target from the epic title or description (for example "30-Min Rollbacks" means a 30-minute rollback target). Ignore bracketed tags such as [Team 268] in the title. Name the change and the measure; end with the deadline. The deadline must be the quarter given as DEADLINE QUARTER (for example "before the end of Q4"); never name the release or a release number. Do not list the workstreams, do not restate the title, do not explain.\n\n' +
@@ -1028,9 +1059,11 @@ async function teamProgramLookup(sf, teamId) {
 /** Epic description written to GUS: plan context plus the workstream breakdown, so the GUS epic carries every planned detail. */
 function epicDescription(e, project, includeBtl) {
   // An epic described by the user keeps exactly that rich text in GUS (after its SMART goal, if any); nothing generated is appended.
-  if (e.description) return ((e.smartGoal ? '<p>' + (/^SMART Goal:/.test(goalText(e.smartGoal)) ? goalText(e.smartGoal) : 'SMART Goal: ' + goalText(e.smartGoal)).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</p>' : '') + e.description).slice(0, 30000);
+  // The Outcome follows the SMART goal at the top of the description (it is also the first line of Epic Health Comments).
+  if (e.description) return composeDesc(e.smartGoal, e.outcome, descHead(e.description).rest, true).slice(0, 30000);
   const L = [];
   if (e.smartGoal) L.push(/^SMART Goal:/.test(goalText(e.smartGoal)) ? goalText(e.smartGoal) : 'SMART Goal: ' + goalText(e.smartGoal), '');
+  if (e.outcome) L.push(outcomeLine(e.outcome), '');
   if (project) L.push('Project: ' + (project.name || '') + (project.short ? ' (' + project.short + ')' : ''));
   if (e.releaseName) L.push('Planned release: ' + e.releaseName);
   L.push('Line: ' + (e.line === 'ABL' ? 'Above the line (ABL)' : 'Below the line (BTL)'));
@@ -1179,10 +1212,14 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
       done.epics.set(e.id, epicId); r.gusId = epicId; r.ok = true;
       if (!e.foreign && (e.outcome || (e.synced && e.synced.outcome))) { // Outcome → first line of Epic Health Comments (kept apart from the core save so a read-only field never fails the epic)
         try {
-          const cur = ((await sf.query(`SELECT Id, Epic_Health_Comments__c FROM ADM_Epic__c WHERE Id = '${epicId}'`)).records || [])[0];
-          const was = cur ? cur.Epic_Health_Comments__c || '' : '', next = withOutcome(was, e.outcome);
-          if (next !== was) { const u = await sf.update('ADM_Epic__c', epicId, { Epic_Health_Comments__c: next }); if (u && !ok(u)) throw new Error(plain(errText(u))); }
-        } catch (err) { r.note = [r.note, 'Outcome not written to Epic Health Comments (' + String(err && err.message || err).slice(0, 100) + ')'].filter(Boolean).join(' · '); }
+          const cur = ((await sf.query(`SELECT Id, Epic_Health_Comments__c, Description__c FROM ADM_Epic__c WHERE Id = '${epicId}'`)).records || [])[0];
+          const was = cur ? cur.Epic_Health_Comments__c || '' : '', next = withOutcome(was, e.outcome), up = {};
+          if (next !== was) up.Epic_Health_Comments__c = next;
+          // The description written above already carries the Outcome; this covers a description that was not sent (unchanged or rejected).
+          const wasD = cur ? cur.Description__c || '' : '', nextD = withOutcomeDesc(wasD, e.outcome).slice(0, 30000);
+          if (cur && nextD !== wasD) up.Description__c = nextD;
+          if (Object.keys(up).length) { const u = await sf.update('ADM_Epic__c', epicId, up); if (u && !ok(u)) throw new Error(plain(errText(u))); }
+        } catch (err) { r.note = [r.note, 'Outcome not written to the epic (' + String(err && err.message || err).slice(0, 100) + ')'].filter(Boolean).join(' · '); }
       }
       if (pv && pv.delta && pv.delta.length) r.note = [r.note, pv.delta.join('; ')].filter(Boolean).join(' · ').slice(0, 300);
       done.synced.set(e.id, { hash: hash(epicPayload(e, project, includeBtl === true, projectId)), outcome: e.outcome || '', at: new Date().toISOString(), ws: Object.fromEntries(e.workstreams.filter(w => includeBtl === true || wsLine(e, w) === 'ABL').map(w => [w.id, wsHash(e, w)])) });
@@ -1320,4 +1357,4 @@ async function assignBacklog(sf, teamId, input) {
   return { results: out };
 }
 
-module.exports = { applyPatch, __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };
+module.exports = { applyPatch, __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, withOutcomeDesc, descHead, epicDescription, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };
