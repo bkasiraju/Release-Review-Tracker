@@ -4618,3 +4618,10 @@ html body .pl-epv-act .pl-sg,html body .pl-epv-act .pl-epv-go{width:30px!importa
 html body .pl-epv-act .pl-sg svg,html body .pl-epv-act .pl-epv-go svg{width:15px;height:15px;flex:none}
 html body .pl-epv-act .pl-epv-go{border:1px solid #c9d7e6;background:#f4f8fc;color:#1f2d3d}
 html body .pl-epv-act .pl-epv-go:hover,html body .pl-epv-act .pl-epv-go:focus-visible{background:#e3edf7;color:#0b2540;border-color:#9fb6cf}
+/* Engineer View: group heading (e.g. Outcome) bold in sentence case with a small label; epics below in regular weight */
+.pl-eng .pl-ev-g{display:flex;align-items:baseline;gap:10px;padding:10px 12px 6px;background:#fff;color:#16324a;font-size:13px;font-weight:700;text-transform:none;letter-spacing:0;line-height:1.4;border-top:1px solid #e6ecf2}
+.pl-eng .pl-ev-g small{flex:none;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#5b7fa6;background:#eef3f8;border-radius:4px;padding:1px 6px}
+.pl-eng .pl-ev-g span{min-width:0}
+.pl-eng .pl-ev-g.none span{font-weight:500;font-style:italic;color:#6b7c8d}
+.pl-eng .pl-ev-en{padding-left:22px}
+.pl-eng .pl-ev-en b{font-weight:400;color:#1f2d3d}
