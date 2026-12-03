@@ -1,3 +1,6 @@
+### 1.1.1-LIVE r58 (folded)
+- Grouped by Outcome: the per-epic "..." button is now a labelled "Actions" menu button (menu icon, label and a caret) so it is clear there are more options.
+
 ### 1.1.1-LIVE r57 (folded)
 - Grouped by Outcome, row alignment: line 1 holds the epic text, theme, owners, ATL/BTL, priority and row actions, all top-aligned; line 2 holds "+ WS", the menu, the workstream count and the estimates, on the bottom edge.
 - The epic text stays on one line and clips at its own column (full text on hover) instead of running over the Theme column. The outcome header bar stays within the visible width, so its title and M-badge are no longer cut off when the grid scrolls sideways.
