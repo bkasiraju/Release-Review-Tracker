@@ -1,3 +1,6 @@
+### 1.0.0-LIVE r44 (folded)
+- QA Lead is now the default column right after WS Owners (saved layouts are moved once).
+
 ### 1.0.0-LIVE r43 (folded)
 - The epic-level add-workstream control is now a small round "+" icon (tooltip: Add a workstream to this epic) instead of a text label.
 
