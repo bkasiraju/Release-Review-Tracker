@@ -792,8 +792,8 @@ async function syncEpics(sf, teamId, epics) {
       }
       const res = { gusId: id, ok: true };
       if (typeof x.outcome === 'string') { // Outcome → first line of Epic Health Comments, written at once when it is edited on the dashboard
-        const cur = ((await sf.query(`SELECT Epic_Health_Comments__c c FROM ADM_Epic__c WHERE Id = '${id}'`)).records || [])[0];
-        const was = cur ? cur.c || '' : '', next = withOutcome(was, x.outcome.slice(0, 500));
+        const cur = ((await sf.query(`SELECT Id, Epic_Health_Comments__c FROM ADM_Epic__c WHERE Id = '${id}'`)).records || [])[0];
+        const was = cur ? cur.Epic_Health_Comments__c || '' : '', next = withOutcome(was, x.outcome.slice(0, 500));
         if (next !== was) { const u = await sf.update('ADM_Epic__c', id, { Epic_Health_Comments__c: next }); if (u && !ok(u)) throw new Error('Outcome not written to Epic Health Comments: ' + plain(errText(u))); }
       }
       out.push(res);
@@ -1179,8 +1179,8 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
       done.epics.set(e.id, epicId); r.gusId = epicId; r.ok = true;
       if (!e.foreign && (e.outcome || (e.synced && e.synced.outcome))) { // Outcome → first line of Epic Health Comments (kept apart from the core save so a read-only field never fails the epic)
         try {
-          const cur = ((await sf.query(`SELECT Epic_Health_Comments__c c FROM ADM_Epic__c WHERE Id = '${epicId}'`)).records || [])[0];
-          const was = cur ? cur.c || '' : '', next = withOutcome(was, e.outcome);
+          const cur = ((await sf.query(`SELECT Id, Epic_Health_Comments__c FROM ADM_Epic__c WHERE Id = '${epicId}'`)).records || [])[0];
+          const was = cur ? cur.Epic_Health_Comments__c || '' : '', next = withOutcome(was, e.outcome);
           if (next !== was) { const u = await sf.update('ADM_Epic__c', epicId, { Epic_Health_Comments__c: next }); if (u && !ok(u)) throw new Error(plain(errText(u))); }
         } catch (err) { r.note = [r.note, 'Outcome not written to Epic Health Comments (' + String(err && err.message || err).slice(0, 100) + ')'].filter(Boolean).join(' · '); }
       }
