@@ -4488,3 +4488,8 @@ html body .pl-rfbar .cs-menu li:hover,html body .pl-rfbar .cs-menu li.act{backgr
 html body .pl-rfbar .cs-menu li.on{background:#eef0ff;color:#3730a3;font-weight:600}
 html body .pl-rfbar .cs-menu li i{color:#4338ca;width:12px}
 html body .pl-rfbar .pl-rf:nth-last-of-type(-n+3) .cs-menu{left:auto;right:0}
+
+/* Epic review row: Action Log + GUS Comments buttons (r79) */
+html body .pl-epv-act{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+html body .pl-epv-act .pl-sgw{position:static;display:inline-flex}
+html body .pl-epv-act .pl-go,html body .pl-epv-act .pl-epv-go{width:28px;flex:0 0 28px}
