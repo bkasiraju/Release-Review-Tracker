@@ -1,3 +1,7 @@
+### 1.1.1-LIVE r66 (folded)
+- Fixed "Saved history needs archive maintenance. No records were truncated.": loading many epic summaries at once now reads 8 epics per query (100 together held more than 10,000 saved rows).
+- 504 Gateway Timeout: every plan save also writes the audit log, which re-read the audit history (4,000+ rows, three times) each time. The audit log and action items are now read from their newest rows only and their old revisions are cleaned up like the plan's.
+
 ### 1.1.1-LIVE r65 (folded)
 - 504 Gateway Timeout on load/save: the saved plan is now read from its newest ~400 rows with one small query (it used to read up to 3,000 rows, three times per save: load, save check, verify). The full read remains as a fallback. Row writes run 8 at a time (was 4) and the clean-up after a save is capped at 3 s.
 
