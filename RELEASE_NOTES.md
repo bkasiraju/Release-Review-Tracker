@@ -1,3 +1,6 @@
+### 1.1.1-LIVE (GOLDEN-LIVE BUILD) = 9.0.0-GA r45 + footer label
+- Designated the best working build and the revert target (tag GOLDEN-LIVE-BUILD-1.1.1, archive releases/1.1.1-LIVE). Supersedes 1.0.0-LIVE. Further changes fold into 1.1.1-LIVE with a revision bump.
+
 ### 1.0.0-LIVE r45 (folded)
 - The epic-level add-workstream control is a compact "+ WS" pill.
 

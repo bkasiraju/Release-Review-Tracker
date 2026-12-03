@@ -3,13 +3,13 @@
   "label": "GOLDEN BUILD",
   "revision": "20261203-9.0.0-r45",
   "manifest": "releases/9.0.0-GA/build.json",
-  "preferredRollbackTag": "GOLDEN-LIVE-BUILD-1.0.0",
+  "preferredRollbackTag": "GOLDEN-LIVE-BUILD-1.1.1",
   "immutable": false,
   "foldPolicy": "Further changes are folded into 9.0.0-GA only (revision bumped each time)",
   "designatedBy": "User",
   "previousBaselineTag": "GOLDEN-BUILD-9.0.0-GA",
   "datasetManifest": "GOLDEN_DATASET.json",
-  "liveVersion": "1.0.0-LIVE",
+  "liveVersion": "1.1.1-LIVE",
   "liveLabel": "GOLDEN-LIVE BUILD",
-  "liveManifest": "releases/1.0.0-LIVE/build.json"
+  "liveManifest": "releases/1.1.1-LIVE/build.json"
 }
