@@ -1,5 +1,8 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r69)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r70)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r70 (folded)
+- Group by Outcome: the planner no longer shrinks the table to as little as 60% to avoid sideways scrolling; it now shrinks to at most 88% (text stays readable, the table scrolls sideways if needed). The 'Fit all columns to the screen' checkbox still shrinks further. Other groupings are unchanged.
 
 ### 1.1.2-LIVE r69 (folded)
 - Release Planning roll-up of several teams, grouped by outcome: the Project (Measure) column shows the short form (e.g. M1.1.1); hovering shows the full name, V2MOM method and theme.

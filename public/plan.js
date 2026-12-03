@@ -1983,7 +1983,7 @@ function fitGrid(){const g=P.el&&P.el.querySelector('.pl-grid'),w=g&&g.closest('
   if(!fitOn()&&!fitOut()){if(g.style.zoom)g.style.zoom='';return;}
   // scrollWidth is the unzoomed natural width, so the zoom is computed without resetting it first (no flash); a tiny change keeps the current zoom so expanding or collapsing rows never makes the grid twitch
   const avail=w.clientWidth,need=g.scrollWidth,cur=Number(g.style.zoom)||1;if(avail<=40)return;
-  const want=need>avail+2?Math.max(.6,Math.floor(avail/need*100)/100):1;
+  const want=need>avail+2?Math.max(fitOn()?.6:.88,Math.floor(avail/need*100)/100):1;
   if(Math.abs(want-cur)<.03&&(want>=cur||need*cur<=avail+2))return;
   g.style.zoom=want<1?String(want):'';}
 // The grid grows after first paint (leads, workstreams, chat counts, fonts) and with the window, so refit whenever its rows change or the window resizes.
