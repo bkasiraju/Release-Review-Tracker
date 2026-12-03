@@ -104,6 +104,7 @@ async function liveInSync(sf, plan, includeBtl) {
     if (plainText(String(g.Description__c || '').replace(SMART_RE, '')) !== plainText(String(x.Description__c || '').replace(SMART_RE, ''))) continue;
     same.add(e.id);
   }
+  same.rows = rows; // the live GUS values, so a save sends only the fields that differ
   return same;
 }
 
@@ -558,7 +559,7 @@ async function epicWorkstreams(sf, teamId, ids) {
   }
   return { byEpic };
 }
-// The user stories already filed on an epic in GUS (any title), so an imported epic shows them as workstreams. Read only: they are never renamed or written back.
+// The user stories already filed on an epic in GUS (any title), so an imported epic shows them as workstreams. Name, assignee and planned days edited on the dashboard are written back (syncWorkstreams); their own GUS details are never replaced.
 async function epicStories(sf, teamId, epicId) {
   planKey(teamId);
   const id = gid(epicId);
@@ -679,7 +680,7 @@ async function syncWorkstreams(sf, teamId, items) {
     const id = gid(x && x.gusId);
     if (!id) { out.push({ gusId: '', ok: false, err: 'Not a GUS workstream' }); continue; }
     try {
-      const w = ((await sf.query(`SELECT Id, Subject__c, Details__c FROM ADM_Work__c WHERE Id = '${id}' AND (Scrum_Team__c = '${teamId}' OR Epic__r.Team__c = '${teamId}') LIMIT 1`)).records || [])[0];
+      const w = ((await sf.query(`SELECT Id, Subject__c, Details__c FROM ADM_Work__c WHERE Id = '${id}' AND (Scrum_Team__c = '${teamId}' OR (Epic__r.Team__c = '${teamId}' AND RecordType.Name = 'User Story')) LIMIT 1`)).records || [])[0];
       if (!w) throw new Error('This story is owned by another team and is not under one of this team\'s epics, so the dashboard does not change it.');
       const f = {};
       if (x.name != null) { const n = text(x.name, 200); if (!n) throw new Error('Workstream name cannot be empty.'); const cur = String(w.Subject__c || ''), pre = cur.startsWith(WS_PREFIX) ? WS_PREFIX : ''; if (cur !== pre + n) f.Subject__c = pre + n; } // a story made in GUS keeps its subject as is (no "WS: " added)
@@ -687,7 +688,8 @@ async function syncWorkstreams(sf, teamId, items) {
       if (x.days != null && Number(x.days) > 0) {
         const d = days(x.days), det = String(w.Details__c || '');
         if (/\(planned [\d.]+ days\)/.test(det)) f.Details__c = det.replace(/\(planned [\d.]+ days\)/, `(planned ${d} days)`);
-        else if (x.name != null && x.epicName) f.Details__c = wsDetails(text(x.epicName, 255), text(x.name, 200), d);
+        // Only a dashboard-made story ("WS: " title) gets the template; a story written in GUS keeps its own details.
+        else if (x.name != null && x.epicName && (String(w.Subject__c || '').startsWith(WS_PREFIX) || !det.trim())) f.Details__c = wsDetails(text(x.epicName, 255), text(x.name, 200), d);
       }
       if (!Object.keys(f).length) { out.push({ gusId: id, ok: true }); continue; }
       const r = await sf.update('ADM_Work__c', id, f);
@@ -703,7 +705,7 @@ async function moveWorkstream(sf, teamId, input) {
   planKey(teamId);
   const id = gid(input && input.gusId), epicId = gid(input && input.epicGusId);
   if (!id || !epicId) throw new Error('Both the workstream and the target epic must be in GUS.');
-  const w = ((await sf.query(`SELECT Id FROM ADM_Work__c WHERE Id = '${id}' AND (Scrum_Team__c = '${teamId}' OR Epic__r.Team__c = '${teamId}') LIMIT 1`)).records || [])[0];
+  const w = ((await sf.query(`SELECT Id FROM ADM_Work__c WHERE Id = '${id}' AND (Scrum_Team__c = '${teamId}' OR (Epic__r.Team__c = '${teamId}' AND RecordType.Name = 'User Story')) LIMIT 1`)).records || [])[0];
   if (!w) throw new Error('This story is owned by another team and is not under one of this team\'s epics, so the dashboard does not change it.');
   const e = ((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Id = '${epicId}' AND Team__c = '${teamId}' LIMIT 1`)).records || [])[0];
   if (!e) throw new Error('The target epic does not belong to this team.');
@@ -806,41 +808,38 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   planKey(teamId);
   const list = [...new Set((Array.isArray(ids) ? ids : []).map(gid).filter(Boolean))].slice(0, 200);
   const plist = [...new Set((Array.isArray(projectIds) ? projectIds : []).map(gid).filter(Boolean))].slice(0, 200);
-  const tprog = await teamProgram(sf, teamId), common = await commonProgram(sf).catch(() => null);
-  const mine = pid => !!pid && ((!!tprog && pid === tprog.id) || (!!common && pid === common.id));
   const inl = a => a.map(i => `'${i}'`).join(',');
-  const rows = list.length ? (await sf.query(`SELECT ${EPIC_SEL}, Priority__c, Description__c, Health__c, Planned_Start_Date__c, Planned_End_Date__c, Success_Criteria__c FROM ADM_Epic__c WHERE Id IN (${inl(list)})`)).records || [] : [];
-  // Linked projects are read on their own too, so a project's title, method and program refresh even when it has no epics.
+  // Every read below is independent, so they run side by side (one request was 6-12 GUS queries in a row and could pass the 25 s limit even for one epic).
+  // Story details (long text) are not read: planned days of dashboard workstreams come from the workstream read, other stories use their points.
+  const readProjects = async () => {
+    if (!plist.length) return { projects: [], projectsError: '' };
+    let projects = [], projectsError = '';
+    const [base, extra] = await Promise.allSettled([
+      sf.query(`SELECT Id, Name, V2MOM_Method__c, Program__c, Program__r.Name FROM PPM_Project__c WHERE Id IN (${inl(plist)})`),
+      // Read-only GUS fields come in a second query so a field the user cannot read never hides the title/method/program.
+      sf.query(`SELECT Id, Project_Summary__c, Project_Health__c, Project_Manager__r.Name, V2MOM_Priority_Ranking__c FROM PPM_Project__c WHERE Id IN (${inl(plist)})`)]);
+    if (base.status === 'fulfilled') projects = (base.value.records || []).map(r => ({ id: r.Id, name: r.Name || '', method: r.V2MOM_Method__c || '', programId: r.Program__c || '', programName: (r.Program__r && r.Program__r.Name) || '' }));
+    else projectsError = String(base.reason && base.reason.message || base.reason).slice(0, 200);
+    if (extra.status === 'fulfilled') { const by = new Map(projects.map(x => [x.id, x])); for (const r of extra.value.records || []) { const x = by.get(r.Id); if (x) x.gf = { summary: plain(r.Project_Summary__c || ''), health: r.Project_Health__c || '', manager: (r.Project_Manager__r && r.Project_Manager__r.Name) || '', ranking: r.V2MOM_Priority_Ranking__c == null ? '' : String(r.V2MOM_Priority_Ranking__c) }; } }
+    return { projects, projectsError };
+  };
+  const [tprog, common, rowsR, pr, wsR, stR] = await Promise.all([
+    teamProgram(sf, teamId), commonProgram(sf).catch(() => null),
+    list.length ? sf.query(`SELECT ${EPIC_SEL}, Priority__c, Description__c, Health__c, Planned_Start_Date__c, Planned_End_Date__c, Success_Criteria__c FROM ADM_Epic__c WHERE Id IN (${inl(list)})`) : Promise.resolve({ records: [] }),
+    readProjects(),
+    list.length ? epicWorkstreams(sf, teamId, list).then(x => x.byEpic, () => null) : Promise.resolve({}),
+    list.length ? sf.query(`SELECT Id, Name, Subject__c, Epic__c, Status__c, Story_Points__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c IN (${inl(list)}) AND Parent__c = null AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 2000`).then(x => x.records || [], () => null) : Promise.resolve([])]);
+  const mine = pid => !!pid && ((!!tprog && pid === tprog.id) || (!!common && pid === common.id));
+  const rows = rowsR.records || [];
   // A project that no longer sits in this team's program is reported (inProgram false) and never pulled.
-  let projects = [], projectsError = '';
-  if (plist.length) {
-    try {
-      projects = ((await sf.query(`SELECT Id, Name, V2MOM_Method__c, Program__c, Program__r.Name FROM PPM_Project__c WHERE Id IN (${inl(plist)})`)).records || [])
-        .map(r => ({ id: r.Id, name: r.Name || '', method: r.V2MOM_Method__c || '', programId: r.Program__c || '', programName: (r.Program__r && r.Program__r.Name) || '', inProgram: mine(r.Program__c) }));
-    } catch (e) { projectsError = String(e && e.message || e).slice(0, 200); }
-    // Read-only GUS fields come in a second query so a field the user cannot read never hides the title/method/program.
-    if (projects.length) {
-      try {
-        const by = new Map(projects.map(x => [x.id, x]));
-        for (const r of (await sf.query(`SELECT Id, Project_Summary__c, Project_Health__c, Project_Manager__r.Name, V2MOM_Priority_Ranking__c FROM PPM_Project__c WHERE Id IN (${inl(plist)})`)).records || []) {
-          const x = by.get(r.Id); if (x) x.gf = { summary: plain(r.Project_Summary__c || ''), health: r.Project_Health__c || '', manager: (r.Project_Manager__r && r.Project_Manager__r.Name) || '', ranking: r.V2MOM_Priority_Ranking__c == null ? '' : String(r.V2MOM_Priority_Ranking__c) };
-        }
-      } catch (_) { /* extra project fields are best effort */ }
-    }
-  }
+  const { projectsError } = pr, projects = pr.projects.map(x => ({ ...x, inProgram: mine(x.programId) }));
   // wsOk / storiesOk tell the dashboard the GUS read really succeeded, so "nothing found" can be trusted as "deleted in GUS".
-  let workstreams = {}, wsOk = !list.length, storiesOk = !list.length;
-  if (list.length) { try { workstreams = (await epicWorkstreams(sf, teamId, list)).byEpic; wsOk = true; } catch (_) { /* workstreams are best effort */ } }
+  const workstreams = wsR || {}, wsOk = !list.length || !!wsR, storiesOk = !list.length || !!stR;
+  const wsDays = new Map(); for (const l of Object.values(workstreams)) for (const w of l) if (w.days) wsDays.set(w.gusId, w.days);
   // Every other story filed on the epics (imported epics show these as read-only workstreams).
   const stories = {};
-  if (list.length) {
-    try {
-      for (const r of (await sf.query(`SELECT Id, Name, Subject__c, Epic__c, Status__c, Story_Points__c, Details__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c IN (${inl(list)}) AND Parent__c = null AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 2000`)).records || []) {
-        const m = /\(planned ([\d.]+) days\)/.exec(r.Details__c || '');
-        (stories[r.Epic__c] = stories[r.Epic__c] || []).push({ gusId: r.Id, no: r.Name || '', name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: m ? Number(m[1]) || 0 : Number(r.Story_Points__c) || 0 });
-      }
-      storiesOk = true;
-    } catch (_) { /* stories are best effort */ }
+  for (const r of stR || []) {
+    (stories[r.Epic__c] = stories[r.Epic__c] || []).push({ gusId: r.Id, no: r.Name || '', name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: wsDays.get(r.Id) || Number(r.Story_Points__c) || 0 });
   }
   // Projects these epics use that sit outside the team's program: reported so the dashboard can offer to link them and move them into the team's program.
   const foreign = new Map();
@@ -990,7 +989,17 @@ async function commonProject(sf, name) {
   const hit = ((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Name = '${soql(String(name).trim())}' AND Program__c = '${hrp.id}' LIMIT 1`)).records || [])[0];
   return hit ? { id: hit.Id, program: hrp } : null;
 }
-async function teamProgram(sf, teamId) {
+// The team's program changes rarely but takes up to 6 GUS queries to find, and every Pull/Save request needs it: keep it 10 minutes per server instance and share one lookup between parallel requests.
+const progCache = new Map();
+function teamProgram(sf, teamId) {
+  const hit = progCache.get(teamId);
+  if (hit && (hit.p || Date.now() - hit.t < SHORT_TTL)) { if (!hit.p) return Promise.resolve(hit.v); }
+  if (hit && hit.p) return hit.p;
+  const p = teamProgramLookup(sf, teamId).then(v => { if (v) progCache.set(teamId, { v, t: Date.now() }); else progCache.delete(teamId); return v; }, () => { progCache.delete(teamId); return null; });
+  progCache.set(teamId, { p, t: Date.now() });
+  return p;
+}
+async function teamProgramLookup(sf, teamId) {
   try {
     const short = await teamShort(sf, teamId);
     if (!short) return null;
@@ -1142,7 +1151,7 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
       if (e.foreign) { delete fields.Planned_Release__c; delete fields.Planned_Story_Points__c; delete fields.Priority__c; for (const k of Object.keys(extra)) delete extra[k]; }
       const attempt = async (fn) => {
         try { const x = await fn({ ...fields, ...extra }); if (x && !ok(x)) throw new Error(plain(errText(x))); return x; }
-        catch (err) { r.note = 'saved without description/lead (' + String(err && err.message || err).slice(0, 120) + ')'; return fn(fields); }
+        catch (err) { r.note = 'saved without description/lead (' + String(err && err.message || err).slice(0, 120) + ')'; return Object.keys(fields).length ? fn(fields) : null; }
       };
       let epicId = e.gusId;
       if (!epicId) {
@@ -1150,7 +1159,15 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
         if (hit) epicId = hit.Id;
       }
       if (epicId) {
-        const u = await attempt(f => sf.update('ADM_Epic__c', epicId, f));
+        // Delta only: a field GUS already holds with the same value is not sent (the long description is the heaviest part of the write).
+        const live = e.gusId && liveSame.rows ? liveSame.rows.get(String(epicId).slice(0, 15)) : null;
+        if (live) {
+          const i15 = v => String(v == null ? '' : v).slice(0, 15), same = (k, v) => k === 'Description__c' ? plainText(String(live[k] || '')) === plainText(String(v || '')) : /__c$/.test(k) && /^(Project|Planned_Release|Development_Lead)__c$|_Lead__c$|Owner__c$/.test(k) ? i15(live[k]) === i15(v) : typeof v === 'number' ? Math.abs(Number(live[k] || 0) - v) < 0.001 : String(live[k] == null ? '' : live[k]) === String(v == null ? '' : v);
+          for (const k of Object.keys(fields)) if (k in live && same(k, fields[k])) delete fields[k];
+          for (const k of Object.keys(extra)) if (k !== 'OwnerId' && k in live && same(k, extra[k])) delete extra[k];
+          if (extra.OwnerId && !('Development_Lead__c' in extra)) delete extra.OwnerId; // the owner follows the development lead only when the lead changes
+        }
+        const u = live && !Object.keys(fields).length && !Object.keys(extra).length ? null : await attempt(f => sf.update('ADM_Epic__c', epicId, f));
         if (u && !ok(u)) throw new Error('GUS rejected the epic update.');
         r.action = e.foreign ? 'tagged to project (epic of another team)' : e.gusId ? 'updated' : 'linked and updated existing epic';
       } else {
