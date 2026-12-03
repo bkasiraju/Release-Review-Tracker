@@ -1867,11 +1867,11 @@ function hoistTools(){
 /** Redraw the grid for a fold/unfold without flicker: keep the scroll position and switch row transitions off for the redraw, so rows that are rebuilt under the pointer don't fade between their normal and hover looks. */
 /** Selector for a row, so a redraw can keep that very row where the user clicked it (grouped views rebuild every row). */
 function rowSel(tr){if(!tr||!tr.dataset)return '';const d=tr.dataset;return d.wr?'tr[data-wr="'+d.wr+'"]':d.e?'tr[data-e="'+d.e+'"]:not([data-wr])':d.p?'tr[data-p="'+d.p+'"]':d.grp!==undefined?'tr[data-grp="'+d.grp+'"]':'';}
-function quietDraw(anchorTr){const pe=P.el.querySelector('#pl-planner'),sy=window.scrollY,sc=[];const aSel=rowSel(anchorTr),aTop=aSel?anchorTr.getBoundingClientRect().top:0;for(let n=pe;n;n=n.parentElement)if(n.scrollTop)sc.push([n,n.scrollTop]);
+function quietDraw(anchorTr){const pe=P.el.querySelector('#pl-planner'),sy=window.scrollY,sc=[];const aSel=rowSel(anchorTr),aTop=aSel?anchorTr.getBoundingClientRect().top:0;for(let n=pe;n;n=n.parentElement)if(n.scrollTop)sc.push([n,n.scrollTop]);const gw=pe&&pe.querySelector('.pl-grid-wrap'),gt=gw?gw.scrollTop:0,gl=gw?gw.scrollLeft:0; // the grid's own scroller is rebuilt by a redraw (full-screen view scrolls inside it), so keep its position too
   // the rebuilt rows must not replay their fade-in (pl-still, until the next full draw) and the row the pointer is on keeps its full opacity
   const on=pe&&pe.querySelector('tr:hover')||pe.querySelector('tr.pl-row-on'),key=on?(on.dataset.wr?'[data-wr="'+on.dataset.wr+'"]':on.dataset.e?'[data-e="'+on.dataset.e+'"]:not([data-wr])':on.dataset.p?'[data-p="'+on.dataset.p+'"]':''):'';
-  if(pe)pe.classList.add('pl-nofx','pl-still');drawPlanner();wire();fitGrid();window.scrollTo(window.scrollX,sy);sc.forEach(([n,t])=>{n.scrollTop=t;});
-  if(pe&&aSel){try{const a=pe.querySelector(aSel);if(a){const d=a.getBoundingClientRect().top-aTop;if(Math.abs(d)>1)window.scrollBy(0,d);}}catch(_){/* row gone */}}
+  if(pe)pe.classList.add('pl-nofx','pl-still');drawPlanner();wire();fitGrid();window.scrollTo(window.scrollX,sy);sc.forEach(([n,t])=>{n.scrollTop=t;});const nw=pe&&pe.querySelector('.pl-grid-wrap');if(nw){nw.scrollTop=gt;nw.scrollLeft=gl;}
+  if(pe&&aSel){try{const a=pe.querySelector(aSel);if(a){const d=a.getBoundingClientRect().top-aTop;if(Math.abs(d)>1){if(nw&&nw.scrollHeight>nw.clientHeight+1)nw.scrollTop+=d;else window.scrollBy(0,d);}}}catch(_){/* row gone */}}
   if(pe&&key){try{const r=pe.querySelector('tr'+key);if(r)r.classList.add('pl-row-on');}catch(_){/* row gone */}}
   if(pe){clearTimeout(P.nofxT);P.nofxT=setTimeout(()=>pe.classList.remove('pl-nofx'),350);}}
 const wire=()=>{P.el.querySelectorAll('#pl-planner select').forEach(s=>H.customSelect(s));wireColFilters();};
@@ -1970,9 +1970,9 @@ addEventListener('resize',fitSoon);
 new MutationObserver(fitSoon).observe(document.body,{childList:true,subtree:true,characterData:true});
 document.addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('[data-fit]');if(!c)return;try{localStorage.setItem(FITKEY,c.checked?'1':'0');}catch(_){}fitGrid();});
 /** A full redraw that leaves the page exactly where it was (window and inner scrollers), with no fade-in replay: used after a drag-and-drop so the screen does not jump. */
-function drawKeep(){const pe=P.el.querySelector('#pl-planner'),sx=window.scrollX,sy=window.scrollY,sc=[];for(let n=pe;n;n=n.parentElement)if(n.scrollTop)sc.push([n,n.scrollTop]);
+function drawKeep(){const pe=P.el.querySelector('#pl-planner'),sx=window.scrollX,sy=window.scrollY,sc=[];for(let n=pe;n;n=n.parentElement)if(n.scrollTop)sc.push([n,n.scrollTop]);const gw=pe&&pe.querySelector('.pl-grid-wrap'),gt=gw?gw.scrollTop:0,gl=gw?gw.scrollLeft:0,back=()=>{const w=pe&&pe.querySelector('.pl-grid-wrap');if(w){w.scrollTop=gt;w.scrollLeft=gl;}};
   if(pe)pe.classList.add('pl-nofx','pl-still');draw();if(pe)pe.classList.add('pl-nofx','pl-still');
-  window.scrollTo(sx,sy);sc.forEach(([n,t])=>{n.scrollTop=t;});requestAnimationFrame(()=>{window.scrollTo(sx,sy);sc.forEach(([n,t])=>{n.scrollTop=t;});});
+  window.scrollTo(sx,sy);sc.forEach(([n,t])=>{n.scrollTop=t;});back();requestAnimationFrame(()=>{window.scrollTo(sx,sy);sc.forEach(([n,t])=>{n.scrollTop=t;});back();});
   if(pe){clearTimeout(P.nofxT);P.nofxT=setTimeout(()=>pe.classList.remove('pl-nofx'),350);}}
 function draw(){const pe=P.el.querySelector('#pl-planner');if(pe)pe.classList.remove('pl-still');drawSummary();drawTools();drawPlanner();drawPdiff();wire();fitGrid();}
 

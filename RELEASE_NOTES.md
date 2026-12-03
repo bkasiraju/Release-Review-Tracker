@@ -1,4 +1,7 @@
 ### 1.1.1-LIVE r61 (folded)
+- Expanding or collapsing an epic (or outcome/project) keeps that same row in place, including in full-screen view: the grid's own scroll position is now restored after the redraw, so the view no longer jumps back to the top.
+
+### 1.1.1-LIVE r61 (folded)
 - Presentation: the bottom navigation bar is always fully visible (it was faded to 35%).
 - Grouped by Outcome: the grid fits one page automatically (all right-hand columns visible); the Actions menu is replaced by its icons shown directly on line 2; grip, caret, E icon and text are top-left aligned with minimal padding; the epic text on line 1 runs across the workstream cell up to Theme.
 - Workstream rows now have their own Priority (same P0-P5 values as the epic; starts from the epic's priority).
