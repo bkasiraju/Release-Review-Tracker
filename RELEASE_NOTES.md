@@ -1,5 +1,8 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r71)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r72)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r72 (folded)
+- Outcome: saving an outcome on the dashboard now saves the plan at once and writes it to the GUS Epic Health Comments (first line, `Outcome: …`) straight away, like the other epic fields. Before, it waited for the next Save to GUS.
 
 ### 1.1.2-LIVE r71 (folded)
 - Group by Outcome: the table is no longer shrunk automatically (text at 100%, sideways scroll if needed). Tick "Fit table to the screen (smaller text)" in the toolbar to shrink it so every column fits; untick to go back. The choice is remembered. Replaces the r70 88% limit.

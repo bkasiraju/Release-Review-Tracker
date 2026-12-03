@@ -782,10 +782,18 @@ async function syncEpics(sf, teamId, epics) {
       }
       const mine = ((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Id = '${id}' AND ${(scope = scope || await epicScope(sf, teamId)).where} LIMIT 1`)).records || [])[0];
       if (!mine) throw new Error('Epic does not belong to this team or its planned releases.');
-      let r = await sf.update('ADM_Epic__c', id, f);
-      if (r && !ok(r) && f.OwnerId) { delete f.OwnerId; r = await sf.update('ADM_Epic__c', id, f); }
-      if (r && !ok(r)) throw new Error(plain(errText(r)) || 'GUS rejected the update.');
-      out.push({ gusId: id, ok: true });
+      if (Object.keys(f).length) {
+        let r = await sf.update('ADM_Epic__c', id, f);
+        if (r && !ok(r) && f.OwnerId) { delete f.OwnerId; r = await sf.update('ADM_Epic__c', id, f); }
+        if (r && !ok(r)) throw new Error(plain(errText(r)) || 'GUS rejected the update.');
+      }
+      const res = { gusId: id, ok: true };
+      if (typeof x.outcome === 'string') { // Outcome → first line of Epic Health Comments, written at once when it is edited on the dashboard
+        const cur = ((await sf.query(`SELECT Epic_Health_Comments__c c FROM ADM_Epic__c WHERE Id = '${id}'`)).records || [])[0];
+        const was = cur ? cur.c || '' : '', next = withOutcome(was, x.outcome.slice(0, 500));
+        if (next !== was) { const u = await sf.update('ADM_Epic__c', id, { Epic_Health_Comments__c: next }); if (u && !ok(u)) throw new Error('Outcome not written to Epic Health Comments: ' + plain(errText(u))); }
+      }
+      out.push(res);
     } catch (e) { out.push({ gusId: id, ok: false, err: String(e && e.message || e) }); }
   }
   refsCache.delete(teamId);

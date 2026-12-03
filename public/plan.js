@@ -955,7 +955,7 @@ setInterval(gusPoll,60000);document.addEventListener('visibilitychange',()=>{if(
 window.addEventListener('beforeunload',ev=>{if(!P.plan||!P.userEdit||!/^(dirty|saving|error)$/.test(P.state))return;let diff=true;try{diff=P.base==null||JSON.stringify(P.plan)!==P.base;}catch(_){}if(!diff)return;if(P.state!=='saving')try{flush(true);}catch(_){}ev.preventDefault();ev.returnValue='';});
 // Edits to epics that exist in GUS are written through to GUS after each plan save (administrators only).
 const gusProj=e=>((P.plan&&P.plan.projects||[]).find(p=>p.id===e.projectId)||{}).gusId||'';
-const gusSnap=e=>({name:e.name||'',projectId:gusProj(e),leadId:(e.owners&&e.owners[0])||'',releaseId:e.releaseId||'',roles:Object.fromEntries(Object.keys(ROLES).map(k=>[k,(e.roles&&e.roles[k]&&e.roles[k].id)||''])),effort:Math.round(e.workstreams.reduce((a,w)=>a+(Number(w.days)||0),0)*100)/100});
+const gusSnap=e=>({name:e.name||'',projectId:gusProj(e),leadId:(e.owners&&e.owners[0])||'',releaseId:e.releaseId||'',roles:Object.fromEntries(Object.keys(ROLES).map(k=>[k,(e.roles&&e.roles[k]&&e.roles[k].id)||''])),effort:Math.round(e.workstreams.reduce((a,w)=>a+(Number(w.days)||0),0)*100)/100,outcome:(e.outcome||'').trim()});
 function snapGus(){P.gsnap=new Map((P.plan?P.plan.epics:[]).filter(e=>e.gusId).map(e=>[e.gusId,JSON.stringify(gusSnap(e))]));}
 /** Move an epic to another project: the dashboard updates now; the GUS write happens in the background sync (workstreams, priority and engineers stay with the epic). */
 function moveEpicDlg(id,opener){
@@ -1079,7 +1079,7 @@ function openActionLog(epicId,opener){
 function outcomePop(id,opener){
   const e=findE(id);if(!e)return;document.querySelector('.pl-sgp')?.remove();
   const pop=document.createElement('div');pop.className='pl-sgp pl-ocp';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Outcome');
-  pop.innerHTML=`<h4>Outcome <small>${esc(e.name||'(unnamed epic)')}</small></h4><textarea rows="6" maxlength="500" placeholder="The outcome this epic and its measure drive." aria-label="Outcome"></textarea><p class="pl-sgp-n">Saved in the plan and written as the first line of the GUS Epic Health Comments (Outcome: …) when you push to GUS.</p><div class="pl-sgp-a"><button type="button" class="button" data-ocp-x>Close</button>${e.outcome?'<button type="button" class="button" data-ocp-clear>Clear</button>':''}<button type="button" class="button primary" data-ocp-save>Save</button></div>`;
+  pop.innerHTML=`<h4>Outcome <small>${esc(e.name||'(unnamed epic)')}</small></h4><textarea rows="6" maxlength="500" placeholder="The outcome this epic and its measure drive." aria-label="Outcome"></textarea><p class="pl-sgp-n">Saved in the plan and written at once as the first line of the GUS Epic Health Comments (Outcome: …).</p><div class="pl-sgp-a"><button type="button" class="button" data-ocp-x>Close</button>${e.outcome?'<button type="button" class="button" data-ocp-clear>Clear</button>':''}<button type="button" class="button primary" data-ocp-save>Save</button></div>`;
   H.popHost().appendChild(pop);
   const r=opener.getBoundingClientRect(),w=Math.min(460,innerWidth-24);pop.style.width=w+'px';pop.style.left=Math.max(12,Math.min(r.left,innerWidth-w-12))+'px';
   pop.style.top=Math.min(r.bottom+8,Math.max(12,innerHeight-pop.offsetHeight-12))+'px';
@@ -1087,7 +1087,7 @@ function outcomePop(id,opener){
   const close=()=>{pop.remove();document.removeEventListener('mousedown',away,true);document.removeEventListener('keydown',key,true);try{opener.focus();}catch(_){}};
   const away=ev=>{if(!pop.contains(ev.target)&&!ev.target.closest('.pl-ocw'))close();},key=ev=>{if(ev.key==='Escape'){ev.stopImmediatePropagation();ev.preventDefault();close();}};
   document.addEventListener('mousedown',away,true);document.addEventListener('keydown',key,true);
-  const put=v=>{e.outcome=v;queueSave();window.toast?.(v?'Outcome saved to the plan; it goes to the GUS Epic Health Comments on the next push.':'Outcome cleared; the Outcome line is removed from GUS on the next push.',false);close();drawKeep();};
+  const put=v=>{e.outcome=v;queueSave();window.toast?.(v?'Outcome saved to the plan and sent to the GUS Epic Health Comments.':'Outcome cleared; the Outcome line is removed from GUS.',false);close();drawKeep();};
   pop.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
     if(b.matches('[data-ocp-x]'))close();
     else if(b.matches('[data-ocp-clear]'))put('');
