@@ -1,5 +1,8 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r73)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r74)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r74 (folded)
+- Planned Release Summary > Epic review: the Group by menu (it was missing on this tab) with an Outcome option; groups can be collapsed and show their epic count and points. When grouped by Outcome, "Epic row shows" switches rows between the epic name and the SMART goal, like the planner's View menu.
 
 ### 1.1.2-LIVE r73 (folded)
 - HTTP 413: the two remaining places that sent the whole plan in one request (merging with a teammate's newer save, and saving a newly created epic after a conflict) now use the same small-pieces save as the normal autosave.
