@@ -1,3 +1,8 @@
+### 1.1.1-LIVE r61 (folded)
+- Presentation: the bottom navigation bar is always fully visible (it was faded to 35%).
+- Grouped by Outcome: the grid fits one page automatically (all right-hand columns visible); the Actions menu is replaced by its icons shown directly on line 2; grip, caret, E icon and text are top-left aligned with minimal padding; the epic text on line 1 runs across the workstream cell up to Theme.
+- Workstream rows now have their own Priority (same P0-P5 values as the epic; starts from the epic's priority).
+
 ### 1.1.1-LIVE r60 (folded)
 - Fixed the "Request timed out" (25 s) on the plan: a plan now reads only its newest 3,000 saved rows (was up to 10,000) and cleans up at most 1,000 old rows per load.
 - Fixed the console error "requestFullscreen ... user gesture": opening a #/plan?full link no longer asks the browser for full screen until you click.

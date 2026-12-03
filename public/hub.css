@@ -4429,3 +4429,7 @@ html body .pl-grid .pl-nmw:has(>.pl-brk){gap:3px!important;padding-left:0!import
 html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-egrip{top:3px!important;transform:none!important;left:-8px!important}
 html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-caret{padding:0!important;min-width:14px!important;line-height:20px!important;height:20px!important}
 html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin{line-height:20px!important;padding-top:0!important;margin-top:0!important}
+/* plan r60b: the epic text on line 1 runs across the workstream cell (empty on line 1) and stops where Theme begins */
+html body .pl-grid tr:has(.pl-nmw>.pl-brk)>td.c-name{position:relative;z-index:2;overflow:visible!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin{flex:0 0 auto!important;width:calc(100% - 55px + var(--wsw,0px) - 8px)!important;max-width:none!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin{margin-right:calc(-1*var(--wsw,0px))!important}
