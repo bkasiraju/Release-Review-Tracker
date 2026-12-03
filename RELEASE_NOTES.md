@@ -12,7 +12,10 @@
 - Your own banner no longer gets stuck on "Saving to GUS… N%" after your run finishes, and the 1 s banner refresh and the check when you return to the tab now actually run.
 - Only a host cut-off (502/503/504, timeout) is retried, 4 s later; errors that will not go away are reported at once. An epic you edit while its save request is running is still pushed to GUS by the next sync. An epic GUS refuses is not re-sent on every autosave until you change it again.
 - Planned Release Summary: Overview, Epic review and Engineer View are on the left, and Priority board and GUS Summary are on the right. The headline ("N epics planned above the line… Needs attention…") moved to a second line as smaller text.
-- Verified on the local fixture with a stubbed GUS backend (one simulated 504, two browser tabs, a stale-browser update refused, a teammate save in the middle of a run). Live GUS writes and real host timings are not verified.
+- Verified on the local fixture with a stubbed GUS backend (one simulated 504, two browser tabs, a stale-browser update refused, a teammate save in the middle of a run).
+- Workstream edits now reach GUS for stories created directly in GUS (no "WS: " prefix), as long as the story is owned by the team or sits under one of the team's epics. Such stories keep their GUS subject as is when renamed. Previously these failed with "Not a workstream story of this team". Deleting from the dashboard still only removes stories the dashboard created.
+- Epic review: each epic that is in GUS has an open-in-GUS icon (↗) next to the full-screen button.
+- Measure short names: a project named like "[HRP] M1.1.1 HRP meets all defined…" now shows as "HRP M1.1.1" (it showed the cut-off name). Live GUS writes and real host timings are not verified.
 
 ### 1.1.2-LIVE r84 (folded)
 - Save to GUS no longer times out (504) on large plans: epics are now saved one per request (was three), a timed-out request is retried once, and a failure on one epic no longer stops the others. The dialog shows live progress ("Saving to GUS… 12 of 30 done · 1 failed" with a progress bar and elapsed time) and ends with a result list of what was saved and what failed.

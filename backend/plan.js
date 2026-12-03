@@ -671,7 +671,7 @@ async function createWorkstream(sf, teamId, input) {
   return { gusId: workId, created, themes, warnings };
 }
 
-/** Write edits made on the dashboard through to workstream stories that already exist in GUS (name, assignee, planned days). Only this team's "WS: " stories are touched. */
+/** Write edits made on the dashboard through to workstream stories that already exist in GUS (name, assignee, planned days). Only this team's stories (owned by the team, or under one of its epics) are touched, whether the dashboard or GUS created them. */
 async function syncWorkstreams(sf, teamId, items) {
   planKey(teamId);
   const out = [];
@@ -679,10 +679,10 @@ async function syncWorkstreams(sf, teamId, items) {
     const id = gid(x && x.gusId);
     if (!id) { out.push({ gusId: '', ok: false, err: 'Not a GUS workstream' }); continue; }
     try {
-      const w = ((await sf.query(`SELECT Id, Subject__c, Details__c FROM ADM_Work__c WHERE Id = '${id}' AND Scrum_Team__c = '${teamId}' AND Subject__c LIKE '${WS_PREFIX}%' LIMIT 1`)).records || [])[0];
-      if (!w) throw new Error('Not a workstream story of this team.');
+      const w = ((await sf.query(`SELECT Id, Subject__c, Details__c FROM ADM_Work__c WHERE Id = '${id}' AND (Scrum_Team__c = '${teamId}' OR Epic__r.Team__c = '${teamId}') LIMIT 1`)).records || [])[0];
+      if (!w) throw new Error('This story is owned by another team and is not under one of this team\'s epics, so the dashboard does not change it.');
       const f = {};
-      if (x.name != null) { const n = text(x.name, 200); if (!n) throw new Error('Workstream name cannot be empty.'); f.Subject__c = WS_PREFIX + n; }
+      if (x.name != null) { const n = text(x.name, 200); if (!n) throw new Error('Workstream name cannot be empty.'); const cur = String(w.Subject__c || ''), pre = cur.startsWith(WS_PREFIX) ? WS_PREFIX : ''; if (cur !== pre + n) f.Subject__c = pre + n; } // a story made in GUS keeps its subject as is (no "WS: " added)
       const a = gid(x.assigneeId); if (a) f.Assignee__c = a;
       if (x.days != null && Number(x.days) > 0) {
         const d = days(x.days), det = String(w.Details__c || '');
@@ -703,8 +703,8 @@ async function moveWorkstream(sf, teamId, input) {
   planKey(teamId);
   const id = gid(input && input.gusId), epicId = gid(input && input.epicGusId);
   if (!id || !epicId) throw new Error('Both the workstream and the target epic must be in GUS.');
-  const w = ((await sf.query(`SELECT Id FROM ADM_Work__c WHERE Id = '${id}' AND Scrum_Team__c = '${teamId}' AND Subject__c LIKE '${WS_PREFIX}%' LIMIT 1`)).records || [])[0];
-  if (!w) throw new Error('Not a workstream story of this team.');
+  const w = ((await sf.query(`SELECT Id FROM ADM_Work__c WHERE Id = '${id}' AND (Scrum_Team__c = '${teamId}' OR Epic__r.Team__c = '${teamId}') LIMIT 1`)).records || [])[0];
+  if (!w) throw new Error('This story is owned by another team and is not under one of this team\'s epics, so the dashboard does not change it.');
   const e = ((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Id = '${epicId}' AND Team__c = '${teamId}' LIMIT 1`)).records || [])[0];
   if (!e) throw new Error('The target epic does not belong to this team.');
   const r = await sf.update('ADM_Work__c', id, { Epic__c: epicId });

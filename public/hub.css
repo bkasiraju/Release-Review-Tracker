@@ -4552,3 +4552,6 @@ html body .pl-rv-bar .pl-rv-nav>.pl-rv-nl,html body .pl-rv-bar .pl-rv-nav>.pl-rv
 html body .pl-rv-bar .pl-rv-head,html body .pl-rv-bar .pl-rv-head.ok,html body .pl-rv-bar .pl-rv-head.warn{display:block;flex:0 0 auto;text-align:left;justify-content:flex-start;margin:0;padding:0 4px!important;font-size:12.5px;line-height:1.45;color:#5b6b7c;white-space:normal}
 html body .pl-rv-bar .pl-rv-head b{color:#334155;font-weight:600}
 html body .pl-rv-bar .pl-rv-head.warn b:last-of-type{color:#a16207}
+
+/* r85: open-in-GUS link on Epic review rows */
+html body .pl-epv-act .pl-epv-gus{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box}
