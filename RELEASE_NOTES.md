@@ -1,5 +1,18 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r84)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r85)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r85 (folded)
+- Faster Save to GUS with fewer conflicts: each epic request now writes GUS only and returns the new GUS ids; the dashboard records them in a small autosave every 5 epics and at the end (r84 rewrote the whole shared plan after every epic). A 30-epic save is 30 quick GUS requests plus about 6 small dashboard saves, and teammates' autosaves no longer have to merge after every epic. A retry after a timeout links the epic or project already created by name, so nothing is duplicated.
+- No request waits on another: the server-side queue for background GUS pushes was removed (a request waiting in line could pass the 25 s limit); each browser sends its pushes one at a time, and background pushes pause while your own Save to GUS runs.
+- Timeouts split the work instead of failing: when GUS Apps cuts a request off (502/503/504), the slice is split in half and sent again, down to one epic. This covers the Save to GUS review (now 10 epics per request, was 30), background pushes of epics and workstreams, and Pull from GUS (6 epics per request, was 8; the epic list page shrinks from 250 to 25 rows if needed).
+- Team progress banner: a teammate's Save to GUS is checked every 2.5 s while it runs (every 7.5 s otherwise, and as soon as the tab is shown), and your Save to GUS button is disabled until it completes. View details no longer reloads the plan.
+- Only one Save to GUS per team, enforced: the team's run record can only be updated by the browser that started the run. A browser whose run was replaced (for example a laptop that slept past 150 s while a teammate started a new save) is told so and stops before writing any more epics. If the run cannot be started or confirmed, nothing is written to GUS. The start is read back once to confirm this browser holds the run.
+- The run record keeps only its latest state (old revisions are trimmed like plan records), so the banner polling stays fast and cannot hit the saved-history limit.
+- A run stays on the team it started on: if you switch team or the plan is reloaded during Save to GUS, the run stops, and the epics not yet saved are listed as "Not saved: run Save to GUS again".
+- Your own banner no longer gets stuck on "Saving to GUS… N%" after your run finishes, and the 1 s banner refresh and the check when you return to the tab now actually run.
+- Only a host cut-off (502/503/504, timeout) is retried, 4 s later; errors that will not go away are reported at once. An epic you edit while its save request is running is still pushed to GUS by the next sync. An epic GUS refuses is not re-sent on every autosave until you change it again.
+- Planned Release Summary: Overview, Epic review and Engineer View are on the left, and Priority board and GUS Summary are on the right. The headline ("N epics planned above the line… Needs attention…") moved to a second line as smaller text.
+- Verified on the local fixture with a stubbed GUS backend (one simulated 504, two browser tabs, a stale-browser update refused). Live GUS writes and real host timings are not verified.
 
 ### 1.1.2-LIVE r84 (folded)
 - Save to GUS no longer times out (504) on large plans: epics are now saved one per request (was three), a timed-out request is retried once, and a failure on one epic no longer stops the others. The dialog shows live progress ("Saving to GUS… 12 of 30 done · 1 failed" with a progress bar and elapsed time) and ends with a result list of what was saved and what failed.

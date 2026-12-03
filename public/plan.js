@@ -83,7 +83,8 @@ function runActive(r){r=r||P.run;return !!(r&&r.state==='running'&&Date.now()-(r
 function runPush(patch,force){
   const r=P.run=Object.assign({},P.run||{},patch,{beat:Date.now()});
   if(!force&&Date.now()-RUN.last<3000)return RUN.push;RUN.last=Date.now();
-  RUN.push=RUN.push.then(()=>call('plan-gsrun-set',{teamId:H.team.Id,run:{...r,by:r.by||''}})).then(x=>{if(x&&x.run&&!x.busy)P.run=Object.assign(P.run,{by:x.run.by});return x;},()=>null);
+  const tid=r.teamId||(H.team&&H.team.Id),body={...r,by:r.by||''};delete body.teamId;delete body.mine;
+  RUN.push=RUN.push.then(()=>call('plan-gsrun-set',{teamId:tid,run:body})).then(x=>{if(x&&x.lost){RUN.lost=r.id;return x;}if(x&&x.run&&!x.busy&&P.run&&P.run.id===r.id)P.run=Object.assign(P.run,{by:x.run.by});return x;},()=>null);
   return RUN.push;
 }
 function runPaint(){
@@ -103,7 +104,7 @@ async function runPoll(){
   if(!P.el||!P.el.isConnected||!H.team||document.hidden||RUN.busy)return;
   RUN.busy=true;try{
     const x=await call('plan-gsrun-get',{teamId:H.team.Id});const r=x&&x.run;
-    if(r&&!(P.run&&P.run.mine&&P.run.id===r.id&&P.run.state==='running')){
+    if(r&&!(P.run&&P.run.mine&&P.run.id===r.id&&(P.run.state==='running'||r.state==='running'))){
       const was=P.run;P.run=Object.assign({},r,{mine:!!(was&&was.mine&&was.id===r.id)});
       if(!P.run.mine&&r.state!=='running'&&RUN.seen!==r.id+r.state){const sawRunning=RUN.seen===r.id+'running';RUN.seen=r.id+r.state;
         if(sawRunning&&!P.userEdit&&P.state!=='dirty'&&P.state!=='saving'){try{load(P.el);}catch(_){}}}
@@ -113,16 +114,17 @@ async function runPoll(){
     runPaint();
   }catch(_){}finally{RUN.busy=false;}
 }
-setInterval(()=>{if(P.run&&P.run.state==='running'&&P.run.mine)return runPaint();RUN.tick=(RUN.tick||0)+1;if(runActive(P.run)||RUN.tick%3===0)runPoll();},2500); // every 2.5 s while a teammate's save runs, every 7.5 s otherwisesetInterval(runPaint,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)runPoll();});
+setInterval(()=>{if(P.run&&P.run.state==='running'&&P.run.mine)return runPaint();RUN.tick=(RUN.tick||0)+1;if(runActive(P.run)||RUN.tick%3===0)runPoll();},2500); // every 2.5 s while a teammate's save runs, every 7.5 s otherwise
+setInterval(runPaint,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)runPoll();});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#pl-run [data-rundismiss],#pl-run [data-runview]');if(!t)return;if(t.hasAttribute('data-rundismiss')){P.runDismiss=P.run&&P.run.id;runPaint();}else if(P.runResult)showResult(P.runResult);});
 /** Save to GUS, one epic per request, one after another. The server writes GUS only (defer) and returns the new GUS ids; they go into the dashboard plan here and are saved in a small autosave every 5 epics and at the end,
  *  so a long run is many quick GUS requests (never near the 25 s host limit) and teammates' edits keep merging normally. A request cut off by the host is retried once and then recorded as failed for that epic only;
  *  a retry after a cut-off is safe because the server finds an epic or project it already created by name and links it instead of creating a second one. */
-function applyCommit(rec){
+function applyCommit(rec,pre){
   if(!rec||!P.plan)return 0;let n=0;
   for(const [pid,g] of Object.entries(rec.projects||{})){const p=P.plan.projects.find(x=>x.id===pid);if(p&&g&&p.gusId!==g){p.gusId=g;n++;}}
   for(const [eid,x] of Object.entries(rec.epics||{})){const e=P.plan.epics.find(y=>y.id===eid);if(!e||!x||!x.gusId)continue;e.gusId=x.gusId;e.foreign=x.foreign===true;if(x.synced)e.synced=x.synced;n++;
-    if(!P.gsnap)snapGus();P.gsnap.set(e.gusId,JSON.stringify(gusSnap(e)));}
+    if(!P.gsnap)snapGus();P.gsnap.set(e.gusId,JSON.stringify(gusSnap((pre&&pre[eid])||e)));} // what was sent, so an edit made while the request ran is still pushed by the next sync
   return n;
 }
 async function commitChunked(btl,epicIds){
@@ -130,22 +132,28 @@ async function commitChunked(btl,epicIds){
   const res=[];let failed=0,pending=0;const t0=Date.now(),nm=id=>((P.plan.epics.find(e=>e.id===id)||{}).name)||'epic';
   const G=P.gs=P.gs||{};G.state='syncing';G.step='commit';G.total=epicIds.length;G.done=0;G.at=Date.now();P.gsPaint&&P.gsPaint();
   const prog=(i,note)=>{const t=`Saving to GUS… ${i} of ${epicIds.length} done${failed?` · ${failed} failed`:''}${note?' · '+note:''}`;const b=document.getElementById('pl-confirm');if(b&&b.isConnected)b.textContent=t;G.done=i;P.gsPaint&&P.gsPaint();runPush({state:'running',total:epicIds.length,done:i,failed});runPaint();};
-  const persist=async()=>{if(!pending)return;pending=0;setState('dirty');try{await flush(true);}catch(_){}};
+  const persist=async()=>{if(!pending||P.plan!==plan0)return;pending=0;setState('dirty');runPush({},true);try{await flush(true);}catch(_){}};
+  const tid=(P.run&&P.run.teamId)||H.team.Id,runId=P.run&&P.run.id,plan0=P.plan;let stop='';
   try{
     prog(0);
     for(let i=0;i<epicIds.length;i++){
+      // Stop (never write GUS) if this browser no longer holds the team's run, or the user switched team or reloaded the plan.
+      if(RUN.lost&&RUN.lost===runId)stop='Another Save to GUS took over this run, so this one stopped.';
+      else if(!H.team||H.team.Id!==tid||P.plan!==plan0)stop='The team or plan changed during Save to GUS, so it stopped.';
+      if(stop){for(let k=i;k<epicIds.length;k++){failed++;res.push({ok:false,name:nm(epicIds[k]),error:stop+' Not saved: run Save to GUS again.'});}break;}
+      const src=P.plan.epics.find(e=>e.id===epicIds[i]),pre={};if(src)pre[src.id]=JSON.parse(JSON.stringify(src));
       let r=null,err='';
       for(let a=0;a<2&&!r;a++){
-        try{r=await call('plan-commit',{teamId:H.team.Id,confirm:true,includeBtl:!!btl,acknowledged:true,defer:true,only:[epicIds[i]]});}
-        catch(e){err=String(e&&e.message||e);if(a===0){prog(i,'retrying '+nm(epicIds[i]));await wait(1500);}}
+        try{r=await call('plan-commit',{teamId:tid,confirm:true,includeBtl:!!btl,acknowledged:true,defer:true,only:[epicIds[i]]});}
+        catch(e){err=String(e&&e.message||e);if(a===0&&isSlow(err)){prog(i,'retrying '+nm(epicIds[i]));await wait(4000);}else break;} // retry only a host cut-off, after the first request has surely ended
       }
-      if(r){res.push(...(r.results||[]));failed+=r.failed||0;pending+=applyCommit(r.records);}
-      else{failed++;res.push({ok:false,name:nm(epicIds[i]),error:`${err} — it may still have reached GUS; Save to GUS again to confirm (nothing is duplicated).`});}
+      if(r){res.push(...(r.results||[]));failed+=r.failed||0;if(P.plan===plan0)pending+=applyCommit(r.records,pre);}
+      else{failed++;res.push({ok:false,name:nm(epicIds[i]),error:isSlow(err)?`${err} — it may still have reached GUS; Save to GUS again to confirm (nothing is duplicated).`:err});}
       prog(i+1);
       if(pending&&(i+1)%5===0)await persist();
     }
     await persist();
-    G.state=failed?'error':'done';G.at=Date.now();runPush({state:failed?'error':'done',total:epicIds.length,done:epicIds.length,failed,finishedAt:Date.now()},true);runPaint();GSL().unshift({at:Date.now(),n:epicIds.length,bad:failed,err:failed?'Save to GUS finished with errors':'',ok:!failed,ms:Date.now()-t0});GSL().length=Math.min(GSL().length,30);
+    G.state=failed?'error':'done';G.at=Date.now();runPush({state:failed?'error':'done',total:epicIds.length,done:epicIds.length,failed,finishedAt:Date.now(),note:stop},true);runPaint();GSL().unshift({at:Date.now(),n:epicIds.length,bad:failed,err:failed?'Save to GUS finished with errors':'',ok:!failed,ms:Date.now()-t0});GSL().length=Math.min(GSL().length,30);
     return {results:res,failed};
   }finally{SYNC.save--;syncBadge();P.gsPaint&&P.gsPaint();if(P.gsHeld){P.gsHeld=false;setTimeout(()=>gsPush(),0);}}
 }
@@ -945,7 +953,8 @@ function drawRps(){
     sprints:(()=>{const q=new Map();epics.forEach(e=>e.workstreams.forEach(w=>{if(wl(e,w)!=='ABL'||!(w.days>0))return;const k=w.sprint||'Unscheduled';q.set(k,(q.get(k)||0)+w.days);}));return [...q.entries()].sort((u,v)=>(u[0]==='Unscheduled')-(v[0]==='Unscheduled')||String(u[0]).localeCompare(String(v[0]),undefined,{numeric:true})).map(([name,days])=>({name,days:r2(days)}));})(),
     gaps:{noOwner:epics.filter(e=>!(e.owners||[]).length).map(e=>e.name||'(unnamed epic)').slice(0,8),noRel:epics.filter(e=>!e.releaseId).map(e=>e.name||'(unnamed epic)').slice(0,8),over:engList.filter(x=>x.id).filter(x=>{const bw=bwOf(x.id);return bw&&bw.cap&&x.abl+x.btl>bw.avail+0.001;}).map(x=>x.name).slice(0,10)},
     epics:epics.slice().sort((a,b)=>prank(a)-prank(b)).map(e=>({id:e.id,name:e.name||'(unnamed epic)',theme:epicTheme(e),pri:prank(e),line:e.line==='ABL'?'ABL':'BTL',owner:owners(e),status:e.status||'Planned',pts:epicDays(e),project:shortProj((prjm.get(e.projectId)||{}).name),ws:e.workstreams.length,prog:prog(e),release:rn(e),wsList:e.workstreams.filter(w=>w.name||w.days>0).map(w=>({n:w.name||'(unnamed)',d:w.days||0,st:w.status||'Planned',sp:w.sprint||'',eng:wsEngs(w).map(i=>memName(i)).filter(Boolean)})).slice(0,14),goal:(flat0(e.smartGoal)||txt0(e.description)).slice(0,240),wsNames:e.workstreams.map(w=>w.name).filter(Boolean).slice(0,6)}))});
-  const nav=`<div class="pl-rv-nav" role="tablist" aria-label="Release summary view">${RV.map(([k,l,n])=>`<button type="button" role="tab" data-rv="${k}" aria-selected="${rv===k}">${l}${n!=null?` <small>${n}</small>`:''}</button>`).join('')}</div>`;
+  const rvTab=([k,l,n])=>`<button type="button" role="tab" data-rv="${k}" aria-selected="${rv===k}">${l}${n!=null?` <small>${n}</small>`:''}</button>`,RVL=['overview','epics','eng'],RVR=['board','saved'],rvOf=ks=>ks.map(k=>RV.find(x=>x[0]===k)).filter(Boolean).map(rvTab).join('');
+  const nav=`<div class="pl-rv-nav" role="tablist" aria-label="Release summary view"><span class="pl-rv-nl">${rvOf(RVL)}</span><span class="pl-rv-nr">${rvOf(RVR)}</span></div>`; // Overview, Epic review, Engineer View on the left; Priority board and GUS Summary on the right
   const ablN=epics.filter(e=>e.line==='ABL').length,wsN=epics.reduce((a,e)=>a+e.workstreams.length,0),engN=new Set(epics.flatMap(en0)).size,room=r2(M.avail-M.total);
   const kd=(k,label,val,sub,c,ic)=>`<button type="button" class="pl-kd" data-rps="${k}" style="--c:${c}"><span class="pl-kd-t">${label}${icon(ic,'blue')}</span><b>${fmt(val)}<small> Pts</small></b><span class="pl-kd-f"><em>${sub}</em><u>Full Screen →</u></span></button>`;
   const kdeck=`<div class="pl-kdeck">${kd('abl','Total payload (ABL)',tot,`${ablN} epic${ablN===1?'':'s'} above the line`,'#4338ca','chart')}${kd('p0','P0 Critical path',B[0],pctOf(B[0],tot)+'% of planned',PCOL[0],'flag')}${kd('p1','P1 High priority',B[1],pctOf(B[1],tot)+'% of planned',PCOL[1],'flag')}${kd('p2','P2 Medium priority',B[2],pctOf(B[2],tot)+'% of planned','#4f46e5','chart')}${kd('btl','BTL effort / P3+',r2(B.b+B[3]),'Below line / backlog',PCOL[3],'clock')}</div>`;
@@ -1544,11 +1553,12 @@ function gsPush(){
 async function syncGus(){
   if(!P.plan||P.noGusSync)return;if(!P.gsnap)snapGus();
   P.gsLast={n:0,bad:0,err:''};
-  const todo=P.plan.epics.filter(e=>e.gusId&&!e.foreign&&P.gsnap.get(e.gusId)!==JSON.stringify(gusSnap(e)));if(!todo.length)return;
+  const F=P.gsFail=P.gsFail||new Map(); // an epic GUS refused stays unsynced but is not re-sent (or re-toasted) on every autosave until it changes again
+  const todo=P.plan.epics.filter(e=>{if(!e.gusId||e.foreign)return false;const j=JSON.stringify(gusSnap(e));return P.gsnap.get(e.gusId)!==j&&F.get(e.gusId)!==j;});if(!todo.length)return;
   const sent=todo.map(e=>({e,s:gusSnap(e)}));P.gsLast.n=sent.length;if(P.gs){P.gs.total=sent.length;P.gsPaint&&P.gsPaint();}
   try{
     const r=await callSliced('plan-sync-epics',{teamId:H.team.Id,epics:sent.map(x=>{let was={};try{was=JSON.parse(P.gsnap.get(x.e.gusId)||'{}');}catch(_){}const o={gusId:x.e.gusId,...x.s};if(!x.s.projectId||x.s.projectId===was.projectId)delete o.projectId;const rl={};for(const k of Object.keys(ROLES)){const now=(x.s.roles||{})[k]||'',old=(was.roles||{})[k];if(now!==(old||'')&&!(now===''&&old===undefined))rl[k]=now;}if(Object.keys(rl).length)o.roles=rl;else delete o.roles;return o;})},'epics',5,'save');
-    let bad=0;r.results.forEach((x,i)=>{if(x.ok)P.gsnap.set(sent[i].e.gusId,JSON.stringify(sent[i].s));else{bad++;P.gsLast.bad++;P.gsLast.err=x.err||'';window.toast?.(`GUS did not update “${sent[i].e.name}”: ${x.err}`,true);}});
+    let bad=0;r.results.forEach((x,i)=>{if(x.ok){P.gsnap.set(sent[i].e.gusId,JSON.stringify(sent[i].s));F.delete(sent[i].e.gusId);}else{if(!isSlow(x.err))F.set(sent[i].e.gusId,JSON.stringify(sent[i].s));bad++;P.gsLast.bad++;P.gsLast.err=x.err||'';window.toast?.(`GUS did not update “${sent[i].e.name}”: ${x.err}`,true);}});
     if(!bad&&sent.length)window.toast?.(`Updated ${sent.length} epic${sent.length>1?'s':''} in GUS.`,false);
   }catch(e){if(/restricted/i.test(e.message))P.noGusSync=true;else {P.gsLast.err=e.message;window.toast?.('GUS update failed: '+e.message,true);}}
 }
@@ -2525,9 +2535,10 @@ async function openCommit(btl){
     const ack=el.querySelector('#pl-ack'),cf=el.querySelector('#pl-confirm');if(ack)ack.onchange=()=>{cf.disabled=!ack.checked;};
     el.querySelector('#pl-incl-btl').onchange=ev=>{closeModal();openCommit(ev.target.checked);};
     if(cf)cf.onclick=async e=>{cf.disabled=true;const ids=it.map(x=>x.epicId),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-      let st=null;try{st=await call('plan-gsrun-set',{teamId:H.team.Id,run:{id,start:true,state:'running',total:ids.length,done:0,failed:0,startedAt:Date.now()}});}catch(_){try{const g=await call('plan-gsrun-get',{teamId:H.team.Id});if(g&&g.run&&g.run.id!==id&&runActive(g.run))st={busy:true,run:g.run};}catch(_){}}
+      const tid=H.team.Id;let st=null,why='';try{st=await call('plan-gsrun-set',{teamId:tid,run:{id,start:true,state:'running',total:ids.length,done:0,failed:0,startedAt:Date.now()}});}catch(e){why=String(e&&e.message||e);try{const g=await call('plan-gsrun-get',{teamId:tid});if(g&&g.run&&g.run.id!==id&&runActive(g.run))st={busy:true,run:g.run};else if(g&&g.run&&g.run.id===id&&g.run.state==='running')st={run:g.run};}catch(_){}}
+      if(!st||!st.run){cf.disabled=false;window.toast?.('Could not start Save to GUS (another save may be starting). Nothing was written; try again in a moment.'+(why?' '+why:''),true);return;} // fail closed: never write GUS without holding the team's run
       if(st&&st.busy){P.run=Object.assign({},st.run,{mine:false});closeModal();runPaint();window.toast?.(`${st.run.by||'Someone'} is already saving to GUS. Progress is shown on the dashboard; save again when it completes.`,true);return;}
-      P.run={id,by:(st&&st.run&&st.run.by)||'',state:'running',total:ids.length,done:0,failed:0,startedAt:Date.now(),beat:Date.now(),mine:true};P.runResult=null;P.runDismiss='';
+      RUN.lost='';P.run={id,teamId:tid,by:(st&&st.run&&st.run.by)||'',state:'running',total:ids.length,done:0,failed:0,startedAt:Date.now(),beat:Date.now(),mine:true};P.runResult=null;P.runDismiss='';
       closeModal();runPaint();
       commitChunked(btl,ids).then(r=>{P.runResult=r;draw();window.toast?.(r.failed?`Saved to GUS with ${r.failed} failed.`:'Completed saving to GUS.',!!r.failed);runPaint();},err=>{runPush({state:'error',failed:ids.length,finishedAt:Date.now(),note:String(err&&err.message||err)},true);window.toast?.('Save to GUS failed: '+(err&&err.message),true);runPaint();});};
   }catch(err){el.querySelector('#pl-mb').innerHTML=`<p class="nd-msg error">${esc(err.message)}</p><div class="nd-actions"><button type="button" class="button" data-close>Close</button></div>`;}

@@ -4544,3 +4544,11 @@ html body .pl-run progress{flex:1 1 180px;max-width:360px;height:8px;accent-colo
 html body .pl-run span{opacity:.85}
 html body .pl-run button{margin-left:auto;border:1px solid currentColor;background:transparent;color:inherit;border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer}
 html body .pl-run button+button{margin-left:0}
+
+/* r85: summary tabs split left (Overview, Epic review, Engineer View) / right (Priority board, GUS Summary); the plan headline is a sub-text line under them */
+html body .pl-rv-bar{display:flex;flex-direction:column;align-items:stretch;gap:6px;flex-wrap:nowrap}
+html body .pl-rv-bar .pl-rv-nav{display:flex;justify-content:space-between;align-items:flex-end;width:100%;flex:0 0 auto}
+html body .pl-rv-bar .pl-rv-nav>.pl-rv-nl,html body .pl-rv-bar .pl-rv-nav>.pl-rv-nr{display:flex;align-items:flex-end;gap:inherit}
+html body .pl-rv-bar .pl-rv-head,html body .pl-rv-bar .pl-rv-head.ok,html body .pl-rv-bar .pl-rv-head.warn{display:block;flex:0 0 auto;text-align:left;justify-content:flex-start;margin:0;padding:0 4px!important;font-size:12.5px;line-height:1.45;color:#5b6b7c;white-space:normal}
+html body .pl-rv-bar .pl-rv-head b{color:#334155;font-weight:600}
+html body .pl-rv-bar .pl-rv-head.warn b:last-of-type{color:#a16207}

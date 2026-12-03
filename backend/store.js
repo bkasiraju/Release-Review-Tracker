@@ -57,14 +57,14 @@ class ContentStore{
     for(const [key,set] of [...sets.entries()].sort((a,b)=>(commits.get(b[0])||0)-(commits.get(a[0])||0))){
       if(!commits.has(key))continue;
       // A plan revision holds the whole plan, so an older, half-trimmed revision (its parts were deleted by the history trim) is skipped when a newer one is complete.
-      if(/^CFSMonthlyReview_v1_(settings_plan-|audit_|actions_)/.test(set.title)&&Array.from({length:set.total},(_,i)=>set.parts[i]).some(p=>!p)&&[...commits.keys()].some(k=>k.startsWith(set.title+'|')&&commits.get(k)<commits.get(key)))continue;
+      if(/^CFSMonthlyReview_v1_(settings_plan-|settings_gsrun-|audit_|actions_)/.test(set.title)&&Array.from({length:set.total},(_,i)=>set.parts[i]).some(p=>!p)&&[...commits.keys()].some(k=>k.startsWith(set.title+'|')&&commits.get(k)<commits.get(key)))continue;
       if(set.total<1||set.total>1000||Array.from({length:set.total},(_,i)=>set.parts[i]).some(p=>!p))throw Error('Latest saved dashboard record is incomplete. Retry before making changes.');
       try{const event=JSON.parse(gunzipSync(Buffer.from(set.parts.join(''),'base64'),{maxOutputLength:5_000_000}).toString('utf8'));docs.set(set.title,event._changes?applyChanges(docs.get(set.title),event):event);}catch{throw Error('Saved dashboard record cannot be decoded. No changes were made.');}
     }
     for(const doc of docs.values())validateDoc(doc);
     return docs;
   }
-  async get(type,id){const title=this.title(type,id),isPlan=/^CFSMonthlyReview_v1_(settings_plan-|audit_|actions_)/.test(title);const where=`Title = '${title}'`;
+  async get(type,id){const title=this.title(type,id),isPlan=/^CFSMonthlyReview_v1_(settings_plan-|settings_gsrun-|audit_|actions_)/.test(title);const where=`Title = '${title}'`;
     // A plan revision holds the whole plan, so the newest few hundred rows are enough: one small query instead of thousands of rows of history. Anything unexpected (cut-off revision, no plan in the window) falls through to the full read below.
     if(isPlan){try{const win=await this.query(`SELECT Id, Title, Description, CreatedDate FROM ContentVersion WHERE ${where} ORDER BY CreatedDate DESC, Id DESC LIMIT 400`,l=>this.after(where,l));
       if(!win.length)return null;const doc=this.decode(win).get(title);if(doc&&(doc.plan||doc.snapshot)&&typeof doc.revision==='string')return doc;}catch(_){/* read the full history instead */}}
@@ -109,7 +109,7 @@ class ContentStore{
   }
   /** Delete the oldest saved files of one record (never the revision `keep`), about `max` at a time within `budget` ms. Plan records only: every plan revision holds the whole plan, so history is not needed and, left alone, grows past the 10,000-row read limit. Returns how many were removed. */
   async trim(title,keep,{max=400,budget=15000}={}){
-    if(!/^CFSMonthlyReview_v1_(settings_plan-|audit_|actions_)/.test(title))return 0;const t0=Date.now();let removed=0;
+    if(!/^CFSMonthlyReview_v1_(settings_plan-|settings_gsrun-|audit_|actions_)/.test(title))return 0;const t0=Date.now();let removed=0;
     while(removed<max&&Date.now()-t0<budget){
       const rows=((await this.sf.query(`SELECT Id, ContentDocumentId, Description FROM ContentVersion WHERE Title = '${title}' ORDER BY CreatedDate ASC LIMIT 200`)).records||[]).filter(r=>/^[a-zA-Z0-9]{15,18}$/.test(String(r.ContentDocumentId||''))&&!(keep&&String(r.Description||'').includes(keep)));
       if(!rows.length)break;
