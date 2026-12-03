@@ -4493,3 +4493,18 @@ html body .pl-rfbar .pl-rf:nth-last-of-type(-n+3) .cs-menu{left:auto;right:0}
 html body .pl-epv-act{display:flex;align-items:center;justify-content:flex-end;gap:6px}
 html body .pl-epv-act .pl-sgw{position:static;display:inline-flex}
 html body .pl-epv-act .pl-go,html body .pl-epv-act .pl-epv-go{width:28px;flex:0 0 28px}
+
+/* Epic full-screen modal workstream table (r80): aligned columns, no cramped wrapping */
+html body .pl-rps-m{table-layout:fixed;width:100%}
+html body .pl-rps-m th:nth-child(1){width:auto}
+html body .pl-rps-m th:nth-child(2){width:84px}
+html body .pl-rps-m th:nth-child(3){width:22%}
+html body .pl-rps-m th:nth-child(4){width:12%}
+html body .pl-rps-m th:nth-child(5){width:12%}
+html body .pl-rps-m th:nth-child(6){width:92px}
+html body .pl-rps-m th:nth-child(7){width:70px}
+html body .pl-rps-m th,html body .pl-rps-m td{padding:10px 12px;vertical-align:middle;overflow-wrap:anywhere}
+html body .pl-rps-m td:nth-child(3){display:table-cell;white-space:normal}
+html body .pl-rps-m td:nth-child(3) .pl-mo-c{display:inline-block;max-width:100%;margin:2px 4px 2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+html body .pl-rps-m .pl-ls-l{display:inline-block;white-space:nowrap;padding:3px 10px;border-radius:999px;border-radius:999px;line-height:1.2}
+html body .pl-rps-m .num{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}

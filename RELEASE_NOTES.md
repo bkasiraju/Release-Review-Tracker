@@ -1,5 +1,8 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r79)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r80)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r80 (folded)
+- Epic full-screen view, workstream table: the table was squeezed into narrow columns (names wrapped one word per line, engineer names cut off, ATL wrapped) and the headers were one column short of the data (Sprint was missing). It now fills the width with fixed, aligned columns, a Sprint column, and right-aligned Days.
 
 ### 1.1.2-LIVE r79 (folded)
 - Epic review: each epic row now has the Action Log button (capture action items) and the GUS Comments button (the epic's GUS Chatter thread, with @mentions), same as in the planner. The measure chips on Outcome group headers show the full project name on hover.
