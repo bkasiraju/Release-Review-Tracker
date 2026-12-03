@@ -4468,3 +4468,12 @@ html body .pl-rfbar .pl-rf-first{grid-column-start:1;border-top:0}
 html body .pl-rfbar .pl-rf-view .cs-btn{background:#f5f7ff;border-color:#c9d1ec}
 html body .pl-rfbar .pl-rf-n{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:0;padding-top:10px;border-top:1px solid #eef1f7;font-size:12.5px;font-weight:600;color:#475569}
 html body .pl-rfbar>.text-button{grid-column:1/-1;justify-self:end;margin-top:-6px}
+
+/* Compact single-line filter bar (r76) */
+html body .pl-rfbar{display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-end;padding:8px 12px;margin:4px 0 10px;border-radius:12px}
+html body .pl-rfbar .pl-rf{flex:1 1 0;min-width:0;gap:3px;font-size:9.5px;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .pl-rfbar .pl-rf-q{flex:1.5 1 0}
+html body .pl-rfbar .pl-rf .cs-btn{min-height:28px;height:28px;padding:0 8px;font-size:12px;border-radius:8px}
+html body .pl-rfbar .pl-rf-q input{height:28px;padding:0 8px 0 28px;font-size:12px;border-radius:8px;background-position:9px center;background-size:13px}
+html body .pl-rfbar .pl-rf-n{flex:0 0 auto;grid-column:auto;border-top:0;padding:0 0 6px 4px;margin:0;font-size:11px;white-space:nowrap;justify-content:flex-start}
+html body .pl-rfbar>.text-button{flex:0 0 auto;margin:0 0 5px;font-size:11px}

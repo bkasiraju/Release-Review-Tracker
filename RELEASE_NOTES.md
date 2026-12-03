@@ -1,5 +1,8 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r75)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r76)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r76 (folded)
+- Summary filter bar: smaller controls, all filters and Group by on a single line.
 
 ### 1.1.2-LIVE r75 (folded)
 - Planned Release Summary > Epic review: added an ATL/BTL column and a "Columns" chooser (tick the columns to show; remembered in this browser). Epics and groups are sorted by Project / measure in ascending order (M1.1.1, M1.1.2, M1.2.1 …); grouped views are shown as padded cards with the measure chips, epic count and points. The presentation deck also follows measure order.
