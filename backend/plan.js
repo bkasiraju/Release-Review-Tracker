@@ -256,7 +256,7 @@ function mergeChange(stored, change) {
   const put = (arr, id, v) => { const i = arr.findIndex(e => e && e.id === id); if (v) { if (i >= 0) arr[i] = clone(v); else arr.push(clone(v)); } else if (i >= 0) arr.splice(i, 1); };
   for (const c of (Array.isArray(change.epics) ? change.epics : [])) { if (!c || !c.id) continue; put(base.epics, c.id, c.before); put(mine.epics, c.id, c.after); }
   for (const [k, c] of Object.entries(change.rest && typeof change.rest === 'object' ? change.rest : {})) {
-    if (k === 'epics' || !c || typeof c !== 'object') continue;
+    if (k === 'epics' || k === '__proto__' || k === 'constructor' || k === 'prototype' || !c || typeof c !== 'object') continue;
     if (c.before === undefined || c.before === null) delete base[k]; else base[k] = clone({ v: c.before }).v;
     if (c.after === undefined || c.after === null) delete mine[k]; else mine[k] = clone({ v: c.after }).v;
   }
@@ -269,16 +269,19 @@ function mergeChange(stored, change) {
 }
 async function savePlanChange(store, teamId, change, undelete, by) {
   // A teammate can save between our read and write: read again and re-merge (each try is one read and one write).
+  // Retries stop after about 12 s so the request stays inside the 25 s GUS Apps limit; the browser merges again on its next try.
+  const t0 = Date.now();
   for (let i = 0; ; i++) {
     const doc = await store.get('settings', planKey(teamId)), stored = (doc && doc.plan) || {};
     const out = mergeChange(stored, change || {});
-    try { const r = await savePlan(store, teamId, out.plan, doc ? doc.revision : null, undelete, by); return { ...r, conflicts: out.conflicts.filter(c => c.field).slice(0, 20) }; }
-    catch (e) { if (i >= 3 || !/changed/i.test(e && e.message || '')) throw e; await new Promise(k => setTimeout(k, 150 + Math.random() * 450)); }
+    try { const r = await savePlan(store, teamId, out.plan, doc ? doc.revision : null, undelete, by, doc); return { ...r, conflicts: out.conflicts.slice(0, 20) }; }
+    // "could not be verified": a teammate's write landed at the same moment; the merge is safe to repeat.
+    catch (e) { if (i >= 3 || Date.now() - t0 > 12000 || !/changed|could not be verified/i.test(e && e.message || '')) throw e; await new Promise(k => setTimeout(k, 150 + Math.random() * 450)); }
   }
 }
-async function savePlan(store, teamId, plan, expected, undelete, by) {
+async function savePlan(store, teamId, plan, expected, undelete, by, readDoc) {
   const key = planKey(teamId);
-  const prevDoc = await store.get('settings', key), prevPlan = cleanPlan(prevDoc && prevDoc.plan), prev = new Map(prevPlan.projects.map(p => [p.id, p]));
+  const prevDoc = readDoc !== undefined ? readDoc : await store.get('settings', key), prevPlan = cleanPlan(prevDoc && prevDoc.plan), prev = new Map(prevPlan.projects.map(p => [p.id, p]));
   // Deleted-epic markers only grow, so a stale copy of the plan can never bring a deleted epic back; `undelete` lists GUS ids the user deliberately re-added.
   const back = new Set((Array.isArray(undelete) ? undelete : []).map(v => gid(v).slice(0, 15)).filter(Boolean));
   const next = cleanPlan({ ...(plan || {}), ...(by ? { savedBy: { name: by } } : {}), deleted: [...(prevPlan.deleted || []), ...((plan && plan.deleted) || [])].filter(d => !back.has(String(d.gusId).slice(0, 15))) });

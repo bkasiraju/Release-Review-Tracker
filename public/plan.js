@@ -1066,6 +1066,10 @@ window.addEventListener('beforeunload',ev=>{if(!P.plan||!P.userEdit||!/^(dirty|s
 // Edits to epics that exist in GUS are written through to GUS after each plan save (administrators only).
 const gusProj=e=>((P.plan&&P.plan.projects||[]).find(p=>p.id===e.projectId)||{}).gusId||'';
 const gusSnap=e=>({name:e.name||'',projectId:gusProj(e),leadId:(e.owners&&e.owners[0])||'',releaseId:e.releaseId||'',roles:Object.fromEntries(Object.keys(ROLES).map(k=>[k,(e.roles&&e.roles[k]&&e.roles[k].id)||''])),effort:Math.round(e.workstreams.reduce((a,w)=>a+(Number(w.days)||0),0)*100)/100,outcome:(e.outcome||'').trim()});
+// A teammate's edit that arrived by merge is synced to GUS by their browser: mark it as already sent here, so ten open copies do not all write it again.
+function adoptGs(oldBase,mine,saved){try{if(!P.gsnap)snapGus();const ob=new Map(((oldBase&&oldBase.epics)||[]).map(e=>[e.id,e])),mm=new Map(((mine&&mine.epics)||[]).map(e=>[e.id,e]));
+  for(const e of (saved.epics||[])){if(!e.gusId)continue;const b=ob.get(e.id),m=mm.get(e.id);if(!b||!m)continue;const bj=JSON.stringify(gusSnap(b)),sj=JSON.stringify(gusSnap(e));
+    if(sj!==bj&&JSON.stringify(gusSnap(m))===bj&&P.gsnap.get(e.gusId)===bj)P.gsnap.set(e.gusId,sj);}}catch(_){}}
 function snapGus(){P.gsnap=new Map((P.plan?P.plan.epics:[]).filter(e=>e.gusId).map(e=>[e.gusId,JSON.stringify(gusSnap(e))]));}
 /** Move an epic to another project: the dashboard updates now; the GUS write happens in the background sync (workstreams, priority and engineers stay with the epic). */
 function moveEpicDlg(id,opener){
@@ -1764,7 +1768,7 @@ function setAt(node,path,val){
 /** Only shown when a teammate changed the very same value we did: our value was kept, and each overlap can be switched to theirs. */
 function conflictDialog(list){
   const fields=list.filter(c=>c.field);
-  if(!fields.length){window.toast?.('A teammate deleted something you edited, so it was kept: '+list.map(c=>c.label).join('; '),true);return;}
+  if(!fields.length){window.toast?.('Kept, because it was deleted and edited at the same time: '+list.map(c=>c.label).join('; '),true);return;}
   const el=openModal('A teammate edited the same thing',`<p class="note">Your changes and a teammate's were saved together. These values were changed by both of you, so yours were kept. Tick any you would rather replace with theirs.</p>
   <div class="pl-cf">${fields.map((c,i)=>`<label class="pl-cf-r"><input type="checkbox" data-i="${i}"><span><b>${esc(c.label)}</b> · ${esc(c.field)}<br><span class="pl-cf-m">You: ${esc(fmtV(c.mine))}</span> <span class="pl-cf-t">Theirs: ${esc(fmtV(c.theirs))}</span></span></label>`).join('')}</div>
   <div class="nd-actions"><button type="button" class="button" data-close>Keep mine</button><button type="button" class="button primary" id="pl-cf-ok">Use ticked theirs</button></div>`,null);
@@ -1797,7 +1801,7 @@ setInterval(()=>{if(P.pendDraw&&P.el&&P.el.isConnected&&!editing()&&!modalOpen()
 let livePoll=0;setInterval(async()=>{if(livePoll||!P.plan||!P.el||!P.el.isConnected||document.hidden||P.state!=='saved'||(window.apiRateLimited&&window.apiRateLimited())||!H.team)return;
   livePoll=1;const seq=P.seq,base=P.base;try{const g=await call('plan-get',{teamId:H.team.Id});if(seq!==P.seq||base!==P.base||P.state!=='saved'||!g||!g.plan||g.revision===P.rev)return;
     const saved=g.plan.window&&g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window},sj=JSON.stringify(saved);P.rev=g.revision;if(sj===P.base)return;
-    const mine=JSON.stringify(P.plan)!==P.base;P.plan=mine&&window.PlanMerge?window.PlanMerge.merge3(JSON.parse(P.base),P.plan,saved).plan:JSON.parse(sj);P.base=sj;P.plan.epics.forEach(deriveLine);if(mine)queueSave();softDraw();}
+    const mine=JSON.stringify(P.plan)!==P.base;adoptGs(JSON.parse(P.base),P.plan,saved);P.plan=mine&&window.PlanMerge?window.PlanMerge.merge3(JSON.parse(P.base),P.plan,saved).plan:JSON.parse(sj);P.base=sj;P.plan.epics.forEach(deriveLine);if(mine)queueSave();softDraw();}
   catch(_){/* quiet: the next poll or save catches up */}finally{livePoll=0;}},30000);
 // After a GUS sync: every row that was saved is now either in GUS (tick) or refused (red); a slow GUS keeps it spinning until the retry.
 function rsAfterSync(slowIds){const F=P.gsFail||new Map(),by=new Map((P.plan?P.plan.epics:[]).map(e=>[e.id,e]));const ok=[],bad=[];
@@ -1829,9 +1833,9 @@ async function flush(quiet){
   const send=async()=>{if(change){const r=await call('plan-save',{teamId:H.team.Id,change});r.merged=true;return r;}let rev=P.rev,r;for(const part of parts()){r=await call('plan-save',{teamId:H.team.Id,...part,revision:rev});rev=r.revision;}return r;};
   P.inflight=send().then(r=>{if(my!==P.seq)return;P.rev=r.revision;
     if(r.merged&&r.plan){const saved=r.plan.window&&r.plan.window.start?r.plan:{...r.plan,window:emptyPlan().window},sj=JSON.stringify(saved);
-      if(sj!==sent){const typed=JSON.stringify(P.plan)!==sent;P.plan=typed?window.PlanMerge.merge3(JSON.parse(sent),P.plan,saved).plan:JSON.parse(sj);P.plan.epics.forEach(deriveLine);if(!P.gsnap)snapGus();softDraw();}
+      if(sj!==sent){const typed=JSON.stringify(P.plan)!==sent;try{adoptGs(JSON.parse(P.base||'null'),JSON.parse(sent),saved);}catch(_){}P.plan=typed?window.PlanMerge.merge3(JSON.parse(sent),P.plan,saved).plan:JSON.parse(sj);P.plan.epics.forEach(deriveLine);if(!P.gsnap)snapGus();softDraw();}
       P.base=sj;if((r.conflicts||[]).length)conflictDialog(r.conflicts);}
-    else P.base=sent;rsSet(rsIds.filter(id=>(RS.get(id)||{}).s==='saving'),'saved');if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return gsPush();},e=>{if(my!==P.seq)return;if(/changed/i.test(e.message))return reconcile(my,quiet);setState('error');if(/413/.test(e.message)&&(!P.patch413||lim()>1500)){if(P.patch413)P.chunk=Math.max(1500,Math.floor(lim()/2));P.patch413=1;const n=dedupeWs(P.plan);if(n)draw();queueSave();window.toast?.('The plan is large: saving it in smaller pieces'+(n?' ('+n+' duplicate workstream'+(n===1?'':'s')+' removed)':'')+'…',false);return;}if(!quiet)window.toast?.(e.message+(/413/.test(e.message)?' - the plan is '+Math.round(sent.length/1024)+' KB; the largest piece sent was '+Math.round(Math.max(...parts().map(x=>JSON.stringify(x).length))/1024)+' KB'+(()=>{const b=[...P.plan.epics].map(x=>[JSON.stringify(x).length,x.name]).sort((p,q)=>q[0]-p[0])[0];return b?'; the largest epic is “'+String(b[1]||'').slice(0,40)+'” at '+Math.round(b[0]/1024*10)/10+' KB.':'.';})():''),true);});
+    else P.base=sent;rsSet(rsIds.filter(id=>(RS.get(id)||{}).s==='saving'),'saved');if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return gsPush();},e=>{if(my!==P.seq)return;if(/changed|could not be verified/i.test(e.message))return reconcile(my,quiet);setState('error');if(/413/.test(e.message)&&(!P.patch413||lim()>1500)){if(P.patch413)P.chunk=Math.max(1500,Math.floor(lim()/2));P.patch413=1;const n=dedupeWs(P.plan);if(n)draw();queueSave();window.toast?.('The plan is large: saving it in smaller pieces'+(n?' ('+n+' duplicate workstream'+(n===1?'':'s')+' removed)':'')+'…',false);return;}if(!quiet)window.toast?.(e.message+(/413/.test(e.message)?' - the plan is '+Math.round(sent.length/1024)+' KB; the largest piece sent was '+Math.round(Math.max(...parts().map(x=>JSON.stringify(x).length))/1024)+' KB'+(()=>{const b=[...P.plan.epics].map(x=>[JSON.stringify(x).length,x.name]).sort((p,q)=>q[0]-p[0])[0];return b?'; the largest epic is “'+String(b[1]||'').slice(0,40)+'” at '+Math.round(b[0]/1024*10)/10+' KB.':'.';})():''),true);});
   return P.inflight;
 }
 

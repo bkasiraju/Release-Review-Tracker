@@ -8,7 +8,7 @@ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const idArr=a=>Array.isArray(a)&&a.length>0&&a.every(x=>isO(x)&&x.id!=null);
 const prim=a=>Array.isArray(a)&&a.every(x=>x==null||typeof x!=='object');
 // Bookkeeping that every open copy of the planner rewrites on its own (GUS baselines, sync stamps): never a teammate's edit, so it never raises an overlap alert. Theirs (already saved) wins.
-const SYS=new Set(['gf','gb','lastCommit','gusAt','syncedAt','updatedAt']);
+const SYS=new Set(['gf','gb','lastCommit','gusAt','syncedAt','updatedAt','synced']);
 const core=v=>Array.isArray(v)?v.map(core):isO(v)?Object.fromEntries(Object.entries(v).filter(([k])=>!SYS.has(k)).map(([k,x])=>[k,core(x)])):v;
 const nm=v=>isO(v)?(v.name||v.text||''):'';
 function merge3(base,mine,theirs){
