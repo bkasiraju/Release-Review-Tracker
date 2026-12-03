@@ -4361,3 +4361,7 @@ html body .pl-grid .pl-addws svg{margin:0}
 html body .pl-grid .pl-addws .pl-aw-l{display:none!important}
 html body .pl-grid .pl-addws .pl-aw-s{display:inline!important}
 html body .pl-grid .pl-addws{width:auto;min-width:0;height:24px;padding:0 8px 0 5px!important;border-radius:12px;margin-left:6px;gap:3px}
+/* plan r47: Outcome view shows the SMART goal on the epic row (toggle in View) */
+html body .pl-grid .pl-nmw>input.pl-goalin{flex:1 1 auto;width:auto!important;min-width:12ch;max-width:none;cursor:pointer;text-overflow:ellipsis;font-weight:500}
+html body .pl-grid .pl-nmw>input.pl-goalin.pl-nogoal{font-style:italic;color:#5c6b7a}
+html body .pl-grid .pl-nmw>input.pl-goalin:hover,html body .pl-grid .pl-nmw>input.pl-goalin:focus{background:#eef6fc;border-color:#9cc3e0}
