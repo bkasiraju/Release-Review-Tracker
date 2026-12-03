@@ -8,21 +8,16 @@ const H=window.Hub,{esc,icon,call}=H;
  *  SYNC counts the syncs in flight per button; the Save to GUS / Pull from GUS buttons show a spinner and that count while any are running. */
 const SYNC={save:0,pull:0};
 function syncBadge(){for(const [id,k] of [['pl-commit','save'],['pl-refresh-gus','pull']]){const b=document.getElementById(id);if(!b)continue;if(SYNC[k]>0){b.dataset.sync=String(SYNC[k]);b.setAttribute('aria-busy','true');}else{delete b.dataset.sync;b.removeAttribute('aria-busy');}}}
-async function callJob(action,data,kind,done){
+async function callJob(action,data,kind){ // a plain request with the button spinner/count (background jobs were dropped: live GUS Apps does not keep server memory between requests)
   SYNC[kind]++;syncBadge();
-  try{
-    const st=await call('job-start',{job:{...data,action}});
-    const t0=Date.now();let wait=600,fails=0;
-    for(;;){
-      await new Promise(r=>setTimeout(r,wait));wait=Math.min(Math.round(wait*1.35),3000);
-      let s;try{s=await call('job-status',{jobId:st.jobId});fails=0;}catch(e){if(++fails>20||Date.now()-t0>30*60e3)throw e;continue;} // a failed poll is not a failed job: keep waiting
-      if(s.state==='running')continue;
-      if(s.state==='lost')throw Error(s.error);
-      const r=s.result;if(!r||r.ok===false)throw Error((r&&r.error)||'GUS request failed.');
-      let out=r;for(let i=0;i<6&&out&&typeof out==='object'&&out.payload!==undefined;i++)out=out.payload;
-      if(done)window.toast?.(done,false);return out;
-    }
-  }finally{SYNC[kind]--;syncBadge();}
+  try{return await retry1(()=>call(action,data));}finally{SYNC[kind]--;syncBadge();}
+}
+/** Send a long list in small slices, a few at a time, and join the {results:[]} in order. */
+async function callSliced(action,data,key,size,kind){
+  SYNC[kind]++;syncBadge();
+  try{const list=data[key]||[],sl=[];for(let i=0;i<list.length;i+=size)sl.push(list.slice(i,i+size));
+    const parts=await pool(sl,3,x=>retry1(()=>call(action,{...data,[key]:x})));return {results:parts.flatMap(r=>r.results||[])};}
+  finally{SYNC[kind]--;syncBadge();}
 }
 const P={plan:null,rev:null,refs:{releases:[],programs:[],projects:[],sprints:[]},members:[],seq:0,timer:0,state:'idle',stateAt:'',inflight:null,el:null};
 P.open={theme:false,eng:false,exec:false,kpis:false};P.sumBy='theme';
@@ -42,6 +37,37 @@ for(const k of Object.keys(ROLES))GCOL['r_'+k]=ROLES[k];
 GCOL.owners='Dev Lead';GCOL.r_qa='QA Lead';GCOL.engs='WS Owners'; // short column headers (popups keep the full role names)
 const roleName=(e,k)=>{const r=e.roles&&e.roles[k];return r&&r.id?(r.name||memName(r.id)||''):'';};
 const GW={r_qa:130,r_design:130,r_perf:130,r_tpm:130,r_prod:130,project:112,name:230,ws:200,owners:120,priority:84,estimate:84,status:116,engs:170,days:72,sprint:120,release:150,line:104,theme:130,wstatus:116,doc:150,gus:84,hrp:130,v2mom:130,pmethod:240,act:92};
+const retry1=async f=>{try{return await f();}catch(e){return await f();}};
+/** Run fn over items with at most n in flight: every request stays small and several run side by side, so none nears the host's 25 s limit. */
+async function pool(items,n,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;out[k]=await fn(items[k],k);}}));return out;}
+/** Pull from GUS read, split into small parallel requests (epics in slices of 8, projects on their own) and merged. */
+async function refreshChunked(ids,projectIds){
+  SYNC.pull++;syncBadge();
+  try{
+    const jobs=[];for(let i=0;i<ids.length;i+=8)jobs.push({ids:ids.slice(i,i+8),projectIds:[]});
+    if(projectIds.length)jobs.unshift({ids:[],projectIds});
+    if(!jobs.length)jobs.push({ids:[],projectIds:[]});
+    const parts=await pool(jobs,4,j=>retry1(()=>call('plan-refresh-epics',{teamId:H.team.Id,...j})));
+    const m={epics:[],projects:[],projectsError:'',foreignProjects:[],workstreams:{},stories:{}},fp=new Map();
+    for(const r of parts){m.epics.push(...(r.epics||[]));m.projects.push(...(r.projects||[]));if(r.projectsError)m.projectsError=r.projectsError;
+      for(const f of (r.foreignProjects||[])){const o=fp.get(f.id);if(o)o.epicIds=[...new Set([...(o.epicIds||[]),...(f.epicIds||[])])];else fp.set(f.id,{...f});}
+      Object.assign(m.workstreams,r.workstreams||{});Object.assign(m.stories,r.stories||{});}
+    m.foreignProjects=[...fp.values()];return m;
+  }finally{SYNC.pull--;syncBadge();}
+}
+/** Save to GUS, a few epics per request, one after another (each request rewrites the plan's GUS ids), merged into one result. */
+async function commitChunked(btl,epicIds){
+  SYNC.save++;syncBadge();
+  try{
+    const res=[];let failed=0,plan=null,rev=null,saveError=null;
+    for(let i=0;i<epicIds.length;i+=3){
+      const r=await call('plan-commit',{teamId:H.team.Id,confirm:true,includeBtl:!!btl,acknowledged:true,only:epicIds.slice(i,i+3)});
+      res.push(...r.results);failed+=r.failed||0;if(r.plan){plan=r.plan;rev=r.revision;}if(r.saveError)saveError=r.saveError;
+      const b=document.getElementById('pl-confirm');if(b&&b.isConnected)b.textContent=`Saving to GUS… ${Math.min(i+3,epicIds.length)} of ${epicIds.length}`;
+    }
+    return {results:res,failed,plan,revision:rev,saveError};
+  }finally{SYNC.save--;syncBadge();}
+}
 const GDEF=['project','name','ws','theme','owners','engs','r_qa','days','estimate','line','priority'],GKEY='pl-grid-cols';
 let memCols; // in-memory source of truth: localStorage can be blocked inside the GUS Apps frame, so the session always works and storage is best-effort persistence
 const gridCols=()=>{const o=gridCols0();try{if(memCols===undefined&&!o.includes('r_qa')&&localStorage.getItem(GKEY)&&!localStorage.getItem(GKEY+'-qa')){localStorage.setItem(GKEY+'-qa','1');o.splice(o.includes('owners')?o.indexOf('owners')+1:o.length,0,'r_qa');localStorage.setItem(GKEY,JSON.stringify(o));}}catch(_){}return o;};
@@ -1098,7 +1124,7 @@ const wsVals=w=>({name:(w.name||'').trim(),assigneeId:wsEngs(w)[0]||'',days:Numb
 /** Write dashboard edits of already-linked workstreams to their GUS stories; returns how many were updated. */
 async function pushWsEdits(list){
   const pl=P.plan;if(!pl||!list.length)return 0;const todo=[];pl.epics.forEach(e=>e.workstreams.forEach(w=>{if(list.includes(w)&&w.gusId&&(w.name||'').trim())todo.push([e,w]);}));if(!todo.length)return 0;
-  try{const r=await callJob('plan-sync-workstreams',{teamId:H.team.Id,items:todo.map(([e,w])=>({gusId:w.gusId,name:w.name.trim(),assigneeId:wsEngs(w)[0]||'',days:w.days||0,epicName:e.name||''}))},'save');
+  try{const r=await callSliced('plan-sync-workstreams',{teamId:H.team.Id,items:todo.map(([e,w])=>({gusId:w.gusId,name:w.name.trim(),assigneeId:wsEngs(w)[0]||'',days:w.days||0,epicName:e.name||''}))},'items',10,'save');
     let ok=0;r.results.forEach((x,i)=>{if(x.ok){todo[i][1].gb=wsVals(todo[i][1]);ok++;}else window.toast?.(`GUS did not update workstream “${todo[i][1].name}”: ${x.err}`,true);});
     if(ok)window.toast?.(`Updated ${ok} workstream${ok>1?'s':''} in GUS.`,false);return ok;}
   catch(x){window.toast?.('GUS workstream update failed: '+x.message,true);return 0;}}
@@ -1214,7 +1240,7 @@ async function refreshFromGusRun0(btn,auto){
   const pl=P.plan;if(!pl)return;const mine=pl.epics.filter(e=>e.gusId),gp=pl.projects.filter(p=>p.gusId);
   if(!mine.length&&!gp.length){if(!auto)window.toast?.('No projects or epics on the dashboard are linked to GUS yet.',false);return;}
   if(btn){btn.disabled=true;btn.dataset.t=btn.textContent;btn.textContent='Checking GUS…';}
-  let r;try{r=await callJob('plan-refresh-epics',{teamId:H.team.Id,ids:mine.map(e=>e.gusId),projectIds:gp.map(p=>p.gusId)},'pull',auto?'':'Pull from GUS finished: review the changes.');}catch(err){if(!auto)window.toast?.('Could not read GUS: '+err.message,true);return;}finally{if(btn){btn.disabled=false;btn.textContent=btn.dataset.t;}}
+  let r;try{r=await refreshChunked(mine.map(e=>e.gusId),gp.map(p=>p.gusId));if(!auto)window.toast?.('Pull from GUS finished: review the changes.',false);}catch(err){if(!auto)window.toast?.('Could not read GUS: '+err.message,true);return;}finally{if(btn){btn.disabled=false;btn.textContent=btn.dataset.t;}}
   const by=new Map((r.epics||[]).map(x=>[x.id,x])),gone=[],k15=v=>String(v||'').slice(0,15);
   let ch=[],gfDirty=false;const bq=[];const wb=(l,st)=>mirrorGf(l,{bname:st.name||'',bdays:String(st.days||0),bowner:k15(st.assigneeId),bstatus:gStat(st.status)});
   // Project titles and methods (also for projects that have no epics yet).
@@ -1385,7 +1411,7 @@ async function syncGus(){
   const todo=P.plan.epics.filter(e=>e.gusId&&!e.foreign&&P.gsnap.get(e.gusId)!==JSON.stringify(gusSnap(e)));if(!todo.length)return;
   const sent=todo.map(e=>({e,s:gusSnap(e)}));
   try{
-    const r=await callJob('plan-sync-epics',{teamId:H.team.Id,epics:sent.map(x=>{let was={};try{was=JSON.parse(P.gsnap.get(x.e.gusId)||'{}');}catch(_){}const o={gusId:x.e.gusId,...x.s};if(!x.s.projectId||x.s.projectId===was.projectId)delete o.projectId;const rl={};for(const k of Object.keys(ROLES)){const now=(x.s.roles||{})[k]||'',old=(was.roles||{})[k];if(now!==(old||'')&&!(now===''&&old===undefined))rl[k]=now;}if(Object.keys(rl).length)o.roles=rl;else delete o.roles;return o;})},'save');
+    const r=await callSliced('plan-sync-epics',{teamId:H.team.Id,epics:sent.map(x=>{let was={};try{was=JSON.parse(P.gsnap.get(x.e.gusId)||'{}');}catch(_){}const o={gusId:x.e.gusId,...x.s};if(!x.s.projectId||x.s.projectId===was.projectId)delete o.projectId;const rl={};for(const k of Object.keys(ROLES)){const now=(x.s.roles||{})[k]||'',old=(was.roles||{})[k];if(now!==(old||'')&&!(now===''&&old===undefined))rl[k]=now;}if(Object.keys(rl).length)o.roles=rl;else delete o.roles;return o;})},'epics',5,'save');
     let bad=0;r.results.forEach((x,i)=>{if(x.ok)P.gsnap.set(sent[i].e.gusId,JSON.stringify(sent[i].s));else{bad++;window.toast?.(`GUS did not update “${sent[i].e.name}”: ${x.err}`,true);P.gsnap.set(sent[i].e.gusId,JSON.stringify(sent[i].s));}});
     if(!bad&&sent.length)window.toast?.(`Updated ${sent.length} epic${sent.length>1?'s':''} in GUS.`,false);
   }catch(e){if(/restricted/i.test(e.message))P.noGusSync=true;else window.toast?.('GUS update failed: '+e.message,true);}
@@ -2315,7 +2341,7 @@ async function openCommit(btl){
     const ack=el.querySelector('#pl-ack'),cf=el.querySelector('#pl-confirm');if(ack)ack.onchange=()=>{cf.disabled=!ack.checked;};
     el.querySelector('#pl-incl-btl').onchange=ev=>{closeModal();openCommit(ev.target.checked);};
     if(cf)cf.onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Saving to GUS…';const hb=H.busy('Saving the plan to GUS…');
-      try{const r=await callJob('plan-commit',{teamId:H.team.Id,confirm:true,includeBtl:!!btl,acknowledged:true},'save','Save to GUS finished.');hb('Saved to GUS');showResult(r);}catch(err){hb('Save to GUS failed',true);el.querySelector('#pl-mb').insertAdjacentHTML('afterbegin',`<p class="nd-msg error">${esc(err.message)}</p>`);b.disabled=false;b.textContent='Accept & create in GUS';}};
+      try{const r=await commitChunked(btl,it.map(x=>x.epicId));window.toast?.('Save to GUS finished.',false);hb('Saved to GUS');showResult(r);}catch(err){hb('Save to GUS failed',true);el.querySelector('#pl-mb').insertAdjacentHTML('afterbegin',`<p class="nd-msg error">${esc(err.message)}</p>`);b.disabled=false;b.textContent='Accept & create in GUS';}};
   }catch(err){el.querySelector('#pl-mb').innerHTML=`<p class="nd-msg error">${esc(err.message)}</p><div class="nd-actions"><button type="button" class="button" data-close>Close</button></div>`;}
 }
 function showResult(r){

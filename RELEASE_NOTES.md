@@ -1,3 +1,7 @@
+### 1.1.1-LIVE r46 (folded)
+- Timeouts: Save to GUS, Pull from GUS and the epic/workstream syncs no longer send one big request. Pull reads epics in slices of 8 (four at a time), Save to GUS saves 3 epics per request with live progress ("Saving to GUS… 6 of 20"), and workstream/epic updates go in small parallel slices, so no request nears GUS Apps' 25 s limit. The button still shows a spinner and the number of syncs running, and a message appears when each finishes.
+- The earlier background-job approach (r42-r45) is no longer used: live GUS Apps does not keep server memory between requests, so jobs came back as "no longer available". Server-side lookups in the save preview now also run in parallel.
+
 ### 1.1.1-LIVE (GOLDEN-LIVE BUILD) = 9.0.0-GA r45 + footer label
 - Designated the best working build and the revert target (tag GOLDEN-LIVE-BUILD-1.1.1, archive releases/1.1.1-LIVE). Supersedes 1.0.0-LIVE. Further changes fold into 1.1.1-LIVE with a revision bump.
 

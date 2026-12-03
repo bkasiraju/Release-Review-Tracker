@@ -1019,15 +1019,15 @@ function review(plan, releaseIds, program, includeBtl, liveSame) {
 }
 
 const inFlight = new Set();
-async function commitPlan(sf, store, teamId, confirm, includeBtl, acknowledged) {
+async function commitPlan(sf, store, teamId, confirm, includeBtl, acknowledged, only) {
   planKey(teamId);
   if (!confirm) return commitRun(sf, store, teamId, confirm, includeBtl, acknowledged);
   // One save per team at a time: a double click or second tab can never race into duplicate epics.
   if (inFlight.has(teamId)) throw new Error('A save to GUS is already running for this team. Wait for it to finish, then review again.');
   inFlight.add(teamId);
-  try { return await commitRun(sf, store, teamId, confirm, includeBtl, acknowledged); } finally { inFlight.delete(teamId); }
+  try { return await commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, only); } finally { inFlight.delete(teamId); }
 }
-async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged) {
+async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, only) {
   if (confirm && acknowledged === false) throw new Error('Review the summary and accept it before the epics are created in GUS.');
   const { plan } = await getPlan(store, teamId);
   const rel = await Promise.all([teamReleases(sf, teamId, true), teamReleases(sf, teamId, false)]).then(([a, b]) => new Set([...a, ...b].map(x => x.Id)), () => null); // upcoming releases too: the full list is capped at 100 rows and can miss them
@@ -1036,17 +1036,17 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged) {
   const common = await commonProgram(sf).catch(() => null);
   if (program) { const seeded = new Set(SEED_PROJECTS.map(x => x.id)); for (const p of plan.projects) if (seeded.has(p.id) && p.gusId && p.programId !== program.id && !(common && p.programId === common.id)) { p.gusId = ''; p.programId = ''; p.programName = ''; } }
   // HRP measures live once in the common program: a plan project still linked to this team's old copy (or unlinked) is pointed at the shared one so a save never moves epics back.
-  if (common) for (const p of plan.projects) {
-    if (!isHrpMeasure(p.name) || (p.gusId && p.programId === common.id)) continue;
+  if (common) await Promise.all(plan.projects.filter(p => isHrpMeasure(p.name) && !(p.gusId && p.programId === common.id)).map(async p => {
     const c = await commonProject(sf, p.name).catch(() => null);
     if (c) { p.gusId = c.id; p.programId = common.id; p.programName = common.name; }
-  }
+  }));
   // Do not trust the browser's flag for epics of other teams: look up each saved epic's real team (best effort; the flag is kept if the lookup fails).
   const teamOf = new Map();
   const gids = [...new Set(plan.epics.map(e => e.gusId).filter(Boolean))];
-  for (let i = 0; i < gids.length; i += 150) {
-    try { for (const r of (await sf.query(`SELECT Id, Team__c FROM ADM_Epic__c WHERE Id IN (${gids.slice(i, i + 150).map(x => `'${gid(x)}'`).join(',')})`)).records || []) teamOf.set(String(r.Id).slice(0, 15), String(r.Team__c || '').slice(0, 15)); } catch (_) { /* keep the saved flags */ }
-  }
+  const teamChunks = []; for (let i = 0; i < gids.length; i += 150) teamChunks.push(gids.slice(i, i + 150));
+  await Promise.all(teamChunks.map(async ch => {
+    try { for (const r of (await sf.query(`SELECT Id, Team__c FROM ADM_Epic__c WHERE Id IN (${ch.map(x => `'${gid(x)}'`).join(',')})`)).records || []) teamOf.set(String(r.Id).slice(0, 15), String(r.Team__c || '').slice(0, 15)); } catch (_) { /* keep the saved flags */ }
+  }));
   for (const e of plan.epics) if (e.gusId && teamOf.has(String(e.gusId).slice(0, 15))) e.foreign = teamOf.get(String(e.gusId).slice(0, 15)) !== String(teamId).slice(0, 15);
   const liveSame = await liveInSync(sf, plan, includeBtl === true).catch(() => new Set());
   const preview = review(plan, rel, program, includeBtl === true, liveSame);
@@ -1057,7 +1057,8 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged) {
   refsCache.delete(teamId);
   const done = { projects: new Map(), epics: new Map(), synced: new Map() }, results = [];
   const byProject = new Map(plan.projects.map(p => [p.id, p]));
-  for (const e of plan.epics.filter(x => includeBtl === true || x.line === 'ABL')) {
+  const onlySet = Array.isArray(only) && only.length ? new Set(only.map(String)) : null; // one slice of the save per request keeps each call under the host's 25 s limit
+  for (const e of plan.epics.filter(x => (includeBtl === true || x.line === 'ABL') && (!onlySet || onlySet.has(String(x.id))))) {
     const project = byProject.get(e.projectId), r = { epicId: e.id, name: e.name };
     const pv = actionOf.get(e.id);
     if (pv && pv.action === 'unchanged') { r.ok = true; r.action = 'unchanged (already in GUS, nothing sent)'; r.skipped = true; r.gusId = e.gusId; results.push(r); continue; }
