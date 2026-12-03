@@ -1,3 +1,6 @@
+### 1.0.0-LIVE r45 (folded)
+- The epic-level add-workstream control is a compact "+ WS" pill.
+
 ### 1.0.0-LIVE r44 (folded)
 - QA Lead is now the default column right after WS Owners (saved layouts are moved once).
 
