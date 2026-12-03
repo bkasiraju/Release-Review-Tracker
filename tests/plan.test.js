@@ -26,7 +26,7 @@ test('review only covers ABL epics and reports blockers',()=>{
   const d=plan.cleanPlan(draft());const r=plan.review(d,new Set([REL]),{id:PROG,name:'MQ - 268'});
   assert.equal(r.items.length,1);assert.equal(r.skipped,1);assert.equal(r.items[0].effort,9.5);assert.deepEqual(r.blockers,[]);
   d.epics[0].releaseId='';d.epics[0].workstreams.forEach(w=>w.days=0);
-  assert.equal(plan.review(d,new Set([REL]),{id:PROG,name:'MQ - 268'}).blockers[0].problems.length,2);
+  {const rv=plan.review(d,new Set([REL]),{id:PROG,name:'MQ - 268'});assert.deepEqual(rv.blockers,[]);assert.equal(rv.items[0].warnings.length,2);} // missing release / effort no longer block saving
   assert.match(plan.review(plan.cleanPlan(draft()),new Set([REL]),null).blockers[0].problems[0],/No “268” program/);
 });
 test('commit creates project then epic for ABL only, saves effort, and stores GUS ids so a retry updates',async()=>{
@@ -42,7 +42,7 @@ test('commit creates project then epic for ABL only, saves effort, and stores GU
   const log2=[];await plan.commitPlan(sfMock(log2),store,T,true);assert.equal(log2.filter(x=>x[0]==='c').length,0);assert.equal(log2.filter(x=>x[0]==='u').length,0);
 });
 test('commit refuses blocked plans and a failed epic leaves no id so it can be retried',async()=>{
-  const store=mkStore(),bad=draft();bad.epics[0].releaseId='';await plan.savePlan(store,T,bad,null);
+  const store=mkStore(),bad=draft();bad.epics[0].name='';await plan.savePlan(store,T,bad,null);
   await assert.rejects(()=>plan.commitPlan(sfMock([]),store,T,true),/Fix 1 epic/);
   const store2=mkStore();await plan.savePlan(store2,T,draft(),null);
   const r=await plan.commitPlan(sfMock([],{failEpic:true}),store2,T,true);assert.equal(r.failed,1);assert.equal((await plan.getPlan(store2,T)).plan.epics[0].gusId,'');
@@ -106,7 +106,7 @@ test('incremental saves send only deltas and never duplicate epics',async()=>{
   g=await plan.getPlan(store,T);p=g.plan;p.epics[0].workstreams.push({id:'w6',name:'Later',days:5,line:'BTL'});await plan.savePlan(store,T,p,g.revision);
   log.length=0;await plan.commitPlan(sf(),store,T,true);assert.equal(writes().length,0);
   // 8. two unsaved epics with the same name are blocked rather than linked to one GUS epic
-  const d=plan.cleanPlan(draft());d.epics.push({...d.epics[0],id:'e7'});assert.match(plan.review(d,new Set([REL]),{id:PROG,name:'x'}).blockers[0].problems.join(' '),/same name/);
+  const d=plan.cleanPlan(draft());d.epics.push({...d.epics[0],id:'e7'});{const rv=plan.review(d,new Set([REL]),{id:PROG,name:'x'});assert.match(rv.items[0].warnings.join(' '),/same name/);}
 });
 test('createProject / createEpic write the mandatory GUS fields and reuse duplicates',async()=>{
   const log=[],sf=sfMock(log);

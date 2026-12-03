@@ -1,5 +1,9 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r82)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r83)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r83 (folded)
+- Save to GUS: the "Fix N epics before you can save" checks for theme, effort, planned release, duplicate names and long names no longer block. Those epics are saved as they are (long names are shortened to GUS's 80 characters; a missing release is simply left out; effort saves as 0) and the review shows a note listing them. Only things GUS cannot store still block: no epic name, no project, or no program to create a new project in.
+- Autosave: leaving any field, including those in dialogs and pop-ups, now saves at once; saved epics, workstreams and projects are then pushed to GUS as before. Creating a brand-new epic in GUS stays an explicit Save to GUS.
 
 ### 1.1.2-LIVE r82 (folded)
 - Epic review opens grouped by Outcome and showing the SMART goal, with all groups collapsed (your expand/collapse choices are kept while you filter). The measure chip on a group header now shows the same hover card as the planner: full measure title, status, owners, V2MOM references and the measure text from the HRP V2MOM.

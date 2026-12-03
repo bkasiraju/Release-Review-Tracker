@@ -1042,22 +1042,23 @@ function review(plan, releaseIds, program, includeBtl, liveSame) {
   const byProject = new Map(plan.projects.map(p => [p.id, p]));
   const items = [], blockers = [];
   for (const e of plan.epics.filter(x => includeBtl || x.line === 'ABL')) {
-    const problems = [], project = byProject.get(e.projectId), effort = effortOf(e, includeBtl);
+    const problems = [], soft = [], project = byProject.get(e.projectId), effort = effortOf(e, includeBtl);
     if (!e.name) problems.push('Epic name is required');
     if (!project) problems.push('Select a project');
     else {
       if (!project.name) problems.push('Project needs a name');
-      else if (!project.gusId && project.name.length > PROJECT_NAME_MAX) problems.push(`Project name is ${project.name.length} characters; GUS allows ${PROJECT_NAME_MAX}. Shorten it in Projects`);
+      else if (!project.gusId && project.name.length > PROJECT_NAME_MAX) soft.push(`Project name is ${project.name.length} characters; GUS allows ${PROJECT_NAME_MAX}. It will be shortened to fit`);
       if (!project.gusId && !program) problems.push(`No “${PROGRAM_RELEASE}” program found in GUS for this team, so project “${project.name || '?'}” cannot be tagged to one`);
     }
-    if (!e.gusId && e.name && plan.epics.some(o => o !== e && !o.gusId && o.name.toLowerCase() === e.name.toLowerCase() && (includeBtl || o.line === 'ABL'))) problems.push('Another unsaved epic has the same name; rename one so GUS does not get duplicates');
-    if (e.name && e.name.length > EPIC_NAME_MAX) problems.push(`Epic name is ${e.name.length} characters; GUS allows ${EPIC_NAME_MAX}`);
+    if (!e.gusId && e.name && plan.epics.some(o => o !== e && !o.gusId && o.name.toLowerCase() === e.name.toLowerCase() && (includeBtl || o.line === 'ABL'))) soft.push('Another unsaved epic has the same name; rename one so GUS does not get duplicates');
+    if (e.name && e.name.length > EPIC_NAME_MAX) soft.push(`Epic name is ${e.name.length} characters; it will be shortened to ${EPIC_NAME_MAX} in GUS`);
     if (e.foreign) { /* another team's epic: only its project is set, so its release and effort are not checked */ }
-    else if (!e.releaseId) problems.push('Select a planned release');
-    else if (releaseIds && !releaseIds.has(e.releaseId)) problems.push(`Planned release “${e.releaseName || e.releaseId}” is not one of this team’s planned releases`);
-    if (!e.foreign && !(effort > 0)) problems.push('Add effort (days) on at least one workstream');
-    if (!e.foreign && !String(e.theme || '').trim()) problems.push('Theme is required');
+    else if (!e.releaseId) soft.push('No planned release set; the epic is saved without one');
+    else if (releaseIds && !releaseIds.has(e.releaseId)) soft.push(`Planned release “${e.releaseName || e.releaseId}” is not one of this team’s planned releases`);
+    if (!e.foreign && !(effort > 0)) soft.push('No effort (days) on any workstream; saved as 0');
+    if (!e.foreign && !String(e.theme || '').trim()) soft.push('No theme set');
     const dl = deltaOf(e, project, includeBtl, liveSame && liveSame.has(e.id)), item = { delta: dl.changes, epicId: e.id, name: e.name, project: project ? project.name : '', program: project ? (project.gusId ? project.programName : (program ? program.name : '')) : '', projectAction: project ? (project.gusId ? 'existing' : 'create-or-link') : '', release: e.releaseName, priority: e.priority, effort, action: dl.action, problems, line: e.line, status: e.status, theme: e.theme, hrp: e.hrp, v2mom: e.v2mom, doc: e.doc, owners: e.ownerNames || [], workstreams: e.workstreams.filter(w => includeBtl || wsLine(e, w) === 'ABL').map(w => ({ flag: e.gusId ? dl.wsFlags[w.id] : 'new', name: w.name, eng: (w.engNames && w.engNames.length ? w.engNames : [w.engName].filter(Boolean)).join(', '), days: w.days, status: w.status })), description: epicDescription(e, project, includeBtl) };
+    item.warnings = soft;
     items.push(item);
     if (problems.length) blockers.push({ epicId: e.id, name: e.name || '(unnamed epic)', problems });
   }
@@ -1115,10 +1116,10 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
       let projectId = project.gusId || done.projects.get(project.id);
       if (!projectId && !String(project.name || '').trim()) throw new Error('This epic has no project yet: use + Project to pick or create one, then move the epic into it.');
       if (!projectId) {
-        const hit = (await commonProject(sf, project.name).catch(() => null)) || ((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Name = '${soql(project.name)}' AND Program__c = '${program.id}' LIMIT 1`)).records || [])[0];
+        const pname = String(project.name).slice(0, PROJECT_NAME_MAX), hit = (await commonProject(sf, pname).catch(() => null)) || ((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Name = '${soql(pname)}' AND Program__c = '${program.id}' LIMIT 1`)).records || [])[0];
         if (hit) { projectId = hit.Id; r.project = 'linked existing project'; }
         else {
-          const c = await sf.create('PPM_Project__c', { Name: project.name, Program__c: program.id, ...(project.method ? { V2MOM_Method__c: project.method } : {}) });
+          const c = await sf.create('PPM_Project__c', { Name: String(project.name).slice(0, PROJECT_NAME_MAX), Program__c: program.id, ...(project.method ? { V2MOM_Method__c: project.method } : {}) });
           if (!ok(c) || !newId(c)) throw new Error('GUS rejected the project: ' + plain(errText(c)));
           projectId = newId(c); r.project = 'created project';
         }
@@ -1126,7 +1127,8 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
         if (project.method && r.project !== 'created project') { try { await sf.update('PPM_Project__c', projectId, { V2MOM_Method__c: project.method }); } catch (_) { r.project += ' (V2MOM method not saved)'; } }
       }
       const effort = effortOf(e, includeBtl === true);
-      const fields = { Project__c: projectId, Planned_Release__c: e.releaseId, Planned_Story_Points__c: effort };
+      const fields = { Project__c: projectId, Planned_Story_Points__c: effort || 0 };
+      if (e.releaseId) fields.Planned_Release__c = e.releaseId;
       if (e.priority != null) fields.Priority__c = e.priority;
       // Richer details (description, development lead); if the org rejects them the epic is still saved with the core fields.
       const extra = { Description__c: epicDescription(e, project, includeBtl === true) };
@@ -1139,7 +1141,7 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
       };
       let epicId = e.gusId;
       if (!epicId) {
-        const hit = ((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Name = '${soql(e.name)}' AND Team__c = '${teamId}' LIMIT 1`)).records || [])[0];
+        const hit = ((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Name = '${soql(String(e.name).slice(0, EPIC_NAME_MAX))}' AND Team__c = '${teamId}' LIMIT 1`)).records || [])[0];
         if (hit) epicId = hit.Id;
       }
       if (epicId) {
@@ -1147,7 +1149,7 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
         if (u && !ok(u)) throw new Error('GUS rejected the epic update.');
         r.action = e.foreign ? 'tagged to project (epic of another team)' : e.gusId ? 'updated' : 'linked and updated existing epic';
       } else {
-        const c = await attempt(f => sf.create('ADM_Epic__c', { Name: e.name, Team__c: teamId, ...f }));
+        const c = await attempt(f => sf.create('ADM_Epic__c', { Name: String(e.name).slice(0, EPIC_NAME_MAX), Team__c: teamId, ...f }));
         if (!ok(c) || !newId(c)) throw new Error('GUS rejected the epic: ' + plain(errText(c)));
         epicId = newId(c); r.action = 'created';
       }
