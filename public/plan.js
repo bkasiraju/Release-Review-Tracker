@@ -1513,9 +1513,12 @@ async function flush(quiet){
   if(dedupeWs(P.plan))draw(); // duplicate workstreams bloat the save past the GUS Apps request limit (HTTP 413): fold them first
   const sent=JSON.stringify(P.plan);
   // A large plan does not fit in one GUS Apps request (HTTP 413): send only the epics that changed since the last save.
-  const body=()=>{if(sent.length<120000&&!P.patch413)return {plan:P.plan};try{const base=JSON.parse(P.base||'null');if(!base)return {plan:P.plan};const old=new Map((base.epics||[]).map(e=>[e.id,JSON.stringify(e)])),{epics,...rest}=P.plan;
-      return {patch:{rest,order:epics.map(e=>e.id),epics:epics.filter(e=>old.get(e.id)!==JSON.stringify(e))}};}catch(_){return {plan:P.plan};}};
-  P.inflight=call('plan-save',{teamId:H.team.Id,...body(),revision:P.rev}).then(r=>{if(my!==P.seq)return;P.rev=r.revision;P.base=sent;if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return syncGus().then(syncWs).then(syncWsEdits);},e=>{if(my!==P.seq)return;if(/changed/i.test(e.message))return reconcile(my,quiet);setState('error');if(/413/.test(e.message)&&!P.patch413){P.patch413=1;const n=dedupeWs(P.plan);if(n)draw();queueSave();window.toast?.('The plan is large: saving only what changed'+(n?' ('+n+' duplicate workstream'+(n===1?'':'s')+' removed)':'')+'…',false);return;}if(!quiet)window.toast?.(e.message,true);});
+  // Sent in chunks of about 40 KB so no single request exceeds the GUS Apps size limit (HTTP 413); only the last chunk carries the order and the other plan fields.
+  const parts=()=>{if(sent.length<40000&&!P.patch413)return [{plan:P.plan}];try{const base=JSON.parse(P.base||'null');if(!base)return [{plan:P.plan}];const old=new Map((base.epics||[]).map(e=>[e.id,JSON.stringify(e)])),{epics,...rest}=P.plan,ch=epics.filter(e=>old.get(e.id)!==JSON.stringify(e)),groups=[[]];let n=0;
+      for(const e of ch){const l=JSON.stringify(e).length;if(n&&n+l>40000){groups.push([]);n=0;}groups[groups.length-1].push(e);n+=l;}
+      return groups.map((g,i)=>({patch:i===groups.length-1?{rest,order:epics.map(e=>e.id),epics:g}:{epics:g}}));}catch(_){return [{plan:P.plan}];}};
+  const send=async()=>{let rev=P.rev,r;for(const part of parts()){r=await call('plan-save',{teamId:H.team.Id,...part,revision:rev});rev=r.revision;}return r;};
+  P.inflight=send().then(r=>{if(my!==P.seq)return;P.rev=r.revision;P.base=sent;if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return syncGus().then(syncWs).then(syncWsEdits);},e=>{if(my!==P.seq)return;if(/changed/i.test(e.message))return reconcile(my,quiet);setState('error');if(/413/.test(e.message)&&!P.patch413){P.patch413=1;const n=dedupeWs(P.plan);if(n)draw();queueSave();window.toast?.('The plan is large: saving it in smaller pieces'+(n?' ('+n+' duplicate workstream'+(n===1?'':'s')+' removed)':'')+'…',false);return;}if(!quiet)window.toast?.(e.message+(/413/.test(e.message)?' - the plan is '+Math.round(sent.length/1024)+' KB; the largest piece sent was '+Math.round(Math.max(...parts().map(x=>JSON.stringify(x).length))/1024)+' KB.':''),true);});
   return P.inflight;
 }
 

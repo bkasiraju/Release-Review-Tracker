@@ -229,10 +229,12 @@ function planChanges(prev, next) {
 }
 /** A save that sends only what changed (a big plan does not fit in one GUS Apps request): the stored plan with `epics` replaced/added by id and re-ordered to `order`, plus the other plan fields in `rest`. */
 async function applyPatch(store, teamId, patch) {
-  const doc = await store.get('settings', planKey(teamId)), cur = (doc && doc.plan && doc.plan.epics) || [], by = new Map(cur.map(e => [e.id, e]));
+  const doc = await store.get('settings', planKey(teamId)), stored = (doc && doc.plan) || {}, cur = stored.epics || [], by = new Map(cur.map(e => [e.id, e]));
   for (const e of (patch.epics || [])) if (e && e.id) by.set(e.id, e);
-  const order = Array.isArray(patch.order) ? patch.order : cur.map(e => e.id);
-  return { ...(patch.rest || {}), epics: order.map(id => by.get(id)).filter(Boolean) };
+  // A big change is sent in several requests: a chunk without `order` appends its new epics, one without `rest` keeps the stored plan fields.
+  const order = Array.isArray(patch.order) ? patch.order : [...cur.map(e => e.id), ...(patch.epics || []).filter(e => e && e.id && !cur.some(c => c.id === e.id)).map(e => e.id)];
+  const { epics: _e, ...storedRest } = stored;
+  return { ...(patch.rest || storedRest), epics: order.map(id => by.get(id)).filter(Boolean) };
 }
 async function savePlan(store, teamId, plan, expected) {
   const key = planKey(teamId), next = cleanPlan(plan);

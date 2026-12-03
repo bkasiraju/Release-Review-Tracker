@@ -1,4 +1,7 @@
 ### 1.1.1-LIVE r62 (folded)
+- Fixed "GUS Apps returned HTTP 413" when saving a large plan: the save is now split into requests of about 40 KB each (the previous limit was one request of up to 120 KB, and the retry could still be too big). If a 413 still happens the message now shows the plan size and the largest piece sent.
+
+### 1.1.1-LIVE r62 (folded)
 - Workstreams pulled from GUS no longer include child work items: only user stories without a parent work item (Parent__c empty) are shown. Children already imported appear under Pull from GUS as "no longer on this epic" and are removed when applied.
 
 ### 1.1.1-LIVE r61 (folded)
