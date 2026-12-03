@@ -1,5 +1,13 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r88)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r89)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r89 (folded)
+- Fewer "429 Too Many Requests" and 504 errors: the page now sends at most 4 requests at a time, and after a 429 every request waits out the same pause instead of retrying on its own. The background Pull from GUS runs every 5 minutes (it ran every minute) and pauses while GUS Apps is rate limiting. The save-status check runs every 30 s when idle, and Save to GUS sends 3 epics at a time.
+- The GUS Epic Description is now written on separate lines as rich text: SMART Goal and Outcome first, then Measure, Planned release, Line, Owner(s) and Planned effort (one per line), then the workstreams as a list. An epic whose description is still in the old one-paragraph format is rewritten once on the next Save to GUS.
+- Measure short names (for example "HRP M1.1.3") always stay on one line.
+- The Sync panel explains what the Plan, GUS and Connection rows mean.
+- Epic review row buttons (Action Log, Comments, Open in GUS, Full screen) all have the same size; Open in GUS uses an external-link icon.
+- Verified with unit tests and fixture browser flows; live GUS verification is pending.
 
 ### 1.1.2-LIVE r88 (folded)
 - Outcome is now also saved in the GUS Epic Description, right below the SMART Goal (if there is one), as well as in the first line of Epic Health Comments. It is saved both when the Outcome is edited on the dashboard and on Save to GUS. Editing the Outcome or the SMART goal replaces only its own block at the top of the Description: the rest of the description is kept as it is, repeated edits never add a second copy, and older duplicate blocks are merged. Pull from GUS and the description hover card leave these blocks out.
