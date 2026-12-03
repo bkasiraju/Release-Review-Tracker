@@ -4333,3 +4333,6 @@ html body[data-hub=plan] .pl-grid tr.pl-d-op[data-wr] td.c-ws{padding-left:56px!
 html body .pl-grid-wrap .pl-grid th.c-name,html body .pl-grid-wrap .pl-grid td.c-name{width:26%!important}
 html body .pl-grid-wrap .pl-grid th.c-ws,html body .pl-grid-wrap .pl-grid td.c-ws{width:14%!important;max-width:none}
 html body .pl-grid-wrap .pl-grid td.c-ws .pl-wsw input{max-width:none}
+/* plan r40: Project > Epic > Workstream stair. Epic icon sits one step right of the Project icon, the workstream "+" one step right of the epic icon; the drag grips share one column. A fixed-size caret (also when hidden) keeps this true with or without a fold arrow. */
+html body .pl-grid .pl-nmw>.pl-caret{display:inline-block!important;flex:none;width:18px!important;min-width:18px;text-align:center;margin-left:14px}
+html body .pl-grid .pl-wsw>.pl-wsadd{margin-left:47px}

@@ -1,3 +1,6 @@
+### 1.0.0-LIVE r40 (folded)
+- Hierarchy indentation is now a clear stair: Project icon, then the Epic icon one step right, then the workstream "+" and name another step right. Epics with and without a fold arrow line up identically, and the drag grips stay in one column.
+
 ### 1.0.0-LIVE r39 (folded)
 - The "Reload site? Changes you made may not be saved" prompt now appears only after a person has actually edited something in the planner and it is not yet saved. Values the page fills in on its own at load (GUS sync, derived fields) no longer trigger it.
 
