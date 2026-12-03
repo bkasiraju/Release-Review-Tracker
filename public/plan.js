@@ -58,7 +58,7 @@ for(const k of Object.keys(ROLES))GCOL['r_'+k]=ROLES[k];
 GCOL.owners='Dev Lead';GCOL.r_qa='QA Lead';GCOL.engs='WS Owners'; // short column headers (popups keep the full role names)
 const roleName=(e,k)=>{const r=e.roles&&e.roles[k];return r&&r.id?(r.name||memName(r.id)||''):'';};
 const GW={r_qa:130,r_design:130,r_perf:130,r_tpm:130,r_prod:130,project:112,name:230,ws:200,owners:120,priority:84,estimate:84,status:116,engs:170,days:72,sprint:120,release:150,line:104,theme:130,wstatus:116,doc:150,gus:84,hrp:130,v2mom:130,pmethod:240,act:92};
-const retry1=async f=>{try{return await f();}catch(e){if(e&&e.status===429)throw e;return await f();}}; // a 429 was already waited out and retried by the request queue
+const retry1=async f=>{try{return await f();}catch(e){if(e&&(e.status===429||e.retried))throw e;return await f();}}; // a 429 was already waited out and retried by the request queue
 /** Run fn over items with at most n in flight: every request stays small and several run side by side, so none nears the host's 25 s limit. */
 async function pool(items,n,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;out[k]=await fn(items[k],k);}}));return out;}
 /** Pull from GUS read, split into small parallel requests (epics in slices of 8, projects on their own) and merged. */
@@ -1604,8 +1604,8 @@ const NFDESC={Plan:'Your release plan on this dashboard (epics, workstreams, own
 function nfRows(){const sv=document.getElementById('ri-saved'),lg=document.getElementById('ri-lastgus'),g=P.gsync||{},gs=P.gs||{},log=GSL(),cn=document.getElementById('connection'),row=(k,lab,val,tip,act)=>`<li class="ri-nf-st ${k}"${tip?` title="${esc(tip)}"`:''}><i></i><span><b>${esc(lab)}</b><small>${esc(NFDESC[lab]||'')}</small></span><em>${val}${act||''}</em></li>`,hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   const st=P.state,plan=st==='saving'||st==='dirty'?row('run','Plan','Saving…'):st==='error'?row('bad','Plan','Not saved','','<button type="button" class="text-button" data-nf-act="flush">Retry</button>'):st==='conflict'?row('run','Plan',`Merging ${esc((P.clash&&P.clash.who)||'a teammate')}’s edit…`,'','<button type="button" class="text-button" data-nf-act="flush">Retry</button>'):row('ok','Plan',sv&&!sv.hidden?esc(sv.textContent):'Saved',sv&&sv.title);
   // One GUS line: the latest of pull and push, or what is running now.
-  const last=Math.max(log.length?log[0].at:0,g.t||0),tip=lg&&lg.title||'';
-  const gus=P.run&&P.run.state==='running'?row('run','GUS',`Saving ${P.run.done||0} of ${P.run.total||0}…`,tip):g.s==='run'||/syncing|queued/.test(gs.state)?row('run','GUS','Syncing…',tip):gs.state==='error'?row('bad','GUS','Sync failed',tip,'<button type="button" class="text-button" data-nf-act="push">Retry</button>'):g.s==='err'?row('bad','GUS','Sync failed',tip,'<button type="button" class="text-button" data-nf-act="pull">Retry</button>'):row('ok','GUS',last?'Synced '+esc(hm(last)):'In sync',tip);
+  const last=Math.max(log.length?log[0].at:0,g.t||0),SL=window.RI_SLOW||{},slowNote=SL.n&&Date.now()-SL.at<600000?` · slow, retrying`:'',tip=(lg&&lg.title||'')+(slowNote?`${lg&&lg.title?'\n':''}GUS was slow ${SL.n} time${SL.n>1?'s':''} recently; requests are retried automatically.`:'');
+  const gus=P.run&&P.run.state==='running'?row('run','GUS',`Saving ${P.run.done||0} of ${P.run.total||0}…`,tip):g.s==='run'||/syncing|queued/.test(gs.state)?row('run','GUS','Syncing…',tip):gs.state==='error'?row('bad','GUS','Sync failed',tip,'<button type="button" class="text-button" data-nf-act="push">Retry</button>'):g.s==='err'?row('bad','GUS','Sync failed',tip,'<button type="button" class="text-button" data-nf-act="pull">Retry</button>'):row('ok','GUS',(last?'Synced '+esc(hm(last)):'In sync')+slowNote,tip);
   const down=cn&&cn.textContent&&/fail|error|not |lost|expired|sign in/i.test(cn.textContent)?row('bad','Connection',esc(cn.textContent.trim())):'';
   return plan+gus+down;}
 function nfItem(n){const on=NF.sel===n.id,ep=(n.ids||[]).map(i=>({i,e:nfEpic(i)}));const kind=NFKIND[n.kind]||'Message';
@@ -1659,6 +1659,8 @@ function gsPush(){
     g.state=ok?'done':'error';if(P.gsq===q)g.state=ok?'done':'error';gsPaint();syncCommitBtn();};
   const q=P.gsq=(P.gsq||Promise.resolve()).then(run,run);return q;
 }
+// GUS was slow for some epics: they stay unsynced and are sent again in 30 s (no error shown).
+function gsLater(){clearTimeout(P.gsLaterT);P.gsLaterT=setTimeout(()=>{if(P.plan&&!(window.apiRateLimited&&window.apiRateLimited()))gsPush();else gsLater();},30000);}
 async function syncGus(){
   if(!P.plan||P.noGusSync)return;if(!P.gsnap)snapGus();
   P.gsLast={n:0,bad:0,err:''};
@@ -1667,9 +1669,10 @@ async function syncGus(){
   const sent=todo.map(e=>({e,s:gusSnap(e)}));P.gsLast.n=sent.length;if(P.gs){P.gs.total=sent.length;P.gsPaint&&P.gsPaint();}
   try{
     const r=await callSliced('plan-sync-epics',{teamId:H.team.Id,epics:sent.map(x=>{let was={};try{was=JSON.parse(P.gsnap.get(x.e.gusId)||'{}');}catch(_){}const o={gusId:x.e.gusId,...x.s};if(!x.s.projectId||x.s.projectId===was.projectId)delete o.projectId;const rl={};for(const k of Object.keys(ROLES)){const now=(x.s.roles||{})[k]||'',old=(was.roles||{})[k];if(now!==(old||'')&&!(now===''&&old===undefined))rl[k]=now;}if(Object.keys(rl).length)o.roles=rl;else delete o.roles;return o;})},'epics',5,'save');
-    let bad=0;r.results.forEach((x,i)=>{if(x.ok){P.gsnap.set(sent[i].e.gusId,JSON.stringify(sent[i].s));F.delete(sent[i].e.gusId);}else{if(!isSlow(x.err))F.set(sent[i].e.gusId,JSON.stringify(sent[i].s));bad++;P.gsLast.bad++;P.gsLast.err=x.err||'';window.toast?.(`GUS did not update “${sent[i].e.name}”: ${x.err}`,true);}});
-    if(!bad&&sent.length)window.toast?.(`Updated ${sent.length} epic${sent.length>1?'s':''} in GUS.`,false);
-  }catch(e){if(/restricted/i.test(e.message))P.noGusSync=true;else {P.gsLast.err=e.message;window.toast?.('GUS update failed: '+e.message,true);}}
+    let bad=0,slow=0;r.results.forEach((x,i)=>{if(x.ok){P.gsnap.set(sent[i].e.gusId,JSON.stringify(sent[i].s));F.delete(sent[i].e.gusId);}else if(isSlow(x.err)){slow++;}else{F.set(sent[i].e.gusId,JSON.stringify(sent[i].s));bad++;P.gsLast.bad++;P.gsLast.err=x.err||'';window.toast?.(`GUS did not update “${sent[i].e.name}”: ${x.err}`,true);}});
+    const okN=sent.length-bad-slow;if(!bad&&okN)window.toast?.(`Updated ${okN} epic${okN>1?'s':''} in GUS.`,false);
+    if(slow)gsLater();
+  }catch(e){if(/restricted/i.test(e.message))P.noGusSync=true;else if(isSlow(e))gsLater();else {P.gsLast.err=e.message;window.toast?.('GUS update failed: '+e.message,true);}}
 }
 /** Save a plan to GUS Apps in small requests (a plan in one request exceeds the host limit, HTTP 413): the epics that differ from `baseJson` in groups, each changed plan field alone, then the epic order. Halves the piece size on every 413. Returns the last response. */
 function planSaveParts(plan,baseJson,whole){
