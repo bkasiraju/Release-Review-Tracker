@@ -1,3 +1,6 @@
+### 1.1.1-LIVE r55 (folded)
+- Save to GUS / autosave "HTTP 413": duplicate workstreams made the saved plan too big for the GUS Apps request limit. Duplicates are now folded before every save and when the planner opens (and a 413 triggers one clean-up and automatic retry), so a plan that was stuck in the error state saves again.
+
 ### 1.1.1-LIVE r54 (folded)
 - No duplicate workstreams: Pull from GUS (manual or automatic) can no longer run twice at once, a story already on the epic is never added again, and any copies that share a GUS story are folded into one on every pull. Existing duplicates (such as the repeated Reserve queue stories) clear on the next pull/auto-sync after you open the planner.
 - New workstreams typed in the planner are still created in GUS under the epic as "WS:" stories, and GUS stories missing from the epic are pulled in.

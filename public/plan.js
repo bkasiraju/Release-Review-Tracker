@@ -1510,8 +1510,9 @@ function conflictDialog(list){
 async function flush(quiet){
   clearTimeout(P.timer);if(P.inflight)await P.inflight;if(P.state!=='dirty'&&P.state!=='error')return P.inflight;
   const my=P.seq;setState('saving');
+  if(dedupeWs(P.plan))draw(); // duplicate workstreams bloat the save past the GUS Apps request limit (HTTP 413): fold them first
   const sent=JSON.stringify(P.plan);
-  P.inflight=call('plan-save',{teamId:H.team.Id,plan:P.plan,revision:P.rev}).then(r=>{if(my!==P.seq)return;P.rev=r.revision;P.base=sent;if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return syncGus().then(syncWs).then(syncWsEdits);},e=>{if(my!==P.seq)return;if(/changed/i.test(e.message))return reconcile(my,quiet);setState('error');if(!quiet)window.toast?.(e.message,true);});
+  P.inflight=call('plan-save',{teamId:H.team.Id,plan:P.plan,revision:P.rev}).then(r=>{if(my!==P.seq)return;P.rev=r.revision;P.base=sent;if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return syncGus().then(syncWs).then(syncWsEdits);},e=>{if(my!==P.seq)return;if(/changed/i.test(e.message))return reconcile(my,quiet);setState('error');if(/413/.test(e.message)&&!P.retry413){P.retry413=1;const n=dedupeWs(P.plan);if(n)draw();setTimeout(()=>{P.retry413=0;},60000);if(n){queueSave();window.toast?.('The plan was too large to save: '+n+' duplicate workstream'+(n===1?'':'s')+' were removed. Saving again…',false);return;}}if(!quiet)window.toast?.(e.message,true);});
   return P.inflight;
 }
 
@@ -2432,7 +2433,7 @@ async function load(el){
     const refsP=call('plan-refs',{teamId:id}).catch(e=>({...noRefs,warnings:[e.message]})),memP=H.members().catch(()=>[]);
     const g=await call('plan-get',{teamId:id});
     if(my!==P.seq)return;
-    P.noGusSync=false;P.plan=g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window};setTimeout(snapGus,0);P.rev=g.revision;setBase();P.plan.epics.forEach(deriveLine);P.refs=noRefs;P.members=[];
+    P.noGusSync=false;P.plan=g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window};setTimeout(snapGus,0);P.rev=g.revision;setBase();P.plan.epics.forEach(deriveLine);if(dedupeWs(P.plan))setTimeout(()=>{if(P.plan)queueSave();},2000);P.refs=noRefs;P.members=[];
     {const n=document.getElementById('ri-lastgus');if(n){const lc=P.plan.lastCommit,t=lc&&lc.at?new Date(lc.at):null;n.textContent=t?'GUS saved '+t.toLocaleDateString([],{month:'short',day:'numeric'})+', '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';n.title=t?`Last saved to GUS ${t.toLocaleString()} (${lc.created} created, ${lc.updated} updated)`:'';}}
     fillRel();syncCommitBtn();draw();setState('idle');showSaved(g.updatedAt,false);el.classList.remove('pl-loading');
     el.querySelector('#pl-warn').innerHTML='<p class="note pl-warn">Loading GUS lists…</p>';
