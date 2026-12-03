@@ -64,7 +64,11 @@ class ContentStore{
     for(const doc of docs.values())validateDoc(doc);
     return docs;
   }
-  async get(type,id){const title=this.title(type,id),isPlan=/^CFSMonthlyReview_v1_settings_plan-/.test(title);const where=`Title = '${title}'`,rows=await this.query(`SELECT Id, Title, Description, CreatedDate FROM ContentVersion WHERE ${where} ORDER BY CreatedDate DESC, Id DESC LIMIT ${isPlan?3001:10001}`,l=>this.after(where,l));let kept=rows;if(isPlan&&rows.length>3000){kept=rows.slice(0,3000);try{await this.trim(title,'',{max:1000,budget:4000});}catch(_){/* best effort */}}else if(rows.length>10000){
+  async get(type,id){const title=this.title(type,id),isPlan=/^CFSMonthlyReview_v1_settings_plan-/.test(title);const where=`Title = '${title}'`;
+    // A plan revision holds the whole plan, so the newest few hundred rows are enough: one small query instead of thousands of rows of history. Anything unexpected (cut-off revision, no plan in the window) falls through to the full read below.
+    if(isPlan){try{const win=await this.query(`SELECT Id, Title, Description, CreatedDate FROM ContentVersion WHERE ${where} ORDER BY CreatedDate DESC, Id DESC LIMIT 400`,l=>this.after(where,l));
+      if(!win.length)return null;const doc=this.decode(win).get(title);if(doc&&doc.plan&&typeof doc.revision==='string')return doc;}catch(_){/* read the full history instead */}}
+    const rows=await this.query(`SELECT Id, Title, Description, CreatedDate FROM ContentVersion WHERE ${where} ORDER BY CreatedDate DESC, Id DESC LIMIT ${isPlan?3001:10001}`,l=>this.after(where,l));let kept=rows;if(isPlan&&rows.length>3000){kept=rows.slice(0,3000);try{await this.trim(title,'',{max:1000,budget:4000});}catch(_){/* best effort */}}else if(rows.length>10000){
       // A plan revision holds the whole plan, so the newest 10,000 rows are enough to load it. Read those, then delete the oldest rows in the background of this request so the next load is under the limit. Every other record type still refuses.
       throw Error('Saved history needs archive maintenance before it can be loaded safely. No revisions were discarded.');}
     return this.decode(kept).get(title)||null;}
@@ -134,15 +138,15 @@ class ContentStore{
     const revision=randomUUID();const doc={revision,updatedAt:new Date().toISOString(),_changes:delta};
     const data=JSON.stringify(doc),encoded=gzipSync(Buffer.from(data)).toString('base64'),parts=encoded.match(/.{1,850}/g)||[];
     if(parts.length>500)throw Error('Saved record is too large. Split this release into smaller lists.');
-    for(let i=0;i<parts.length;i+=4){
-      const written=await Promise.allSettled(parts.slice(i,i+4).map((part,j)=>this.createVersion({Title:title,PathOnClient:`${title}-${i+j}.txt`,VersionData:Buffer.from(part).toString('base64'),Description:`cfs1:${revision}:${i+j}:${parts.length}:${part}`})));
+    for(let i=0;i<parts.length;i+=8){
+      const written=await Promise.allSettled(parts.slice(i,i+8).map((part,j)=>this.createVersion({Title:title,PathOnClient:`${title}-${i+j}.txt`,VersionData:Buffer.from(part).toString('base64'),Description:`cfs1:${revision}:${i+j}:${parts.length}:${part}`})));
       const failed=written.find(r=>r.status==='rejected');if(failed)throw failed.reason;
     }
     // Activate only after every part AND the commit file are shared. Failed sharing
     // leaves an ignored pending marker, never a private committed owner-only update.
     const committed=await this.createVersion({Title:title,PathOnClient:`${title}-commit.txt`,VersionData:Buffer.from(revision).toString('base64'),Description:this.shared?`cfs-pending:${revision}`:`cfsc1:${revision}`});
     if(this.shared)success(await this.sf.update('ContentVersion',committed.id||committed.Id,{Description:`cfsc1:${revision}`}), 'The shared dashboard update could not be committed. Retry after reloading.');
-    const check=await this.get(type,id);if(check?.revision!==revision)throw Error('Saved dashboard state could not be verified. Reload before retrying.');try{await this.trim(title,revision,{max:400,budget:6000});}catch(_){/* best effort: the next save trims again */}return check;
+    const check=await this.get(type,id);if(check?.revision!==revision)throw Error('Saved dashboard state could not be verified. Reload before retrying.');try{await this.trim(title,revision,{max:400,budget:3000});}catch(_){/* best effort: the next save trims again */}return check;
   }
 }
 module.exports={ContentStore,PREFIX};

@@ -1,3 +1,6 @@
+### 1.1.1-LIVE r65 (folded)
+- 504 Gateway Timeout on load/save: the saved plan is now read from its newest ~400 rows with one small query (it used to read up to 3,000 rows, three times per save: load, save check, verify). The full read remains as a fallback. Row writes run 8 at a time (was 4) and the clean-up after a save is capped at 3 s.
+
 ### 1.1.1-LIVE r64 (folded)
 - A removed epic or work item stays removed.
   - Deleting an epic (dashboard + GUS, or the dashboard alone) leaves a marker in the saved plan, and the epic is removed from the saved plan at once on the server. A stale tab, a failed save or an older revision can no longer bring it back, and Pull from GUS no longer offers it. Tagging it into the release again clears the marker.

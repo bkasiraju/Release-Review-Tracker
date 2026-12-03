@@ -3,7 +3,7 @@
   "label": "GOLDEN BUILD",
   "product": "Release Intelligence",
   "artifact": "cfs-release-review-tracker.zip",
-  "sha256": "399d640d66fef6ba15d6334711841a0c4e8bf9383286ebe2724c6858a7e4a8d3",
+  "sha256": "d18a6172bccc151687bdf33f57bbc8a411a264343dc0042c05f967da54fc7165",
   "gitTags": [
     "v9.0.0-GA",
     "GOLDEN-BUILD-9.0.0-GA"
@@ -11,7 +11,7 @@
   "productionUrl": "https://gus-apps.internal.salesforce.com/applets/cfs-release-review-tracker/",
   "preferredRollbackTag": "GOLDEN-BUILD-9.0.0-GA",
   "previousBaselineTag": "GOLDEN-BUILD-8.0.0-GA-r211",
-  "revision": "20261203-9.0.0-r64",
+  "revision": "20261203-9.0.0-r65",
   "sourceVersion": "8.0.0-GA r211 (bulk epic delete with audited justification, Onboard Team leaders fix, GUS planned releases in Review picker)",
   "foldPolicy": "Further changes are folded into 9.0.0-GA only; each fold bumps the revision and refreshes this folder. First snapshot: releases/9.0.0-GA-original.",
   "verification": {
