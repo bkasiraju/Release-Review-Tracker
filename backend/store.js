@@ -12,7 +12,7 @@ function changes(before,after){
       for(const month of new Set([...Object.keys(before?.drafts||{}),...Object.keys(after.drafts||{})])){
         const a=before?.drafts?.[month],b=after.drafts?.[month];if(!equal(a,b))result.push({path:['drafts',month],before:a,after:b,remove:b===undefined});
       }
-    }else if(!equal(before?.[key],after[key]))result.push({path:[key],before:before?.[key],after:after[key],remove:after[key]===undefined});
+    }else if(!equal(before?.[key],after[key]))result.push({path:[key],before:key==='plan'?undefined:before?.[key],after:after[key],remove:after[key]===undefined}); // the plan is replaced whole: keeping the old copy too doubled every save
   }
   return result;
 }
@@ -56,13 +56,19 @@ class ContentStore{
     // Competing edits retain both versions and are surfaced before syncing.
     for(const [key,set] of [...sets.entries()].sort((a,b)=>(commits.get(b[0])||0)-(commits.get(a[0])||0))){
       if(!commits.has(key))continue;
+      // A plan revision holds the whole plan, so an older, half-trimmed revision (its parts were deleted by the history trim) is skipped when a newer one is complete.
+      if(/^CFSMonthlyReview_v1_settings_plan-/.test(set.title)&&Array.from({length:set.total},(_,i)=>set.parts[i]).some(p=>!p)&&[...commits.keys()].some(k=>k.startsWith(set.title+'|')&&commits.get(k)<commits.get(key)))continue;
       if(set.total<1||set.total>1000||Array.from({length:set.total},(_,i)=>set.parts[i]).some(p=>!p))throw Error('Latest saved dashboard record is incomplete. Retry before making changes.');
       try{const event=JSON.parse(gunzipSync(Buffer.from(set.parts.join(''),'base64'),{maxOutputLength:5_000_000}).toString('utf8'));docs.set(set.title,event._changes?applyChanges(docs.get(set.title),event):event);}catch{throw Error('Saved dashboard record cannot be decoded. No changes were made.');}
     }
     for(const doc of docs.values())validateDoc(doc);
     return docs;
   }
-  async get(type,id){const title=this.title(type,id);const where=`Title = '${title}'`,rows=await this.query(`SELECT Id, Title, Description, CreatedDate FROM ContentVersion WHERE ${where} ORDER BY CreatedDate DESC, Id DESC LIMIT 10001`,l=>this.after(where,l));if(rows.length>10000)throw Error('Saved history needs archive maintenance before it can be loaded safely. No revisions were discarded.');return this.decode(rows).get(title)||null;}
+  async get(type,id){const title=this.title(type,id);const where=`Title = '${title}'`,rows=await this.query(`SELECT Id, Title, Description, CreatedDate FROM ContentVersion WHERE ${where} ORDER BY CreatedDate DESC, Id DESC LIMIT 10001`,l=>this.after(where,l));let kept=rows;if(rows.length>10000){
+      // A plan revision holds the whole plan, so the newest 10,000 rows are enough to load it. Read those, then delete the oldest rows in the background of this request so the next load is under the limit. Every other record type still refuses.
+      if(!/^CFSMonthlyReview_v1_settings_plan-/.test(title))throw Error('Saved history needs archive maintenance before it can be loaded safely. No revisions were discarded.');
+      kept=rows.slice(0,10000);try{await this.trim(title,'',{max:2000,budget:8000});}catch(_){/* best effort: the next load trims again */}}
+    return this.decode(kept).get(title)||null;}
   async getMany(type,ids){
     if(!Array.isArray(ids)||ids.length>100)throw Error('Read up to 100 saved records at a time.');if(!ids.length)return new Map();
     const titles=ids.map(id=>this.title(type,id)),where=`Title IN (${titles.map(t=>"'"+t+"'").join(',')})`,rows=await this.query(`SELECT Id, Title, Description, CreatedDate FROM ContentVersion WHERE ${where} ORDER BY CreatedDate DESC, Id DESC LIMIT 10001`,l=>this.after(where,l));
@@ -91,8 +97,20 @@ class ContentStore{
     }
     const committed=await this.createVersion({Title:title,PathOnClient:`${title}-commit.txt`,VersionData:Buffer.from(revision).toString('base64'),Description:this.shared?`cfs-pending:${revision}`:`cfsc1:${revision}`});
     if(this.shared)success(await this.sf.update('ContentVersion',committed.id||committed.Id,{Description:`cfsc1:${revision}`}),'The shared update could not be committed. Retry after reloading.');
-    const check=await this.get(type,id);if(check?.revision!==revision)throw Error('Saved state could not be verified. Reload before retrying.');return check;
+    const check=await this.get(type,id);if(check?.revision!==revision)throw Error('Saved state could not be verified. Reload before retrying.');try{await this.trim(title,revision,{max:400,budget:6000});}catch(_){/* best effort: the next save trims again */}return check;
   }
+  /** Delete the oldest saved files of one record (never the revision `keep`), about `max` at a time within `budget` ms. Plan records only: every plan revision holds the whole plan, so history is not needed and, left alone, grows past the 10,000-row read limit. Returns how many were removed. */
+  async trim(title,keep,{max=400,budget=15000}={}){
+    if(!/^CFSMonthlyReview_v1_settings_plan-/.test(title))return 0;const t0=Date.now();let removed=0;
+    while(removed<max&&Date.now()-t0<budget){
+      const rows=((await this.sf.query(`SELECT Id, ContentDocumentId, Description FROM ContentVersion WHERE Title = '${title}' ORDER BY CreatedDate ASC LIMIT 200`)).records||[]).filter(r=>/^[a-zA-Z0-9]{15,18}$/.test(String(r.ContentDocumentId||''))&&!(keep&&String(r.Description||'').includes(keep)));
+      if(!rows.length)break;
+      const ids=rows.map(r=>r.ContentDocumentId);let done=false;
+      if(typeof this.sf.request==='function'){try{await this.sf.request({method:'DELETE',url:'/services/data/v62.0/composite/sobjects?allOrNone=false&ids='+ids.join(',')});done=true;}catch(_){}}
+      if(!done){const del=d=>typeof this.sf.delete==='function'?this.sf.delete('ContentDocument',d):this.sf.request({method:'DELETE',url:'/services/data/v62.0/sobjects/ContentDocument/'+d});
+        let ok=0;for(let i=0;i<ids.length&&Date.now()-t0<budget;i+=8)ok+=(await Promise.allSettled(ids.slice(i,i+8).map(del))).filter(r=>r.status==='fulfilled').length;if(!ok)break;removed+=ok;continue;}
+      removed+=ids.length;}
+    return removed;}
   /** Permanently delete saved files of `type` created more than `days` days ago (commit markers first, so a half-deleted set is ignored on read). Best effort: returns what was deleted and what could not be. */
   async purgeOlderThan(type,days){
     const prefix=this.title(type,'x').slice(0,-1).replace(/_/g,'\\_'),n=Math.max(1,Math.floor(days));
@@ -122,7 +140,7 @@ class ContentStore{
     // leaves an ignored pending marker, never a private committed owner-only update.
     const committed=await this.createVersion({Title:title,PathOnClient:`${title}-commit.txt`,VersionData:Buffer.from(revision).toString('base64'),Description:this.shared?`cfs-pending:${revision}`:`cfsc1:${revision}`});
     if(this.shared)success(await this.sf.update('ContentVersion',committed.id||committed.Id,{Description:`cfsc1:${revision}`}), 'The shared dashboard update could not be committed. Retry after reloading.');
-    const check=await this.get(type,id);if(check?.revision!==revision)throw Error('Saved dashboard state could not be verified. Reload before retrying.');return check;
+    const check=await this.get(type,id);if(check?.revision!==revision)throw Error('Saved dashboard state could not be verified. Reload before retrying.');try{await this.trim(title,revision,{max:400,budget:6000});}catch(_){/* best effort: the next save trims again */}return check;
   }
 }
 module.exports={ContentStore,PREFIX};

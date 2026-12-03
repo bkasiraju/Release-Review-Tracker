@@ -1,3 +1,7 @@
+### 1.1.1-LIVE r59 (folded)
+- Fixed "Could not load the plan - Saved history needs archive maintenance": a plan's saved history had grown past the 10,000-row read limit. A plan now loads from its newest 10,000 rows and the oldest rows are deleted on load and on every save, so it stays under the limit. Each plan save also stops storing a second copy of the old plan. Plan revisions each hold the whole plan, so no plan content is lost; other record types are unchanged.
+- Present mode, grouped by outcome: the outcome slide lists its epics and SMART goals, so no per-epic slide follows.
+
 ### 1.1.1-LIVE r58 (folded)
 - Grouped by Outcome: the per-epic "..." button is now a labelled "Actions" menu button (menu icon, label and a caret) so it is clear there are more options.
 
