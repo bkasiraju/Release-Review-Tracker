@@ -4508,3 +4508,13 @@ html body .pl-rps-m td:nth-child(3){display:table-cell;white-space:normal}
 html body .pl-rps-m td:nth-child(3) .pl-mo-c{display:inline-block;max-width:100%;margin:2px 4px 2px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 html body .pl-rps-m .pl-ls-l{display:inline-block;white-space:nowrap;padding:3px 10px;border-radius:999px;border-radius:999px;line-height:1.2}
 html body .pl-rps-m .num{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+
+/* Epic review row, two lines (r81): full title on line 1; line 2 = all details as even sub-text columns under the headers */
+html body .pl-epv-e>summary{grid-template-rows:auto auto;row-gap:2px;align-items:center;padding-top:10px;padding-bottom:10px;min-height:0}
+html body .pl-epv-e>summary>.pl-epv-n{display:contents}
+html body .pl-epv-e>summary>.pl-epv-n>b{grid-column:1/-1;grid-row:1;display:block;font-size:14px;line-height:1.35;font-weight:700;color:#0f172a;white-space:normal;overflow-wrap:anywhere}
+html body .pl-epv-e>summary>.pl-epv-n>small{grid-column:1;grid-row:2;font-size:12px;color:#64748b;line-height:1.3}
+html body .pl-epv-e>summary>:not(.pl-epv-n){grid-row:2;font-size:12px;color:#475569;font-weight:500;min-width:0}
+html body .pl-epv-e>summary>.pl-epv-o{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .pl-epv-e>summary>.pl-epv-d{font-size:12.5px;font-weight:700;color:#334155;text-align:left}
+html body .pl-epv-e>summary>.pl-epv-act{grid-column:-2;justify-self:end}

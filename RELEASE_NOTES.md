@@ -1,5 +1,8 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r80)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r81)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r81 (folded)
+- Epic review rows are now two lines: line 1 is the full epic title (no longer squeezed beside the other columns); line 2 shows the details (workstreams, measure, release, theme, priority, ATL/BTL, owner, status, points and the action buttons) as evenly spaced sub-text under the column headers.
 
 ### 1.1.2-LIVE r80 (folded)
 - Epic full-screen view, workstream table: the table was squeezed into narrow columns (names wrapped one word per line, engineer names cut off, ATL wrapped) and the headers were one column short of the data (Sprint was missing). It now fills the width with fixed, aligned columns, a Sprint column, and right-aligned Days.
