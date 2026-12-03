@@ -60,7 +60,7 @@ async function refreshChunked(ids,projectIds){
     if(projectIds.length)jobs.unshift({ids:[],projectIds});
     if(!jobs.length)jobs.push({ids:[],projectIds:[]});
     const parts=await pool(jobs,4,j=>retry1(()=>call('plan-refresh-epics',{teamId:H.team.Id,...j})));
-    const m={epics:[],projects:[],projectsError:'',foreignProjects:[],workstreams:{},stories:{}},fp=new Map();
+    const m={epics:[],projects:[],projectsError:'',foreignProjects:[],workstreams:{},stories:{},wsOk:parts.every(r=>r.wsOk===true),storiesOk:parts.every(r=>r.storiesOk===true)},fp=new Map();
     for(const r of parts){m.epics.push(...(r.epics||[]));m.projects.push(...(r.projects||[]));if(r.projectsError)m.projectsError=r.projectsError;
       for(const f of (r.foreignProjects||[])){const o=fp.get(f.id);if(o)o.epicIds=[...new Set([...(o.epicIds||[]),...(f.epicIds||[])])];else fp.set(f.id,{...f});}
       Object.assign(m.workstreams,r.workstreams||{});Object.assign(m.stories,r.stories||{});}
@@ -1313,7 +1313,7 @@ async function refreshFromGusRun0(btn,auto){
             const lo=wsNames(l).join(', ')||'—';if(st.assigneeName&&st.assigneeName!==lo&&!wsEngs(l).some(id=>k15(id)===k15(st.assigneeId)))ch.push({e,w:l,who:sw,f:'wown',label:'Workstream owner',from:lo,to:st.assigneeName,gw});
             {const gst=gStat(st.status);if(gst&&gst!==(l.status||''))ch.push({e,w:l,who:sw,f:'wstat',label:'Workstream status',from:l.status||'—',to:gst+' ('+st.status+')',gw:{...st,mapped:gst}});}}
           else addNew(e,who,'wnews','New workstream (GUS story)',st);}
-        if(gs.length<200)e.workstreams.filter(x=>x.storyId&&!seenS.has(x)).forEach(x=>ch.push({e,w:x,who,f:'wgone',label:'Workstream no longer on this epic in GUS',from:x.name||'workstream',to:'(removed from the dashboard)',gw:{}}));}
+        if(r.storiesOk&&gs.length<200)e.workstreams.filter(x=>(x.storyId||x.gusId)&&!seenS.has(x)&&!gs.some(st=>k15(st.gusId)===k15(x.storyId||x.gusId))).forEach(x=>ch.push({e,w:x,who,f:'wgone',label:'Workstream no longer on this epic in GUS',from:x.name||'workstream',to:'(removed from the dashboard)',gw:{}}));}
       continue;}
     // Workstreams: only epics created from the planner can be traced in GUS.
     const gws=(r.workstreams&&r.workstreams[e.gusId])||(r.workstreams&&r.workstreams[Object.keys(r.workstreams).find(k=>k15(k)===k15(e.gusId))||''])||[];
@@ -1326,7 +1326,7 @@ async function refreshFromGusRun0(btn,auto){
       else{const own=e.workstreams.find(x=>!x.gusId&&x.name&&x.name.trim().toLowerCase()===String(w.name).toLowerCase());
         if(own){seen.add(own);ch.push({e,w:own,who,f:'wlink',label:'Workstream',from:own.name+' (not linked)',to:w.name+' (link to GUS)',gw:w});}
         else addNew(e,who,'wnew','New workstream',w);}}
-    if(gws.length&&gws.length<200)e.workstreams.filter(x=>x.gusId&&!seen.has(x)).forEach(x=>ch.push({e,w:x,who,f:'wgone',label:'Workstream no longer on this epic in GUS',from:x.name||'workstream',to:'(removed from the dashboard)',gw:{}}));
+    {const gsAll=(r.stories&&(r.stories[e.gusId]||r.stories[Object.keys(r.stories).find(k=>k15(k)===k15(e.gusId))||'']))||[];if(r.wsOk&&r.storiesOk&&gws.length<200&&gsAll.length<200)e.workstreams.filter(x=>(x.gusId||x.storyId)&&!seen.has(x)&&!gsAll.some(st=>k15(st.gusId)===k15(x.gusId||x.storyId))).forEach(x=>ch.push({e,w:x,who,f:'wgone',label:'Workstream no longer on this epic in GUS',from:x.name||'workstream',to:'(removed from the dashboard)',gw:{}}));}
     // User stories filed directly in GUS on this epic are workstreams too (the "WS:" title prefix only marks the ones created from the dashboard): same delta rules.
     {const nn=v=>String(v||'').replace(/^WS:\s*/i,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),inWs=new Set(gws.map(w=>k15(w.gusId))),seenU=new Set();
      const gs=(r.stories&&(r.stories[e.gusId]||r.stories[Object.keys(r.stories).find(k=>k15(k)===k15(e.gusId))||'']))||[];
@@ -2171,7 +2171,7 @@ function delItemDlg(kind,e,w,opener){
         else r=await call('plan-delete-epic',{teamId:H.team.Id,epic:{gusId:e.gusId,name:e.name||'',workstreamIds:wsIds},justification:whyVal(el)});
         msg=r&&r.closed?`GUS does not let you delete “${label}”, so ${isWs?'it was set to status Never in GUS':`it was untagged from its planned release${r.status?` and marked ${r.status}`:''} in GUS`} and removed from the dashboard. GUS said: ${r.reason||'not permitted'}. Delete it in GUS yourself if your profile allows it.`:`Deleted “${label}” in GUS and removed it from the dashboard.`;
       }
-      if(isWs)e.workstreams=e.workstreams.filter(x=>x.id!==w.id);else pl.epics=pl.epics.filter(x=>x.id!==e.id);
+      if(isWs)e.workstreams=e.workstreams.filter(x=>x.id!==w.id);else{pl.epics=pl.epics.filter(x=>x.id!==e.id);if(e.gusId&&g)pl.deleted=[...(pl.deleted||[]).filter(d=>String(d.gusId).slice(0,15)!==String(e.gusId).slice(0,15)),{gusId:e.gusId}];}
       closeModal();draw();queueSave();window.toast?.(msg,false);
     }catch(x){err.textContent=String(x&&x.message||x)+' It was kept on the dashboard.';err.hidden=false;sync();}};
 }

@@ -129,6 +129,8 @@ function cleanPlan(input) {
       id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 120), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 120), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined
     }))
   }));
+  // Epics the team deleted (or retired) in GUS: they stay out of the plan even if a stale tab, a failed save or an old revision brings them back.
+  const deleted = [...new Map((Array.isArray(p.deleted) ? p.deleted : []).map(d => gid(d && d.gusId)).filter(Boolean).map(g => [g.slice(0, 15), { gusId: g }])).values()].slice(-1000), dead = new Set(deleted.map(d => d.gusId.slice(0, 15)));
   const people = {};
   for (const [k, v] of Object.entries(p.people && typeof p.people === 'object' ? p.people : {}).slice(0, MAX.people)) {
     if (!SF_ID.test(k)) continue;
@@ -149,7 +151,7 @@ function cleanPlan(input) {
     notes: Object.fromEntries(Object.entries(dk.notes && typeof dk.notes === 'object' ? dk.notes : {}).filter(([k, v]) => /^[A-Za-z0-9_-]{1,40}$/.test(k) && String(v || '').trim()).slice(0, 300).map(([k, v]) => [k, String(v).slice(0, 1200)])),
     asks: (Array.isArray(dk.asks) ? dk.asks : []).slice(0, 12).map(x => ({ type: x && x.type === 'Decision' ? 'Decision' : 'Ask', q: String((x && x.q) || '').slice(0, 200), d: String((x && x.d) || '').slice(0, 600), who: String((x && x.who) || '').slice(0, 100) })).filter(x => x.q.trim()),
   } : undefined;
-  return { window: { start: ISO.test(w.start) ? w.start : '', end: ISO.test(w.end) ? w.end : '', releaseId: gid(w.releaseId) }, people, projects, epics, hiddenProjects, hiddenEng, extraEng, lastCommit: last, ...(syncFields ? { syncFields } : {}), ...(deck ? { deck } : {}) };
+  return { window: { start: ISO.test(w.start) ? w.start : '', end: ISO.test(w.end) ? w.end : '', releaseId: gid(w.releaseId) }, people, projects, epics: dead.size ? epics.filter(e => !(e.gusId && dead.has(e.gusId.slice(0, 15)))) : epics, ...(deleted.length ? { deleted } : {}), hiddenProjects, hiddenEng, extraEng, lastCommit: last, ...(syncFields ? { syncFields } : {}), ...(deck ? { deck } : {}) };
 }
 
 // Programs are per team and release, named "<Team> - <release>" in GUS
@@ -236,9 +238,13 @@ async function applyPatch(store, teamId, patch) {
   const { epics: _e, ...storedRest } = stored;
   return { ...(patch.rest || storedRest), epics: order.map(id => by.get(id)).filter(Boolean) };
 }
-async function savePlan(store, teamId, plan, expected) {
-  const key = planKey(teamId), next = cleanPlan(plan);
+async function savePlan(store, teamId, plan, expected, undelete) {
+  const key = planKey(teamId);
   const prevDoc = await store.get('settings', key), prevPlan = cleanPlan(prevDoc && prevDoc.plan), prev = new Map(prevPlan.projects.map(p => [p.id, p]));
+  // Deleted-epic markers only grow, so a stale copy of the plan can never bring a deleted epic back; `undelete` lists GUS ids the user deliberately re-added.
+  const back = new Set((Array.isArray(undelete) ? undelete : []).map(v => gid(v).slice(0, 15)).filter(Boolean));
+  const next = cleanPlan({ ...(plan || {}), deleted: [...(prevPlan.deleted || []), ...((plan && plan.deleted) || [])].filter(d => !back.has(String(d.gusId).slice(0, 15))) });
+  if (back.size) { const keep = cleanPlan({ ...(plan || {}), deleted: [] }); next.epics = keep.epics; }
   const saved = await store.put('settings', key, { plan: next }, expected === undefined ? undefined : expected);
   // Only edits to the shared seeded projects (name, short name, method, theme) are published. Projects a team adds or imports stay in its own plan.
   let cat = { projects: [], leaked: new Set() };
@@ -477,7 +483,18 @@ async function deleteWorkstream(sf, teamId, input) {
   }
   return { deleted: true, gusId: id, name: hit.Subject__c };
 }
-async function deleteEpic(sf, teamId, input) {
+/** Record an epic as deleted in the stored plan and drop it from there at once, so it cannot come back if the browser's own save fails or is slow. Best effort. */
+async function tombstoneEpic(store, teamId, gusId) {
+  if (!store || !gid(gusId)) return;
+  for (let i = 0; i < 3; i++) {
+    try { const cur = await getPlan(store, teamId); await savePlan(store, teamId, { ...cur.plan, deleted: [...(cur.plan.deleted || []), { gusId: gid(gusId) }] }, cur.revision); return; } catch (_) { /* retry on a concurrent save */ }
+  }
+}
+/** The user deliberately brought an epic back (tagged it into the release again): forget that it was deleted. */
+async function untombstoneEpic(store, teamId, gusId) {
+  try { const cur = await getPlan(store, teamId), k = String(gid(gusId)).slice(0, 15); if (!(cur.plan.deleted || []).some(d => String(d.gusId).slice(0, 15) === k)) return; await savePlan(store, teamId, { ...cur.plan, deleted: cur.plan.deleted.filter(d => String(d.gusId).slice(0, 15) !== k) }, cur.revision, [gusId]); } catch (_) { /* best effort */ }
+}
+async function deleteEpic(sf, teamId, input, store) {
   planKey(teamId);
   const id = gid(input && input.gusId);
   if (!id) throw new Error('This epic is not in GUS.');
@@ -500,9 +517,11 @@ async function deleteEpic(sf, teamId, input) {
       try { await sf.update('ADM_Epic__c', id, { Planned_Release__c: null }); } catch (e3) { throw new Error(e.message + ' It could not be retired either: ' + String(last && last.message || last || e3 && e3.message)); }
     }
     refsCache.delete(teamId);
+    await tombstoneEpic(store, teamId, id);
     return { deleted: false, closed: true, status, gusId: id, name: hit.Name, workstreamsDeleted: gone.length, reason: text(String(e.message).replace(/^GUS refused the delete:\s*/, ''), 200) };
   }
   refsCache.delete(teamId);
+  await tombstoneEpic(store, teamId, id);
   return { deleted: true, gusId: id, name: hit.Name, workstreamsDeleted: gone.length };
 }
 // Owners (development lead, else record owner) for epics already in the plan, so an epic added without an owner is filled in from GUS.
@@ -698,14 +717,16 @@ async function epicScope(sf, teamId) {
 }
 
 // The team's epics already in GUS, so they can be added to the plan table instead of retyped.
-async function listEpics(sf, teamId, after) {
+async function listEpics(sf, teamId, after, store) {
   planKey(teamId);
+  const dead = new Set(); // epics this team deleted from its dashboard never come back through Pull from GUS
+  if (store) { try { ((await getPlan(store, teamId)).plan.deleted || []).forEach(d => dead.add(String(d.gusId).slice(0, 15))); } catch (_) { /* the list still works */ } }
   // One page of 250 per request (ordered by Id; `next` is the cursor for the following page), so a big release never runs into the host's 25 s limit.
   const cursor = /^[a-zA-Z0-9]{15,18}$/.test(String(after || '')) ? ` AND Id > '${after}'` : '';
   const scope = await epicScope(sf, teamId);
   const rows = (await sf.query(`SELECT Id, Name, Team__c, Team__r.Name, Project__c, Project__r.Name, Project__r.V2MOM_Method__c, Project__r.Program__c, Project__r.Program__r.Name, Planned_Release__c, Planned_Release__r.Name, Development_Lead__c, Development_Lead__r.Name, OwnerId, Owner.Name, Planned_Story_Points__c FROM ADM_Epic__c WHERE ${scope.where} AND (NOT Name LIKE '\\_\\_%')${cursor} ORDER BY Id LIMIT 250`)).records || [];
   const tprog = await teamProgram(sf, teamId);
-  return { epics: rows.map(r => ownProject({ id: r.Id, name: r.Name, teamId: r.Team__c || '', teamName: (r.Team__r && r.Team__r.Name) || '', projectId: r.Project__c || '', projectName: (r.Project__r && r.Project__r.Name) || '', method: (r.Project__r && r.Project__r.V2MOM_Method__c) || '', programId: (r.Project__r && r.Project__r.Program__c) || '', programName: (r.Project__r && r.Project__r.Program__r && r.Project__r.Program__r.Name) || '', releaseId: r.Planned_Release__c || '', releaseName: (r.Planned_Release__r && r.Planned_Release__r.Name) || '', ...leadOf(r), points: Number(r.Planned_Story_Points__c) || 0 }, tprog)), next: rows.length >= 250 ? String(rows[rows.length - 1].Id) : '' };
+  return { epics: rows.filter(r => !dead.has(String(r.Id).slice(0, 15))).map(r => ownProject({ id: r.Id, name: r.Name, teamId: r.Team__c || '', teamName: (r.Team__r && r.Team__r.Name) || '', projectId: r.Project__c || '', projectName: (r.Project__r && r.Project__r.Name) || '', method: (r.Project__r && r.Project__r.V2MOM_Method__c) || '', programId: (r.Project__r && r.Project__r.Program__c) || '', programName: (r.Project__r && r.Project__r.Program__r && r.Project__r.Program__r.Name) || '', releaseId: r.Planned_Release__c || '', releaseName: (r.Planned_Release__r && r.Planned_Release__r.Name) || '', ...leadOf(r), points: Number(r.Planned_Story_Points__c) || 0 }, tprog)), next: rows.length >= 250 ? String(rows[rows.length - 1].Id) : '' };
 }
 
 // The epic's owner as the planner shows it: the development lead, or the GUS record owner when no lead is set (queues are ignored).
@@ -795,8 +816,9 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
       } catch (_) { /* extra project fields are best effort */ }
     }
   }
-  let workstreams = {};
-  if (list.length) { try { workstreams = (await epicWorkstreams(sf, teamId, list)).byEpic; } catch (_) { /* workstreams are best effort */ } }
+  // wsOk / storiesOk tell the dashboard the GUS read really succeeded, so "nothing found" can be trusted as "deleted in GUS".
+  let workstreams = {}, wsOk = !list.length, storiesOk = !list.length;
+  if (list.length) { try { workstreams = (await epicWorkstreams(sf, teamId, list)).byEpic; wsOk = true; } catch (_) { /* workstreams are best effort */ } }
   // Every other story filed on the epics (imported epics show these as read-only workstreams).
   const stories = {};
   if (list.length) {
@@ -805,6 +827,7 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
         const m = /\(planned ([\d.]+) days\)/.exec(r.Details__c || '');
         (stories[r.Epic__c] = stories[r.Epic__c] || []).push({ gusId: r.Id, no: r.Name || '', name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: m ? Number(m[1]) || 0 : Number(r.Story_Points__c) || 0 });
       }
+      storiesOk = true;
     } catch (_) { /* stories are best effort */ }
   }
   // Projects these epics use that sit outside the team's program: reported so the dashboard can offer to link them and move them into the team's program.
@@ -818,7 +841,7 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   return { epics: rows.map(r => {
     const d = String(r.Description__c || ''), sm = /^\s*(?:<p>\s*)?SMART Goal:\s*([\s\S]*?)(?:<\/p>|\n[ \t]*\n|$)/i.exec(d);
     return { ...ownProject(epicRow(r), tprog), priority: r.Priority__c == null ? null : Number(r.Priority__c), points: Number(r.Planned_Story_Points__c) || 0, gf: { health: r.Health__c || '', start: r.Planned_Start_Date__c || '', end: r.Planned_End_Date__c || '', success: plain(r.Success_Criteria__c || '') }, smartGoal: sm ? goalText(plain(sm[1])) : '', descriptionHtml: richHtml(d.replace(/^\s*<p>\s*SMART Goal:[\s\S]*?<\/p>\s*/i, '').replace(SMART_RE, ''), 30000) };
-  }), projects, projectsError, foreignProjects, workstreams, stories };
+  }), projects, projectsError, foreignProjects, workstreams, stories, wsOk, storiesOk };
 }
 
 // ── SMART goal ──────────────────────────────────────────────────────────────
@@ -848,10 +871,11 @@ async function epicDescriptionHtml(sf, teamId, id) {
 }
 /** An existing GUS epic of this team brought into a (new) planned release: its Planned Release moves to the chosen one and its Scheduled Build follows
  * the release number ("MQ 268" -> build "268"); a build left from the earlier release is cleared when the new release has no matching build. */
-async function adoptEpic(sf, teamId, input) {
+async function adoptEpic(sf, teamId, input, store) {
   planKey(teamId);
   const id = gid(input && input.epicId), releaseId = gid(input && input.releaseId);
   if (!id || !releaseId) throw new Error('Epic and planned release are required.');
+  if (store) await untombstoneEpic(store, teamId, id);
   await ownEpic(sf, teamId, id);
   const relErr = await releaseProblem(sf, teamId, releaseId);
   if (relErr) throw new Error(relErr);
@@ -1065,6 +1089,7 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
   const preview = review(plan, rel, program, includeBtl === true, liveSame);
   if (onlySet) { preview.items = preview.items.filter(i => onlySet.has(String(i.epicId))); preview.blockers = preview.blockers.filter(b => onlySet.has(String(b.epicId))); preview.counts = { create: preview.items.filter(i => i.action === 'create').length, update: preview.items.filter(i => i.action === 'update').length, unchanged: preview.items.filter(i => i.action === 'unchanged').length }; }
   if (!confirm) return { preview };
+  if (!preview.items.length && onlySet) return { results: [], failed: 0, preview }; // a slice with nothing left to save (already saved, or removed meanwhile) is not an error
   if (!preview.items.length) throw new Error('No epics to save. Mark epics ABL (or include below-the-line epics) to save them to GUS.');
   if (preview.blockers.length) throw new Error(`Fix ${preview.blockers.length} epic(s) before saving to GUS.`);
   const actionOf = new Map(preview.items.map(i => [i.epicId, i]));

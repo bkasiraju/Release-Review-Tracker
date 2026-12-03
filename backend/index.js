@@ -132,7 +132,7 @@ async function handleRequest(ctx){
       case 'pref-get':payload=await pref.getPref(sf,store);break;
       case 'pref-set':payload=await pref.setPref(sf,store,b.defaultTeam||null);break;
       case 'plan-get':payload=await planner.getPlan(store,b.teamId,async()=>{const e=require('./teams.config').entryFor(await planner.teamName(sf,b.teamId));return !!(e&&e.noSharedProjects);});break;
-      case 'plan-save':payload=await planner.savePlan(store,b.teamId,b.patch?await planner.applyPatch(store,b.teamId,b.patch):b.plan,b.revision);break;
+      case 'plan-save':payload=await planner.savePlan(store,b.teamId,b.patch?await planner.applyPatch(store,b.teamId,b.patch):b.plan,b.revision,b.undelete);break;
       case 'plan-refs':payload=await planner.getRefs(sf,b.teamId);break;
       case 'plan-commit':payload=await planner.commitPlan(sf,store,b.teamId,b.confirm===true,b.includeBtl===true,b.confirm===true?b.acknowledged===true:undefined,Array.isArray(b.only)?b.only.slice(0,50):undefined);break;
       case 'plan-v2mom-parse':{const v2=require('./v2mom-import'),sheets=b.sheets&&typeof b.sheets==='object'?b.sheets:await v2.readSheetUrl(b.url,b.tabs,ctx.googleSheets||ctx.google?.sheets);const parsed=v2.parseSheets(sheets,{owners:b.owners});const prog=await planner.resolveProgram(sf,b.teamId,'').catch(()=>null);payload={...parsed,teamProgram:prog};break;}
@@ -145,17 +145,17 @@ async function handleRequest(ctx){
       case 'plan-smart-goal-gen':payload=await planner.generateSmartGoal(sf,b.teamId,b.epic);break;
       case 'plan-smart-goal-save':payload=await planner.saveSmartGoal(sf,b.teamId,b.gusId,b.goal);break;
       case 'plan-refresh-epics':payload=await planner.refreshEpics(sf,b.teamId,b.ids,b.projectIds);break;
-      case 'plan-gus-epics':payload=await planner.listEpics(sf,b.teamId,b.after);break;
+      case 'plan-gus-epics':payload=await planner.listEpics(sf,b.teamId,b.after,store);break;
       case 'plan-find-epics':payload=await planner.findEpics(sf,b.teamId,b.query);break;
       case 'plan-sync-workstreams':payload=await planner.syncWorkstreams(sf,b.teamId,b.items);break;
       case 'plan-create-workstream':payload=await planner.createWorkstream(sf,b.teamId,b.workstream);break;
       case 'plan-epic-desc':payload=await planner.epicDescriptionHtml(sf,b.teamId,b.id);break;
-      case 'plan-adopt-epic':payload=await planner.adoptEpic(sf,b.teamId,b.epic);break;
+      case 'plan-adopt-epic':payload=await planner.adoptEpic(sf,b.teamId,b.epic,store);break;
       case 'plan-create-epic':payload=await planner.createEpic(sf,b.teamId,b.epic);break;
       case 'plan-epic-stories':payload=await planner.epicStories(sf,b.teamId,b.epicId);break;
       case 'plan-epic-workstreams':payload=await planner.epicWorkstreams(sf,b.teamId,b.ids);break;
       case 'plan-epic-leads':payload=await planner.epicLeads(sf,b.teamId,b.ids);break;
-      case 'plan-delete-epic':requireWhy(b);payload=await planner.deleteEpic(sf,b.teamId,b.epic);break;
+      case 'plan-delete-epic':requireWhy(b);payload=await planner.deleteEpic(sf,b.teamId,b.epic,store);break;
       case 'plan-backlog':payload=await planner.listBacklog(sf,b.teamId);break;
       case 'plan-backlog-resolve':payload=await planner.resolveItems(sf,b.teamId,b);break;
       case 'plan-backlog-report':payload=await planner.reportItems(sf,b.teamId,b.report);break;

@@ -128,7 +128,10 @@ class ContentStore{
   async put(type,id,value,expected){
     const title=this.title(type,id),current=await this.get(type,id);
     if(expected!==undefined&&(current?.revision??null)!==expected)throw Error('This record changed. Reload and try again.');
-    const revision=randomUUID();const doc={revision,updatedAt:new Date().toISOString(),_changes:changes(current,value)};
+    const delta=changes(current,value);
+    // Nothing changed (autosave of an unchanged plan): keep the stored revision and skip the dozens of row writes that would otherwise risk the 25 s host limit.
+    if(current&&!delta.length)return current;
+    const revision=randomUUID();const doc={revision,updatedAt:new Date().toISOString(),_changes:delta};
     const data=JSON.stringify(doc),encoded=gzipSync(Buffer.from(data)).toString('base64'),parts=encoded.match(/.{1,850}/g)||[];
     if(parts.length>500)throw Error('Saved record is too large. Split this release into smaller lists.');
     for(let i=0;i<parts.length;i+=4){

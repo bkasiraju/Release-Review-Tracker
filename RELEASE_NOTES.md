@@ -1,3 +1,9 @@
+### 1.1.1-LIVE r64 (folded)
+- A removed epic or work item stays removed.
+  - Deleting an epic (dashboard + GUS, or the dashboard alone) leaves a marker in the saved plan, and the epic is removed from the saved plan at once on the server. A stale tab, a failed save or an older revision can no longer bring it back, and Pull from GUS no longer offers it. Tagging it into the release again clears the marker.
+  - Pull from GUS now also notices when every workstream of an epic was deleted in GUS (before, it only noticed when at least one remained), so those rows no longer stay on the dashboard. The GUS read must have fully succeeded for anything to be removed.
+- Fewer timeouts: saving a plan that has not changed is skipped, instead of writing dozens of rows. A save slice that has nothing left to save is no longer an error.
+
 ### 1.1.1-LIVE r63 (folded)
 - Timeouts on Save to GUS and Pull from GUS: every request now covers only a slice of the plan and runs one after another, so none nears the 25 s host limit however many epics there are or who else is saving.
   - The Save to GUS review is read 30 epics per request, and each save request looks up GUS only for its own epics (before, every 3-epic save request re-checked the whole plan).
