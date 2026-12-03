@@ -887,7 +887,9 @@ setInterval(()=>{if(P.plan&&P.el&&P.el.isConnected&&(P.state==='dirty'||P.state=
 const gusPoll=()=>{if(P.plan&&P.el&&P.el.isConnected&&P.state==='saved'&&!P.autoBusy&&!document.hidden&&!document.querySelector('.pl-modal,.nd-overlay')){P.autoBusy=true;Promise.resolve(refreshFromGus(null,true)).catch(()=>{}).finally(()=>{P.autoBusy=false;});}};
 setInterval(gusPoll,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(gusPoll,500);});
 // Only warn when the plan really differs from what was last saved (a stale 'dirty'/'error' flag with nothing to lose must not block a reload); also push any pending save out now.
-window.addEventListener('beforeunload',ev=>{if(!P.plan||!/^(dirty|saving|error)$/.test(P.state))return;let diff=true;try{diff=P.base==null||JSON.stringify(P.plan)!==P.base;}catch(_){}if(!diff)return;if(P.state!=='saving')try{flush(true);}catch(_){}ev.preventDefault();ev.returnValue='';});
+// Only a person's own edits warrant the "Reload site?" prompt: values the page fills in by itself on load (GUS sync, derived fields) are rebuilt on the next load, so they must not trigger it.
+['input','change','drop','click','keydown'].forEach(t=>document.addEventListener(t,ev=>{if(ev.isTrusted&&P.el&&ev.target&&ev.target.closest&&ev.target.closest('#pl-planner,.pl-modal,.pl-pop,.pl-mspop'))P.userEdit=true;},true));
+window.addEventListener('beforeunload',ev=>{if(!P.plan||!P.userEdit||!/^(dirty|saving|error)$/.test(P.state))return;let diff=true;try{diff=P.base==null||JSON.stringify(P.plan)!==P.base;}catch(_){}if(!diff)return;if(P.state!=='saving')try{flush(true);}catch(_){}ev.preventDefault();ev.returnValue='';});
 // Edits to epics that exist in GUS are written through to GUS after each plan save (administrators only).
 const gusProj=e=>((P.plan&&P.plan.projects||[]).find(p=>p.id===e.projectId)||{}).gusId||'';
 const gusSnap=e=>({name:e.name||'',projectId:gusProj(e),leadId:(e.owners&&e.owners[0])||'',releaseId:e.releaseId||'',roles:Object.fromEntries(Object.keys(ROLES).map(k=>[k,(e.roles&&e.roles[k]&&e.roles[k].id)||''])),effort:Math.round(e.workstreams.reduce((a,w)=>a+(Number(w.days)||0),0)*100)/100});
@@ -1446,7 +1448,7 @@ async function flush(quiet){
   clearTimeout(P.timer);if(P.inflight)await P.inflight;if(P.state!=='dirty'&&P.state!=='error')return P.inflight;
   const my=P.seq;setState('saving');
   const sent=JSON.stringify(P.plan);
-  P.inflight=call('plan-save',{teamId:H.team.Id,plan:P.plan,revision:P.rev}).then(r=>{if(my!==P.seq)return;P.rev=r.revision;P.base=sent;if(P.state==='saving')setState('saved');return syncGus().then(syncWs).then(syncWsEdits);},e=>{if(my!==P.seq)return;if(/changed/i.test(e.message))return reconcile(my,quiet);setState('error');if(!quiet)window.toast?.(e.message,true);});
+  P.inflight=call('plan-save',{teamId:H.team.Id,plan:P.plan,revision:P.rev}).then(r=>{if(my!==P.seq)return;P.rev=r.revision;P.base=sent;if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return syncGus().then(syncWs).then(syncWsEdits);},e=>{if(my!==P.seq)return;if(/changed/i.test(e.message))return reconcile(my,quiet);setState('error');if(!quiet)window.toast?.(e.message,true);});
   return P.inflight;
 }
 

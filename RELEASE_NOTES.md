@@ -1,3 +1,6 @@
+### 1.0.0-LIVE r39 (folded)
+- The "Reload site? Changes you made may not be saved" prompt now appears only after a person has actually edited something in the planner and it is not yet saved. Values the page fills in on its own at load (GUS sync, derived fields) no longer trigger it.
+
 ### 1.0.0-LIVE r38 (folded)
 - Workstream drag handle and "+" now line up under the epic's handle; the extra epic-level "+" is removed (each epic's workstream rows carry their own).
 - Project / Epic / Workstream columns take less width so the other columns fit one page. Theme is now the default column right after Workstream (saved layouts are moved once). Column headers are shortened to Dev Lead, QA Lead and WS Owners.
