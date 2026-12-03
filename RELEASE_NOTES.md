@@ -1,5 +1,8 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r81)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r82)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r82 (folded)
+- Epic review opens grouped by Outcome and showing the SMART goal, with all groups collapsed (your expand/collapse choices are kept while you filter). The measure chip on a group header now shows the same hover card as the planner: full measure title, status, owners, V2MOM references and the measure text from the HRP V2MOM.
 
 ### 1.1.2-LIVE r81 (folded)
 - Epic review rows are now two lines: line 1 is the full epic title (no longer squeezed beside the other columns); line 2 shows the details (workstreams, measure, release, theme, priority, ATL/BTL, owner, status, points and the action buttons) as evenly spaced sub-text under the column headers.
