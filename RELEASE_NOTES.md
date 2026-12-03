@@ -1,5 +1,13 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r89)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r90)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r90 (folded)
+- Many people can edit the plan at once without reloading. An inline edit sends only what changed, and the server merges it into whatever teammates saved meanwhile (field by field), retrying a crossing write itself. Open planners pick up teammates' saves every 30 s; a cell being edited keeps its text and focus, and the grid updates when you leave it. Only when two people change the very same value does a dialog show the overlap (the later save wins).
+- Every edited epic or workstream value shows a row status: spinner while saving, green tick once it is in GUS, red mark if GUS refused it.
+- Save to GUS shows a count of what needs an explicit save (new ABL epics, changes GUS refused); everything else saves and syncs on its own. The bar shows how many epics are saving at once.
+- Shorter, item-specific messages: conflicts name who and what changed and say they merge on the next sync; failures say which epic and what to do. The Sync panel puts status on the title line with a one-line description; "Reload needed" explains what to do.
+- 502/503/504 timeouts are retried quietly (no pop-ups); the Sync row shows "slow, retrying". The last grid rows can be scrolled fully into view. Engineer View group headings are lighter. Pull from GUS and Save to GUS tooltips reworded.
+- Independent static review: ApproveWithCaveats, no blocking issues. Verified with unit tests (380 pass, 44 pre-existing failures) and fixture browser flows (3 concurrent editors, typing during a teammate's save, row ticks, 504 handling); live GUS verification is pending.
 
 ### 1.1.2-LIVE r89 (folded)
 - Fewer "429 Too Many Requests" and 504 errors: the page now sends at most 4 requests at a time, and after a 429 every request waits out the same pause instead of retrying on its own. The background Pull from GUS runs every 5 minutes (it ran every minute) and pauses while GUS Apps is rate limiting. The save-status check runs every 30 s when idle, and Save to GUS sends 3 epics at a time.
