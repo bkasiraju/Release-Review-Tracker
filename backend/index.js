@@ -15,10 +15,30 @@ function connection(ctx){
   if(typeof ctx.salesforce?.query==='function')return {sf:ctx.salesforce,source:'salesforce'};
   return {sf:null,source:'none'};
 }
+// Background jobs: GUS Apps cuts any single request off at 25 s, so long GUS syncs run as a job. job-start answers at once with an id and the work
+// carries on; the page polls job-status (each poll is instant) and is told when it finishes. Results are held in memory for 15 minutes.
+const JOBS=new Map(),JOB_ACTIONS=new Set(['plan-commit','plan-refresh-epics','plan-gus-epics','plan-sync-epics','plan-sync-workstreams','plan-epic-workstreams','plan-epic-stories','plan-find-epics','plan-epic-leads','plan-refs']),JOB_TTL=15*60*1000;
+function sweepJobs(){const now=Date.now();for(const [id,j] of JOBS)if(j.finishedAt&&now-j.finishedAt>JOB_TTL||now-j.startedAt>60*60*1000)JOBS.delete(id);while(JOBS.size>200)JOBS.delete(JOBS.keys().next().value);}
+function jobStart(ctx,b){
+  const inner=b.job;if(!inner||typeof inner!=='object'||Array.isArray(inner)||!JOB_ACTIONS.has(inner.action))throw Error('This action cannot run in the background.');
+  sweepJobs();const id=require('crypto').randomBytes(12).toString('hex'),j={id,action:inner.action,state:'running',startedAt:Date.now()};JOBS.set(id,j);
+  const req=ctx.request||ctx;
+  Promise.resolve().then(()=>handleRequest({...ctx,request:{...req,body:inner}})).then(r=>{j.result=r;j.state=r&&r.ok===false?'failed':'done';},e=>{j.result={ok:false,error:safeError(e)};j.state='failed';}).finally(()=>{j.finishedAt=Date.now();});
+  return {jobId:id,state:'running'};
+}
+function jobStatus(b){
+  const j=JOBS.get(String(b.jobId||''));
+  if(!j)return {state:'lost',error:'The background job is no longer available (the server restarted or the result expired). Check GUS, then run it again.'};
+  const out={jobId:j.id,action:j.action,state:j.state,elapsedMs:(j.finishedAt||Date.now())-j.startedAt};
+  if(j.finishedAt){out.result=j.result;}
+  return out;
+}
 async function handleRequest(ctx){
   try{
     const req=ctx.request||ctx;let b=req.body||{};if(typeof b==='string')b=JSON.parse(b);
     if(!b||typeof b!=='object'||Array.isArray(b))throw Error('Invalid request.');
+    if(b.action==='job-start')return {ok:true,payload:jobStart(ctx,b)};
+    if(b.action==='job-status')return {ok:true,payload:jobStatus(b)};
     const {sf,source}=connection(ctx),gus=ctx.gus||new Gus(sf),store=ctx.store||new ContentStore(sf,{shared:true}),service=new Service(store,gus,{shared:store.shared===true,readOnly:ctx.demo===true,googleSheets:ctx.googleSheets||ctx.google?.sheets});
     const action=b.action;
     if(ctx.demo&&!['connection','state','work-items','preview','executive','executive-blurb','executive-plan','list-catalog'].includes(action))throw Error('Sample preview is read-only. Open the GUS Apps deployment to save changes.');

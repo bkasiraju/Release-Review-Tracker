@@ -4339,3 +4339,17 @@ html body .pl-grid .pl-wsw>.pl-wsadd{margin-left:47px}
 /* plan r41: Project, Epic and Workstream share one width band (equal thirds of it); the epic name uses all the room before its icons so it is not clipped */
 html body .pl-grid .pl-nmw{flex-wrap:nowrap;min-width:0}
 html body .pl-grid tr[data-e]:not([data-wr]) td.c-name .pl-nmw>input.hub-inline[data-f=name]{flex:1 1 auto;width:auto!important;min-width:12ch}
+/* plan r42: "+ Workstream" lives on the epic row; workstream rows carry only their grip, and their name lines up under the epic name */
+html body .pl-grid .pl-addws{display:inline-flex;align-items:center;gap:3px;flex:none;height:24px;margin-left:8px;padding:0 9px 0 6px;border:1px solid #9cc3e0;border-radius:12px;background:#eef6fc;color:#0b6fa8;font:600 12px/1 inherit;cursor:pointer;white-space:nowrap}
+html body .pl-grid .pl-addws svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+html body .pl-grid .pl-addws:hover,html body .pl-grid .pl-addws:focus-visible{background:#d8ebf8;border-color:#5f9fcb;outline:none}
+html body .pl-grid .pl-wsw>input.hub-inline{margin-left:52px}
+html body .pl-grid .pl-aw-s{display:none}
+@media (max-width:1499px){html body .pl-grid .pl-aw-l{display:none}html body .pl-grid .pl-aw-s{display:inline}html body .pl-grid .pl-addws{margin-left:6px;padding:0 7px 0 5px}}
+/* plan r42: Save to GUS / Pull from GUS run in the background; the button shows a spinner and how many syncs are running */
+html body #pl-commit[data-sync],html body #pl-refresh-gus[data-sync]{display:inline-flex;align-items:center;gap:6px}
+html body #pl-commit[data-sync]::before,html body #pl-refresh-gus[data-sync]::before{content:"";width:11px;height:11px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:ribusy .8s linear infinite;flex:none}
+html body #pl-commit[data-sync]::after,html body #pl-refresh-gus[data-sync]::after{content:attr(data-sync);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:currentColor;font:700 11px/16px inherit;text-align:center;box-sizing:border-box;-webkit-text-fill-color:#fff;color:#fff;mix-blend-mode:normal}
+html body #pl-refresh-gus[data-sync]::after{background:#0b6fa8}
+html body #pl-commit[data-sync]::after{background:rgba(255,255,255,.95);-webkit-text-fill-color:#0b6fa8}
+@media (prefers-reduced-motion:reduce){html body #pl-commit[data-sync]::before,html body #pl-refresh-gus[data-sync]::before{animation-duration:2.4s}}
