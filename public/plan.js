@@ -91,7 +91,7 @@ function runPush(patch,force){
   return RUN.push;
 }
 function runPaint(){
-  const host=P.el&&P.el.isConnected?P.el:null;let b=document.getElementById('pl-run');const r=P.run;
+  const host=P.el&&P.el.isConnected?P.el:null;let b=document.getElementById('pl-run');const r=P.run&&Object.assign({},P.run,{done:Math.max(0,Number(P.run.done)||0),total:Math.max(0,Number(P.run.total)||0),failed:Math.max(0,Number(P.run.failed)||0)}); // counts come from the shared run record: numbers only before they reach innerHTML
   const hide=!host||!r||(r.state!=='running'&&(!r.finishedAt||Date.now()-r.finishedAt>(r.state==='done'?5000:600000)||P.runDismiss===r.id)); // a clean finish clears itself after 5 s; one with errors stays until dismissed
   if(hide){if(b)b.remove();return;}
   const bar=host.querySelector('#pl-sbar')||host;if(!b){b=document.createElement('div');b.id='pl-run';b.setAttribute('role','status');b.setAttribute('aria-live','polite');}if(b.parentNode!==bar)bar.prepend(b);
