@@ -1,3 +1,6 @@
+### 1.0.0-LIVE r41 (folded)
+- Epic names are no longer clipped: the epic name field takes all the room before its icons (the earlier width cap is removed). Column widths are unchanged.
+
 ### 1.0.0-LIVE r40 (folded)
 - Hierarchy indentation is now a clear stair: Project icon, then the Epic icon one step right, then the workstream "+" and name another step right. Epics with and without a fold arrow line up identically, and the drag grips stay in one column.
 

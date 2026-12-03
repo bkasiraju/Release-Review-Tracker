@@ -4319,7 +4319,7 @@ html body .pl-wsw>.pl-ib.pl-wsadd:hover{background:#d8ebf8;border-color:#5f9fcb}
 html body .pl-grid th.c-theme,html body .pl-grid td.c-theme{width:150px;max-width:150px}
 html body .pl-grid td.c-theme input,html body .pl-grid td.c-theme .cs-btn{max-width:100%;min-width:0;box-sizing:border-box;width:100%}
 html body .pl-grid th.c-engs,html body .pl-grid td.c-engs{max-width:120px}
-html body .pl-grid .pl-nmw input.hub-inline[data-f=name]{max-width:min(100%,34ch);min-width:8ch;text-overflow:ellipsis}
+html body .pl-grid .pl-nmw input.hub-inline[data-f=name]{max-width:none;min-width:8ch;text-overflow:ellipsis}
 html body .pl-grid td.c-theme *{min-width:0!important}
 html body .pl-grid col.w-grow{min-width:0}
 html body .pl-grid-wrap .pl-grid th.c-theme,html body .pl-grid-wrap .pl-grid td.c-theme{width:150px!important;min-width:150px!important;max-width:150px}
@@ -4336,3 +4336,6 @@ html body .pl-grid-wrap .pl-grid td.c-ws .pl-wsw input{max-width:none}
 /* plan r40: Project > Epic > Workstream stair. Epic icon sits one step right of the Project icon, the workstream "+" one step right of the epic icon; the drag grips share one column. A fixed-size caret (also when hidden) keeps this true with or without a fold arrow. */
 html body .pl-grid .pl-nmw>.pl-caret{display:inline-block!important;flex:none;width:18px!important;min-width:18px;text-align:center;margin-left:14px}
 html body .pl-grid .pl-wsw>.pl-wsadd{margin-left:47px}
+/* plan r41: Project, Epic and Workstream share one width band (equal thirds of it); the epic name uses all the room before its icons so it is not clipped */
+html body .pl-grid .pl-nmw{flex-wrap:nowrap;min-width:0}
+html body .pl-grid tr[data-e]:not([data-wr]) td.c-name .pl-nmw>input.hub-inline[data-f=name]{flex:1 1 auto;width:auto!important;min-width:12ch}
