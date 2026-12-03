@@ -3868,7 +3868,7 @@ html body .dashboard-bar .review-picker>svg.flat-i{color:#16324a}
 /* Theme: dark is the light UI inverted (hue kept), with pictures and colour icons turned back so they look normal */
 html{color-scheme:light}
 html[data-theme=dark]{color-scheme:dark;background:#fff;filter:invert(.93) hue-rotate(180deg)}
-html[data-theme=dark] :is(img,video,canvas,.cfs-icon,.avatar,[class*=avatar],[class*=-av],.ri-hlogo,.rail-button svg){filter:invert(1) hue-rotate(180deg)}
+html[data-theme=dark] :is(img,video,canvas,.cfs-icon,.avatar,[class*=avatar],[class*=-av],.ri-hlogo,.rail-button svg,.pl-cad-ico){filter:invert(1) hue-rotate(180deg)}
 /* an image inside an already re-inverted avatar must not be flipped a second time */
 html[data-theme=dark] :is(.avatar,[class*=avatar],[class*=-av]) :is(img,video,canvas){filter:none}
 html body .topbar-right .theme-toggle{height:28px;width:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#fff;border:1px solid #d6d6d6;border-radius:7px;color:#16324a;cursor:pointer;flex:none}
@@ -4718,3 +4718,53 @@ html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts{flex:none!important;white-spac
 html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts>.pl-acts-pop{flex-wrap:nowrap!important}
 html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-rst{order:7!important;align-self:center;flex:none}
 html body .pl-grid .pl-nmw>.pl-rst{flex:none;align-self:center;margin-left:4px}
+/* r91: one compact status line below the tab bar: Save-to-GUS progress, then To GUS and From GUS schedule */
+html body .pl-sbar{display:flex;flex-wrap:nowrap;align-items:center;gap:0;margin:2px 0 6px;padding:2px 10px;min-height:28px;border:1px solid #e3e8ef;border-radius:8px;background:#f8fafc;font-size:12px;color:#3e4c5e;overflow-x:auto;white-space:nowrap}
+html body .pl-sbar:not(:has(>.pl-run)):has(>.pl-cad:empty){display:none}
+html body .pl-sbar>.pl-run{flex:none;margin:0 14px 0 0;padding:0 14px 0 0;border:0;border-right:1px solid #d5dce5;border-radius:0;background:transparent;color:#0b5cab;font-size:12px;gap:6px;flex-wrap:nowrap}
+html body .pl-sbar>.pl-run.done{background:transparent;color:#2e844a}
+html body .pl-sbar>.pl-run:is(.error,.warn){background:transparent;color:#a15c00}
+html body .pl-sbar>.pl-run b{font-weight:600}
+html body .pl-sbar>.pl-run progress{flex:none;width:90px;height:6px;accent-color:#0b5cab}
+html body .pl-sbar>.pl-run button{margin-left:2px;padding:0 6px;font-size:11.5px;line-height:18px;border-radius:6px}
+html body .pl-sbar>.pl-run button[data-rundismiss]{border:0;font-size:15px;padding:0 4px}
+html body .pl-sbar>.pl-cad{flex:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;flex-wrap:nowrap;gap:0 18px;font-size:12px}
+html body .pl-sbar .pl-cad-r{gap:6px}
+html body .pl-sbar .pl-cad-r .text-button{padding:0 2px;font-size:12px}
+html body .pl-sbar .pl-cad-sel{font-size:11.5px;padding:0 2px;height:20px}
+/* r91: schedule bar glyphs, status pills, timer chips and the moved Save to GUS / Pull from GUS buttons */
+html body .pl-sbar .pl-cad-ico{flex:none;display:inline-flex;width:20px;height:20px;filter:drop-shadow(0 1.5px 1.5px rgba(20,40,80,.25))}
+html body .pl-sbar .pl-cad-ico svg{width:100%;height:100%;stroke:none}
+html body .pl-sbar .pl-cad-r>em{font-weight:650;color:#1f2d3d;margin-right:2px}
+html body .pl-sbar .pl-cad-st{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:1;border:1px solid transparent}
+html body .pl-sbar .pl-cad-st>i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+html body .pl-sbar .pl-cad-st.ok{background:#e7f5ee;border-color:#bfe3cf;color:#1f7a45}
+html body .pl-sbar .pl-cad-st.wait{background:#fff4e0;border-color:#f3d39b;color:#9a5a00}
+html body .pl-sbar .pl-cad-st.run{background:#e6f1fb;border-color:#b7d6f2;color:#0b5cab}
+html body .pl-sbar .pl-cad-st.run>i{animation:plCadPulse 1s ease-in-out infinite}
+@keyframes plCadPulse{50%{opacity:.25;transform:scale(.7)}}
+@media (prefers-reduced-motion:reduce){html body .pl-sbar .pl-cad-st.run>i{animation:none}}
+html body .pl-sbar .pl-cad-tm{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 7px;border-radius:6px;background:#eef2f6;color:#1f2d3d;font-size:11.5px}
+html body .pl-sbar .pl-cad-tm time{font-weight:650;font-variant-numeric:tabular-nums;color:inherit}
+html body .pl-sbar .pl-cad-tm.off{background:transparent;color:#7a8899;padding:0 2px}
+html body .pl-sbar .pl-cad-tm.off:empty{display:none}
+html body .pl-sbar .pl-cad-clk{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;opacity:.75}
+html body .pl-sbar .pl-cad-l{font-size:11.5px;color:#6b7a8c;font-variant-numeric:tabular-nums}
+html body .pl-sbar .pl-cad-r :is(#pl-commit,#pl-refresh-gus){height:22px!important;min-height:0!important;padding:0 10px!important;border-radius:7px!important;font-size:11.5px!important;font-weight:600!important;line-height:20px!important;margin:0!important;box-shadow:none!important;white-space:nowrap}
+html body .pl-sbar .pl-cad-r #pl-refresh-gus{background:#fff!important;border:1px solid #9fd3b8!important;color:#166a43!important}
+/* From GUS left; Save-to-GUS progress and To GUS right */
+html body .pl-sbar>.pl-cad{display:contents}
+html body .pl-sbar .pl-cad-r.pull{order:1}
+html body .pl-sbar>.pl-run{order:2;margin-left:auto}
+html body .pl-sbar .pl-cad-r.push{order:3;margin-left:auto}
+html body .pl-sbar:has(>.pl-run) .pl-cad-r.push{margin-left:0}
+html body .pl-sbar>.pl-run{margin-right:14px}
+/* middle: running sync with its progress bar */
+html body .pl-sbar .pl-cad-mid{order:2;display:inline-flex;align-items:center;gap:8px;margin:0 auto;padding:0 14px;color:#0b5cab;font-size:11.5px;font-weight:600}
+html body .pl-sbar .pl-cad-mid progress{width:110px;height:6px;accent-color:#0b5cab}
+html body .pl-sbar>.pl-run{margin:0 auto!important;padding:0 14px!important;border-right:0!important}
+html body .pl-sbar:has(.pl-cad-mid,>.pl-run) .pl-cad-r.push{margin-left:0}
+/* Release Planner / Planned Release Summary tab labels in bold */
+html body .pl-tabs>button[role=tab]{font-weight:700!important}
+/* Narrow screens: keep the sync bar on one line. Section names and last-sync times stay readable to screen readers; the 3D icons and tooltips carry them visually. */
+@media (max-width:1280px){html body .pl-sbar .pl-cad-r>em,html body .pl-sbar .pl-cad-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}html body .pl-sbar>.pl-run progress{width:40px}}
