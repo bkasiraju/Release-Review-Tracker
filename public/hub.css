@@ -4387,3 +4387,14 @@ html body .pl-grid .pl-acts{position:relative;flex:0 0 auto;display:inline-flex}
 html body .pl-grid .pl-acts-t{width:26px;height:26px;border-radius:50%;font-size:16px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0}
 html body .pl-acts-pop{position:fixed;z-index:2000;display:flex;align-items:center;gap:6px;padding:6px 8px;background:#fff;border:1px solid #d8dde6;border-radius:12px;box-shadow:0 6px 20px rgba(3,45,96,.18)}
 html body .pl-acts-pop[hidden]{display:none}
+
+/* plan r52: outcome rows - full goal text on line 1, + WS and the actions menu on line 2; workstream count and estimates sit on line 2 too */
+html body .pl-grid .pl-nmw:has(>.pl-brk){flex-wrap:wrap!important;row-gap:4px!important;align-items:flex-start!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin{flex:1 1 0!important;min-width:0!important}
+html body .pl-grid .pl-nmw>.pl-brk{flex:0 0 100%!important;height:0!important;order:5!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts,html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-addws,html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-pdiff{order:6!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts{margin-left:var(--nm-ind,66px)!important}
+html body .pl-grid tr.pl-d-o>td.c-ws,html body .pl-grid tr.pl-d-o>td.c-estimate,html body .pl-grid tr.pl-d-op>td.c-ws,html body .pl-grid tr.pl-d-op>td.c-estimate{vertical-align:bottom!important}
+html body .pl-multi .pl-m-bar{display:flex;align-items:center;gap:14px;margin:0 0 10px}.pl-multi .pl-m-bar small{color:#5b6b7a}
+html body .pl-multi .pl-m-pj th{text-align:left;background:#e7ecf8;font-size:13px}.pl-multi .pl-m-pj small{margin-left:8px;font-weight:500;color:#5b6b7a}
+html body .pl-multi .pl-m-pj .pl-caret{background:none;border:0;cursor:pointer}

@@ -99,7 +99,7 @@ function wireDrag(el){
     const rows=[...el.querySelectorAll(`.pl-grid tbody tr[data-e="${CSS.escape(t.id)}"]`)],top=rows[0].getBoundingClientRect().top,bot=rows[rows.length-1].getBoundingClientRect().bottom;return {rows,after:ev.clientY>(top+bot)/2};};
   el.ondragend=()=>{P.drag=null;clear();};
   el.ondragover=ev=>{if(!P.drag)return;if(P.drag.e){const tr=ev.target.closest('.pl-grid tbody tr[data-e]'),te=tr&&epicDrop(tr,ev);el.querySelectorAll('.pl-drop-above,.pl-drop-below').forEach(x=>x.classList.remove('pl-drop-above','pl-drop-below'));if(!te)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';(te.after?te.rows[te.rows.length-1]:te.rows[0]).classList.add(te.after?'pl-drop-below':'pl-drop-above');return;}const tr=ev.target.closest('.pl-grid tbody tr[data-e]');if(!tr)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';const r=tr.getBoundingClientRect(),after=ev.clientY>r.top+r.height/2;el.querySelectorAll('.pl-drop-above,.pl-drop-below').forEach(x=>x.classList.remove('pl-drop-above','pl-drop-below'));tr.classList.add(after?'pl-drop-below':'pl-drop-above');};
-  el.ondrop=ev=>{if(!P.drag)return;if(P.drag.e){const tr=ev.target.closest('.pl-grid tbody tr[data-e]'),te=tr&&epicDrop(tr,ev),id=P.drag.e;P.drag=null;clear();if(!te)return;ev.preventDefault();if(moveEpic(id,tr.dataset.e,te.after)){draw();saveNow();}return;}const tr=ev.target.closest('.pl-grid tbody tr[data-e]');if(!tr)return;ev.preventDefault();
+  el.ondrop=ev=>{if(!P.drag)return;if(P.drag.e){const tr=ev.target.closest('.pl-grid tbody tr[data-e]'),te=tr&&epicDrop(tr,ev),id=P.drag.e;P.drag=null;clear();if(!te)return;ev.preventDefault();if(moveEpic(id,tr.dataset.e,te.after)){drawKeep();saveNow();}return;}const tr=ev.target.closest('.pl-grid tbody tr[data-e]');if(!tr)return;ev.preventDefault();
     const r=tr.getBoundingClientRect(),after=ev.clientY>r.top+r.height/2,wid=P.drag.w,toE=tr.dataset.e,ref=tr.dataset.wr;P.drag=null;
     if(ref===wid){clear();return;}
     const te=P.plan.epics.find(e=>e.id===toE);if(!te)return;
@@ -109,14 +109,14 @@ function wireDrag(el){
     // A workstream that is a story in GUS must be re-parented there too, or the next Pull from GUS would bring it back under the old epic (a copy).
     const gusMove=!!(w&&w.gusId&&fe!==te);
     if(gusMove&&!te.gusId){clear();window.toast?.('Save the target epic to GUS first (Save to GUS), then move this workstream: it is already a story in GUS.',true);return;}
-    if(moveWs(wid,toE,idx)){draw();queueSave();
-      if(gusMove)call('plan-move-workstream',{teamId:H.team.Id,workstream:{gusId:w.gusId,epicGusId:te.gusId}}).then(()=>window.toast?.('Moved “'+(w.name||'workstream')+'” to “'+(te.name||'epic')+'” in GUS too.'),err=>{moveWs(wid,fe.id,oi);draw();queueSave();window.toast?.('Could not move it in GUS, so it was put back: '+String(err&&err.message||err),true);});}
+    if(moveWs(wid,toE,idx)){drawKeep();queueSave();
+      if(gusMove)call('plan-move-workstream',{teamId:H.team.Id,workstream:{gusId:w.gusId,epicGusId:te.gusId}}).then(()=>window.toast?.('Moved “'+(w.name||'workstream')+'” to “'+(te.name||'epic')+'” in GUS too.'),err=>{moveWs(wid,fe.id,oi);drawKeep();queueSave();window.toast?.('Could not move it in GUS, so it was put back: '+String(err&&err.message||err),true);});}
   };
-  el.onkeydown=ev=>{const eg=ev.target.closest&&ev.target.closest('[data-egrip]');if(eg&&(ev.key==='ArrowUp'||ev.key==='ArrowDown')){ev.preventDefault();const id=eg.dataset.egrip,eps=P.plan.epics,e=eps.find(x=>x.id===id),sib=e&&eps.filter(x=>x.projectId===e.projectId),k=sib?sib.indexOf(e):-1,n=sib&&sib[k+(ev.key==='ArrowUp'?-1:1)];if(n&&moveEpic(id,n.id,ev.key==='ArrowDown')){draw();saveNow();P.el.querySelector(`[data-egrip="${CSS.escape(id)}"]`)?.focus();}return;}
+  el.onkeydown=ev=>{const eg=ev.target.closest&&ev.target.closest('[data-egrip]');if(eg&&(ev.key==='ArrowUp'||ev.key==='ArrowDown')){ev.preventDefault();const id=eg.dataset.egrip,eps=P.plan.epics,e=eps.find(x=>x.id===id),sib=e&&eps.filter(x=>x.projectId===e.projectId),k=sib?sib.indexOf(e):-1,n=sib&&sib[k+(ev.key==='ArrowUp'?-1:1)];if(n&&moveEpic(id,n.id,ev.key==='ArrowDown')){drawKeep();saveNow();P.el.querySelector(`[data-egrip="${CSS.escape(id)}"]`)?.focus({preventScroll:true});}return;}
     const g=ev.target.closest&&ev.target.closest('[data-grip]');if(!g||(ev.key!=='ArrowUp'&&ev.key!=='ArrowDown'))return;ev.preventDefault();
     const wid=g.closest('[data-w]').dataset.w,e=P.plan.epics.find(x=>x.workstreams.some(w=>w.id===wid));if(!e)return;
     const k=e.workstreams.findIndex(w=>w.id===wid),n=k+(ev.key==='ArrowUp'?-1:1);if(n<0||n>=e.workstreams.length)return;
-    moveWs(wid,e.id,n);draw();queueSave();P.el.querySelector(`[data-w="${wid}"] [data-grip]`)?.focus();};
+    moveWs(wid,e.id,n);drawKeep();queueSave();P.el.querySelector(`[data-w="${wid}"] [data-grip]`)?.focus({preventScroll:true});};
 }
 // "+ Project" / "+ Epic": a sectioned dialog that creates the record in GUS right away (any signed-in user).
 const crField=(label,hint,ctl,cls)=>`<label class="pl-cr-f${cls?' '+cls:''}"><span>${label}${hint?` <small>${hint}</small>`:''}</span>${ctl}</label>`;
@@ -238,7 +238,7 @@ function newProjectAt(){
     if(!p){p={id:uid('p'),name,short:sh||shortProj(name),theme:'',gusId:r.gusId};pl.projects.push(p);}
     Object.assign(p,{name,short:sh||p.short||shortProj(name),method:method||p.method||'',gusId:r.gusId,programId:r.programId,programName:r.programName});
     if(!P.refs.projects.some(x=>x.id===r.gusId))P.refs.projects.push({id:r.gusId,name,programId:r.programId,programName:r.programName,method});
-    closeModal();draw();queueSave();window.toast?.(r.created?`Created project “${name}” in GUS.`:`Added GUS project “${name}” to the plan.`,false);
+    closeModal();drawKeep();queueSave();window.toast?.(r.created?`Created project “${name}” in GUS.`:`Added GUS project “${name}” to the plan.`,false);
   });
   const g=el.querySelector('[data-g]'),n=el.querySelector('[data-n]'),sh=el.querySelector('[data-s]'),m=el.querySelector('[data-m]'),hint=el.querySelector('[data-hint]'),ok=el.querySelector('[data-ok]');let shTouched=false;
   const known=new Map(P.refs.projects.map(x=>[x.name.toLowerCase(),x]));
@@ -305,7 +305,7 @@ function newWorkstreamAt(epicId,afterWid){
     }
     const at=afterWid&&e.id===epicId?e.workstreams.findIndex(x=>x.id===afterWid):-1;
     if(at>=0)e.workstreams.splice(at+1,0,w);else e.workstreams.push(w); // + on a row inserts right below it; the order can still be changed with the grip
-    setCollapsed('p:'+e.projectId,false);setCollapsed('e:'+e.id,false);closeModal();draw();P.el.querySelector(`[data-w="${w.id}"]`)?.scrollIntoView({block:'nearest'});
+    setCollapsed('p:'+e.projectId,false);setCollapsed('e:'+e.id,false);closeModal();drawKeep();P.el.querySelector(`[data-w="${w.id}"]`)?.scrollIntoView({block:'nearest'});
     const kept=await persistNow(e,prj.get(e.projectId)||{id:e.projectId,name:''});
     window.toast?.(kept?msg:msg+' It is in GUS, but saving the plan for other users failed: use Retry at the top of the table.',warn||!kept);
   });
@@ -394,7 +394,7 @@ function newEpicAt(pid){
       if(!P.gsnap)snapGus();
       pl.epics.push(e);made.epic=e;P.gsnap.set(e.gusId,JSON.stringify(gusSnap(e)));
       if(filtersOn(P.view)){Object.assign(P.view,{q:'',tok:[],flag:'',release:[],line:[],eng:[],theme:[],col:{}});saveFilters();drawTools();}
-      setCollapsed('p:'+pr.id,false);setCollapsed('e:'+e.id,false);draw();queueSave();flashRow(e);
+      setCollapsed('p:'+pr.id,false);setCollapsed('e:'+e.id,false);drawKeep();queueSave();flashRow(e);
     }
     // Workstreams: each becomes a parent story in GUS. A retry only creates the ones still missing.
     if(rows.length)detach();
@@ -407,7 +407,7 @@ function newEpicAt(pid){
       e.workstreams.push(w);made.ws.set(x.r,w);if(r.warnings&&r.warnings.length)window.toast?.('Themes were not fully applied: '+r.warnings[0],true);
       try{localStorage.setItem(tagKey,tagId);}catch(_){}
     }
-    closeModal();draw();flashRow(e);
+    closeModal();drawKeep();flashRow(e);
     const kept=await persistNow(e,pr);
     window.toast?.(kept?(msg||`Added workstreams to “${e.name}”.`):`${msg||`Added workstreams to “${e.name}”.`} It is in GUS, but saving the plan for other users failed: use Retry at the top of the table.`,!kept);
   });
@@ -646,7 +646,7 @@ async function fillLeads(){
   const my=P.seq,id=H.team.Id;
   try{const r=await call('plan-epic-leads',{teamId:id,ids:need.map(e=>e.gusId)});if(id!==H.team.Id||P.plan!==pl)return;
     let n=0;need.forEach(e=>{const l=r.leads&&r.leads[e.gusId];if(l&&!(e.owners&&e.owners.length)){e.owners=[l.leadId];e.ownerNames=[l.leadName];n++;}const ro=r.roles&&r.roles[e.gusId];if(e.roles===undefined&&ro){e.roles=ro;n++;}});
-    if(n){snapGus();draw();queueSave();}}catch(_){}
+    if(n){snapGus();drawKeep();queueSave();}}catch(_){}
 }
 /** Epics created from the planner are the only ones whose workstreams can be traced in GUS ("WS: " title, R<release>_<team>_Workstream theme). Imported GUS epics never are. */
 const fromPlanner=e=>e.gusId&&!e.foreign&&!e.imported&&!e.workstreams.some(w=>w.name==='Planned in GUS');
@@ -660,7 +660,7 @@ async function fetchWs(quiet){
       const m=P.members.find(x=>String(x.id).slice(0,15)===String(g.assigneeId).slice(0,15));
       const blank=e.workstreams.findIndex(w=>!w.name&&!w.gusId&&!(w.days>0));if(blank>=0)e.workstreams.splice(blank,1);
       e.workstreams.push({id:uid('w'),gusId:g.gusId,name:g.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:g.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(g.assigneeName?[g.assigneeName]:[]),days:g.days,sprint:'',line:e.line});n++;}));
-    if(n){snapGus();draw();queueSave();}
+    if(n){snapGus();drawKeep();queueSave();}
     setTimeout(gusPoll,300);
     if(!quiet)window.toast?.(n?`Fetched ${n} workstream${n===1?'':'s'} from GUS.`:'No new workstreams found in GUS for epics created from this planner.',false);
   }catch(x){if(!quiet)window.toast?.('Could not fetch workstreams: '+x.message,true);}
@@ -893,11 +893,11 @@ function drawRps(){
     el.addEventListener('dragend',()=>{bfrom=null;bclr();drag=null;clr();el.querySelectorAll('.pl-br-drag').forEach(x=>x.classList.remove('pl-br-drag'));});
     el.addEventListener('dragover',ev=>{const r=ev.target.closest&&ev.target.closest('.pl-br');if(!drag||!r||r.dataset.be===drag)return;const d=findE(drag),t=findE(r.dataset.be);if(!d||!t||(d.line==='ABL')!==(t.line==='ABL'))return;ev.preventDefault();clr();r.classList.add('pl-br-over');});
     el.addEventListener('drop',ev=>{const r=ev.target.closest&&ev.target.closest('.pl-br');if(!drag||!r)return;ev.preventDefault();const d=findE(drag),t=findE(r.dataset.be);drag=null;clr();if(!d||!t||d===t||(d.line==='ABL')!==(t.line==='ABL'))return;
-      d.priority=t.priority==null?0:t.priority;const a=P.plan.epics;a.splice(a.indexOf(d),1);a.splice(a.indexOf(t),0,d);queueSave();draw();});
+      d.priority=t.priority==null?0:t.priority;const a=P.plan.epics;a.splice(a.indexOf(d),1);a.splice(a.indexOf(t),0,d);queueSave();drawKeep();});
     el.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-rsort]');if(!b)return;const [t,k]=b.dataset.rsort.split(':'),c=(P.rs||(P.rs={}))[t];if(!c||c.k!==k)P.rs[t]={k,dir:'asc'};else if(c.dir==='asc')c.dir='desc';else delete P.rs[t];drawRps();});
     el.addEventListener('change',ev=>{const s=ev.target.closest&&ev.target.closest('select[data-rf]');if(s){P.rf[s.dataset.rf]=s.value;drawRps();return;}});
     el.addEventListener('input',ev=>{const s=ev.target.closest&&ev.target.closest('input[data-rf]');if(!s)return;P.rf.q=s.value;clearTimeout(P.rft);P.rft=setTimeout(()=>{drawRps();const n=el.querySelector('input[data-rf="q"]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}},250);});
-    el.addEventListener('change',ev=>{const sel=ev.target.closest&&ev.target.closest('[data-bpri]');if(!sel)return;const e=findE(sel.dataset.bpri);if(!e)return;e.priority=Math.max(0,Math.round(Number(sel.value)||0));queueSave();draw();});}
+    el.addEventListener('change',ev=>{const sel=ev.target.closest&&ev.target.closest('[data-bpri]');if(!sel)return;const e=findE(sel.dataset.bpri);if(!e)return;e.priority=Math.max(0,Math.round(Number(sel.value)||0));queueSave();drawKeep();});}
 }
 function openRps(k,opener){
   const pl=P.plan,prj=new Map(pl.projects.map(p=>[p.id,p]));let title,list;
@@ -949,7 +949,7 @@ function moveEpicDlg(id,opener){
   const el=openModal('Move epic to project',`<p class="note">“${esc(e.name||'(unnamed epic)')}” keeps its workstreams, priority and engineers.${e.gusId?' The new project is also written to GUS.':''}</p><div class="pl-mv-l">${rows||'<p class="note">No other projects.</p>'}</div><div class="nd-actions"><button type="button" class="button" data-close>Cancel</button></div>`,opener);
   el.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-mv]');if(!b||b.disabled)return;
     e.projectId=b.dataset.mv;collapsed().delete('p:'+e.projectId);try{localStorage.setItem(colKey(),JSON.stringify([...collapsed()]));}catch(_){}
-    closeModal();draw();queueSave();window.toast?.(`Moved to ${(pl.projects.find(p=>p.id===e.projectId)||{}).name||'project'}${e.gusId?'; updating GUS…':'.'}`,false);});
+    closeModal();drawKeep();queueSave();window.toast?.(`Moved to ${(pl.projects.find(p=>p.id===e.projectId)||{}).name||'project'}${e.gusId?'; updating GUS…':'.'}`,false);});
 }
 /** SMART goal popover on the epic row: drafts an executive-ready goal (GUS Apps AI from name, workstreams and GUS description), user edits and saves; saved to the plan and the top of the GUS epic description. */
 /** Action Log: quick action items per epic (action, owner, ETA). Stored on the epic in the plan; one modal serves a single epic or all epics. */
@@ -1055,11 +1055,11 @@ function openActionLog(epicId,opener){
     const open=items.filter(x=>!x.a.done).length;
     return items.length?`<p class="note">${open} open · ${items.length-open} closed. Add an item with the <b>Action Log</b> icon on an epic row.</p><div class="pl-alg" role="list"><div class="pl-alg-h" aria-hidden="true"><span></span><span>Action item</span><span>Epic</span><span>Owner</span><span>ETA</span><span></span></div>${items.map(({e,a})=>`<div class="pl-alg-r${a.done?' done':''}${!a.done&&a.eta&&a.eta<today?' late':''}" role="listitem" data-ae="${esc(e.id)}" data-aid="${esc(a.id)}"><input type="checkbox" data-al-x${a.done?' checked':''} aria-label="Done"><span class="pl-alg-t" data-al-edit title="Click to edit" tabindex="0">${esc(a.text)}</span><span class="pl-alg-e" title="${esc(e.name)}">${esc(e.name||'(unnamed epic)')}</span><span class="pl-alg-o" title="${esc(a.ownerName||'No owner')}">${a.ownerId&&H.avatarHtml?H.avatarHtml(a.ownerId,a.ownerName,22):esc(a.ownerName?a.ownerName.split(/\s+/).map(w=>w[0]).join('').slice(0,2):'—')}</span><span class="pl-alg-d">${esc(fmtD(a.eta))}</span><button type="button" class="pl-ib" data-al-del aria-label="Delete action item" title="Delete">×</button></div>`).join('')}</div>`:'<p class="note">No action items yet. Use the Action Log icon on an epic row to add one.</p>';};
   const el=openModal('Action Log — all epics',body(),opener,true);el.querySelector('.pl-modal').classList.add('pl-modal-al');
-  const paint=()=>{el.querySelector('#pl-mb').innerHTML=body();draw();};
+  const paint=()=>{el.querySelector('#pl-mb').innerHTML=body();drawKeep();};
   el.addEventListener('click',ev=>{const t=ev.target,row=t.closest('[data-aid]');if(!row)return;const e=findE(row.dataset.ae),a=e&&(e.actions||[]).find(x=>x.id===row.dataset.aid);if(!a)return;
     if(t.closest('[data-al-del]')){e.actions=e.actions.filter(x=>x!==a);queueSave();paint();}
     else if(t.closest('[data-al-x]')){a.done=t.checked;queueSave();paint();}
-    else if(t.closest('[data-al-edit]')){closeModal();draw();const ic=P.el.querySelector(`.pl-ac[data-ac="${e.id}"]`),host=ic&&ic.closest('.pl-acw');if(host){host.scrollIntoView({block:'center'});actionPop(e.id,host,a.id);}}});
+    else if(t.closest('[data-al-edit]')){closeModal();drawKeep();const ic=P.el.querySelector(`.pl-ac[data-ac="${e.id}"]`),host=ic&&ic.closest('.pl-acw');if(host){host.scrollIntoView({block:'center'});actionPop(e.id,host,a.id);}}});
 }
 function outcomePop(id,opener){
   const e=findE(id);if(!e)return;document.querySelector('.pl-sgp')?.remove();
@@ -1072,7 +1072,7 @@ function outcomePop(id,opener){
   const close=()=>{pop.remove();document.removeEventListener('mousedown',away,true);document.removeEventListener('keydown',key,true);try{opener.focus();}catch(_){}};
   const away=ev=>{if(!pop.contains(ev.target)&&!ev.target.closest('.pl-ocw'))close();},key=ev=>{if(ev.key==='Escape'){ev.stopImmediatePropagation();ev.preventDefault();close();}};
   document.addEventListener('mousedown',away,true);document.addEventListener('keydown',key,true);
-  const put=v=>{e.outcome=v;queueSave();window.toast?.(v?'Outcome saved to the plan; it goes to the GUS Epic Health Comments on the next push.':'Outcome cleared; the Outcome line is removed from GUS on the next push.',false);close();draw();};
+  const put=v=>{e.outcome=v;queueSave();window.toast?.(v?'Outcome saved to the plan; it goes to the GUS Epic Health Comments on the next push.':'Outcome cleared; the Outcome line is removed from GUS on the next push.',false);close();drawKeep();};
   pop.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
     if(b.matches('[data-ocp-x]'))close();
     else if(b.matches('[data-ocp-clear]'))put('');
@@ -1118,7 +1118,7 @@ function smartGoalPop(id,opener,edit){
       if(e.gusId){try{await call('plan-smart-goal-save',{teamId:H.team.Id,gusId:e.gusId,goal:g});window.toast?.('SMART goal saved to the plan and the GUS epic description.',false);}
         catch(err){window.toast?.('Saved in the plan, but GUS was not updated: '+err.message,true);}}
       else window.toast?.('SMART goal saved to the plan; it is written to the GUS epic description when the epic is committed.',false);
-      close();draw();}});
+      close();drawKeep();}});
   if(e.smartGoal){ta.value=e.smartGoal;if(edit)editable();}else draft();
 }
 const wsVals=w=>({name:(w.name||'').trim(),assigneeId:wsEngs(w)[0]||'',days:Number(w.days)||0});
@@ -1754,7 +1754,7 @@ function drawPlanner(){
           tdW=(k,h)=>w?`<td class="c-${k}" data-w="${esc(w.id)}">${h}</td>`:`<td class="c-${k}"></td>`;
         const C={
           project:()=>tdE('project',sel('projectId',pl.projects.map(p=>`<option value="${esc(p.id)}" data-short="${esc(p.short||shortProj(p.name))}"${p.id===e.projectId?' selected':''}>${esc(p.name||'(unnamed project)')}</option>`).join(''),'Project')),
-          name:()=>tdE('name',`<div class="pl-nmw"><button type="button" class="pl-ib pl-grip pl-egrip" draggable="true" data-egrip="${esc(e.id)}" aria-label="Move epic: drag up or down within its project (or press Up/Down)" title="Drag to reorder this epic within its project"><svg viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="7" cy="4.5" r="1.7"/><circle cx="13" cy="4.5" r="1.7"/><circle cx="7" cy="10" r="1.7"/><circle cx="13" cy="10" r="1.7"/><circle cx="7" cy="15.5" r="1.7"/><circle cx="13" cy="15.5" r="1.7"/></g></svg></button>${e.workstreams.length?`<button type="button" class="pl-caret" data-fold-row="e:${esc(e.id)}" aria-expanded="${!cE}" aria-label="${cE?'Expand':'Collapse'} workstreams" title="${cE?'Show':'Hide'} workstreams">${cE?'▸':'▾'}</button>`:'<span class="pl-caret" style="visibility:hidden" aria-hidden="true">▾</span>'}<i class="pl-ty pl-ty-e${e.workstreams.some(x=>x.name&&x.name.trim())?'':' pl-ty-miss'}" ${e.gusId||e.description?`data-tip-desc="${esc(e.id)}" tabindex="0"`:`title="Epic${e.workstreams.some(x=>x.name&&x.name.trim())?'':': no workstreams yet'}"`} aria-label="Epic${e.workstreams.some(x=>x.name&&x.name.trim())?'':', no workstreams yet'}">E</i>${V.group==='outcome'&&V.elabel==='theme'?`<div class="pl-goalin${e.theme?'':' pl-nogoal'}" tabindex="0" role="note" aria-label="Theme of epic ${esc(e.name||'')}" title="Epic: ${esc(e.name||'(unnamed)')}">${esc(e.theme||e.name||'')}</div>`:V.group==='outcome'&&V.elabel!=='name'?`<div class="pl-goalin" role="button" tabindex="0" data-goal-open="${esc(e.id)}" aria-label="SMART goal for epic ${esc(e.name||'')}. Press Enter to edit." title="Epic: ${esc(e.name||'(unnamed)')}">${esc(flat0(e.smartGoal)||e.name||'')}</div>`:`<input class="hub-inline" type="text" aria-label="Epic name" data-f="name" style="width:${Math.min(Math.max(String(e.name||'').length+3,14),90)}ch" value="${esc(e.name)}" maxlength="${EPIC_NAME_MAX}" placeholder="Epic name">`}${pdOk(e)?`<button type="button" class="pl-pdiff" data-pfix="${esc(e.id)}" title="GUS has this epic under project ${esc(P.projDiff.get(e.id).g.projectName||'another project')}. Click to move it there${pl.projects.some(x=>x.gusId&&String(x.gusId).slice(0,15)===String(P.projDiff.get(e.id).g.projectId).slice(0,15))?'':' (the project is imported from GUS first)'}.">⚠ GUS: ${esc(P.projDiff.get(e.id).g.projectName||'other project')} · Move</button>`:''}${V.group==='outcome'?`<span class="pl-acts"><button type="button" class="pl-ib pl-acts-t" data-acts aria-haspopup="true" aria-expanded="false" aria-label="Epic actions for ${esc(e.name||'this epic')}" title="Epic actions: open in GUS, SMART goal, outcome, activity, comments">⋯</button><span class="pl-acts-pop" role="menu" hidden>${e.gusId?`<a class="pl-open-gus" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener" title="Open this epic in GUS" aria-label="Open epic ${esc(e.name)} in GUS"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3h6v6M17 3l-8 8M14 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>`:''}<span class="pl-sgw"><button type="button" class="pl-sg${e.smartGoal?' has':''}" data-sg="${esc(e.id)}" aria-haspopup="dialog" aria-label="SMART Goal for ${esc(e.name)}${e.smartGoal?' (saved)':''}"${e.smartGoal?` data-tip-goal="${esc(e.id)}"`:' title="SMART Goal: draft one"'}><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="7.2"/><circle cx="10" cy="10" r="3.6"/><circle cx="10" cy="10" r=".9" fill="currentColor"/></svg></button><button type="button" class="pl-sg-pen" data-sg="${esc(e.id)}" data-sg-edit aria-label="Edit SMART goal for ${esc(e.name)}" title="Edit SMART goal">✎</button></span><span class="pl-sgw pl-ocw"><button type="button" class="pl-sg pl-oc${e.outcome?' has':''}" data-oc="${esc(e.id)}" aria-haspopup="dialog" aria-label="Outcome for ${esc(e.name)}${e.outcome?' (saved)':''}" title="${e.outcome?esc('Outcome: '+e.outcome):'Outcome: add one'}"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17V3"/><path d="M5 4h10l-2.5 3.5L15 11H5"/></svg></button></span>${actBtn(e)}${cmBtn(e)}</span></span>`:`${e.gusId?`<a class="pl-open-gus" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener" title="Open this epic in GUS" aria-label="Open epic ${esc(e.name)} in GUS"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3h6v6M17 3l-8 8M14 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>`:''}<span class="pl-sgw"><button type="button" class="pl-sg${e.smartGoal?' has':''}" data-sg="${esc(e.id)}" aria-haspopup="dialog" aria-label="SMART Goal for ${esc(e.name)}${e.smartGoal?' (saved)':''}"${e.smartGoal?` data-tip-goal="${esc(e.id)}"`:' title="SMART Goal: draft one"'}><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="7.2"/><circle cx="10" cy="10" r="3.6"/><circle cx="10" cy="10" r=".9" fill="currentColor"/></svg></button><button type="button" class="pl-sg-pen" data-sg="${esc(e.id)}" data-sg-edit aria-label="Edit SMART goal for ${esc(e.name)}" title="Edit SMART goal">✎</button></span><span class="pl-sgw pl-ocw"><button type="button" class="pl-sg pl-oc${e.outcome?' has':''}" data-oc="${esc(e.id)}" aria-haspopup="dialog" aria-label="Outcome for ${esc(e.name)}${e.outcome?' (saved)':''}" title="${e.outcome?esc('Outcome: '+e.outcome):'Outcome: add one'}"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17V3"/><path d="M5 4h10l-2.5 3.5L15 11H5"/></svg></button></span>${actBtn(e)}${cmBtn(e)}`}<button type="button" class="pl-addws" data-add-ws aria-label="Add workstream to ${esc(e.name||'this epic')}" title="Add a workstream to this epic"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span class="pl-aw-l">Workstream</span><span class="pl-aw-s">WS</span></button></div>`),
+          name:()=>tdE('name',`<div class="pl-nmw"><button type="button" class="pl-ib pl-grip pl-egrip" draggable="true" data-egrip="${esc(e.id)}" aria-label="Move epic: drag up or down within its project (or press Up/Down)" title="Drag to reorder this epic within its project"><svg viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="7" cy="4.5" r="1.7"/><circle cx="13" cy="4.5" r="1.7"/><circle cx="7" cy="10" r="1.7"/><circle cx="13" cy="10" r="1.7"/><circle cx="7" cy="15.5" r="1.7"/><circle cx="13" cy="15.5" r="1.7"/></g></svg></button>${e.workstreams.length?`<button type="button" class="pl-caret" data-fold-row="e:${esc(e.id)}" aria-expanded="${!cE}" aria-label="${cE?'Expand':'Collapse'} workstreams" title="${cE?'Show':'Hide'} workstreams">${cE?'▸':'▾'}</button>`:'<span class="pl-caret" style="visibility:hidden" aria-hidden="true">▾</span>'}<i class="pl-ty pl-ty-e${e.workstreams.some(x=>x.name&&x.name.trim())?'':' pl-ty-miss'}" ${e.gusId||e.description?`data-tip-desc="${esc(e.id)}" tabindex="0"`:`title="Epic${e.workstreams.some(x=>x.name&&x.name.trim())?'':': no workstreams yet'}"`} aria-label="Epic${e.workstreams.some(x=>x.name&&x.name.trim())?'':', no workstreams yet'}">E</i>${V.group==='outcome'&&V.elabel==='theme'?`<div class="pl-goalin${e.theme?'':' pl-nogoal'}" tabindex="0" role="note" aria-label="Theme of epic ${esc(e.name||'')}" title="Epic: ${esc(e.name||'(unnamed)')}">${esc(e.theme||e.name||'')}</div>`:V.group==='outcome'&&V.elabel!=='name'?`<div class="pl-goalin" role="button" tabindex="0" data-goal-open="${esc(e.id)}" aria-label="SMART goal for epic ${esc(e.name||'')}. Press Enter to edit." title="Epic: ${esc(e.name||'(unnamed)')}">${esc(flat0(e.smartGoal)||e.name||'')}</div>`:`<input class="hub-inline" type="text" aria-label="Epic name" data-f="name" style="width:${Math.min(Math.max(String(e.name||'').length+3,14),90)}ch" value="${esc(e.name)}" maxlength="${EPIC_NAME_MAX}" placeholder="Epic name">`}${V.group==='outcome'?'<span class="pl-brk" aria-hidden="true"></span>':''}${pdOk(e)?`<button type="button" class="pl-pdiff" data-pfix="${esc(e.id)}" title="GUS has this epic under project ${esc(P.projDiff.get(e.id).g.projectName||'another project')}. Click to move it there${pl.projects.some(x=>x.gusId&&String(x.gusId).slice(0,15)===String(P.projDiff.get(e.id).g.projectId).slice(0,15))?'':' (the project is imported from GUS first)'}.">⚠ GUS: ${esc(P.projDiff.get(e.id).g.projectName||'other project')} · Move</button>`:''}${V.group==='outcome'?`<span class="pl-acts"><button type="button" class="pl-ib pl-acts-t" data-acts aria-haspopup="true" aria-expanded="false" aria-label="Epic actions for ${esc(e.name||'this epic')}" title="Epic actions: open in GUS, SMART goal, outcome, activity, comments">⋯</button><span class="pl-acts-pop" role="menu" hidden>${e.gusId?`<a class="pl-open-gus" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener" title="Open this epic in GUS" aria-label="Open epic ${esc(e.name)} in GUS"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3h6v6M17 3l-8 8M14 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>`:''}<span class="pl-sgw"><button type="button" class="pl-sg${e.smartGoal?' has':''}" data-sg="${esc(e.id)}" aria-haspopup="dialog" aria-label="SMART Goal for ${esc(e.name)}${e.smartGoal?' (saved)':''}"${e.smartGoal?` data-tip-goal="${esc(e.id)}"`:' title="SMART Goal: draft one"'}><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="7.2"/><circle cx="10" cy="10" r="3.6"/><circle cx="10" cy="10" r=".9" fill="currentColor"/></svg></button><button type="button" class="pl-sg-pen" data-sg="${esc(e.id)}" data-sg-edit aria-label="Edit SMART goal for ${esc(e.name)}" title="Edit SMART goal">✎</button></span><span class="pl-sgw pl-ocw"><button type="button" class="pl-sg pl-oc${e.outcome?' has':''}" data-oc="${esc(e.id)}" aria-haspopup="dialog" aria-label="Outcome for ${esc(e.name)}${e.outcome?' (saved)':''}" title="${e.outcome?esc('Outcome: '+e.outcome):'Outcome: add one'}"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17V3"/><path d="M5 4h10l-2.5 3.5L15 11H5"/></svg></button></span>${actBtn(e)}${cmBtn(e)}</span></span>`:`${e.gusId?`<a class="pl-open-gus" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener" title="Open this epic in GUS" aria-label="Open epic ${esc(e.name)} in GUS"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3h6v6M17 3l-8 8M14 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>`:''}<span class="pl-sgw"><button type="button" class="pl-sg${e.smartGoal?' has':''}" data-sg="${esc(e.id)}" aria-haspopup="dialog" aria-label="SMART Goal for ${esc(e.name)}${e.smartGoal?' (saved)':''}"${e.smartGoal?` data-tip-goal="${esc(e.id)}"`:' title="SMART Goal: draft one"'}><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="7.2"/><circle cx="10" cy="10" r="3.6"/><circle cx="10" cy="10" r=".9" fill="currentColor"/></svg></button><button type="button" class="pl-sg-pen" data-sg="${esc(e.id)}" data-sg-edit aria-label="Edit SMART goal for ${esc(e.name)}" title="Edit SMART goal">✎</button></span><span class="pl-sgw pl-ocw"><button type="button" class="pl-sg pl-oc${e.outcome?' has':''}" data-oc="${esc(e.id)}" aria-haspopup="dialog" aria-label="Outcome for ${esc(e.name)}${e.outcome?' (saved)':''}" title="${e.outcome?esc('Outcome: '+e.outcome):'Outcome: add one'}"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17V3"/><path d="M5 4h10l-2.5 3.5L15 11H5"/></svg></button></span>${actBtn(e)}${cmBtn(e)}`}<button type="button" class="pl-addws" data-add-ws aria-label="Add workstream to ${esc(e.name||'this epic')}" title="Add a workstream to this epic"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span class="pl-aw-l">Workstream</span><span class="pl-aw-s">WS</span></button></div>`),
           ws:()=>cE?tdE('ws',`<span class="pl-wscount">${e.workstreams.length} workstream${e.workstreams.length===1?'':'s'} · ${fmt(e.workstreams.reduce((a,x)=>a+(x.days||0),0))}d</span>`):tdW('ws',`<div class="pl-nmw pl-wsw"><button type="button" class="pl-ib pl-grip" draggable="true" data-grip aria-label="Move workstream: drag within this epic or into another epic (or press Up/Down)" title="Drag to move this workstream, within this epic or into another"><svg viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="7" cy="5" r="1.4"/><circle cx="13" cy="5" r="1.4"/><circle cx="7" cy="10" r="1.4"/><circle cx="13" cy="10" r="1.4"/><circle cx="7" cy="15" r="1.4"/><circle cx="13" cy="15" r="1.4"/></g></svg></button><input class="hub-inline" type="text" aria-label="Workstream" data-f="name" value="${esc(w&&w.name)}" maxlength="120" placeholder="Workstream"></div>`),
           owners:()=>tdE('owners',msel('owners',e.owners||[],'Development Lead','Owners')),
           priority:()=>tdE('priority',sel('priority',priOpts(e.priority),'Epic priority')),
@@ -1953,6 +1953,11 @@ let fitT=0;const fitSoon=()=>{if(!fitOn()&&!(P.el&&P.el.querySelector('.pl-grid'
 addEventListener('resize',fitSoon);
 new MutationObserver(fitSoon).observe(document.body,{childList:true,subtree:true,characterData:true});
 document.addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('[data-fit]');if(!c)return;try{localStorage.setItem(FITKEY,c.checked?'1':'0');}catch(_){}fitGrid();});
+/** A full redraw that leaves the page exactly where it was (window and inner scrollers), with no fade-in replay: used after a drag-and-drop so the screen does not jump. */
+function drawKeep(){const pe=P.el.querySelector('#pl-planner'),sx=window.scrollX,sy=window.scrollY,sc=[];for(let n=pe;n;n=n.parentElement)if(n.scrollTop)sc.push([n,n.scrollTop]);
+  if(pe)pe.classList.add('pl-nofx','pl-still');draw();if(pe)pe.classList.add('pl-nofx','pl-still');
+  window.scrollTo(sx,sy);sc.forEach(([n,t])=>{n.scrollTop=t;});requestAnimationFrame(()=>{window.scrollTo(sx,sy);sc.forEach(([n,t])=>{n.scrollTop=t;});});
+  if(pe){clearTimeout(P.nofxT);P.nofxT=setTimeout(()=>pe.classList.remove('pl-nofx'),350);}}
 function draw(){const pe=P.el.querySelector('#pl-planner');if(pe)pe.classList.remove('pl-still');drawSummary();drawTools();drawPlanner();drawPdiff();wire();fitGrid();}
 
 const closeMs=()=>document.querySelectorAll('.ms.open').forEach(w=>{w.classList.remove('open');w.querySelector('.cs-btn').setAttribute('aria-expanded','false');});
@@ -2448,25 +2453,55 @@ async function load(el){
   addEventListener('scroll',q,true);addEventListener('resize',q);setInterval(q,700);
 })();
 
-/** Several teams ticked: one read-only roll-up of every selected team's saved plan (editing and saving stay single-team). */
+/** Several teams ticked: one read-only roll-up. Projects (measures) are merged across teams by measure number, so the epics of every team sit under the same project or outcome; the grouping is selectable and always sorted by measure number ascending. Editing and saving stay single-team. */
 let mSeq=0;
-async function renderMulti(el){
+const MGROUPS={project:'Project / measure',outcome:'Outcome',team:'Team',theme:'Theme',priority:'Priority',line:'ATL/BTL',owner:'Development Lead',method:'V2MOM method'};
+const mNo=t=>{const m=/(\d+(?:\.\d+)*)/.exec(t||'');return m?m[1].split('.').map(Number):null;};
+const mCmp=(x,y)=>{if(x&&y){for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]??-1)-(y[i]??-1);if(d)return d;}return 0;}return x?-1:y?1:0;};
+async function renderMulti(el,cached){
   const my=++mSeq,teams=H.team.multi;P.el=null;P.plan=null;P.state='idle';clearTimeout(P.timer);
-  el.innerHTML=`<div class="pl-multi"><div class="executive-heading"><div><h2>${icon('plan','green')} Release Planning (Quarterly)</h2><p>Read-only roll-up of ${teams.length} teams. Pick a single team in the filter to edit its plan.</p></div></div><div class="hub-loading" role="status"><span class="executive-spinner" aria-hidden="true"></span> Loading ${teams.length} plans…</div></div>`;
-  const got=await Promise.all(teams.map(t=>call('plan-get',{teamId:t.Id}).then(r=>({t,pl:r.plan,at:r.updatedAt}),e=>({t,err:e.message||String(e)}))));
+  const head=`<div class="executive-heading"><div><h2>${icon('plan','green')} Release Planning (Quarterly)</h2><p>Read-only roll-up of ${teams.length} teams. Pick a single team in the filter to edit its plan.</p></div></div>`;
+  if(!cached)el.innerHTML=`<div class="pl-multi">${head}<div class="hub-loading" role="status"><span class="executive-spinner" aria-hidden="true"></span> Loading ${teams.length} plans…</div></div>`;
+  const got=cached||await Promise.all(teams.map(t=>call('plan-get',{teamId:t.Id}).then(r=>({t,pl:r.plan,at:r.updatedAt}),e=>({t,err:e.message||String(e)}))));
   if(my!==mSeq||!el.isConnected||!H.team.multi)return;
   const days=e=>(e.workstreams||[]).reduce((n,w)=>n+(Number(w.days)||0),0),fmt=n=>Math.round(n*10)/10;
-  const sec=({t,pl,err})=>{
-    if(err)return `<section class="table-card pl-m-team"><h3>${esc(t.Name)}</h3><p class="note pl-warn">Could not load this plan: ${esc(err)}</p></section>`;
-    const eps=pl.epics||[],pj=new Map((pl.projects||[]).map(p=>[p.id,p])),abl=eps.filter(e=>e.line!=='BTL'),tot=eps.reduce((n,e)=>n+days(e),0);
-    const groups=(pl.projects||[]).map(p=>[p,eps.filter(e=>e.projectId===p.id)]).filter(([,l])=>l.length);
-    const orphan=eps.filter(e=>!pj.has(e.projectId));if(orphan.length)groups.push([{name:'(no project)'},orphan]);
-    const rows=groups.map(([p,l])=>`<tr class="pl-m-pj"><th colspan="6">${esc(p.name||p.short||'Project')}</th></tr>`+l.map(e=>`<tr><td>${e.gusId?`<a href="${esc(H.GUS)}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener">${esc(e.name||'(unnamed epic)')}</a>`:esc(e.name||'(unnamed epic)')}</td><td>${e.line==='BTL'?'BTL':'ABL'}</td><td>${e.priority||''}</td><td>${esc(e.releaseName||'')}</td><td>${esc((e.ownerNames||[]).join(', '))}</td><td class="num">${fmt(days(e))}</td></tr>`).join('')).join('');
-    return `<section class="table-card pl-m-team"><h3>${esc(t.Name)} <small>${eps.length} epic${eps.length===1?'':'s'} · ${abl.length} ABL · ${eps.length-abl.length} BTL · ${fmt(tot)} days${pl.window&&pl.window.start?` · ${esc(pl.window.start)} → ${esc(pl.window.end)}`:''}</small></h3>${eps.length?`<table class="pl-m-table"><thead><tr><th>Epic</th><th>Line</th><th>Priority</th><th>Release</th><th>Owner</th><th class="num">Days</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="note">No epics planned yet.</p>'}</section>`;};
-  const all=got.filter(g=>g.pl),allEps=all.flatMap(g=>g.pl.epics||[]);
-  el.innerHTML=`<div class="pl-multi"><div class="executive-heading"><div><h2>${icon('plan','green')} Release Planning (Quarterly)</h2><p>Read-only roll-up of ${teams.length} teams. Pick a single team in the filter to edit its plan.</p></div></div>
-  <div class="pl-m-sum"><div><b>${teams.length}</b><span>teams</span></div><div><b>${allEps.length}</b><span>epics</span></div><div><b>${allEps.filter(e=>e.line!=='BTL').length}</b><span>above the line</span></div><div><b>${fmt(allEps.reduce((n,e)=>n+days(e),0))}</b><span>planned days</span></div></div>${got.map(sec).join('')}</div>`;
+  // One flat list of epics, each tagged with its team and a project key shared across teams (measure number, else the normalised name).
+  const rows=[],pkeys=new Map();
+  got.filter(g=>g.pl).forEach(({t,pl})=>{const pj=new Map((pl.projects||[]).map(x=>[x.id,x]));
+    (pl.epics||[]).forEach(e=>{const pr=pj.get(e.projectId),sh=pr?projShort(pr):'',no=mNo(sh)||mNo(pr&&pr.name),key=pr?(no?'n:'+no.join('.'):'t:'+String(pr.name||sh).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()):'none';
+      if(!pkeys.has(key))pkeys.set(key,{key,no,label:pr?projLabel(pr):'(no project)',method:(pr&&pr.method||'').trim()});
+      rows.push({e,t,pk:pkeys.get(key),days:days(e)});});});
+  const state=P.mview||(P.mview={group:'project',fold:new Set()});
+  const gOf=r=>{const e=r.e;switch(state.group){
+    case 'outcome':{const o=(e.outcome||'').trim();return {k:o.toLowerCase()||'—',label:o||'No outcome',ord:o?1:2,no:null};}
+    case 'team':return {k:r.t.Id,label:r.t.Name,ord:1};
+    case 'theme':{const v=(e.theme||'').trim();return {k:v||'—',label:v||'No theme',ord:v?1:2};}
+    case 'priority':{const n=Math.max(0,Number(e.priority)||0);return {k:n,label:'Priority P'+n+(n===0?' (highest)':''),ord:1,n};}
+    case 'line':return {k:e.line==='ABL'?'ABL':'BTL',label:e.line==='ABL'?'ATL (above the line)':'BTL (below the line)',ord:e.line==='ABL'?0:1};
+    case 'owner':{const v=(e.ownerNames||[]).join(', ');return {k:v||'—',label:v||'No epic owner',ord:v?1:2};}
+    case 'method':{const v=r.pk.method;return {k:v||'—',label:v||'No V2MOM method',ord:v?1:2};}
+    default:return {k:r.pk.key,label:r.pk.label,ord:r.pk.no?1:2,no:r.pk.no};}};
+  const groups=new Map();rows.forEach(r=>{const g=gOf(r);if(!groups.has(g.k))groups.set(g.k,{...g,rs:[]});groups.get(g.k).rs.push(r);});
+  // Inside every group: measure number ascending, then priority, team and epic name. Groups: measure number for project/outcome, otherwise their natural order.
+  const inner=(a,b)=>mCmp(a.pk.no,b.pk.no)||(Number(a.e.priority)||0)-(Number(b.e.priority)||0)||String(a.t.Name).localeCompare(b.t.Name)||String(a.e.name||'').localeCompare(String(b.e.name||''));
+  groups.forEach(g=>{g.rs.sort(inner);if(state.group==='outcome')g.no=g.rs.map(r=>r.pk.no).filter(Boolean).sort(mCmp)[0]||null;});
+  const gsorted=[...groups.values()].sort((a,b)=>a.ord-b.ord||(state.group==='project'||state.group==='outcome'?mCmp(a.no,b.no):0)||(state.group==='priority'?a.n-b.n:0)||String(a.label).localeCompare(String(b.label)));
+  const epicRow=r=>{const e=r.e,ln=e.gusId?`<a href="${esc(H.GUS)}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener">${esc(e.name||'(unnamed epic)')}</a>`:esc(e.name||'(unnamed epic)');
+    return `<tr><td>${ln}</td><td>${esc(r.t.short||r.t.Name)}</td><td>${esc(r.pk.label)}</td><td>${esc((e.outcome||'').trim()||'—')}</td><td>${esc(e.theme||'')}</td><td>${e.line==='BTL'?'BTL':'ABL'}</td><td>${e.priority==null?'':'P'+e.priority}</td><td>${esc(e.releaseName||'')}</td><td>${esc((e.ownerNames||[]).join(', '))}</td><td class="num">${fmt(r.days)}</td></tr>`;};
+  const body=gsorted.map(g=>{const k=String(g.k),open=!state.fold.has(k),d=g.rs.reduce((n,r)=>n+r.days,0),tn=new Set(g.rs.map(r=>r.t.Id)).size;
+    return `<tr class="pl-m-pj"><th colspan="10"><button type="button" class="pl-caret" data-mg="${esc(k)}" aria-expanded="${open}" aria-label="${open?'Collapse':'Expand'} ${esc(g.label)}">${open?'▾':'▸'}</button> ${esc(g.label)} <small>${g.rs.length} epic${g.rs.length===1?'':'s'} · ${tn} team${tn===1?'':'s'} · ${fmt(d)} days</small></th></tr>`+(open?g.rs.map(epicRow).join(''):'');}).join('');
+  const bad=got.filter(g=>g.err).map(g=>`<p class="note pl-warn">Could not load ${esc(g.t.Name)}: ${esc(g.err)}</p>`).join('');
+  const ok=got.filter(g=>g.pl),all=rows.map(r=>r.e);
+  el.innerHTML=`<div class="pl-multi">${head}${bad}
+  <div class="pl-m-sum"><div><b>${ok.length}</b><span>teams</span></div><div><b>${all.length}</b><span>epics</span></div><div><b>${all.filter(e=>e.line!=='BTL').length}</b><span>above the line</span></div><div><b>${fmt(rows.reduce((n,r)=>n+r.days,0))}</b><span>planned days</span></div></div>
+  <div class="pl-m-bar"><label>Group by <select class="hub-inline" data-mgroup aria-label="Group epics by">${Object.entries(MGROUPS).map(([v,l])=>`<option value="${v}"${state.group===v?' selected':''}>${esc(l)}</option>`).join('')}</select></label><small>Epics of every selected team sit together; groups and epics follow the project / measure number ascending.</small></div>
+  ${rows.length?`<section class="table-card pl-m-team"><table class="pl-m-table"><thead><tr><th>Epic</th><th>Team</th><th>Project</th><th>Outcome</th><th>Theme</th><th>Line</th><th>Priority</th><th>Release</th><th>Owner</th><th class="num">Days</th></tr></thead><tbody>${body}</tbody></table></section>`:'<p class="note">No epics planned yet in the selected teams.</p>'}</div>`;
+  el.onchange=ev=>{const sel=ev.target.closest&&ev.target.closest('[data-mgroup]');if(sel){state.group=sel.value;state.fold.clear();renderMultiDraw(el);}};
+  el.onclick=ev=>{const b=ev.target.closest&&ev.target.closest('[data-mg]');if(!b)return;const k=b.dataset.mg;if(state.fold.has(k))state.fold.delete(k);else state.fold.add(k);renderMultiDraw(el);};
+  P.mdata={got};
 }
+/** Redraw the roll-up from the plans already loaded (no reload when the grouping or a fold changes). */
+function renderMultiDraw(el){if(P.mdata)return renderMulti(el,P.mdata.got);}
 H.register({id:'plan',label:'Release Planning (Quarterly)',icon:'plan',tone:'green',desc:'Plan projects, epics and effort against team capacity',needsTeam:true,multi:true,
   stat:()=>({text:'Planned vs available capacity, ABL and BTL'}),
   render(el){

@@ -1,3 +1,8 @@
+### 1.1.1-LIVE r52 (folded)
+- Multiple teams selected: the planner is now one merged roll-up. A shared project/outcome lists the epics of every team under it, "Group by" (project, outcome, team, theme, priority, line, owner, V2MOM method) works across all teams, and groups and epics sort by measure number ascending (M1.1.1 before M1.2.10).
+- Grouped by Outcome: the epic's full text is on the first line; "+ WS", the "..." menu and the workstream/effort details sit on the second line.
+- Dragging epics or workstreams (mouse or keyboard) no longer jumps the page: the scroll position is kept and the grid is redrawn without the fade-in.
+
 ### 1.1.1-LIVE r51 (folded)
 - Grouped by Outcome: removed the red "No SMART goal" tag and bar. The outcome is the goal, so an epic without a SMART goal simply shows its epic name. The presentation outcome slides no longer flag missing goals.
 
