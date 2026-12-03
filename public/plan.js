@@ -1057,8 +1057,8 @@ setInterval(()=>{if(P.plan&&P.el&&P.el.isConnected&&(P.state==='dirty'||P.state=
 setInterval(()=>{if(!P.plan||!P.el||!P.el.isConnected||P.state!=='conflict'||document.hidden||(window.apiRateLimited&&window.apiRateLimited()))return;P.clashTicks=(P.clashTicks||0)+1;if(P.clashTicks<=6)flush(true);else setState('conflict');},10000); // a crossed save merges again by itself; no reload needed
 /** Keep the dashboard current with GUS: a quiet two-way sync every minute while the planner is open and nothing is unsaved, and whenever the tab comes back into view. */
 const AUTO_PULL_MS=300000; // background Pull from GUS at most every 5 minutes (it reads every epic; once a minute kept GUS Apps busy and rate limited)
-const gusPoll=()=>{if(P.plan&&P.el&&P.el.isConnected&&P.state==='saved'&&!P.autoBusy&&!document.hidden&&!(window.apiRateLimited&&window.apiRateLimited())&&Date.now()-(P.autoPullAt||0)>=AUTO_PULL_MS&&!document.querySelector('.pl-modal,.nd-overlay')){P.autoBusy=true;P.autoPullAt=Date.now();Promise.resolve(refreshFromGus(null,true)).catch(()=>{}).finally(()=>{P.autoBusy=false;});}};
-setInterval(gusPoll,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(gusPoll,500);else if(P.plan&&/^(dirty|error)$/.test(P.state))flush(true).catch(()=>{});}); // leaving the tab saves at once
+const gusPoll=()=>{if(P.plan&&P.el&&P.el.isConnected&&P.state==='saved'&&!P.autoBusy&&!document.hidden&&!(window.apiRateLimited&&window.apiRateLimited())&&cadPullDue()&&!document.querySelector('.pl-modal,.nd-overlay')){P.autoBusy=true;P.autoPullAt=Date.now();P.cadPull=nextPullAt(Date.now()+1000);Promise.resolve(refreshFromGus(null,true)).catch(()=>{}).finally(()=>{P.autoBusy=false;});}};
+setInterval(gusPoll,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(cadOf().pull&&Date.now()-(P.autoPullAt||0)>60000)P.cadPull=Date.now();setTimeout(gusPoll,500);}else if(P.plan&&/^(dirty|error)$/.test(P.state))flush(true).catch(()=>{});}); // leaving the tab saves at once
 // Only warn when the plan really differs from what was last saved (a stale 'dirty'/'error' flag with nothing to lose must not block a reload); also push any pending save out now.
 // Only a person's own edits warrant the "Reload site?" prompt: values the page fills in by itself on load (GUS sync, derived fields) are rebuilt on the next load, so they must not trigger it.
 ['input','change','drop','click','keydown'].forEach(t=>document.addEventListener(t,ev=>{if(ev.isTrusted&&P.el&&ev.target&&ev.target.closest&&ev.target.closest('#pl-planner,.pl-modal,.pl-pop,.pl-mspop'))P.userEdit=true;},true));
@@ -1261,7 +1261,7 @@ async function pushWsEdits(list){
 /** After a save: push workstream edits (name, owner, days) made since the last agreement with GUS. */
 async function syncWsEdits(){
   const pl=P.plan;if(!pl||P.noGusSync)return;const list=[];
-  pl.epics.forEach(e=>{if(e.gusId&&!e.foreign)e.workstreams.forEach(w=>{if(w.gusId&&w.gb&&!sameJson(w.gb,wsVals(w)))list.push(w);});});
+  pl.epics.forEach(e=>{if(e.gusId&&!e.foreign)e.workstreams.forEach(w=>{if(wsMineOk(w)&&w.gusId&&w.gb&&!sameJson(w.gb,wsVals(w)))list.push(w);});});
   if(list.length&&await pushWsEdits(list))queueSave();}
 const sameJson=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 /** Pull the current GUS state of the plan's linked projects (title, method), epics (name, project, release) and workstreams (name, owner, days, new ones), show what differs, and apply only what the user ticks. GUS is the source of truth. */
@@ -1603,7 +1603,7 @@ function nfStatus(){const busy=SYNC.save>0||SYNC.pull>0||P.state==='saving'||P.s
   const open=nfMine().filter(n=>!n.fixed),bad=open.length||P.state==='error'||P.state==='conflict';return {busy,bad,open,unseen:open.filter(n=>!n.seen).length};}
 // What each Sync row stands for, in plain words (shown under the row name).
 const NFDESC={Plan:'Edits save on their own and merge with teammates’.',
-  GUS:'Edits sync on their own. Pull brings in GUS-side edits.',
+  GUS:'Edits go to GUS on the schedule above the plan.',
   Connection:'If it drops, edits wait here and send later.'};
 function nfRows(){const sv=document.getElementById('ri-saved'),lg=document.getElementById('ri-lastgus'),g=P.gsync||{},gs=P.gs||{},log=GSL(),cn=document.getElementById('connection'),row=(k,lab,val,tip,act)=>`<li class="ri-nf-st ri-nf-st2 ${k}"${tip?` title="${esc(tip)}"`:''}><i></i><b>${esc(lab)}</b><em>${val}${act||''}</em><small>${esc(tip&&k==='bad'&&lab==='Plan'?tip:NFDESC[lab]||'')}</small></li>`,hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   const st=P.state,plan=st==='saving'||st==='dirty'?row('run','Plan','Saving…'):st==='error'?row('bad','Plan','Not saved','','<button type="button" class="text-button" data-nf-act="flush">Retry</button>'):st==='conflict'?((P.clashTicks||0)>6?row('bad','Plan','Reload needed','Your last edit is not saved yet: note it, Reload, then re-enter it. Everything saved earlier is kept.','<button type="button" class="text-button" data-nf-act="reload">Reload</button>'):row('run','Plan',`Merging ${esc((P.clash&&P.clash.who)||'a teammate')}’s edit…`,'','<button type="button" class="text-button" data-nf-act="flush">Retry</button>')):row('ok','Plan',sv&&!sv.hidden?esc(sv.textContent):'Saved',sv&&sv.title);
@@ -1663,6 +1663,67 @@ function gsPush(){
     g.state=ok?'done':'error';if(P.gsq===q)g.state=ok?'done':'error';gsPaint();syncCommitBtn();if(!err)rsAfterSync(P.gsSlow);else rsSet([...RS].filter(([,v])=>v.s==='saved').map(([id])=>id),'err');};
   const q=P.gsq=(P.gsq||Promise.resolve()).then(run,run);return q;
 }
+// ── GUS sync schedule ──
+// Edits save to ReleaseIQ at once (that is what lets many people edit together); the write to GUS runs on a team-wide schedule, every 5 minutes by default,
+// on clock boundaries so every open copy shows the same countdown. Pull from GUS runs on its own schedule, half a period later, and when the tab is shown again.
+const CAD_PUSH=[[1,'Every 1 min'],[5,'Every 5 min'],[15,'Every 15 min'],[30,'Every 30 min'],[0,'Manual only']],CAD_PULL=[[5,'Every 5 min'],[10,'Every 10 min'],[15,'Every 15 min'],[0,'Off']];
+function cadOf(){const s=(P.plan&&P.plan.sync)||{},ok=(L,v)=>L.some(x=>x[0]===v);return {push:ok(CAD_PUSH,s.push)?s.push:5,pull:ok(CAD_PULL,s.pull)?s.pull:5};}
+const nextPushAt=now=>{const m=cadOf().push;if(!m)return 0;const p=m*60000;return Math.floor(now/p)*p+p;};
+const nextPullAt=now=>{const m=cadOf().pull;if(!m)return 0;const p=m*60000,o=Math.round(cadOf().push===m||!cadOf().push?p/2:0);return Math.floor((now-o)/p)*p+p+o;};
+const cadPullDue=()=>{const m=cadOf().pull;if(!m)return false;if(!P.cadPull)P.cadPull=nextPullAt(Date.now());return Date.now()>=P.cadPull;};
+const hmTxt=t=>t?new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
+const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
+const cadRowTip=()=>{const at=nextPushAt(Date.now());return at?'Saved in ReleaseIQ. Goes to GUS at '+hmTxt(at)+' (or use Save now).':'Saved in ReleaseIQ. Goes to GUS when someone clicks Save now.';};
+// Which edits are this browser's to send. Workstreams are created/updated in GUS only by the browser that edited them (or one that adopts an abandoned edit).
+P.wsMine=P.wsMine||new Set();P.gqMine=P.gqMine||new Set();
+const wsMineOk=w=>P.wsMine.has(w.id);
+function cadMark(ids){if(!P.plan)return;const by=new Map(P.plan.epics.map(e=>[e.id,e])),wsE=new Map();P.plan.epics.forEach(e=>e.workstreams.forEach(w=>wsE.set(w.id,e)));
+  // Also catch edits made outside the row diff (imports, bulk changes): every workstream that differs from the last save is this person's.
+  try{const b=JSON.parse(P.base||'null');if(b){const bw=new Map();(b.epics||[]).forEach(e=>(e.workstreams||[]).forEach(w=>bw.set(w.id,JSON.stringify(w))));P.plan.epics.forEach(e=>e.workstreams.forEach(w=>{if(bw.get(w.id)!==JSON.stringify(w))P.wsMine.add(w.id);}));}}catch(_){}
+  const now=Date.now(),eids=new Set();
+  for(const id of ids){if(id.startsWith('w:')){const e=wsE.get(id.slice(2));P.wsMine.add(id.slice(2));if(e)eids.add(e.id);}else eids.add(id.slice(2));}
+  for(const id of eids){const e=by.get(id);if(!e||!e.gusId||e.foreign)continue;P.plan.gq=P.plan.gq||{};P.plan.gq[id]=now;P.gqMine.add(id);}}
+// What is waiting for GUS in this browser: epics whose GUS fields changed, and its own new or edited workstreams.
+function cadPending(){const out=new Set();if(!P.plan)return out;if(!P.gsnap)snapGus();const F=P.gsFail||new Map();
+  for(const e of P.plan.epics){if(!e.gusId||e.foreign)continue;const j=JSON.stringify(gusSnap(e));if(P.gsnap.get(e.gusId)!==j&&F.get(e.gusId)!==j){out.add(e.id);continue;}
+    if(e.workstreams.some(w=>wsMineOk(w)&&(w.gusId?(w.gb&&!sameJson(w.gb,wsVals(w))):(w.name&&w.name.trim()&&!w.storyId&&w.name!=='Planned in GUS'))))out.add(e.id);}
+  return out;}
+// Rows that cannot go to GUS (no GUS epic yet) get their tick as soon as they are saved.
+function rsLocal(){const by=new Map((P.plan?P.plan.epics:[]).map(e=>[e.id,e])),ws=new Map();(P.plan?P.plan.epics:[]).forEach(e=>e.workstreams.forEach(w=>ws.set(w.id,e)));const loc=[];
+  for(const [id,v] of RS){if(v.s!=='saved')continue;const e=id.startsWith('w:')?ws.get(id.slice(2)):by.get(id.slice(2));if(!e||!e.gusId||e.foreign)loc.push(id);}if(loc.length)rsSet(loc,'local');}
+// After a save to GUS: clear this browser's entries in the shared "waiting for GUS" list once they are in GUS.
+function cadClear(t0){const pl=P.plan;if(!pl||!pl.gq)return;const pend=cadPending();let d=false;
+  for(const id of [...P.gqMine]){if(pend.has(id))continue;if(pl.gq[id]!=null&&pl.gq[id]<=t0){delete pl.gq[id];d=true;}P.gqMine.delete(id);}
+  if(d){if(!Object.keys(pl.gq).length)delete pl.gq;queueSave();}}
+// An edit whose browser closed before its save to GUS: after one full period plus 2 minutes any open planner takes it over (after a random pause and a fresh read, so two planners rarely both take it).
+async function cadAdopt(){const pl=P.plan,m=cadOf().push;if(!pl||!pl.gq||!m||P.cadAdopting)return false;const late=Date.now()-(m*60000+120000);
+  const ids=Object.entries(pl.gq).filter(([id,t])=>t<late&&!P.gqMine.has(id)).map(x=>x[0]);if(!ids.length)return false;
+  P.cadAdopting=true;try{await wait(Math.random()*45000);const g=await call('plan-get',{teamId:H.team.Id});const gq=(g&&g.plan&&g.plan.gq)||{};
+    const take=ids.filter(id=>gq[id]!=null&&gq[id]===pl.gq[id]);if(!take.length||!P.plan||P.plan!==pl)return false;
+    if(!P.gsnap)snapGus();const now=Date.now();for(const id of take){const e=pl.epics.find(x=>x.id===id);if(!e)continue;if(e.gusId)P.gsnap.delete(e.gusId);e.workstreams.forEach(w=>P.wsMine.add(w.id));pl.gq[id]=now;P.gqMine.add(id);}
+    queueSave();return true;}catch(_){return false;}finally{P.cadAdopting=false;}}
+let cadRunning=false;
+async function cadPush(manual){if(cadRunning||!P.plan)return;cadRunning=true;const t0=Date.now();
+  try{if(/^(dirty|error|conflict)$/.test(P.state))await flush(true);await gsPush();P.cadLast=Date.now();cadClear(t0);}catch(_){}finally{cadRunning=false;cadPaint();}}
+setInterval(()=>{if(!P.plan||!P.el||!P.el.isConnected){return;}const now=Date.now();
+  if(!P.cadPush||(cadOf().push&&P.cadPush>nextPushAt(now)))P.cadPush=nextPushAt(now);
+  if(cadOf().push&&now>=P.cadPush){P.cadPush=nextPushAt(now+1000);
+    if(!(window.apiRateLimited&&window.apiRateLimited())){if(cadPending().size)cadPush();else cadAdopt().then(t=>{if(t)setTimeout(()=>cadPush(),1500);});}}
+  cadPaint();},1000);
+// Closing the tab with edits that have not reached GUS: send them now and ask the browser to confirm leaving.
+window.addEventListener('beforeunload',ev=>{if(!P.plan||!cadPending().size)return;try{cadPush();}catch(_){}ev.preventDefault();ev.returnValue='';});
+function cadPaint(){const el=P.el&&P.el.querySelector('#pl-cad');if(!el||!P.plan)return;const c=cadOf(),now=Date.now(),pend=cadPending().size,gs=P.gs||{},busy=cadRunning||gs.state==='syncing'||gs.state==='queued';
+  const lastPush=P.cadLast||((GSL()[0]||{}).at)||0,lastPull=(P.gsync&&P.gsync.t)||P.autoPullAt||0,pulling=P.autoBusy||(P.gsync&&P.gsync.s==='run');
+  const sel=(k,L,v)=>`<select class="pl-cad-sel" data-cad="${k}" aria-label="${k==='push'?'How often edits are saved to GUS':'How often changes are pulled from GUS'}">${L.map(([m,l])=>`<option value="${m}"${m===v?' selected':''}>${l}</option>`).join('')}</select>`;
+  const up=busy?'<b class="run">Saving to GUS…</b>':`${pend?`<b class="wait">${pend} epic${pend===1?'':'s'} waiting</b>`:'<b class="ok">Nothing waiting</b>'}${c.push?`<span>next save <time>${mmss(P.cadPush-now)}</time></span>`:'<span>saves only on Save now</span>'}`;
+  const dn=pulling?'<b class="run">Pulling from GUS…</b>':c.pull?`<span>next pull <time>${mmss((P.cadPull||nextPullAt(now))-now)}</time></span>`:'<span>automatic pull is off</span>';
+  const h=`<div class="pl-cad-r"><i aria-hidden="true">↑</i><em>To GUS</em><span class="pl-cad-l">Last saved ${lastPush?hmTxt(lastPush):'—'}</span>${up}<button type="button" class="text-button" data-cad-now="push"${busy||!pend?' disabled':''}>Save now</button>${sel('push',CAD_PUSH,c.push)}</div>`+
+    `<div class="pl-cad-r"><i aria-hidden="true">↓</i><em>From GUS</em><span class="pl-cad-l">Last pulled ${lastPull?hmTxt(lastPull):'—'}</span>${dn}<button type="button" class="text-button" data-cad-now="pull"${pulling?' disabled':''}>Pull now</button>${sel('pull',CAD_PULL,c.pull)}</div>`;
+  if(el.dataset.h!==h){const f=document.activeElement&&el.contains(document.activeElement)&&document.activeElement.matches('select');if(f)return;el.dataset.h=h;el.innerHTML=h;}}
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-cad-now]');if(!b||!P.plan)return;if(b.dataset.cadNow==='push')cadPush(true);else document.getElementById('pl-refresh-gus')?.click();});
+document.addEventListener('change',ev=>{const s=ev.target.closest&&ev.target.closest('select[data-cad]');if(!s||!P.plan)return;const c=cadOf();c[s.dataset.cad]=Number(s.value);P.plan.sync=c;P.cadPush=0;P.cadPull=0;
+  window.toast?.(s.dataset.cad==='push'?(c.push?`Edits now go to GUS ${CAD_PUSH.find(x=>x[0]===c.push)[1].toLowerCase()} for the whole team.`:'Edits now go to GUS only when someone clicks Save now.'):(c.pull?`Changes are now pulled from GUS ${CAD_PULL.find(x=>x[0]===c.pull)[1].toLowerCase()}.`:'Automatic Pull from GUS is off. Use Pull now.'),false);
+  queueSave(0);s.blur();cadPaint();});
 // GUS was slow for some epics: they stay unsynced and are sent again in 30 s (no error shown).
 function gsLater(){clearTimeout(P.gsLaterT);P.gsLaterT=setTimeout(()=>{if(P.plan&&!(window.apiRateLimited&&window.apiRateLimited()))gsPush();else gsLater();},30000);}
 async function syncGus(){
@@ -1722,7 +1783,7 @@ function addWsRow(e){
 /** Workstreams with a name that exist only in the plan are created in GUS as "WS: " stories under their epic, in the background. */
 async function syncWs(){
   const pl=P.plan;if(!pl||P.wsBusy)return;
-  const todo=[];pl.epics.forEach(e=>{if(e.gusId&&!e.foreign)e.workstreams.forEach(w=>{if(w.name&&w.name.trim()&&!w.gusId&&!w.storyId&&w.name!=='Planned in GUS'&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(`tr[data-wr="${w.id}"]`)&&document.activeElement.matches('[data-f="name"]')))todo.push([e,w]);});});
+  const todo=[];pl.epics.forEach(e=>{if(e.gusId&&!e.foreign)e.workstreams.forEach(w=>{if(wsMineOk(w)&&w.name&&w.name.trim()&&!w.gusId&&!w.storyId&&w.name!=='Planned in GUS'&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(`tr[data-wr="${w.id}"]`)&&document.activeElement.matches('[data-f="name"]')))todo.push([e,w]);});});
   if(!todo.length)return;const tags=(P.refs&&P.refs.tags)||[],key='ri-ws-tag-'+H.team.Id,tagId=defTag(tags,key)||(tags[0]&&tags[0].id)||'';
   if(!tagId){window.toast?.('Workstreams could not be created in GUS: no product tag is available for this team.',true);return;}
   P.wsBusy=true;let ok=0,bad=0;
@@ -1756,7 +1817,7 @@ async function reconcile(my,quiet,tries){
     draw();setState(typed?'dirty':'saved');if(typed)queueSave();
     rsSet([...RS].filter(([,v])=>v.s==='saving').map(([id])=>id),'saved');
     if(out.conflicts.length)conflictDialog(out.conflicts);
-    return gsPush();
+    rsLocal();cadPaint();
   }catch(e){if(my!==P.seq)return;if(/changed/i.test(e.message)&&tries<2&&M&&P.base){await wait(800+Math.random()*1600);if(my!==P.seq)return;return reconcile(my,quiet,tries+1);} // another save crossed again: merge again
     setState(/changed/i.test(e.message)?'conflict':'error');if(!quiet&&!/changed/i.test(e.message))window.toast?.(e.message,true);}
 }
@@ -1785,11 +1846,11 @@ function rsDiff(base,plan){const out=[];const own=e=>{const {workstreams,...r}=e
   for(const e of plan.epics){if(be.get(e.id)!==own(e))out.push('e:'+e.id);for(const w of (e.workstreams||[]))if(bw.get(w.id)!==JSON.stringify(w))out.push('w:'+w.id);}return out;}
 const rsSet=(ids,s)=>{const t=Date.now();for(const id of ids)RS.set(id,{s,at:t});rsPaint();};
 function rsPaint(){if(!P.el||!P.el.isConnected)return;const now=Date.now();
-  for(const [id,v] of RS){if((v.s==='gus'&&now-v.at>8000)||(v.s==='err'&&now-v.at>60000)){RS.delete(id);}}
+  for(const [id,v] of RS){if(((v.s==='gus'||v.s==='local')&&now-v.at>8000)||(v.s==='err'&&now-v.at>60000)){RS.delete(id);}}
   P.el.querySelectorAll('.pl-rs').forEach(x=>{if(!RS.has(x.dataset.rs))x.remove();});
   for(const [id,v] of RS){const ws=id.startsWith('w:'),td=P.el.querySelector(ws?`tr[data-wr="${CSS.escape(id.slice(2))}"] td.c-ws`:`tr[data-e="${CSS.escape(id.slice(2))}"] td.c-name`);if(!td)continue;let i=td.querySelector('.pl-rs');if(!i){i=document.createElement('span');i.className='pl-rs';i.dataset.rs=id;i.setAttribute('role','status');const inp=td.querySelector(ws?'input':'input[data-f="name"]');if(inp)inp.after(i);else td.appendChild(i);}
-    const k=v.s==='gus'?'ok':v.s==='err'?'bad':'run',lab=v.s==='saving'?'Saving this change…':v.s==='saved'?'Saved in ReleaseIQ, sending to GUS…':v.s==='gus'?'Saved to GUS':'GUS did not accept this change. Open Notifications for the reason.';
-    if(i.dataset.k!==k){i.dataset.k=k;i.className='pl-rs '+k;i.innerHTML=k==='ok'?'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>':k==='bad'?'!':'';}
+    const k=v.s==='gus'||v.s==='local'?'ok':v.s==='err'?'bad':v.s==='saved'?'wait':'run',lab=v.s==='saving'?'Saving this change…':v.s==='saved'?cadRowTip():v.s==='gus'?'Saved to GUS':v.s==='local'?'Saved. This epic is not in GUS yet: Save to GUS creates it.':'GUS did not accept this change. Open Notifications for the reason.';
+    if(i.dataset.k!==k){i.dataset.k=k;i.className='pl-rs '+k;i.innerHTML=k==='ok'||k==='wait'?'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>':k==='bad'?'!':'';}
     if(i.title!==lab){i.title=lab;i.setAttribute('aria-label',lab);}}}
 setInterval(rsPaint,800);
 // Teammates' saves arriving while someone is typing: the data updates at once (edits find their row by id), the grid redraws as soon as no cell is being edited, so focus and the typed text are never lost.
@@ -1811,8 +1872,9 @@ async function flush(quiet){
   clearTimeout(P.timer);if(P.inflight)await P.inflight;if(P.state!=='dirty'&&P.state!=='error'&&P.state!=='conflict')return P.inflight;
   const my=P.seq;setState('saving');
   if(dedupeWs(P.plan))draw(); // duplicate workstreams bloat the save past the GUS Apps request limit (HTTP 413): fold them first
-  const sent=JSON.stringify(P.plan);
   let rsIds=[];try{const b=JSON.parse(P.base||'null');if(b)rsIds=rsDiff(b,P.plan);}catch(_){}
+  cadMark(rsIds);
+  const sent=JSON.stringify(P.plan);
   if(rsIds.length<=60)rsSet(rsIds,'saving');else rsIds=[]; // a bulk change (import, pull) does not light up every row
   // A large plan does not fit in one GUS Apps request (HTTP 413): send only the epics that changed since the last save.
   // Sent in chunks of about 40 KB so no single request exceeds the GUS Apps size limit (HTTP 413); only the last chunk carries the order and the other plan fields.
@@ -1835,7 +1897,7 @@ async function flush(quiet){
     if(r.merged&&r.plan){const saved=r.plan.window&&r.plan.window.start?r.plan:{...r.plan,window:emptyPlan().window},sj=JSON.stringify(saved);
       if(sj!==sent){const typed=JSON.stringify(P.plan)!==sent;try{adoptGs(JSON.parse(P.base||'null'),JSON.parse(sent),saved);}catch(_){}P.plan=typed?window.PlanMerge.merge3(JSON.parse(sent),P.plan,saved).plan:JSON.parse(sj);P.plan.epics.forEach(deriveLine);if(!P.gsnap)snapGus();softDraw();}
       P.base=sj;if((r.conflicts||[]).length)conflictDialog(r.conflicts);}
-    else P.base=sent;rsSet(rsIds.filter(id=>(RS.get(id)||{}).s==='saving'),'saved');if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return gsPush();},e=>{if(my!==P.seq)return;if(/changed|could not be verified/i.test(e.message))return reconcile(my,quiet);setState('error');if(/413/.test(e.message)&&(!P.patch413||lim()>1500)){if(P.patch413)P.chunk=Math.max(1500,Math.floor(lim()/2));P.patch413=1;const n=dedupeWs(P.plan);if(n)draw();queueSave();window.toast?.('The plan is large: saving it in smaller pieces'+(n?' ('+n+' duplicate workstream'+(n===1?'':'s')+' removed)':'')+'…',false);return;}if(!quiet)window.toast?.(e.message+(/413/.test(e.message)?' - the plan is '+Math.round(sent.length/1024)+' KB; the largest piece sent was '+Math.round(Math.max(...parts().map(x=>JSON.stringify(x).length))/1024)+' KB'+(()=>{const b=[...P.plan.epics].map(x=>[JSON.stringify(x).length,x.name]).sort((p,q)=>q[0]-p[0])[0];return b?'; the largest epic is “'+String(b[1]||'').slice(0,40)+'” at '+Math.round(b[0]/1024*10)/10+' KB.':'.';})():''),true);});
+    else P.base=sent;rsSet(rsIds.filter(id=>(RS.get(id)||{}).s==='saving'),'saved');if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}rsLocal();cadPaint();},e=>{if(my!==P.seq)return;if(/changed|could not be verified/i.test(e.message))return reconcile(my,quiet);setState('error');if(/413/.test(e.message)&&(!P.patch413||lim()>1500)){if(P.patch413)P.chunk=Math.max(1500,Math.floor(lim()/2));P.patch413=1;const n=dedupeWs(P.plan);if(n)draw();queueSave();window.toast?.('The plan is large: saving it in smaller pieces'+(n?' ('+n+' duplicate workstream'+(n===1?'':'s')+' removed)':'')+'…',false);return;}if(!quiet)window.toast?.(e.message+(/413/.test(e.message)?' - the plan is '+Math.round(sent.length/1024)+' KB; the largest piece sent was '+Math.round(Math.max(...parts().map(x=>JSON.stringify(x).length))/1024)+' KB'+(()=>{const b=[...P.plan.epics].map(x=>[JSON.stringify(x).length,x.name]).sort((p,q)=>q[0]-p[0])[0];return b?'; the largest epic is “'+String(b[1]||'').slice(0,40)+'” at '+Math.round(b[0]/1024*10)/10+' KB.':'.';})():''),true);});
   return P.inflight;
 }
 
@@ -1980,7 +2042,7 @@ function applyKpi(a){
 // Epics are created in GUS when added and most edits sync automatically; this button creates ABL drafts (e.g. imported) and re-saves project, priority and description.
 // The badge counts only what needs this button: new ABL epics, and epics GUS refused on the automatic sync. Every other edit saves and syncs by itself.
 function syncCommitBtn(){const b=P.el&&P.el.querySelector('#pl-commit');if(!b||!P.plan)return;const F=P.gsFail||new Map(),nw=P.plan.epics.filter(e=>!e.gusId&&e.line==='ABL').length,nf=P.plan.epics.filter(e=>e.gusId&&!e.foreign&&F.has(e.gusId)).length,n=nw+nf;
-  const tip=n?`${n} change${n>1?'s':''} need${n>1?'':'s'} Save to GUS: ${[nw?nw+' new epic'+(nw>1?'s':''):'',nf?nf+' epic'+(nf>1?'s':'')+' GUS did not accept':''].filter(Boolean).join(', ')}. Everything else saves and syncs on its own.`:'Nothing waiting. Your edits save and sync to GUS on their own. Use Save to GUS to create new epics or to re-check every epic against GUS.';
+  const tip=n?`${n} change${n>1?'s':''} need${n>1?'':'s'} Save to GUS: ${[nw?nw+' new epic'+(nw>1?'s':''):'',nf?nf+' epic'+(nf>1?'s':'')+' GUS did not accept':''].filter(Boolean).join(', ')}. Other edits go to GUS on the schedule shown above the plan.`:'Nothing needs Save to GUS. Edits go to GUS on the schedule shown above the plan. Use Save to GUS to create new epics or to re-check every epic against GUS.';
   const html=`Save to GUS${n?`<span class="pl-cnt" aria-hidden="true">${n}</span>`:''}`;if(b.innerHTML!==html)b.innerHTML=html;b.title=tip;b.setAttribute('aria-label',n?`Save to GUS, ${n} pending`:'Save to GUS');b.hidden=false;syncBadge();}
 function drawSummary(){
   syncCommitBtn();
@@ -2873,7 +2935,8 @@ H.register({id:'plan',label:'Release Planning (Quarterly)',icon:'plan',tone:'gre
   render(el){
     if(H.team.multi)return renderMulti(el);
     P.el=el;
-    el.innerHTML=`<div class="executive-heading"><div><h2>${icon('plan','green')} Release Planning (Quarterly)</h2><p>Plan projects, epics and workstreams for ${esc(H.team.Name)}. Effort is in days; epics above the line (ABL) are saved to GUS when you confirm.</p></div><div class="heading-actions"><span class="pl-state-anchor" hidden></span><div class="pl-dates"><label>Planned Release <span class="pl-relw"><select class="hub-inline" id="pl-rel" aria-label="Planned release"></select><button type="button" class="pl-rel-v" id="pl-rel-v" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose planned release"></button><div class="pl-rel-m" id="pl-rel-m" role="listbox" hidden></div></span></label><span class="pl-win" id="pl-win"><label>Release Window <input type="date" class="hub-inline" id="pl-start" aria-label="Release Window start"></label><span aria-hidden="true">→</span><input type="date" class="hub-inline" id="pl-end" aria-label="Release Window end"></span></div><button type="button" class="button pl-hb pl-hb-leaves" id="pl-leaves" title="Leaves &amp; on-call: record each engineer's leave, holidays and on-call days. They reduce the days an engineer has available, which drives the allocation bars, headroom and over-allocation flags."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> Leaves &amp; on-call</button><button type="button" class="button pl-hb" id="pl-refresh-gus" title="Pull from GUS: bring in changes people made directly in GUS (epic names, projects, releases, workstreams). You see each difference first; nothing in the plan changes until you apply it.">Pull from GUS</button><button type="button" class="button primary" id="pl-commit" title="Save to GUS: creates new epics in GUS and re-sends any change GUS did not accept. Edits to existing epics already save and sync on their own. You review the list before anything is written.">Save to GUS</button><button type="button" class="button pl-hb pl-hb-ic" id="pl-present" aria-label="Present" title="Present the plan as an epic review: one slide per epic with its workstreams, owners, effort and checks. Switch to the Monthly review view for progress and risks."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M8 9l3 3 5-5"/></svg><span class="tb-t">Present</span></button><button type="button" class="button pl-hb pl-hb-ic" aria-label="Download deck" data-deck="download" title="Download the epic review as a standalone HTML file you can open or share without ReleaseIQ."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M5 20h14"/></svg><span class="tb-t">Download deck</span></button><button type="button" class="button pl-hb pl-hb-ic" data-ai-plan aria-label="AI Plan Summary" title="AI Plan Summary: download the Planned Release Summary as AI summarised HTML slides, with plan at a glance, priority and theme payload, one slide per theme, risks and asks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-6M9 20V9M14 20v-4M3 20h12M18 3l1.1 2.9L22 7l-2.9 1.1L18 11l-1.1-2.9L14 7l2.9-1.1z"/></svg><span class="tb-t">AI Plan Summary</span></button><button type="button" class="button pl-hb pl-hb-ic" id="pl-fs-btn" aria-pressed="false" aria-label="Full screen" title="Full screen: show projects and epics full screen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="tb-t">Full screen</span></button></div></div>
+    el.innerHTML=`<div class="executive-heading"><div><h2>${icon('plan','green')} Release Planning (Quarterly)</h2><p>Plan projects, epics and workstreams for ${esc(H.team.Name)}. Effort is in days; epics above the line (ABL) are saved to GUS when you confirm.</p></div><div class="heading-actions"><span class="pl-state-anchor" hidden></span><div class="pl-dates"><label>Planned Release <span class="pl-relw"><select class="hub-inline" id="pl-rel" aria-label="Planned release"></select><button type="button" class="pl-rel-v" id="pl-rel-v" aria-haspopup="listbox" aria-expanded="false" aria-label="Choose planned release"></button><div class="pl-rel-m" id="pl-rel-m" role="listbox" hidden></div></span></label><span class="pl-win" id="pl-win"><label>Release Window <input type="date" class="hub-inline" id="pl-start" aria-label="Release Window start"></label><span aria-hidden="true">→</span><input type="date" class="hub-inline" id="pl-end" aria-label="Release Window end"></span></div><button type="button" class="button pl-hb pl-hb-leaves" id="pl-leaves" title="Leaves &amp; on-call: record each engineer's leave, holidays and on-call days. They reduce the days an engineer has available, which drives the allocation bars, headroom and over-allocation flags."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg> Leaves &amp; on-call</button><button type="button" class="button pl-hb" id="pl-refresh-gus" title="Pull from GUS: bring in changes people made directly in GUS (epic names, projects, releases, workstreams). You see each difference first; nothing in the plan changes until you apply it. A quiet automatic pull also runs on the schedule shown above the plan.">Pull from GUS</button><button type="button" class="button primary" id="pl-commit" title="Save to GUS: creates new epics in GUS and re-sends any change GUS did not accept. Edits to existing epics go to GUS on the schedule shown above the plan. You review the list before anything is written.">Save to GUS</button><button type="button" class="button pl-hb pl-hb-ic" id="pl-present" aria-label="Present" title="Present the plan as an epic review: one slide per epic with its workstreams, owners, effort and checks. Switch to the Monthly review view for progress and risks."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M8 9l3 3 5-5"/></svg><span class="tb-t">Present</span></button><button type="button" class="button pl-hb pl-hb-ic" aria-label="Download deck" data-deck="download" title="Download the epic review as a standalone HTML file you can open or share without ReleaseIQ."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4-4 4 4 4-4M5 20h14"/></svg><span class="tb-t">Download deck</span></button><button type="button" class="button pl-hb pl-hb-ic" data-ai-plan aria-label="AI Plan Summary" title="AI Plan Summary: download the Planned Release Summary as AI summarised HTML slides, with plan at a glance, priority and theme payload, one slide per theme, risks and asks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-6M9 20V9M14 20v-4M3 20h12M18 3l1.1 2.9L22 7l-2.9 1.1L18 11l-1.1-2.9L14 7l2.9-1.1z"/></svg><span class="tb-t">AI Plan Summary</span></button><button type="button" class="button pl-hb pl-hb-ic" id="pl-fs-btn" aria-pressed="false" aria-label="Full screen" title="Full screen: show projects and epics full screen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="tb-t">Full screen</span></button></div></div>
+    <div id="pl-cad" class="pl-cad" role="group" aria-label="GUS sync schedule"></div>
     <div id="pl-warn"></div>
     <div class="pl-tabs" role="tablist" aria-label="Release planning views"><button type="button" role="tab" data-tab="plan" class="on" aria-selected="true"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 8.5h14M8 8.5V16"/></svg>Release Planner</button><button type="button" role="tab" data-tab="rps" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16V9M10 16V4M16 16v-5"/></svg>Planned Release Summary</button></div>
     <div id="pl-main"><div id="pl-sum"></div>

@@ -4647,3 +4647,15 @@ html body .ri-nf-st.ri-nf-st2>i{grid-area:d;margin-top:0}
 html body .ri-nf-st.ri-nf-st2>b{grid-area:n;font-weight:600}
 html body .ri-nf-st.ri-nf-st2>em{grid-area:s;justify-self:end;padding-top:0}
 html body .ri-nf-st.ri-nf-st2>small{grid-area:t;white-space:normal;overflow:visible;color:#5b6b7f;font-size:11.5px;line-height:1.4}
+/* GUS sync schedule strip: last / next save to GUS and pull from GUS, with a live countdown. */
+html body .pl-cad{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;margin:6px 0 10px;padding:7px 12px;border:1px solid #e3e8ef;border-radius:10px;background:#f8fafc;font-size:12.5px;color:#3e4c5e}
+html body .pl-cad:empty{display:none}
+html body .pl-cad-r{display:flex;align-items:center;gap:10px;white-space:nowrap}
+html body .pl-cad-r>i{font-style:normal;font-weight:700;color:#0b5cab;width:12px;text-align:center}
+html body .pl-cad-r>em{font-style:normal;font-weight:600;color:#1f2d3d}
+html body .pl-cad-l{color:#5b6b7f}
+html body .pl-cad-r b{font-weight:600}html body .pl-cad-r b.ok{color:#2e844a}html body .pl-cad-r b.wait{color:#a15c00}html body .pl-cad-r b.run{color:#0b5cab}
+html body .pl-cad-r time{font-variant-numeric:tabular-nums;font-weight:600;color:#1f2d3d}
+html body .pl-cad-r .text-button[disabled]{opacity:.45;cursor:default}
+html body .pl-cad-sel{font-size:12px;padding:2px 6px;border:1px solid #d5dce5;border-radius:6px;background:#fff;color:#3e4c5e}
+html body .pl-grid .pl-rs.wait{background:#aab4c0}html body .pl-grid .pl-rs.wait svg{width:11px;height:11px;fill:none!important;stroke:#fff!important;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}

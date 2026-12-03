@@ -157,7 +157,13 @@ function cleanPlan(input) {
     notes: Object.fromEntries(Object.entries(dk.notes && typeof dk.notes === 'object' ? dk.notes : {}).filter(([k, v]) => /^[A-Za-z0-9_-]{1,40}$/.test(k) && String(v || '').trim()).slice(0, 300).map(([k, v]) => [k, String(v).slice(0, 1200)])),
     asks: (Array.isArray(dk.asks) ? dk.asks : []).slice(0, 12).map(x => ({ type: x && x.type === 'Decision' ? 'Decision' : 'Ask', q: String((x && x.q) || '').slice(0, 200), d: String((x && x.d) || '').slice(0, 600), who: String((x && x.who) || '').slice(0, 100) })).filter(x => x.q.trim()),
   } : undefined;
-  return { window: { start: ISO.test(w.start) ? w.start : '', end: ISO.test(w.end) ? w.end : '', releaseId: gid(w.releaseId) }, people, projects, epics: dead.size ? epics.filter(e => !(e.gusId && dead.has(e.gusId.slice(0, 15)))) : epics, ...(deleted.length ? { deleted } : {}), hiddenProjects, hiddenEng, extraEng, lastCommit: last, ...(savedBy ? { savedBy } : {}), ...(syncFields ? { syncFields } : {}), ...(deck ? { deck } : {}) };
+  // Team-wide GUS sync schedule (minutes; 0 = manual / off) and the epics with edits still waiting for the next save to GUS (epic id -> when the edit was made), so a closed tab's edits are picked up by any open planner.
+  const PUSH_M = [0, 1, 5, 15, 30], PULL_M = [0, 5, 10, 15];
+  const sy = p.sync && typeof p.sync === 'object' ? p.sync : null;
+  const sync = sy ? { push: PUSH_M.includes(Number(sy.push)) ? Number(sy.push) : 5, pull: PULL_M.includes(Number(sy.pull)) ? Number(sy.pull) : 5 } : undefined;
+  const gqIn = p.gq && typeof p.gq === 'object' ? p.gq : null, ids = new Set(epics.map(e => e.id));
+  const gq = gqIn ? Object.fromEntries(Object.entries(gqIn).filter(([k, v]) => LOCAL.test(k) && ids.has(k) && Number.isFinite(Number(v)) && Number(v) > 0).slice(0, 500).map(([k, v]) => [k, Math.round(Number(v))])) : undefined;
+  return { window: { start: ISO.test(w.start) ? w.start : '', end: ISO.test(w.end) ? w.end : '', releaseId: gid(w.releaseId) }, people, projects, epics: dead.size ? epics.filter(e => !(e.gusId && dead.has(e.gusId.slice(0, 15)))) : epics, ...(deleted.length ? { deleted } : {}), hiddenProjects, hiddenEng, extraEng, lastCommit: last, ...(savedBy ? { savedBy } : {}), ...(syncFields ? { syncFields } : {}), ...(deck ? { deck } : {}), ...(sync ? { sync } : {}), ...(gq && Object.keys(gq).length ? { gq } : {}) };
 }
 
 // Programs are per team and release, named "<Team> - <release>" in GUS
