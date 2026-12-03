@@ -1,3 +1,8 @@
+### 1.1.1-LIVE r53 (folded)
+- Grouped by Outcome: the epic text on the first line never wraps (it runs across the empty space to its right); "+ WS", the menu and the workstream/effort details stay on the second line.
+- Multi-team roll-up: no more "Request timed out". Teams load one at a time (retrying a failed team once, with a Retry button), loaded plans are kept for the session, and progress shows which team is loading.
+- Multi-team roll-up: Collapse all / Expand all, and a Columns menu. The columns start as the team planner's columns in the same order; any can be removed and more added (Team, Outcome, Release, V2MOM method). "Same as team view" resets.
+
 ### 1.1.1-LIVE r52 (folded)
 - Multiple teams selected: the planner is now one merged roll-up. A shared project/outcome lists the epics of every team under it, "Group by" (project, outcome, team, theme, priority, line, owner, V2MOM method) works across all teams, and groups and epics sort by measure number ascending (M1.1.1 before M1.2.10).
 - Grouped by Outcome: the epic's full text is on the first line; "+ WS", the "..." menu and the workstream/effort details sit on the second line.

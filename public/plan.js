@@ -1683,7 +1683,7 @@ function keepMenuScroll(fn){
 
 // ---- Row windowing: a big plan keeps only the rows near the viewport in the DOM (each row carries native selects/inputs, and thousands of them leave Chrome painting blank tiles). Spacer rows keep the scroll height.
 const WIN_MIN=120,WIN_BUF=45;
-const rowEst=h=>{if(/class="pl-g-proj|class="pl-g-grp|pl-g-sep/.test(h.slice(0,200)))return 34;if(/data-wr=/.test(h.slice(0,120)))return 30;const m=/class="pl-goalin[^>]*>([^<]*)</.exec(h);return m?33+18*Math.max(0,Math.ceil(m[1].length/55)-1):33;}; // a wrapped SMART goal adds lines
+const rowEst=h=>{if(/class="pl-g-proj|class="pl-g-grp|pl-g-sep/.test(h.slice(0,200)))return 34;if(/data-wr=/.test(h.slice(0,120)))return 30;const m=/class="pl-goalin[^>]*>([^<]*)</.exec(h);return /pl-brk/.test(h)?62:m?33+18*Math.max(0,Math.ceil(m[1].length/55)-1):33;}; // a wrapped SMART goal adds lines
 function winHtml(rows,span){
   P.win=null;if(rows.length<WIN_MIN)return rows.join('');
   const hs=rows.map(rowEst);const hk=h=>rowEst(h),pre=[0];hs.forEach((h,i)=>pre.push(pre[i]+h));
@@ -2458,11 +2458,20 @@ let mSeq=0;
 const MGROUPS={project:'Project / measure',outcome:'Outcome',team:'Team',theme:'Theme',priority:'Priority',line:'ATL/BTL',owner:'Development Lead',method:'V2MOM method'};
 const mNo=t=>{const m=/(\d+(?:\.\d+)*)/.exec(t||'');return m?m[1].split('.').map(Number):null;};
 const mCmp=(x,y)=>{if(x&&y){for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]??-1)-(y[i]??-1);if(d)return d;}return 0;}return x?-1:y?1:0;};
+const MCOLS={project:'Project (Measure)',name:'Epic Name',ws:'Workstreams',theme:'Theme',owners:'Development Lead',estimate:'Epic Est',line:'ATL/BTL',priority:'Priority',team:'Team',outcome:'Outcome',release:'Release',pmethod:'V2MOM method (project)'},MKEY='pl-multi-cols';
+/** Roll-up columns start as the team planner's own columns (same order) and can be changed; a choice made here is remembered separately. */
+const mCols=()=>{let v=null;try{v=JSON.parse(localStorage.getItem(MKEY));}catch(_){}if(Array.isArray(v)&&P.mcols===undefined)P.mcols=v;v=P.mcols;const ok=k=>MCOLS[k];if(Array.isArray(v)&&v.filter(ok).length)return v.filter(ok);const t=gridCols().filter(ok);return t.length?t:['project','name','ws','theme','owners','estimate','line','priority'];};
+const setMCols=l=>{P.mcols=l||null;try{if(l)localStorage.setItem(MKEY,JSON.stringify(l));else localStorage.removeItem(MKEY);}catch(_){}};
 async function renderMulti(el,cached){
   const my=++mSeq,teams=H.team.multi;P.el=null;P.plan=null;P.state='idle';clearTimeout(P.timer);
   const head=`<div class="executive-heading"><div><h2>${icon('plan','green')} Release Planning (Quarterly)</h2><p>Read-only roll-up of ${teams.length} teams. Pick a single team in the filter to edit its plan.</p></div></div>`;
   if(!cached)el.innerHTML=`<div class="pl-multi">${head}<div class="hub-loading" role="status"><span class="executive-spinner" aria-hidden="true"></span> Loading ${teams.length} plans…</div></div>`;
-  const got=cached||await Promise.all(teams.map(t=>call('plan-get',{teamId:t.Id}).then(r=>({t,pl:r.plan,at:r.updatedAt}),e=>({t,err:e.message||String(e)}))));
+  // One team at a time (GUS Apps allows 25 s per request, so several heavy plans in parallel time out); a failed team is retried once and loaded plans are kept for the session.
+  const mc=P.mc||(P.mc=new Map());let got=cached;
+  if(!got){got=[];for(const t of teams){let r=mc.get(t.Id);
+    for(let a=0;!r&&a<2;a++){const ld=el.querySelector('.hub-loading');if(ld)ld.lastChild.textContent=` Loading ${t.Name} (${got.length+1} of ${teams.length})…`;
+      try{const x=await call('plan-get',{teamId:t.Id});if(my!==mSeq)return;r={t,pl:x.plan,at:x.updatedAt};mc.set(t.Id,r);}catch(e){if(my!==mSeq)return;if(a)r={t,err:e.message||String(e)};}}
+    got.push(r);}}
   if(my!==mSeq||!el.isConnected||!H.team.multi)return;
   const days=e=>(e.workstreams||[]).reduce((n,w)=>n+(Number(w.days)||0),0),fmt=n=>Math.round(n*10)/10;
   // One flat list of epics, each tagged with its team and a project key shared across teams (measure number, else the normalised name).
@@ -2486,18 +2495,29 @@ async function renderMulti(el,cached){
   const inner=(a,b)=>mCmp(a.pk.no,b.pk.no)||(Number(a.e.priority)||0)-(Number(b.e.priority)||0)||String(a.t.Name).localeCompare(b.t.Name)||String(a.e.name||'').localeCompare(String(b.e.name||''));
   groups.forEach(g=>{g.rs.sort(inner);if(state.group==='outcome')g.no=g.rs.map(r=>r.pk.no).filter(Boolean).sort(mCmp)[0]||null;});
   const gsorted=[...groups.values()].sort((a,b)=>a.ord-b.ord||(state.group==='project'||state.group==='outcome'?mCmp(a.no,b.no):0)||(state.group==='priority'?a.n-b.n:0)||String(a.label).localeCompare(String(b.label)));
-  const epicRow=r=>{const e=r.e,ln=e.gusId?`<a href="${esc(H.GUS)}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener">${esc(e.name||'(unnamed epic)')}</a>`:esc(e.name||'(unnamed epic)');
-    return `<tr><td>${ln}</td><td>${esc(r.t.short||r.t.Name)}</td><td>${esc(r.pk.label)}</td><td>${esc((e.outcome||'').trim()||'—')}</td><td>${esc(e.theme||'')}</td><td>${e.line==='BTL'?'BTL':'ABL'}</td><td>${e.priority==null?'':'P'+e.priority}</td><td>${esc(e.releaseName||'')}</td><td>${esc((e.ownerNames||[]).join(', '))}</td><td class="num">${fmt(r.days)}</td></tr>`;};
+  const cols=mCols(),span=Math.max(1,cols.length);
+  const epicLink=e=>e.gusId?`<a href="${esc(H.GUS)}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener">${esc(e.name||'(unnamed epic)')}</a>`:esc(e.name||'(unnamed epic)');
+  const CELL={project:r=>esc(r.pk.label),name:r=>epicLink(r.e),team:r=>esc(r.t.short||r.t.Name),outcome:r=>esc((r.e.outcome||'').trim()||'—'),theme:r=>esc(r.e.theme||''),owners:r=>esc((r.e.ownerNames||[]).join(', ')),ws:r=>String((r.e.workstreams||[]).length),estimate:r=>String(fmt(r.days)),line:r=>r.e.line==='BTL'?'BTL':'ABL',priority:r=>r.e.priority==null?'':'P'+r.e.priority,release:r=>esc(r.e.releaseName||''),pmethod:r=>esc(r.pk.method||'')};
+  const epicRow=r=>`<tr>${cols.map(k=>`<td${k==='estimate'||k==='ws'?' class="num"':''}>${CELL[k](r)}</td>`).join('')}</tr>`;
   const body=gsorted.map(g=>{const k=String(g.k),open=!state.fold.has(k),d=g.rs.reduce((n,r)=>n+r.days,0),tn=new Set(g.rs.map(r=>r.t.Id)).size;
-    return `<tr class="pl-m-pj"><th colspan="10"><button type="button" class="pl-caret" data-mg="${esc(k)}" aria-expanded="${open}" aria-label="${open?'Collapse':'Expand'} ${esc(g.label)}">${open?'▾':'▸'}</button> ${esc(g.label)} <small>${g.rs.length} epic${g.rs.length===1?'':'s'} · ${tn} team${tn===1?'':'s'} · ${fmt(d)} days</small></th></tr>`+(open?g.rs.map(epicRow).join(''):'');}).join('');
-  const bad=got.filter(g=>g.err).map(g=>`<p class="note pl-warn">Could not load ${esc(g.t.Name)}: ${esc(g.err)}</p>`).join('');
+    return `<tr class="pl-m-pj"><th colspan="${span}"><button type="button" class="pl-caret" data-mg="${esc(k)}" aria-expanded="${open}" aria-label="${open?'Collapse':'Expand'} ${esc(g.label)}">${open?'▾':'▸'}</button> ${esc(g.label)} <small>${g.rs.length} epic${g.rs.length===1?'':'s'} · ${tn} team${tn===1?'':'s'} · ${fmt(d)} days</small></th></tr>`+(open?g.rs.map(epicRow).join(''):'');}).join('');
+  state.keys=gsorted.map(g=>String(g.k));
+  const bad=got.filter(g=>g.err).map(g=>`<p class="note pl-warn">Could not load ${esc(g.t.Name)}: ${esc(g.err)} <button type="button" class="text-button" data-mretry>Retry</button></p>`).join('');
   const ok=got.filter(g=>g.pl),all=rows.map(r=>r.e);
   el.innerHTML=`<div class="pl-multi">${head}${bad}
   <div class="pl-m-sum"><div><b>${ok.length}</b><span>teams</span></div><div><b>${all.length}</b><span>epics</span></div><div><b>${all.filter(e=>e.line!=='BTL').length}</b><span>above the line</span></div><div><b>${fmt(rows.reduce((n,r)=>n+r.days,0))}</b><span>planned days</span></div></div>
-  <div class="pl-m-bar"><label>Group by <select class="hub-inline" data-mgroup aria-label="Group epics by">${Object.entries(MGROUPS).map(([v,l])=>`<option value="${v}"${state.group===v?' selected':''}>${esc(l)}</option>`).join('')}</select></label><small>Epics of every selected team sit together; groups and epics follow the project / measure number ascending.</small></div>
-  ${rows.length?`<section class="table-card pl-m-team"><table class="pl-m-table"><thead><tr><th>Epic</th><th>Team</th><th>Project</th><th>Outcome</th><th>Theme</th><th>Line</th><th>Priority</th><th>Release</th><th>Owner</th><th class="num">Days</th></tr></thead><tbody>${body}</tbody></table></section>`:'<p class="note">No epics planned yet in the selected teams.</p>'}</div>`;
-  el.onchange=ev=>{const sel=ev.target.closest&&ev.target.closest('[data-mgroup]');if(sel){state.group=sel.value;state.fold.clear();renderMultiDraw(el);}};
-  el.onclick=ev=>{const b=ev.target.closest&&ev.target.closest('[data-mg]');if(!b)return;const k=b.dataset.mg;if(state.fold.has(k))state.fold.delete(k);else state.fold.add(k);renderMultiDraw(el);};
+  <div class="pl-m-bar"><label>Group by <select class="hub-inline" data-mgroup aria-label="Group epics by">${Object.entries(MGROUPS).map(([v,l])=>`<option value="${v}"${state.group===v?' selected':''}>${esc(l)}</option>`).join('')}</select></label><button type="button" class="button small" data-mall="collapse">Collapse all</button><button type="button" class="button small" data-mall="expand">Expand all</button><span class="pl-m-cw"><button type="button" class="button small" data-mcols aria-haspopup="true" aria-expanded="false">Columns</button><div class="pl-m-cm" hidden>${Object.entries(MCOLS).map(([k,l])=>`<label><input type="checkbox" data-mcol="${k}"${cols.includes(k)?' checked':''}> ${esc(l)}</label>`).join('')}<button type="button" class="text-button" data-mcol-reset>Same as team view</button></div></span><small>Epics of every selected team sit together; groups and epics follow the project / measure number ascending.</small></div>
+  ${rows.length?`<section class="table-card pl-m-team"><table class="pl-m-table"><thead><tr>${cols.map(k=>`<th${k==='estimate'||k==='ws'?' class="num"':''}>${esc(MCOLS[k])}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></section>`:'<p class="note">No epics planned yet in the selected teams.</p>'}</div>`;
+  el.onchange=ev=>{const sel=ev.target.closest&&ev.target.closest('[data-mgroup]');if(sel){state.group=sel.value;state.fold.clear();renderMultiDraw(el);return;}
+    const c=ev.target.closest&&ev.target.closest('[data-mcol]');if(c){const on=[...el.querySelectorAll('[data-mcol]:checked')].map(x=>x.dataset.mcol),cur=mCols().filter(k=>on.includes(k));setMCols([...cur,...on.filter(k=>!cur.includes(k))]);P.mmenu=true;renderMultiDraw(el);}};
+  el.onclick=ev=>{const t=ev.target,q=s=>t.closest&&t.closest(s);
+    if(P.mmenu&&!q('.pl-m-cw')){P.mmenu=false;const m=el.querySelector('.pl-m-cm');if(m)m.hidden=true;}
+    if(q('[data-mretry]')){P.mc=new Map([...P.mc].filter(([,v])=>v.pl));P.mdata=null;renderMulti(el);return;}
+    const all=q('[data-mall]');if(all){if(all.dataset.mall==='collapse')(state.keys||[]).forEach(k=>state.fold.add(k));else state.fold.clear();renderMultiDraw(el);return;}
+    if(q('[data-mcols]')){P.mmenu=!P.mmenu;const m=el.querySelector('.pl-m-cm');if(m)m.hidden=!P.mmenu;return;}
+    if(q('[data-mcol-reset]')){setMCols(null);P.mmenu=true;renderMultiDraw(el);return;}
+    const b=q('[data-mg]');if(!b)return;const k=b.dataset.mg;if(state.fold.has(k))state.fold.delete(k);else state.fold.add(k);renderMultiDraw(el);};
+  {const m=el.querySelector('.pl-m-cm');if(m)m.hidden=!P.mmenu;}
   P.mdata={got};
 }
 /** Redraw the roll-up from the plans already loaded (no reload when the grouping or a fold changes). */

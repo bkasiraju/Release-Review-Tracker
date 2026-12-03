@@ -4398,3 +4398,12 @@ html body .pl-grid tr.pl-d-o>td.c-ws,html body .pl-grid tr.pl-d-o>td.c-estimate,
 html body .pl-multi .pl-m-bar{display:flex;align-items:center;gap:14px;margin:0 0 10px}.pl-multi .pl-m-bar small{color:#5b6b7a}
 html body .pl-multi .pl-m-pj th{text-align:left;background:#e7ecf8;font-size:13px}.pl-multi .pl-m-pj small{margin-left:8px;font-weight:500;color:#5b6b7a}
 html body .pl-multi .pl-m-pj .pl-caret{background:none;border:0;cursor:pointer}
+/* plan r52b: outcome rows - the first line never wraps; the text runs on over the empty cells to its right (capped so it stops before the right-hand controls) */
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin{flex:1 1 0!important;min-width:0!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;max-width:none!important}
+html body .pl-grid tr:has(.pl-nmw>.pl-brk)>td:first-child,html body .pl-grid tr:has(.pl-nmw>.pl-brk)>td.c-name{overflow:visible!important}
+/* plan r52c: roll-up toolbar and columns menu */
+html body .pl-multi .pl-m-bar{flex-wrap:wrap}
+html body .pl-multi .pl-m-cw{position:relative}
+html body .pl-multi .pl-m-cm{position:absolute;z-index:30;top:100%;left:0;min-width:220px;background:#fff;border:1px solid #c9d3e3;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+html body .pl-multi .pl-m-cm[hidden]{display:none}
+html body .pl-multi .pl-m-cm label{display:flex;gap:6px;align-items:center;font-size:13px}
