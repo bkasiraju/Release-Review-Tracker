@@ -1,5 +1,7 @@
 /* Epic Review deck: a slide template that is written once and filled from data, so a review never needs a regenerated HTML file.
    EpicDeck.open(data) shows it full screen. data = {team, release, asOf, start, end, gusUrl, mode, epics:[{id,gusId,name,health,owner,points,theme,line,priority,project,goal,start,end,workItems:[{id,url,name,subject,status,assignee,days}]}]} */
+/** Full screen only from a real click or key press; a refusal (no user gesture) is ignored instead of logged as an error. */
+function fsToggle(el){try{const p=document.fullscreenElement?document.exitFullscreen():el.requestFullscreen&&el.requestFullscreen();if(p&&p.catch)p.catch(()=>{});}catch(_){}}
 (function(root){
  'use strict';
  let BUILD='';
@@ -523,7 +525,7 @@
   if(state.aiu&&state.aiu!==AIU)Object.assign(AIU,state.aiu);state.aiu=AIU;document.body.appendChild(d);document.body.style.overflow='hidden';cur=0;wireTabs(d.querySelector('.dk-stage'));
   d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
    if(a==='home')go(0);else if(a==='index')go(2);else if(a==='filter')toggleFilter();else if(a==='clearf')clearFilters();else if(a==='prev')go(cur-1);else if(a==='next')go(cur+1);else if(a==='close')close();else if(a==='edit'){state.edit=!state.edit;b.classList.toggle('on',state.edit);paint();}else if(a==='print')print();else if(a==='share')share();else if(a==='refresh')refresh(b);else if(b.dataset.askAdd){state.asks.push({type:'Ask',q:'',d:'',who:''});changed();paint();}else if(b.dataset.askDel!=null){state.asks.splice(Number(b.dataset.askDel),1);changed();paint();}else if(a==='save'){b.disabled=true;download(state).catch(err=>alert(err.message)).finally(()=>b.disabled=false);}
-   else if(a==='full')document.fullscreenElement?document.exitFullscreen():d.requestFullscreen&&d.requestFullscreen();
+   else if(a==='full')fsToggle(d);
    else if(b.dataset.group){state.group=state.group==='outcome'?'':'outcome';cur=0;paint();}
    else if(b.dataset.mode){state.mode=b.dataset.mode;paint();}});
   d.addEventListener('input',e=>{const t=e.target;if(t.dataset.note!=null){(state.notes||(state.notes={}))[t.dataset.note]=t.value;changed();}else if(t.dataset.ask!=null){state.asks[Number(t.dataset.ask)][t.dataset.k]=t.value;changed();}});
@@ -533,7 +535,7 @@
    else if(['ArrowLeft','PageUp','Backspace'].includes(k)){e.preventDefault();e.stopImmediatePropagation();go(cur-1);}
    else if(k==='Home')go(0);else if(k==='End')go(slides.length-1);
    else if(k==='Escape'){if(!document.fullscreenElement&&!state.standalone){e.preventDefault();e.stopImmediatePropagation();close();}}
-   else if(k.toLowerCase()==='f')d.requestFullscreen&&(document.fullscreenElement?document.exitFullscreen():d.requestFullscreen());};
+   else if(k.toLowerCase()==='f')fsToggle(d);};
   onResize=fit;addEventListener('keydown',onKey,true);addEventListener('resize',onResize);paint();aiBackground();
  }
  /** Plain-text Slack summary of the deck: health counts, one line per epic, and the asks. */

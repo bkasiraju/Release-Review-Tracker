@@ -1865,10 +1865,13 @@ function hoistTools(){
   box.querySelectorAll(':scope > .pl-grid-tools').forEach(x=>{if(x!==gt)x.remove();});if(gt)box.appendChild(gt);
 }
 /** Redraw the grid for a fold/unfold without flicker: keep the scroll position and switch row transitions off for the redraw, so rows that are rebuilt under the pointer don't fade between their normal and hover looks. */
-function quietDraw(){const pe=P.el.querySelector('#pl-planner'),sy=window.scrollY,sc=[];for(let n=pe;n;n=n.parentElement)if(n.scrollTop)sc.push([n,n.scrollTop]);
+/** Selector for a row, so a redraw can keep that very row where the user clicked it (grouped views rebuild every row). */
+function rowSel(tr){if(!tr||!tr.dataset)return '';const d=tr.dataset;return d.wr?'tr[data-wr="'+d.wr+'"]':d.e?'tr[data-e="'+d.e+'"]:not([data-wr])':d.p?'tr[data-p="'+d.p+'"]':d.grp!==undefined?'tr[data-grp="'+d.grp+'"]':'';}
+function quietDraw(anchorTr){const pe=P.el.querySelector('#pl-planner'),sy=window.scrollY,sc=[];const aSel=rowSel(anchorTr),aTop=aSel?anchorTr.getBoundingClientRect().top:0;for(let n=pe;n;n=n.parentElement)if(n.scrollTop)sc.push([n,n.scrollTop]);
   // the rebuilt rows must not replay their fade-in (pl-still, until the next full draw) and the row the pointer is on keeps its full opacity
   const on=pe&&pe.querySelector('tr:hover')||pe.querySelector('tr.pl-row-on'),key=on?(on.dataset.wr?'[data-wr="'+on.dataset.wr+'"]':on.dataset.e?'[data-e="'+on.dataset.e+'"]:not([data-wr])':on.dataset.p?'[data-p="'+on.dataset.p+'"]':''):'';
   if(pe)pe.classList.add('pl-nofx','pl-still');drawPlanner();wire();fitGrid();window.scrollTo(window.scrollX,sy);sc.forEach(([n,t])=>{n.scrollTop=t;});
+  if(pe&&aSel){try{const a=pe.querySelector(aSel);if(a){const d=a.getBoundingClientRect().top-aTop;if(Math.abs(d)>1)window.scrollBy(0,d);}}catch(_){/* row gone */}}
   if(pe&&key){try{const r=pe.querySelector('tr'+key);if(r)r.classList.add('pl-row-on');}catch(_){/* row gone */}}
   if(pe){clearTimeout(P.nofxT);P.nofxT=setTimeout(()=>pe.classList.remove('pl-nofx'),350);}}
 const wire=()=>{P.el.querySelectorAll('#pl-planner select').forEach(s=>H.customSelect(s));wireColFilters();};
@@ -2095,7 +2098,7 @@ function onClick(ev){
   const fa=t.closest('[data-fold-all]');if(fa){const c=collapsed();c.clear();if(fa.dataset.foldAll==='1'){pl.projects.forEach(p=>c.add('p:'+p.id));(P.gkeys||[]).forEach(k=>c.add('g:'+k));}try{localStorage.setItem(colKey(),JSON.stringify([...c]));}catch(_){}drawPlanner();wire();return;}
   const mt=t.closest('[data-m-toggle]');if(mt){const k=mt.dataset.mToggle;if(P.mOpen.has(k))P.mOpen.delete(k);else P.mOpen.add(k);drawPlanner();wire();return;}
   {const pf=t.closest('[data-pfix]');if(pf){if(fixProject(pf.dataset.pfix)){queueSave();draw();window.toast?.('Moved the epic to the project GUS has it in.',false);}return;}}
-  const fr=t.closest('[data-fold-row]')||(t.closest('tr.pl-g-proj')&&!t.closest('button,a,input,select,textarea,label,summary,[contenteditable],[data-tip-meas],[data-tip-meth]')&&t.closest('tr.pl-g-proj').querySelector('[data-fold-row]'));if(fr){const k=fr.dataset.foldRow;setCollapsed(k,!collapsed().has(k));quietDraw();return;}
+  const fr=t.closest('[data-fold-row]')||(t.closest('tr.pl-g-proj')&&!t.closest('button,a,input,select,textarea,label,summary,[contenteditable],[data-tip-meas],[data-tip-meth]')&&t.closest('tr.pl-g-proj').querySelector('[data-fold-row]'));if(fr){const k=fr.dataset.foldRow;setCollapsed(k,!collapsed().has(k));quietDraw(fr.closest('tr'));return;}
   if(t.closest('[data-proj-add-epic]')){newEpicAt(c.p);return;}
   if(t.closest('[data-epics-toggle]')){P.epicsOpen=!P.epicsOpen;if(P.epicsOpen)P.projOpen=false;drawPlanner();wire();return;}
   const ge=t.closest('[data-goto-epic]');if(ge&&!t.closest('a')){const id=ge.dataset.gotoEpic,ee=findE(id);if(ee){setCollapsed('p:'+ee.projectId,false);setCollapsed('e:'+id,false);}P.epicsOpen=false;drawPlanner();wire();const row=P.el.querySelector(`[data-e="${id}"]`);if(row){row.scrollIntoView({block:'center'});row.classList.add('pl-flash');setTimeout(()=>row.classList.remove('pl-flash'),2600);}return;}

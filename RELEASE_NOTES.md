@@ -1,3 +1,7 @@
+### 1.1.1-LIVE r60 (folded)
+- Grouped view: expanding or collapsing an epic keeps that same row where it was clicked and the page no longer jumps.
+- Presentation: the full-screen button/key no longer raises "requestFullscreen ... user gesture" errors; a refused full screen is ignored quietly.
+
 ### 1.1.1-LIVE r59 (folded)
 - Fixed "Could not load the plan - Saved history needs archive maintenance": a plan's saved history had grown past the 10,000-row read limit. A plan now loads from its newest 10,000 rows and the oldest rows are deleted on load and on every save, so it stays under the limit. Each plan save also stops storing a second copy of the old plan. Plan revisions each hold the whole plan, so no plan content is lost; other record types are unchanged.
 - Present mode, grouped by outcome: the outcome slide lists its epics and SMART goals, so no per-epic slide follows.
