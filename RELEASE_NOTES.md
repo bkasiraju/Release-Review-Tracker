@@ -1,3 +1,6 @@
+### 1.1.1-LIVE r48 (folded)
+- Grouped by Outcome, an epic with no SMART goal shows its epic name with a red bar and a red "No SMART goal" tag (click it to add one). Epics with a goal look as before.
+
 ### 1.1.1-LIVE r47 (folded)
 - Grouped by Outcome, the row between the outcome and its workstreams now shows the epic's SMART goal by default (click it to edit the goal; an epic with no goal shows its name in italics). View > "Epic row shows" switches that row between SMART goal, Theme and Epic name. The outcome above and the workstreams below do not change, and the column header and search follow the choice (searching the Epic column matches the name and the SMART goal).
 
