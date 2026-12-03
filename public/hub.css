@@ -4326,3 +4326,10 @@ html body .pl-grid-wrap .pl-grid th.c-theme,html body .pl-grid-wrap .pl-grid td.
 html body[data-hub=plan] .pl-grid td.c-theme input{min-width:0!important;width:100%!important}
 html body .pl-grid-wrap .pl-grid td.c-name input,html body .pl-grid-wrap .pl-grid td.c-ws input{min-width:150px!important}
 html body[data-hub=plan] .pl-grid-wrap .pl-grid td.c-ws .pl-wsw input{min-width:0!important}
+/* plan r37b: workstream grip/+ line up under the epic grip/caret; the Project / Epic / Workstream columns share less width so every other column fits */
+html body[data-hub=plan] .pl-grid tr[data-wr] td.c-ws{padding-left:10px!important}
+html body[data-hub=plan] .pl-grid tr.pl-d-o[data-wr] td.c-ws{padding-left:34px!important}
+html body[data-hub=plan] .pl-grid tr.pl-d-op[data-wr] td.c-ws{padding-left:56px!important}
+html body .pl-grid-wrap .pl-grid th.c-name,html body .pl-grid-wrap .pl-grid td.c-name{width:26%!important}
+html body .pl-grid-wrap .pl-grid th.c-ws,html body .pl-grid-wrap .pl-grid td.c-ws{width:14%!important;max-width:none}
+html body .pl-grid-wrap .pl-grid td.c-ws .pl-wsw input{max-width:none}

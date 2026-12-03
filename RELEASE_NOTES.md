@@ -1,3 +1,7 @@
+### 1.0.0-LIVE r38 (folded)
+- Workstream drag handle and "+" now line up under the epic's handle; the extra epic-level "+" is removed (each epic's workstream rows carry their own).
+- Project / Epic / Workstream columns take less width so the other columns fit one page. Theme is now the default column right after Workstream (saved layouts are moved once). Column headers are shortened to Dev Lead, QA Lead and WS Owners.
+
 ### 1.0.0-LIVE r37 (folded)
 - Row actions are now visible directly on the row, with no "..." menu: the 6-dot drag handle for a workstream sits on the left beside its name (like the epic's), "+ workstream" is an always-visible button on the left of every workstream row (and on an epic that has none yet), and the move-to-project and delete buttons stay in the Actions column on the right.
 - Narrower Theme / Development Lead columns and capped name inputs so the default column set fits one page from 1440px wide; narrower screens still scroll sideways.
