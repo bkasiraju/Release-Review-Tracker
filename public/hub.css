@@ -4711,3 +4711,10 @@ html[data-theme="dark"] body .pl-mt{background:color-mix(in srgb,var(--c) 12%,#1
 html[data-theme="dark"] body :is(.pl-mt b,.pl-mx-i:not([style]) b){color:#e2e8f0!important}
 html[data-theme="dark"] body :is(.pl-mt em,.pl-mx-i em,.pl-mx-g h4){color:#a8b5c4!important}
 html[data-theme="dark"] body .pl-mx-h{color:#9ec3e2}
+/* r91: epic row (grouped by outcome): Open in GUS sits right after the title on line 1; line 2 is one line of icons, + WS, then the save status */
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-og1{flex:none!important;order:0;align-self:flex-start;margin:1px calc(-1*var(--wsw,0px)) 0 2px!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk):has(>.pl-og1)>.pl-goalin{flex:0 1 auto!important;width:auto!important;max-width:calc(100% - 55px - 26px + var(--wsw,0px))!important;margin-right:0!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts{flex:none!important;white-space:nowrap!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts>.pl-acts-pop{flex-wrap:nowrap!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-rst{order:7!important;align-self:center;flex:none}
+html body .pl-grid .pl-nmw>.pl-rst{flex:none;align-self:center;margin-left:4px}
