@@ -236,7 +236,10 @@ async function applyPatch(store, teamId, patch) {
   // A big change is sent in several requests: a chunk without `order` appends its new epics, one without `rest` keeps the stored plan fields.
   const order = Array.isArray(patch.order) ? patch.order : [...cur.map(e => e.id), ...(patch.epics || []).filter(e => e && e.id && !cur.some(c => c.id === e.id)).map(e => e.id)];
   const { epics: _e, ...storedRest } = stored;
-  return { ...(patch.rest || storedRest), epics: order.map(id => by.get(id)).filter(Boolean) };
+  // `restPart` merges plan fields one request at a time; `keep` (sent with the order) drops stored fields the client no longer has.
+  let rest = patch.rest || { ...storedRest, ...(patch.restPart && typeof patch.restPart === 'object' ? patch.restPart : {}) };
+  if (Array.isArray(patch.keep)) rest = Object.fromEntries(Object.entries(rest).filter(([k]) => patch.keep.includes(k)));
+  return { ...rest, epics: order.map(id => by.get(id)).filter(Boolean) };
 }
 async function savePlan(store, teamId, plan, expected, undelete) {
   const key = planKey(teamId);

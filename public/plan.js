@@ -941,7 +941,10 @@ function showSaved(d,flash){const n=document.getElementById('ri-saved');if(!n||!
 function setState(s){P.state=s;if(s==='saved'){P.stateAt=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});showSaved(new Date(),true);}const c=stateEl();if(c){c.className='pl-state '+s;c.innerHTML=stateText();}}
 // Auto-save: every edit is saved quietly in the background shortly after the last change, and a 2-minute heartbeat retries anything still unsaved.
 const AUTOSAVE_MS=0,HEARTBEAT_MS=120000;
-function queueSave(){setState('dirty');clearTimeout(P.timer);P.timer=setTimeout(()=>{if(P.plan&&P.el&&P.el.isConnected)flush(true);},AUTOSAVE_MS);}
+// Typing saves 1.5 s after the last keystroke; leaving the field (change/blur), any click-through action and leaving the tab save at once. Each save then syncs the changed epics and workstreams to GUS.
+const TYPING_SAVE_MS=1500;
+function queueSave(ms){setState('dirty');clearTimeout(P.timer);P.timer=setTimeout(()=>{if(P.plan&&P.el&&P.el.isConnected)flush(true);},typeof ms==='number'?ms:AUTOSAVE_MS);}
+document.addEventListener('focusout',e=>{if(!P.plan||!P.el||!P.el.isConnected||P.state!=='dirty')return;const t=e.target;if(t&&t.closest&&t.closest('.pl-grid,#pl-mb,.pl-card,[data-f]'))queueSave(0);},true);
 setInterval(()=>{if(P.plan&&P.el&&P.el.isConnected&&(P.state==='dirty'||P.state==='error'))flush(true);},HEARTBEAT_MS);
 /** Keep the dashboard current with GUS: a quiet two-way sync every minute while the planner is open and nothing is unsaved, and whenever the tab comes back into view. */
 const gusPoll=()=>{if(P.plan&&P.el&&P.el.isConnected&&P.state==='saved'&&!P.autoBusy&&!document.hidden&&!document.querySelector('.pl-modal,.nd-overlay')){P.autoBusy=true;Promise.resolve(refreshFromGus(null,true)).catch(()=>{}).finally(()=>{P.autoBusy=false;});}};
@@ -1526,11 +1529,15 @@ async function flush(quiet){
   const sent=JSON.stringify(P.plan);
   // A large plan does not fit in one GUS Apps request (HTTP 413): send only the epics that changed since the last save.
   // Sent in chunks of about 40 KB so no single request exceeds the GUS Apps size limit (HTTP 413); only the last chunk carries the order and the other plan fields.
-  const parts=()=>{if(sent.length<40000&&!P.patch413)return [{plan:P.plan}];try{const base=JSON.parse(P.base||'null');if(!base)return [{plan:P.plan}];const old=new Map((base.epics||[]).map(e=>[e.id,JSON.stringify(e)])),{epics,...rest}=P.plan,ch=epics.filter(e=>old.get(e.id)!==JSON.stringify(e)),groups=[[]];let n=0;
-      for(const e of ch){const l=JSON.stringify(e).length;if(n&&n+l>40000){groups.push([]);n=0;}groups[groups.length-1].push(e);n+=l;}
-      return groups.map((g,i)=>({patch:i===groups.length-1?{rest,order:epics.map(e=>e.id),epics:g}:{epics:g}}));}catch(_){return [{plan:P.plan}];}};
+  // The size of one request adapts: it starts at 24 KB and halves every time GUS Apps answers HTTP 413 (down to 1.5 KB, one epic at a time). The plan fields (people, projects, order) go in their own last request.
+  const lim=()=>P.chunk||24000;
+  const parts=()=>{if(sent.length<Math.min(lim(),24000)&&!P.patch413)return [{plan:P.plan}];try{const base=JSON.parse(P.base||'null')||{epics:[]};const old=new Map((base.epics||[]).map(e=>[e.id,JSON.stringify(e)])),{epics,...rest}=P.plan,ch=epics.filter(e=>old.get(e.id)!==JSON.stringify(e)),groups=[[]];let n=0;
+      for(const e of ch){const l=JSON.stringify(e).length;if(n&&n+l>lim()){groups.push([]);n=0;}groups[groups.length-1].push(e);n+=l;}
+      const out=groups.filter(g=>g.length).map(g=>({patch:{epics:g}}));let rp={},rn=0;const flushRest=()=>{if(Object.keys(rp).length)out.push({patch:{restPart:rp}});rp={};rn=0;};
+      for(const [k,v] of Object.entries(rest)){if(JSON.stringify(v)===JSON.stringify(base[k]))continue;const l=JSON.stringify(v===undefined?null:v).length+k.length;if(rn&&rn+l>lim())flushRest();rp[k]=v===undefined?null:v;rn+=l;}flushRest();
+      out.push({patch:{order:epics.map(e=>e.id),keep:Object.keys(rest)}});return out;}catch(_){return [{plan:P.plan}];}};
   const send=async()=>{let rev=P.rev,r;for(const part of parts()){r=await call('plan-save',{teamId:H.team.Id,...part,revision:rev});rev=r.revision;}return r;};
-  P.inflight=send().then(r=>{if(my!==P.seq)return;P.rev=r.revision;P.base=sent;if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return syncGus().then(syncWs).then(syncWsEdits);},e=>{if(my!==P.seq)return;if(/changed/i.test(e.message))return reconcile(my,quiet);setState('error');if(/413/.test(e.message)&&!P.patch413){P.patch413=1;const n=dedupeWs(P.plan);if(n)draw();queueSave();window.toast?.('The plan is large: saving it in smaller pieces'+(n?' ('+n+' duplicate workstream'+(n===1?'':'s')+' removed)':'')+'…',false);return;}if(!quiet)window.toast?.(e.message+(/413/.test(e.message)?' - the plan is '+Math.round(sent.length/1024)+' KB; the largest piece sent was '+Math.round(Math.max(...parts().map(x=>JSON.stringify(x).length))/1024)+' KB.':''),true);});
+  P.inflight=send().then(r=>{if(my!==P.seq)return;P.rev=r.revision;P.base=sent;if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return syncGus().then(syncWs).then(syncWsEdits);},e=>{if(my!==P.seq)return;if(/changed/i.test(e.message))return reconcile(my,quiet);setState('error');if(/413/.test(e.message)&&(!P.patch413||lim()>1500)){if(P.patch413)P.chunk=Math.max(1500,Math.floor(lim()/2));P.patch413=1;const n=dedupeWs(P.plan);if(n)draw();queueSave();window.toast?.('The plan is large: saving it in smaller pieces'+(n?' ('+n+' duplicate workstream'+(n===1?'':'s')+' removed)':'')+'…',false);return;}if(!quiet)window.toast?.(e.message+(/413/.test(e.message)?' - the plan is '+Math.round(sent.length/1024)+' KB; the largest piece sent was '+Math.round(Math.max(...parts().map(x=>JSON.stringify(x).length))/1024)+' KB'+(()=>{const b=[...P.plan.epics].map(x=>[JSON.stringify(x).length,x.name]).sort((p,q)=>q[0]-p[0])[0];return b?'; the largest epic is “'+String(b[1]||'').slice(0,40)+'” at '+Math.round(b[0]/1024*10)/10+' KB.':'.';})():''),true);});
   return P.inflight;
 }
 
@@ -2052,7 +2059,7 @@ function onInput(ev){
     if(f==='name'){p.name=v;const hit=P.refs.projects.find(x=>x.name===v);if(hit){p.gusId=hit.id;p.programId=hit.programId;p.programName=hit.programName;structural=true;}else if(p.gusId){p.gusId='';}}
     else p[f]=v;}
   if(structural&&ev.type==='change')draw();else drawSummary();
-  queueSave();
+  queueSave(ev.type==='input'?TYPING_SAVE_MS:0);
 }
 function toggleFs(force){
   const box=P.el&&P.el.querySelector('#pl-fs');if(!box)return;const on=force==null?!box.classList.contains('pl-fs-on'):force;

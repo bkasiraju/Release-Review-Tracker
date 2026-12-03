@@ -1,5 +1,9 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r67)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r68)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r68 (folded)
+- Save to GUS HTTP 413: the plan is now saved in small pieces only. Changed epics go in groups under about 24 KB, each plan field (people, projects, window...) in its own request and only when it changed, then a tiny request with the epic order. The old fallback that sent the whole plan in one request is gone, and the piece size halves on every 413. The error message now says the plan size, the largest piece sent and the largest epic.
+- Autosave: edits are saved when you leave the field (blur/Tab/change), 1.5 s after you stop typing, and on leaving the page; Save to GUS saves first.
 
 ### 1.1.1-LIVE r66 (folded)
 - Fixed "Saved history needs archive maintenance. No records were truncated.": loading many epic summaries at once now reads 8 epics per query (100 together held more than 10,000 saved rows).
