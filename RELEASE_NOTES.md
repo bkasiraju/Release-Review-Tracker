@@ -1,5 +1,12 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r85)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r86)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r86 (folded)
+- Pull from GUS no longer times out: each read runs its GUS queries side by side (it ran 6 to 12 in a row), the team's program is looked up once every 10 minutes instead of on every request, and the long story details are no longer read. A slice GUS still cannot read is reported ("N epics could not be read") and the rest of the pull applies; unread epics are never offered as deleted in GUS.
+- Save to GUS runs 5 epics at a time (was one after another). The first epic of a project that is new in GUS goes first so the project is created once, then the others follow in parallel. Only new or changed epics are sent, and an update now writes only the fields that differ from GUS (an unchanged description is not re-sent).
+- Notifications & Sync: one icon in the top bar replaces the Saved / GUS saved / Synced chips and the second "GUS: saving…" chip (the progress banner is the only progress view). Its panel shows the plan save, last Save to GUS, sync from and to GUS and the connection, and below them every failure: click one for the full GUS message, the affected epics (Show in plan / Open in GUS), what to do, Retry, Copy details and Dismiss. A later success marks the failure resolved.
+- Workstreams written in GUS keep their own details when you edit them on the dashboard (the dashboard template is only written to "WS:" stories or empty details); only User Stories under the team's epics can be edited.
+- A message no longer fails with "Cannot read properties of null (reading 'append')".
 
 ### 1.1.2-LIVE r85 (folded)
 - Faster Save to GUS with fewer conflicts: each epic request now writes GUS only and returns the new GUS ids; the dashboard records them in a small autosave every 5 epics and at the end (r84 rewrote the whole shared plan after every epic). A 30-epic save is 30 quick GUS requests plus about 6 small dashboard saves, and teammates' autosaves no longer have to merge after every epic. A retry after a timeout links the epic or project already created by name, so nothing is duplicated.
