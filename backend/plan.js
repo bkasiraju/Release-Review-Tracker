@@ -539,7 +539,7 @@ async function epicStories(sf, teamId, epicId) {
   planKey(teamId);
   const id = gid(epicId);
   if (!id) throw new Error('Not a GUS epic.');
-  const rows = (await sf.query(`SELECT Id, Name, Subject__c, Status__c, Story_Points__c, Details__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c = '${id}' AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 200`)).records || [];
+  const rows = (await sf.query(`SELECT Id, Name, Subject__c, Status__c, Story_Points__c, Details__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c = '${id}' AND Parent__c = null AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 200`)).records || [];
   return { stories: rows.map(r => {
     const m = /\(planned ([\d.]+) days\)/.exec(r.Details__c || '');
     return { id: r.Id, no: r.Name || '', name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: m ? Number(m[1]) || 0 : Number(r.Story_Points__c) || 0 };
@@ -797,7 +797,7 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   const stories = {};
   if (list.length) {
     try {
-      for (const r of (await sf.query(`SELECT Id, Name, Subject__c, Epic__c, Status__c, Story_Points__c, Details__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c IN (${inl(list)}) AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 2000`)).records || []) {
+      for (const r of (await sf.query(`SELECT Id, Name, Subject__c, Epic__c, Status__c, Story_Points__c, Details__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c IN (${inl(list)}) AND Parent__c = null AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 2000`)).records || []) {
         const m = /\(planned ([\d.]+) days\)/.exec(r.Details__c || '');
         (stories[r.Epic__c] = stories[r.Epic__c] || []).push({ gusId: r.Id, no: r.Name || '', name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: m ? Number(m[1]) || 0 : Number(r.Story_Points__c) || 0 });
       }

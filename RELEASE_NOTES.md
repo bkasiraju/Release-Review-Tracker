@@ -1,3 +1,6 @@
+### 1.1.1-LIVE r62 (folded)
+- Workstreams pulled from GUS no longer include child work items: only user stories without a parent work item (Parent__c empty) are shown. Children already imported appear under Pull from GUS as "no longer on this epic" and are removed when applied.
+
 ### 1.1.1-LIVE r61 (folded)
 - Expanding or collapsing an epic (or outcome/project) keeps that same row in place, including in full-screen view: the grid's own scroll position is now restored after the redraw, so the view no longer jumps back to the top.
 
