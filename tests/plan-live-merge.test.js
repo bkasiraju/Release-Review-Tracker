@@ -41,3 +41,16 @@ test('same value changed by two people: the later save wins and the overlap is r
   const r=await handleRequest(ctx({action:'plan-save',teamId:T,change:{epics:[{id:'e1',before:b,after:{...b,name:'B'}}],rest:{}}}));
   assert.equal(r.payload.plan.epics[0].name,'B');assert.equal(r.payload.conflicts.length,1);assert.equal(r.payload.conflicts[0].theirs,'A');
 });
+test('the shared GUS queue merges per epic: a clear loses to a newer stamp and never raises an overlap',async()=>{
+  const {merge3}=require('../backend/plan-merge');
+  let r=merge3({gq:{e1:1}},{},{gq:{e1:5}});assert.deepEqual(r.plan.gq,{e1:5});assert.equal(r.conflicts.length,0);
+  r=merge3({gq:{e1:1}},{},{gq:{e1:1}});assert.equal(r.plan.gq,undefined);
+  r=merge3({gq:{e1:1}},{gq:{e1:3,e2:2}},{gq:{e1:5}});assert.deepEqual(r.plan.gq,{e1:5,e2:2});assert.equal(r.conflicts.length,0);
+  assert.doesNotThrow(()=>merge3({x:1},{},{x:[{id:1}]}));
+  // through the server: A clears e1 while B re-stamped it
+  const store=mkStore(),ctx=b=>({request:{body:b},sf:{},gus:{},store});
+  const d=draft();await handleRequest(ctx({action:'plan-save',teamId:T,plan:{...d,gq:{e1:1000}}}));
+  await handleRequest(ctx({action:'plan-save',teamId:T,change:{epics:[],rest:{gq:{before:{e1:1000},after:{e1:2000}}}}}));
+  const r2=await handleRequest(ctx({action:'plan-save',teamId:T,change:{epics:[],rest:{gq:{before:{e1:1000},after:null}}}}));
+  assert.equal(r2.ok,true,JSON.stringify(r2.error));assert.deepEqual(r2.payload.plan.gq,{e1:2000});
+});

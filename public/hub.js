@@ -112,15 +112,19 @@ const GUS_LINKS={
 };
 /** Keep the "Open in GUS" bar directly below the page heading (pages re-render their own markup). */
 let gusEl=null; // keep a handle: the planner re-renders its markup and would otherwise orphan the bar
-/** One team selector on every page: right end of the page bar, directly before "Back to Team Hub" when that is shown. */
+/** Top bar, after the theme toggle: TEAM, Onboard Team (hub-teams.js), then "Back to Team Hub" on the planner. In full screen the top bar is hidden, so they sit at the right end of the page bar. */
 function placeTeam(){
-  let tr;const bar=$('dashboard-controls'),t=document.querySelector('label.hub-team');if(!bar||!t)return;
-  const back=bar.querySelector('#pl-back');
-    /* Team sits in the page header (right end of the tab row) on every page, with the release controls on the row below */
-  if(back){if(t.parentNode!==bar||t.nextElementSibling!==back)bar.insertBefore(t,back);}
-  else if(!document.body.classList.contains('focus-mode')&&(tr=document.querySelector('.topbar-right'))){if(t.parentNode!==tr)tr.append(t);} /* Review and the other pages: TEAM joins the top bar, ahead of Onboard Team */
-  else if(t.parentNode!==bar||[...bar.children].filter(x=>!x.classList.contains('tm-open')).pop()!==t)bar.append(t); // the ⚙ Teams button (hub-teams.js) always sits last
+  const t=document.querySelector('label.hub-team'),bar=$('dashboard-controls');let back=document.getElementById('pl-back');
+  if(back&&H.current!=='plan'){back.remove();back=null;} // Back to Team Hub belongs to the planner only
+  const top=!document.body.classList.contains('focus-mode')&&document.querySelector('.topbar-right');
+  if(back){const host=top||document.querySelector('.dashboard-bar');if(host&&back.parentNode!==host)host.append(back);}
+  if(!t)return;
+  if(top){if(t.parentNode!==top)top.append(t);return;}
+  if(!bar)return;
+  if(back&&back.parentNode===bar){if(t.parentNode!==bar||t.nextElementSibling!==back)bar.insertBefore(t,back);}
+  else if(t.parentNode!==bar||[...bar.children].filter(x=>!x.classList.contains('tm-open')).pop()!==t)bar.append(t); // the Onboard Team button (hub-teams.js) always sits last
 }
+H.placeTeam=placeTeam;
 function placeGus(){
   placeTeam();
   const el=gusEl||$('gus-links'),hp=$('hub-panel');if(!el||!hp)return;
@@ -442,7 +446,7 @@ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.no
 H.paintStatus();
 /** Focus mode: hides the rail, header, team picker, page tabs and footer (and asks the browser for real full screen) so one page fills the window. */
 function setFocus(on){
-  document.body.classList.toggle('focus-mode',on);
+  document.body.classList.toggle('focus-mode',on);placeTeam();
   const b=document.getElementById('focus-toggle');if(b){b.setAttribute('aria-pressed',String(on));b.querySelector('span').textContent=on?'Exit full screen':'Full screen';b.title=on?'Exit full screen (Esc)':'Focus on this page — hide everything else';}
   try{if(on&&(!navigator.userActivation||navigator.userActivation.isActive)&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(_){}
 }

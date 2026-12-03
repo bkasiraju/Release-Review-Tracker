@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory(prefix='cfs-controls-') as tmp:
    work.get_by_role('button',name='Clear all',exact=True).click();expect(page.locator('.work-item')).to_have_count(3);page.keyboard.press('Escape');expect(page.locator('#drawer')).to_be_visible();expect(work).to_be_hidden();page.get_by_role('button',name='Close sidebar').click()
    assert page.locator('th.month-head.current').count()==1
    assert page.locator('#review-month').evaluate('(e)=>getComputedStyle(e.parentElement).backgroundColor')!='rgb(255, 255, 255)'
-   page.mouse.move(0,0);expect(page.locator('.back-home')).to_have_css('background-color','rgb(74, 21, 75)')
+   page.mouse.move(0,0);expect(page.locator('.back-home')).to_have_count(0)
    page.locator('#columns-button').click()
    for item in page.locator('#column-list input:not([disabled])').all():item.uncheck()
    page.locator('#column-list input[data-col="health"]').check();page.locator('#save-columns').click();expect(page.locator('#drawer')).to_be_hidden();assert page.locator('#epic-table th').count()>=4;expect(page.locator('.month-head')).to_have_count(0)

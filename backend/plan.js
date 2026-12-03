@@ -162,7 +162,7 @@ function cleanPlan(input) {
   const sy = p.sync && typeof p.sync === 'object' ? p.sync : null;
   const sync = sy ? { push: PUSH_M.includes(Number(sy.push)) ? Number(sy.push) : 5, pull: PULL_M.includes(Number(sy.pull)) ? Number(sy.pull) : 5 } : undefined;
   const gqIn = p.gq && typeof p.gq === 'object' ? p.gq : null, ids = new Set(epics.map(e => e.id));
-  const gq = gqIn ? Object.fromEntries(Object.entries(gqIn).filter(([k, v]) => LOCAL.test(k) && ids.has(k) && Number.isFinite(Number(v)) && Number(v) > 0).slice(0, 500).map(([k, v]) => [k, Math.round(Number(v))])) : undefined;
+  const gq = gqIn ? Object.fromEntries(Object.entries(gqIn).filter(([k, v]) => LOCAL.test(k) && ids.has(k) && Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) < Date.now() + 86400000).slice(0, 500).map(([k, v]) => [k, Math.round(Number(v))])) : undefined;
   return { window: { start: ISO.test(w.start) ? w.start : '', end: ISO.test(w.end) ? w.end : '', releaseId: gid(w.releaseId) }, people, projects, epics: dead.size ? epics.filter(e => !(e.gusId && dead.has(e.gusId.slice(0, 15)))) : epics, ...(deleted.length ? { deleted } : {}), hiddenProjects, hiddenEng, extraEng, lastCommit: last, ...(savedBy ? { savedBy } : {}), ...(syncFields ? { syncFields } : {}), ...(deck ? { deck } : {}), ...(sync ? { sync } : {}), ...(gq && Object.keys(gq).length ? { gq } : {}) };
 }
 
@@ -519,7 +519,12 @@ async function deleteWorkstream(sf, teamId, input) {
   const id = gid(input && input.gusId);
   if (!id) throw new Error('This workstream is not in GUS.');
   const hit = ((await sf.query(`SELECT Id, Subject__c FROM ADM_Work__c WHERE Id = '${id}' AND Scrum_Team__c = '${teamId}' AND Subject__c LIKE '${WS_PREFIX}%' LIMIT 1`)).records || [])[0];
-  if (!hit) throw new Error('That is not a workstream story of this team, so nothing was deleted in GUS.');
+  if (!hit) {
+    // Already gone (an earlier attempt deleted it before GUS Apps timed out): nothing left to do.
+    const any = ((await sf.query(`SELECT Id FROM ADM_Work__c WHERE Id = '${id}' LIMIT 1`)).records || [])[0];
+    if (!any) return { deleted: true, already: true, gusId: id };
+    throw new Error('That is not a workstream story of this team, so nothing was deleted in GUS.');
+  }
   const n = ((await sf.query(`SELECT COUNT() FROM ADM_Work__c WHERE Parent__c = '${id}'`)).totalSize) || 0;
   if (n) throw new Error(`“${hit.Subject__c}” has ${n} work item${n === 1 ? '' : 's'} under it in GUS. Move or delete them in GUS first; nothing was deleted.`);
   try { await gusDelete(sf, 'ADM_Work__c', id); }
@@ -533,9 +538,10 @@ async function deleteWorkstream(sf, teamId, input) {
   return { deleted: true, gusId: id, name: hit.Subject__c };
 }
 /** Record an epic as deleted in the stored plan and drop it from there at once, so it cannot come back if the browser's own save fails or is slow. Best effort. */
-async function tombstoneEpic(store, teamId, gusId) {
+async function tombstoneEpic(store, teamId, gusId, t0) {
   if (!store || !gid(gusId)) return;
-  for (let i = 0; i < 3; i++) {
+  // GUS Apps stops a request at 25 s; the page records the deletion in its own save as well, so skip this when time is short.
+  for (let i = 0; i < 3 && (!t0 || Date.now() - t0 < 15000); i++) {
     try { const cur = await getPlan(store, teamId); await savePlan(store, teamId, { ...cur.plan, deleted: [...(cur.plan.deleted || []), { gusId: gid(gusId) }] }, cur.revision); return; } catch (_) { /* retry on a concurrent save */ }
   }
 }
@@ -545,13 +551,22 @@ async function untombstoneEpic(store, teamId, gusId) {
 }
 async function deleteEpic(sf, teamId, input, store) {
   planKey(teamId);
+  const t0 = Date.now();
   const id = gid(input && input.gusId);
   if (!id) throw new Error('This epic is not in GUS.');
   const hit = ((await sf.query(`SELECT Id, Name FROM ADM_Epic__c WHERE Id = '${id}' AND Team__c = '${teamId}' LIMIT 1`)).records || [])[0];
-  if (!hit) throw new Error('That epic belongs to another team, so it was not deleted in GUS.');
+  if (!hit) {
+    const any = ((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Id = '${id}' LIMIT 1`)).records || [])[0];
+    if (!any) { await tombstoneEpic(store, teamId, id, t0); return { deleted: true, already: true, gusId: id, workstreamsDeleted: 0 }; }
+    throw new Error('That epic belongs to another team, so it was not deleted in GUS.');
+  }
   // The epic's own workstream stories go first (only when nothing sits under them); any other work item blocks the delete.
   const ws = Array.isArray(input && input.workstreamIds) ? input.workstreamIds.map(gid).filter(Boolean).slice(0, 50) : [], gone = [];
-  for (const w of ws) { await deleteWorkstream(sf, teamId, { gusId: w }); gone.push(w); }
+  for (const w of ws) {
+    // Older pages send every workstream in one request; stop before GUS Apps' 25 s limit and let the page carry on.
+    if (Date.now() - t0 > 12000) return { deleted: false, partial: true, gusId: id, name: hit.Name, workstreamsDeleted: gone.length, gone };
+    await deleteWorkstream(sf, teamId, { gusId: w }); gone.push(w);
+  }
   const n = ((await sf.query(`SELECT COUNT() FROM ADM_Work__c WHERE Epic__c = '${id}' AND Status__c NOT IN ('Never', 'Duplicate')`)).totalSize) || 0;
   if (n) throw new Error(`“${hit.Name}” still has ${n} work item${n === 1 ? '' : 's'} in GUS${gone.length ? ` (its ${gone.length} workstream${gone.length === 1 ? '' : 's'} were deleted)` : ''}. Move or delete them in GUS first; the epic was not deleted.`);
   try { await gusDelete(sf, 'ADM_Epic__c', id); }
@@ -566,11 +581,11 @@ async function deleteEpic(sf, teamId, input, store) {
       try { await sf.update('ADM_Epic__c', id, { Planned_Release__c: null }); } catch (e3) { throw new Error(e.message + ' It could not be retired either: ' + String(last && last.message || last || e3 && e3.message)); }
     }
     refsCache.delete(teamId);
-    await tombstoneEpic(store, teamId, id);
+    await tombstoneEpic(store, teamId, id, t0);
     return { deleted: false, closed: true, status, gusId: id, name: hit.Name, workstreamsDeleted: gone.length, reason: text(String(e.message).replace(/^GUS refused the delete:\s*/, ''), 200) };
   }
   refsCache.delete(teamId);
-  await tombstoneEpic(store, teamId, id);
+  await tombstoneEpic(store, teamId, id, t0);
   return { deleted: true, gusId: id, name: hit.Name, workstreamsDeleted: gone.length };
 }
 // Owners (development lead, else record owner) for epics already in the plan, so an epic added without an owner is filled in from GUS.

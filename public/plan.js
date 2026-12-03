@@ -975,10 +975,14 @@ function drawRps(){
   const rvTab=([k,l,n])=>`<button type="button" role="tab" data-rv="${k}" aria-selected="${rv===k}">${l}${n!=null?` <small>${n}</small>`:''}</button>`,RVL=['overview','epics','eng'],RVR=['board','saved'],rvOf=ks=>ks.map(k=>RV.find(x=>x[0]===k)).filter(Boolean).map(rvTab).join('');
   const nav=`<div class="pl-rv-nav" role="tablist" aria-label="Release summary view"><span class="pl-rv-nl">${rvOf(RVL)}</span><span class="pl-rv-nr">${rvOf(RVR)}</span></div>`; // Overview, Epic review, Engineer View on the left; Priority board and GUS Summary on the right
   const ablN=epics.filter(e=>e.line==='ABL').length,wsN=epics.reduce((a,e)=>a+e.workstreams.length,0),engN=new Set(epics.flatMap(en0)).size,room=r2(M.avail-M.total);
-  const kd=(k,label,val,sub,c,ic)=>`<button type="button" class="pl-kd" data-rps="${k}" style="--c:${c}"><span class="pl-kd-t">${label}${icon(ic,'blue')}</span><b>${fmt(val)}<small> Pts</small></b><span class="pl-kd-f"><em>${sub}</em><u>Full Screen →</u></span></button>`;
-  const kdeck=`<div class="pl-kdeck">${kd('abl','Total payload (ABL)',tot,`${ablN} epic${ablN===1?'':'s'} above the line`,'#4338ca','chart')}${kd('p0','P0 Critical path',B[0],pctOf(B[0],tot)+'% of planned',PCOL[0],'flag')}${kd('p1','P1 High priority',B[1],pctOf(B[1],tot)+'% of planned',PCOL[1],'flag')}${kd('p2','P2 Medium priority',B[2],pctOf(B[2],tot)+'% of planned','#4f46e5','chart')}${kd('btl','BTL effort / P3+',r2(B.b+B[3]),'Below line / backlog',PCOL[3],'clock')}</div>`;
-  const ht=(l,v,sub,c,bar)=>`<div class="pl-ht" style="--c:${c}"><span>${l}</span><b>${v}</b>${bar!=null?`<i class="pl-ht-b"><u style="width:${Math.min(100,bar)}%"></u></i>`:''}<em>${sub}</em></div>`;
-  const stripH=kdeck+`<div class="pl-hdeck">${ht('Epics',epics.length,`${ablN} ABL · ${epics.length-ablN} BTL`,'#1b73b3')}${ht('Workstreams',wsN,unas?unas+' unassigned':'all assigned',unas?'#c67b25':'#2e844a')}${ht('Engineers',engN,'working on these epics','#7c3aed')}${ht('In GUS',inGus+' / '+epics.length,(epics.length-inGus)+' draft','#0d9488',pctOf(inGus,epics.length))}${ht('Capacity used',load+'%',fmt(M.total)+'d of '+fmt(M.avail)+'d available',load>100?'#b3261e':load>85?'#c67b25':'#2e844a',load)}${ht(room<0?'Over capacity':'Headroom',fmt(Math.abs(room))+'d',room<0?'planned beyond availability':'available but not planned',room<0?'#b3261e':'#0d9488')}${ht('No owner',noOwner,noOwner?'epics need an owner':'all epics owned',noOwner?'#c67b25':'#2e844a')}${ht('No release',noRel,noRel?'epics need a release':'all have a release',noRel?'#c67b25':'#2e844a')}</div>`;
+  // Key metrics: one compact panel, closed by default (open state kept for this visit only). The summary line carries the headline numbers; open it for two groups of small tiles.
+  const gapN=noOwner+noRel+unas,capC=load>100?'#b3261e':load>85?'#c67b25':'#2e844a';
+  const kd=(k,label,val,sub,c)=>`<button type="button" class="pl-mt pl-mt-k" data-rps="${k}" style="--c:${c}" title="${esc(sub)} · open full screen"><span>${label}</span><b>${fmt(val)}<small> Pts</small></b><em>${sub}</em></button>`;
+  const ht=(l,v,sub,c,bar)=>`<div class="pl-mt" style="--c:${c}"><span>${l}</span><b>${v}</b>${bar!=null?`<i class="pl-ht-b"><u style="width:${Math.min(100,bar)}%"></u></i>`:''}<em>${sub}</em></div>`;
+  const sumI=(l,v,c)=>`<span class="pl-mx-i"${c?` style="--c:${c}"`:''}><em>${l}</em><b>${v}</b></span>`;
+  const stripH=`<details class="pl-mx"${P.mxOpen?' open':''}><summary><span class="pl-mx-h">Key metrics</span>${sumI('ABL payload',fmt(tot)+' Pts')}${sumI('P0',fmt(B[0])+' Pts')}${sumI('Epics',ablN+' ABL · '+(epics.length-ablN)+' BTL')}${sumI('Capacity',load+'%',capC)}${sumI('Gaps',gapN,gapN?'#c67b25':'#2e844a')}<u class="pl-mx-t">${P.mxOpen?'Hide details':'Show details'}</u></summary>
+    <div class="pl-mx-g"><h4>Payload</h4><div class="pl-mx-row">${kd('abl','Total ABL',tot,`${ablN} epic${ablN===1?'':'s'} above the line`,'#176b91')}${kd('p0','P0 Critical',B[0],pctOf(B[0],tot)+'% of planned',PCOL[0])}${kd('p1','P1 High',B[1],pctOf(B[1],tot)+'% of planned',PCOL[1])}${kd('p2','P2 Medium',B[2],pctOf(B[2],tot)+'% of planned','#0d9488')}${kd('btl','BTL / P3+',r2(B.b+B[3]),'below line / backlog',PCOL[3])}</div></div>
+    <div class="pl-mx-g"><h4>Plan health</h4><div class="pl-mx-row">${ht('Epics',epics.length,`${ablN} ABL · ${epics.length-ablN} BTL`,'#1b73b3')}${ht('Workstreams',wsN,unas?unas+' unassigned':'all assigned',unas?'#c67b25':'#2e844a')}${ht('Engineers',engN,'on these epics','#176b91')}${ht('In GUS',inGus+' / '+epics.length,(epics.length-inGus)+' draft','#0d9488',pctOf(inGus,epics.length))}${ht('Capacity used',load+'%',fmt(M.total)+'d of '+fmt(M.avail)+'d',capC,load)}${ht(room<0?'Over capacity':'Headroom',fmt(Math.abs(room))+'d',room<0?'beyond availability':'available, unplanned',room<0?'#b3261e':'#0d9488')}${ht('No owner',noOwner,noOwner?'epics need an owner':'all owned',noOwner?'#c67b25':'#2e844a')}${ht('No release',noRel,noRel?'epics need a release':'all have one',noRel?'#c67b25':'#2e844a')}</div></div></details>`;
   const fsel=(k,label)=>`<label class="pl-rf"><span>${label}</span><select data-rf="${k}" aria-label="Filter by ${label}"><option value="">All</option>${FO[k].map(([v,l])=>opt(v,l,F[k]===v)).join('')}</select></label>`;
   const activeF=['q','project','theme','line','pri','eng','status','rel'].some(k=>F[k]),active=activeF||!!(window.PlCf&&PlCf.any());
   // One "Filters (n)" button replaces the row of dropdowns. Epic review filters Theme, ATL/BTL, Priority and Status
@@ -989,7 +993,7 @@ function drawRps(){
   const fbar=`<div class="pl-rfbar" role="group" aria-label="Filters for all summary views"><label class="pl-rf pl-rf-q"><span>Search</span><input type="search" data-rf="q" value="${esc(F.q)}" placeholder="Epic, workstream, theme…" aria-label="Search epics and workstreams"></label>${fpop}${['board','eng','saved','epics'].includes(rv)?`<label class="pl-rf pl-rf-view pl-rf-first"><span>Group by</span><select data-rf="group" aria-label="Group by">${[['','Default'],['none','None'],['line','ATL/BTL'],['project','Project'],['theme','Theme'],['outcome','Outcome'],['priority','Priority'],['release','Release'],['status','Status'],['owner','Owner']].map(([v,l])=>opt(v,l,F.group===v)).join('')}</select></label>`:''}${rv==='epics'&&F.group==='outcome'?`<label class="pl-rf pl-rf-view"><span>Epic row shows</span><select data-rf="elabel" aria-label="Epic row shows">${[['name','Epic name'],['goal','SMART goal']].map(([v,l])=>opt(v,l,(F.elabel||'name')===v)).join('')}</select></label>`:''}<span class="pl-rf-n">Showing ${epics.length} of ${all.length} epics</span>${active?'<button type="button" class="text-button" data-rf-clear>Clear filters</button>':''}</div>`;
   const stCls=st=>({'In Progress':'ip','Completed':'dn','On Hold':'oh'})[st]||'pl';
   const epvRow=e=>{const ws=e.workstreams,st=e.status||'Planned',pn=prank(e);
-    return `<details class="pl-epv-e"><summary><span class="pl-epv-n"><b>${esc(F.group==='outcome'&&F.elabel==='goal'&&flat0(e.smartGoal)?flat0(e.smartGoal):(e.name||'(unnamed epic)'))}</b><small>${ws.length} workstream${ws.length===1?'':'s'} · ${esc(shortProj((prjm.get(e.projectId)||{}).name))} · ${esc(rn(e))}</small></span><span class="pl-epv-t">${esc(epicTheme(e))}</span><span class="pl-epv-p p${Math.min(pn,3)}">P${pn}</span><span class="pl-epv-l ${e.line==='ABL'?'abl':'btl'}">${e.line==='ABL'?'ABL':'BTL'}</span><span class="pl-epv-o">${esc(owners(e))}</span><span class="pl-epv-s ${stCls(st)}">${esc(st)}</span><span class="pl-epv-d">${fmt(e.line==="ABL"?epicDays(e):ws.reduce((n,w)=>n+(Number(w.days)||0),0))} pts</span><span class="pl-epv-act">${actBtn(e)}${cmBtn(e)}${e.gusId?`<a class="pl-epv-go pl-epv-gus" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener" title="Open epic in GUS" aria-label="Open ${esc(e.name||'epic')} in GUS"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.5h5.5V9M16.5 3.5 9.5 10.5M14.5 12v3.5a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 15.5V7.5A1.5 1.5 0 0 1 5 6h3.5"/></svg></a>`:''}<button type="button" class="pl-epv-go" data-rps="e:${esc(e.id)}" title="Open full screen" aria-label="Open ${esc(e.name||'epic')} full screen"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5h4.5V8M16.5 3.5 11.5 8.5M8 16.5H3.5V12M3.5 16.5l5-5"/></svg></button></span></summary>${ws.length?ws.map(w=>`<div class="pl-epv-w"><span class="pl-epv-n"><i>└</i>${esc(w.name||'(unnamed)')}</span><span class="pl-epv-t">${esc(epicTheme(e))}</span><span class="pl-epv-p p${Math.min(pn,3)}">P${pn}</span><span class="pl-epv-l ${wl(e,w)==='ABL'?'abl':'btl'}">${wl(e,w)==='ABL'?'ABL':'BTL'}</span><span class="pl-epv-o">${esc(wsNames(w).join(', ')||'Unassigned')}</span><span class="pl-epv-s ${stCls(w.status||'Planned')}">${esc(w.status||'Planned')}</span><span class="pl-epv-d">${fmt(w.days)} pts</span><span></span></div>`).join(''):'<p class="note pl-epv-none">No workstreams.</p>'}</details>`;};
+    return `<details class="pl-epv-e"><summary><span class="pl-epv-n"><b>${esc(F.group==='outcome'&&F.elabel==='goal'&&flat0(e.smartGoal)?flat0(e.smartGoal):(e.name||'(unnamed epic)'))}</b><small>${ws.length} workstream${ws.length===1?'':'s'} · ${esc(shortProj((prjm.get(e.projectId)||{}).name))} · ${esc(rn(e))}</small></span><span class="pl-epv-t">${esc(epicTheme(e))}</span><span class="pl-epv-p p${Math.min(pn,3)}">P${pn}</span><span class="pl-epv-l ${e.line==='ABL'?'abl':'btl'}">${e.line==='ABL'?'ABL':'BTL'}</span><span class="pl-epv-o">${esc(owners(e))}</span><span class="pl-epv-s ${stCls(st)}">${esc(st)}</span><span class="pl-epv-d">${fmt(e.line==="ABL"?epicDays(e):ws.reduce((n,w)=>n+(Number(w.days)||0),0))} pts</span><span class="pl-epv-act">${F.group==='outcome'?'':actBtn(e)}${cmBtn(e)}${e.gusId?`<a class="pl-epv-go pl-epv-gus" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener" title="Open epic in GUS" aria-label="Open ${esc(e.name||'epic')} in GUS"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.5h5.5V9M16.5 3.5 9.5 10.5M14.5 12v3.5a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 15.5V7.5A1.5 1.5 0 0 1 5 6h3.5"/></svg></a>`:''}<button type="button" class="pl-epv-go" data-rps="e:${esc(e.id)}" title="Open full screen" aria-label="Open ${esc(e.name||'epic')} full screen"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5h4.5V8M16.5 3.5 11.5 8.5M8 16.5H3.5V12M3.5 16.5l5-5"/></svg></button></span></summary>${ws.length?ws.map(w=>`<div class="pl-epv-w"><span class="pl-epv-n"><i>└</i>${esc(w.name||'(unnamed)')}</span><span class="pl-epv-t">${esc(epicTheme(e))}</span><span class="pl-epv-p p${Math.min(pn,3)}">P${pn}</span><span class="pl-epv-l ${wl(e,w)==='ABL'?'abl':'btl'}">${wl(e,w)==='ABL'?'ABL':'BTL'}</span><span class="pl-epv-o">${esc(wsNames(w).join(', ')||'Unassigned')}</span><span class="pl-epv-s ${stCls(w.status||'Planned')}">${esc(w.status||'Planned')}</span><span class="pl-epv-d">${fmt(w.days)} pts</span><span></span></div>`).join(''):'<p class="note pl-epv-none">No workstreams.</p>'}</details>`;};
   const pmno=e=>{const p=prjm.get(e.projectId);return p?(mNo(projShort(p))||mNo(p.name)):null;},byMeas=(a,b)=>mCmp(pmno(a),pmno(b))||prank(a)-prank(b)||String(a.name||'').localeCompare(String(b.name||''),undefined,{numeric:true});
   const epvBase=RS.epics?rsort('epics',epics):epics.slice().sort(byMeas),gmin=new Map();
   if(gfn)epvBase.forEach(e=>{const k=gfn(e),n=pmno(e);if(!gmin.has(k)||mCmp(n,gmin.get(k))<0)gmin.set(k,n);});
@@ -1610,14 +1614,16 @@ function nfBtn(){let b=document.getElementById('ri-nf');if(b)return b;const t=do
 function nfStatus(){const busy=SYNC.save>0||SYNC.pull>0||P.state==='saving'||P.state==='dirty'||(P.gs&&/syncing|queued/.test(P.gs.state))||(P.gsync&&P.gsync.s==='run')||(P.run&&P.run.state==='running');
   const open=nfMine().filter(n=>!n.fixed),bad=open.length||P.state==='error'||P.state==='conflict';return {busy,bad,open,unseen:open.filter(n=>!n.seen).length};}
 // What each Sync row stands for, in plain words (shown under the row name).
-const NFDESC={Plan:'Edits save on their own and merge with teammates’.',
-  GUS:'Edits go to GUS on the schedule above the plan.',
-  Connection:'If it drops, edits wait here and send later.'};
-function nfRows(){const sv=document.getElementById('ri-saved'),lg=document.getElementById('ri-lastgus'),g=P.gsync||{},gs=P.gs||{},log=GSL(),cn=document.getElementById('connection'),row=(k,lab,val,tip,act)=>`<li class="ri-nf-st ri-nf-st2 ${k}"${tip?` title="${esc(tip)}"`:''}><i></i><b>${esc(lab)}</b><em>${val}${act||''}</em><small>${esc(tip&&k==='bad'&&lab==='Plan'?tip:NFDESC[lab]||'')}</small></li>`,hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-  const st=P.state,plan=st==='saving'||st==='dirty'?row('run','Plan','Saving…'):st==='error'?row('bad','Plan','Not saved','','<button type="button" class="text-button" data-nf-act="flush">Retry</button>'):st==='conflict'?((P.clashTicks||0)>6?row('bad','Plan','Reload needed','Your last edit is not saved yet: note it, Reload, then re-enter it. Everything saved earlier is kept.','<button type="button" class="text-button" data-nf-act="reload">Reload</button>'):row('run','Plan',`Merging ${esc((P.clash&&P.clash.who)||'a teammate')}’s edit…`,'','<button type="button" class="text-button" data-nf-act="flush">Retry</button>')):row('ok','Plan',sv&&!sv.hidden?esc(sv.textContent):'Saved',sv&&sv.title);
+// Two places hold the plan: the ReleaseIQ dashboard (saved at once, shared with teammates) and the GUS records themselves (epics and workstream stories).
+const NFDESC={Dashboard:()=>'Your edits are kept in ReleaseIQ at once and merged with teammates’. GUS records are not changed by this.',
+  'GUS records':()=>{const c=typeof cadOf==='function'?cadOf():{push:5,pull:5},at=c.push&&typeof nextPushAt==='function'?nextPushAt(Date.now()):0;
+    return (c.push?`Epics and workstream stories in GUS. Dashboard edits are written every ${c.push} min${at?` (next ${hmTxt(at)})`:''}`:'Epics and workstream stories in GUS. Dashboard edits are written only on Save now')+(c.pull?`; edits made in GUS come back every ${c.pull} min.`:'; use Pull now to bring in edits made in GUS.');},
+  Connection:()=>'If it drops, edits wait in this browser and are sent when it is back.'};
+function nfRows(){const sv=document.getElementById('ri-saved'),lg=document.getElementById('ri-lastgus'),g=P.gsync||{},gs=P.gs||{},log=GSL(),cn=document.getElementById('connection'),row=(k,lab,val,tip,act)=>`<li class="ri-nf-st ri-nf-st2 ${k}"${tip?` title="${esc(tip)}"`:''}><i></i><b>${esc(lab)}</b><em>${val}${act||''}</em><small>${esc(tip&&k==='bad'&&lab==='Dashboard'?tip:(NFDESC[lab]?NFDESC[lab]():''))}</small></li>`,hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const st=P.state,plan=st==='saving'||st==='dirty'?row('run','Dashboard','Saving…'):st==='error'?row('bad','Dashboard','Not saved','','<button type="button" class="text-button" data-nf-act="flush">Retry</button>'):st==='conflict'?((P.clashTicks||0)>6?row('bad','Dashboard','Reload needed','Your last edit is not saved yet: note it, Reload, then re-enter it. Everything saved earlier is kept.','<button type="button" class="text-button" data-nf-act="reload">Reload</button>'):row('run','Dashboard',`Merging ${esc((P.clash&&P.clash.who)||'a teammate')}’s edit…`,'','<button type="button" class="text-button" data-nf-act="flush">Retry</button>')):row('ok','Dashboard',sv&&!sv.hidden?esc(sv.textContent):'Saved',sv&&sv.title);
   // One GUS line: the latest of pull and push, or what is running now.
   const last=Math.max(log.length?log[0].at:0,g.t||0),SL=window.RI_SLOW||{},slowNote=SL.n&&Date.now()-SL.at<600000?` · slow, retrying`:'',tip=(lg&&lg.title||'')+(slowNote?`${lg&&lg.title?'\n':''}GUS was slow ${SL.n} time${SL.n>1?'s':''} recently; requests are retried automatically.`:'');
-  const gus=P.run&&P.run.state==='running'?row('run','GUS',`Saving ${P.run.done||0} of ${P.run.total||0}…`,tip):g.s==='run'||/syncing|queued/.test(gs.state)?row('run','GUS','Syncing…',tip):gs.state==='error'?row('bad','GUS','Sync failed',tip,'<button type="button" class="text-button" data-nf-act="push">Retry</button>'):g.s==='err'?row('bad','GUS','Sync failed',tip,'<button type="button" class="text-button" data-nf-act="pull">Retry</button>'):row('ok','GUS',(last?'Synced '+esc(hm(last)):'In sync')+slowNote,tip);
+  const gus=P.run&&P.run.state==='running'?row('run','GUS records',`Saving ${P.run.done||0} of ${P.run.total||0}…`,tip):g.s==='run'||/syncing|queued/.test(gs.state)?row('run','GUS records','Syncing…',tip):gs.state==='error'?row('bad','GUS records','Sync failed',tip,'<button type="button" class="text-button" data-nf-act="push">Retry</button>'):g.s==='err'?row('bad','GUS records','Sync failed',tip,'<button type="button" class="text-button" data-nf-act="pull">Retry</button>'):row('ok','GUS records',(last?'In sync · '+esc(hm(last)):'In sync')+slowNote,tip);
   const down=cn&&cn.textContent&&/fail|error|not |lost|expired|sign in/i.test(cn.textContent)?row('bad','Connection',esc(cn.textContent.trim())):'';
   return plan+gus+down;}
 function nfItem(n){const on=NF.sel===n.id,ep=(n.ids||[]).map(i=>({i,e:nfEpic(i)}));const kind=NFKIND[n.kind]||'Message';
@@ -1678,12 +1684,14 @@ const CAD_PUSH=[[1,'Every 1 min'],[5,'Every 5 min'],[15,'Every 15 min'],[30,'Eve
 function cadOf(){const s=(P.plan&&P.plan.sync)||{},ok=(L,v)=>L.some(x=>x[0]===v);return {push:ok(CAD_PUSH,s.push)?s.push:5,pull:ok(CAD_PULL,s.pull)?s.pull:5};}
 const nextPushAt=now=>{const m=cadOf().push;if(!m)return 0;const p=m*60000;return Math.floor(now/p)*p+p;};
 const nextPullAt=now=>{const m=cadOf().pull;if(!m)return 0;const p=m*60000,o=Math.round(cadOf().push===m||!cadOf().push?p/2:0);return Math.floor((now-o)/p)*p+p+o;};
-const cadPullDue=()=>{const m=cadOf().pull;if(!m)return false;if(!P.cadPull)P.cadPull=nextPullAt(Date.now());return Date.now()>=P.cadPull;};
+// Each browser fires a few seconds after the shared boundary (its own random 0-20 s), so a whole team does not call GUS in the same second.
+P.cadJit=P.cadJit==null?Math.round(Math.random()*20000):P.cadJit;
+const cadPullDue=()=>{const m=cadOf().pull;if(!m)return false;if(!P.cadPull)P.cadPull=nextPullAt(Date.now());return Date.now()>=P.cadPull+P.cadJit;};
 const hmTxt=t=>t?new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
 const cadRowTip=()=>{const at=nextPushAt(Date.now());return at?'Saved in ReleaseIQ. Goes to GUS at '+hmTxt(at)+' (or use Save now).':'Saved in ReleaseIQ. Goes to GUS when someone clicks Save now.';};
 // Which edits are this browser's to send. Workstreams are created/updated in GUS only by the browser that edited them (or one that adopts an abandoned edit).
-P.wsMine=P.wsMine||new Set();P.gqMine=P.gqMine||new Set();
+P.wsMine=P.wsMine||new Set();P.gqMine=P.gqMine||new Set();P.wsFail=P.wsFail||new Map();
 const wsMineOk=w=>P.wsMine.has(w.id);
 function cadMark(ids){if(!P.plan)return;const by=new Map(P.plan.epics.map(e=>[e.id,e])),wsE=new Map();P.plan.epics.forEach(e=>e.workstreams.forEach(w=>wsE.set(w.id,e)));
   // Also catch edits made outside the row diff (imports, bulk changes): every workstream that differs from the last save is this person's.
@@ -1692,9 +1700,10 @@ function cadMark(ids){if(!P.plan)return;const by=new Map(P.plan.epics.map(e=>[e.
   for(const id of ids){if(id.startsWith('w:')){const e=wsE.get(id.slice(2));P.wsMine.add(id.slice(2));if(e)eids.add(e.id);}else eids.add(id.slice(2));}
   for(const id of eids){const e=by.get(id);if(!e||!e.gusId||e.foreign)continue;P.plan.gq=P.plan.gq||{};P.plan.gq[id]=now;P.gqMine.add(id);}}
 // What is waiting for GUS in this browser: epics whose GUS fields changed, and its own new or edited workstreams.
-function cadPending(){const out=new Set();if(!P.plan)return out;if(!P.gsnap)snapGus();const F=P.gsFail||new Map();
+const wsPend=w=>wsMineOk(w)&&(w.gusId?!!(w.gb&&!sameJson(w.gb,wsVals(w))):!!(w.name&&w.name.trim()&&!w.storyId&&w.name!=='Planned in GUS'));
+function cadPending(){const out=new Set();if(!P.plan||P.noGusSync)return out;if(!P.gsnap)snapGus();const F=P.gsFail||new Map(),WF=P.wsFail||(P.wsFail=new Map());
   for(const e of P.plan.epics){if(!e.gusId||e.foreign)continue;const j=JSON.stringify(gusSnap(e));if(P.gsnap.get(e.gusId)!==j&&F.get(e.gusId)!==j){out.add(e.id);continue;}
-    if(e.workstreams.some(w=>wsMineOk(w)&&(w.gusId?(w.gb&&!sameJson(w.gb,wsVals(w))):(w.name&&w.name.trim()&&!w.storyId&&w.name!=='Planned in GUS'))))out.add(e.id);}
+    if(e.workstreams.some(w=>wsPend(w)&&WF.get(w.id)!==JSON.stringify(w)))out.add(e.id);}
   return out;}
 // Rows that cannot go to GUS (no GUS epic yet) get their tick as soon as they are saved.
 function rsLocal(){const by=new Map((P.plan?P.plan.epics:[]).map(e=>[e.id,e])),ws=new Map();(P.plan?P.plan.epics:[]).forEach(e=>e.workstreams.forEach(w=>ws.set(w.id,e)));const loc=[];
@@ -1712,22 +1721,29 @@ async function cadAdopt(){const pl=P.plan,m=cadOf().push;if(!pl||!pl.gq||!m||P.c
     queueSave();return true;}catch(_){return false;}finally{P.cadAdopting=false;}}
 let cadRunning=false;
 async function cadPush(manual){if(cadRunning||!P.plan)return;cadRunning=true;const t0=Date.now();
-  try{if(/^(dirty|error|conflict)$/.test(P.state))await flush(true);await gsPush();P.cadLast=Date.now();cadClear(t0);}catch(_){}finally{cadRunning=false;cadPaint();}}
+  try{if(/^(dirty|error|conflict)$/.test(P.state))await flush(true);await gsPush();P.cadLast=Date.now();
+    const slow=(P.gsSlow&&P.gsSlow.size)||(window.apiRateLimited&&window.apiRateLimited());
+    if(!P.noGusSync&&!slow){const bad=[];for(const e of P.plan.epics){if(!e.gusId||e.foreign)continue;for(const w of e.workstreams)if(wsPend(w)&&P.wsFail.get(w.id)!==JSON.stringify(w)){P.wsFail.set(w.id,JSON.stringify(w));bad.push('w:'+w.id);}}if(bad.length)rsSet(bad,'err');}
+    cadClear(t0);}catch(_){}finally{cadRunning=false;cadPaint();}}
 setInterval(()=>{if(!P.plan||!P.el||!P.el.isConnected){return;}const now=Date.now();
   if(!P.cadPush||(cadOf().push&&P.cadPush>nextPushAt(now)))P.cadPush=nextPushAt(now);
-  if(cadOf().push&&now>=P.cadPush){P.cadPush=nextPushAt(now+1000);
+  if(cadOf().push&&now>=P.cadPush+P.cadJit){P.cadPush=nextPushAt(now+1000);
     if(!(window.apiRateLimited&&window.apiRateLimited())){if(cadPending().size)cadPush();else cadAdopt().then(t=>{if(t)setTimeout(()=>cadPush(),1500);});}}
   cadPaint();},1000);
 // Closing the tab with edits that have not reached GUS: send them now and ask the browser to confirm leaving.
-window.addEventListener('beforeunload',ev=>{if(!P.plan||!cadPending().size)return;try{cadPush();}catch(_){}ev.preventDefault();ev.returnValue='';});
+window.addEventListener('beforeunload',ev=>{if(!P.plan)return;const mine=[...cadPending()].filter(id=>P.gqMine.has(id));if(!mine.length)return;try{cadPush();}catch(_){}ev.preventDefault();ev.returnValue='';});
 function cadPaint(){const el=P.el&&P.el.querySelector('#pl-cad');if(!el||!P.plan)return;const c=cadOf(),now=Date.now(),pend=cadPending().size,gs=P.gs||{},busy=cadRunning||gs.state==='syncing'||gs.state==='queued';
   const lastPush=P.cadLast||((GSL()[0]||{}).at)||0,lastPull=(P.gsync&&P.gsync.t)||P.autoPullAt||0,pulling=P.autoBusy||(P.gsync&&P.gsync.s==='run');
   const sel=(k,L,v)=>`<select class="pl-cad-sel" data-cad="${k}" aria-label="${k==='push'?'How often edits are saved to GUS':'How often changes are pulled from GUS'}">${L.map(([m,l])=>`<option value="${m}"${m===v?' selected':''}>${l}</option>`).join('')}</select>`;
-  const up=busy?'<b class="run">Saving to GUS…</b>':`${pend?`<b class="wait">${pend} epic${pend===1?'':'s'} waiting</b>`:'<b class="ok">Nothing waiting</b>'}${c.push?`<span>next save <time>${mmss(P.cadPush-now)}</time></span>`:'<span>saves only on Save now</span>'}`;
-  const dn=pulling?'<b class="run">Pulling from GUS…</b>':c.pull?`<span>next pull <time>${mmss((P.cadPull||nextPullAt(now))-now)}</time></span>`:'<span>automatic pull is off</span>';
+  const up=busy?'<b class="run">Saving to GUS…</b>':P.noGusSync?'<b class="wait">Your edits go to GUS through a teammate who can write to GUS</b>':`${pend?`<b class="wait">${pend} epic${pend===1?'':'s'} waiting</b>`:'<b class="ok">Nothing waiting</b>'}${c.push?'<span>next save <time data-cad-t="push"></time></span>':'<span>saves only on Save now</span>'}`;
+  const dn=pulling?'<b class="run">Pulling from GUS…</b>':c.pull?'<span>next pull <time data-cad-t="pull"></time></span>':'<span>automatic pull is off</span>';
   const h=`<div class="pl-cad-r"><i aria-hidden="true">↑</i><em>To GUS</em><span class="pl-cad-l">Last saved ${lastPush?hmTxt(lastPush):'—'}</span>${up}<button type="button" class="text-button" data-cad-now="push"${busy||!pend?' disabled':''}>Save now</button>${sel('push',CAD_PUSH,c.push)}</div>`+
     `<div class="pl-cad-r"><i aria-hidden="true">↓</i><em>From GUS</em><span class="pl-cad-l">Last pulled ${lastPull?hmTxt(lastPull):'—'}</span>${dn}<button type="button" class="text-button" data-cad-now="pull"${pulling?' disabled':''}>Pull now</button>${sel('pull',CAD_PULL,c.pull)}</div>`;
-  if(el.dataset.h!==h){const f=document.activeElement&&el.contains(document.activeElement)&&document.activeElement.matches('select');if(f)return;el.dataset.h=h;el.innerHTML=h;}}
+  // Rebuilt only when something changes, and never while one of its lists is open; a focused button gets its focus back. The countdowns update in place.
+  if(el.dataset.h!==h){const f=document.activeElement&&el.contains(document.activeElement)?document.activeElement:null;
+    if(!(f&&f.tagName==='SELECT')){const k=f&&f.dataset.cadNow;el.dataset.h=h;el.innerHTML=h;if(k){const nb=el.querySelector(`[data-cad-now="${k}"]`);if(nb)nb.focus();}}}
+  const tp=el.querySelector('[data-cad-t="push"]'),tl=el.querySelector('[data-cad-t="pull"]');
+  if(tp)tp.textContent=mmss((P.cadPush||nextPushAt(now))+P.cadJit-now);if(tl)tl.textContent=mmss((P.cadPull||nextPullAt(now))+P.cadJit-now);} // counts down to when this browser actually sends (shared time plus its own few seconds)
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-cad-now]');if(!b||!P.plan)return;if(b.dataset.cadNow==='push')cadPush(true);else document.getElementById('pl-refresh-gus')?.click();});
 document.addEventListener('change',ev=>{const s=ev.target.closest&&ev.target.closest('select[data-cad]');if(!s||!P.plan)return;const c=cadOf();c[s.dataset.cad]=Number(s.value);P.plan.sync=c;P.cadPush=0;P.cadPull=0;
   window.toast?.(s.dataset.cad==='push'?(c.push?`Edits now go to GUS ${CAD_PUSH.find(x=>x[0]===c.push)[1].toLowerCase()} for the whole team.`:'Edits now go to GUS only when someone clicks Save now.'):(c.pull?`Changes are now pulled from GUS ${CAD_PULL.find(x=>x[0]===c.pull)[1].toLowerCase()}.`:'Automatic Pull from GUS is off. Use Pull now.'),false);
@@ -2528,10 +2544,20 @@ document.addEventListener('mouseover',e=>{const i=e.target.closest&&e.target.clo
 const WHY_MIN=10;
 const whyHtml=()=>`<label class="pl-why"><span>Justification <small>(required, kept in the audit log)</small></span><textarea data-why rows="2" maxlength="500" placeholder="Why is this being deleted in GUS?" aria-label="Justification for deleting in GUS"></textarea></label>`;
 const whyVal=el=>{const w=el.querySelector('[data-why]');return w?w.value.replace(/\s+/g,' ').trim():'';};
+// Deleting an epic in GUS: GUS Apps stops any request after 25 s, so each workstream story is its own request, then the epic. A workstream that is
+// gone from GUS leaves the dashboard at once, so pressing the button again after a timeout carries on where it stopped.
+async function gusDelEpic(e,why,step){
+  const cur=()=>findE(e.id)||e,ws=cur().workstreams.filter(x=>x.gusId);let i=0;
+  for(const w of ws){i++;step&&step(`Deleting workstream ${i} of ${ws.length} in GUS…`);
+    await call('plan-delete-workstream',{teamId:H.team.Id,workstream:{gusId:w.gusId,name:w.name||''},justification:why});
+    const c=cur();c.workstreams=c.workstreams.filter(x=>x.id!==w.id);queueSave();}
+  step&&step('Deleting the epic in GUS…');
+  return call('plan-delete-epic',{teamId:H.team.Id,epic:{gusId:e.gusId,name:e.name||'',workstreamIds:[]},justification:why});
+}
+const delErr=x=>{const m=String(x&&x.message||x);return /HTTP 50[234]|timed out|took too long|slow to answer/i.test(m)?'GUS took too long to answer. Anything already deleted stays deleted; press the button again to carry on from where it stopped.':m;};
 // Removing an epic or workstream that already exists in GUS: the user chooses between taking it off the dashboard only (GUS keeps it) and deleting it in GUS as well.
 function delItemDlg(kind,e,w,opener){
   const pl=P.plan,isWs=kind==='ws',label=isWs?(w.name||'(unnamed workstream)'):(e.name||'(unnamed epic)'),canGus=isWs?!!w.gusId:!e.foreign;
-  const wsIds=isWs?[]:e.workstreams.filter(x=>x.gusId).map(x=>x.gusId);
   const el=openModal(isWs?'Remove workstream':'Remove epic',`<p><b>${esc(label)}</b></p>
     <p class="note">${isWs?'This workstream is also a story in GUS.':'This epic is also in GUS'+(e.workstreams.length?`, with ${e.workstreams.length} workstream${e.workstreams.length===1?'':'s'}`:'')+'.'} Where should it be removed?</p>
     <label class="pl-del-row"><input type="radio" name="dsc" value="dash" checked><span><b>Remove from the dashboard only</b> — it stays in GUS.</span></label>
@@ -2548,12 +2574,13 @@ function delItemDlg(kind,e,w,opener){
       if(g){
         let r={};
         if(isWs)r=await call('plan-delete-workstream',{teamId:H.team.Id,workstream:{gusId:w.gusId,name:w.name||''},justification:whyVal(el)});
-        else r=await call('plan-delete-epic',{teamId:H.team.Id,epic:{gusId:e.gusId,name:e.name||'',workstreamIds:wsIds},justification:whyVal(el)});
+        else r=await gusDelEpic(e,whyVal(el),t=>{go.textContent=t;});
         msg=r&&r.closed?`GUS does not let you delete “${label}”, so ${isWs?'it was set to status Never in GUS':`it was untagged from its planned release${r.status?` and marked ${r.status}`:''} in GUS`} and removed from the dashboard. GUS said: ${r.reason||'not permitted'}. Delete it in GUS yourself if your profile allows it.`:`Deleted “${label}” in GUS and removed it from the dashboard.`;
       }
-      if(isWs)e.workstreams=e.workstreams.filter(x=>x.id!==w.id);else{pl.epics=pl.epics.filter(x=>x.id!==e.id);if(e.gusId&&g)pl.deleted=[...(pl.deleted||[]).filter(d=>String(d.gusId).slice(0,15)!==String(e.gusId).slice(0,15)),{gusId:e.gusId}];}
+      const pl=P.plan,ce=findE(e.id)||e; // the plan may have been refreshed from a teammate's save while GUS was working
+      if(isWs)ce.workstreams=ce.workstreams.filter(x=>x.id!==w.id);else{pl.epics=pl.epics.filter(x=>x.id!==e.id);if(e.gusId&&g)pl.deleted=[...(pl.deleted||[]).filter(d=>String(d.gusId).slice(0,15)!==String(e.gusId).slice(0,15)),{gusId:e.gusId}];}
       closeModal();draw();queueSave();window.toast?.(msg,false);
-    }catch(x){err.textContent=String(x&&x.message||x)+' It was kept on the dashboard.';err.hidden=false;sync();}};
+    }catch(x){err.textContent=delErr(x)+' It was kept on the dashboard.';err.hidden=false;draw();sync();}};
 }
 // Projects with epics: warn first and require an explicit "I have re-validated" tick before anything is removed from the dashboard.
 function revalHtml(eps){const n=eps.length;if(!n)return '';return `<div class="pl-del-warn" role="alert"><b>Re-validate before you remove.</b> ${n===1?'This has 1 epic':`These have ${n} epics`} on this dashboard that will be removed too:<ul>${eps.slice(0,6).map(e=>`<li>${esc(e.name||'Untitled epic')}</li>`).join('')}${n>6?`<li>and ${n-6} more</li>`:''}</ul>Check ${n===1?'its':'their'} release, status and work items first, then confirm below.</div>
@@ -2576,8 +2603,8 @@ function delEpicsDlg(ids,opener){
   go.onclick=async()=>{err.hidden=true;go.disabled=true;const g=gus(),why=whyVal(el),done=new Set(),failed=[];let retired=0;
     for(const e of eps){
       if(g&&e.gusId&&!e.foreign){
-        try{const r=await call('plan-delete-epic',{teamId:H.team.Id,epic:{gusId:e.gusId,name:e.name||'',workstreamIds:e.workstreams.filter(x=>x.gusId).map(x=>x.gusId)},justification:why});if(r&&r.closed)retired++;}
-        catch(x){failed.push(`${e.name||'(unnamed epic)'}: ${String(x&&x.message||x)}`);continue;}
+        try{const r=await gusDelEpic(e,why,t=>{go.textContent=`${e.name||'Epic'}: ${t}`;});if(r&&r.closed)retired++;}
+        catch(x){failed.push(`${e.name||'(unnamed epic)'}: ${delErr(x)}`);continue;}
       }
       done.add(e.id);
     }
@@ -2622,8 +2649,8 @@ function delProjectDlg(pid,opener){
       if(gus&&gus.checked){const why=whyVal(el),done=new Set();
         // GUS refuses to delete a project that still has epics, so this dashboard's epics in it (already re-validated above) are deleted in GUS first.
         for(const e of pl.epics.filter(x=>x.projectId===pid&&x.gusId&&!x.foreign)){
-          try{const r=await call('plan-delete-epic',{teamId:H.team.Id,epic:{gusId:e.gusId,name:e.name||'',workstreamIds:e.workstreams.filter(x=>x.gusId).map(x=>x.gusId)},justification:why});if(r&&r.closed)throw new Error('GUS would not delete it, so it was untagged from the release and marked '+(r.status||'closed')+' instead; it still blocks deleting the project');done.add(e.id);}
-          catch(x){if(done.size){pl.epics=pl.epics.filter(y=>!done.has(y.id));draw();queueSave();}throw new Error(`Epic “${e.name||'(unnamed)'}” could not be deleted in GUS: ${String(x&&x.message||x)}.`);}}
+          try{const r=await gusDelEpic(e,why,t=>{go.textContent=`${e.name||'Epic'}: ${t}`;});if(r&&r.closed)throw new Error('GUS would not delete it, so it was untagged from the release and marked '+(r.status||'closed')+' instead; it still blocks deleting the project');done.add(e.id);}
+          catch(x){if(done.size){pl.epics=pl.epics.filter(y=>!done.has(y.id));draw();queueSave();}throw new Error(`Epic “${e.name||'(unnamed)'}” could not be deleted in GUS: ${delErr(x)}`);}}
         if(done.size){pl.epics=pl.epics.filter(y=>!done.has(y.id));queueSave();}
         await call('plan-delete-project',{teamId:H.team.Id,project:{gusId:p.gusId,name:projLabel(p)},justification:why});msg=`Deleted “${projLabel(p)}” from GUS and the dashboard.`;}
       pl.projects=pl.projects.filter(x=>x.id!==pid);pl.epics=pl.epics.filter(e=>e.projectId!==pid);pl.hiddenProjects=[...new Set([...(pl.hiddenProjects||[]),pid])]; // hidden for this team only; other teams keep the shared project
@@ -2956,7 +2983,7 @@ H.register({id:'plan',label:'Release Planning (Quarterly)',icon:'plan',tone:'gre
     el.onchange=ev=>{if(ev.target.id==='pl-rel'){pickRel(ev.target.value);return;}if(ev.target.closest('#pl-start,#pl-end')){const s=el.querySelector('#pl-start').value,e=el.querySelector('#pl-end').value;if(P.plan&&P.plan.window.releaseId){P.plan.window.releaseId='';const rs=el.querySelector('#pl-rel');if(rs)rs.value='';}if(s&&e&&s<=e&&P.plan){setWindow({start:s,end:e});drawSummary();queueSave();}else if(s&&e&&s>e)window.toast?.('End date must be on or after the start date.',true);return;}onInput(ev);};
     document.querySelectorAll('#pl-back').forEach(x=>x.remove());
     const bar=document.querySelector('.dashboard-bar');if(bar){const bk=document.createElement('a');bk.href='#/home';bk.id='pl-back';bk.className='pl-back';bk.title='Back to Team Hub — Team Hub for this team';bk.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4 6 10l6 6M6 10h10"/></svg><span>Back to Team Hub</span>';
-      bk.onclick=async ev=>{ev.preventDefault();if(P.state==='dirty'&&!await H.confirm({title:'Unsaved changes',message:'You have unsaved changes. Leave without saving?',ok:'Leave',cancel:'Stay',danger:true}))return;if(P.state==='dirty')P.state='saved';const m=location.pathname.match(/^.*\/applets\/cfs-release-review-tracker\//);if(m){try{(window.top||window).location.assign(m[0]);}catch(_){location.assign(m[0]);}}else H.go('home');};bar.appendChild(bk);}el.onclick=onClick;wireDrag(el);wireColDrag(el);el.querySelector('#pl-import-file').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)f.arrayBuffer().then(b=>openImport(b,el.querySelector('#pl-import')));};load(el);
+      bk.onclick=async ev=>{ev.preventDefault();if(P.state==='dirty'&&!await H.confirm({title:'Unsaved changes',message:'You have unsaved changes. Leave without saving?',ok:'Leave',cancel:'Stay',danger:true}))return;if(P.state==='dirty')P.state='saved';const m=location.pathname.match(/^.*\/applets\/cfs-release-review-tracker\//);if(m){try{(window.top||window).location.assign(m[0]);}catch(_){location.assign(m[0]);}}else H.go('home');};bar.appendChild(bk);H.placeTeam?.();}el.onclick=onClick;wireDrag(el);wireColDrag(el);el.querySelector('#pl-import-file').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)f.arrayBuffer().then(b=>openImport(b,el.querySelector('#pl-import')));};load(el);
   }});
 H.onEsc('plan',()=>{
   if(modal){closeModal();return true;}
@@ -2965,6 +2992,7 @@ H.onEsc('plan',()=>{
   return false;});
 
 window.addEventListener('hub:team',()=>{closeModal();clearTimeout(P.timer);});
+document.addEventListener('toggle',ev=>{const d=ev.target;if(d&&d.classList&&d.classList.contains('pl-mx')){P.mxOpen=d.open;const t=d.querySelector('.pl-mx-t');if(t)t.textContent=d.open?'Hide details':'Show details';}},true); // Key metrics open/closed: this visit only
 
 /** Hovering a project, epic or workstream name shows its full text in a bright tooltip; clicking a row keeps it at full opacity. */
 (()=>{let nt=null,tm=0,cur=null;const off=()=>{clearTimeout(tm);tm=0;cur=null;if(nt){nt.remove();nt=null;}};

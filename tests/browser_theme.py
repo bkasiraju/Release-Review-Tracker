@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(prefix="cfs-theme-") as directory:
     assert page.locator(selector).first.evaluate("e=>getComputedStyle(e).color")=="rgb(0, 0, 0)"
    page.screenshot(path=str(ROOT/"dist/sidebar-v1.2-preview.png"),full_page=True);page.get_by_role("button",name="Close sidebar").click()
    for width in [390,320]:
-    page.set_viewport_size({"width":width,"height":844});expect(page.get_by_role("link",name="Back to Hub")).to_be_visible();assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),f"Overflow at {width}"
+    page.set_viewport_size({"width":width,"height":844});expect(page.locator(".topbar-right .theme-toggle")).to_be_visible();assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),f"Overflow at {width}"
    browser.close();print("Bundled Salesforce Sans, black text, sidebar typography, hub navigation and narrow-screen layout verified.")
  finally:
   server.terminate();server.wait(timeout=10)
