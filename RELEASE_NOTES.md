@@ -1,3 +1,7 @@
+### 1.1.1-LIVE r54 (folded)
+- No duplicate workstreams: Pull from GUS (manual or automatic) can no longer run twice at once, a story already on the epic is never added again, and any copies that share a GUS story are folded into one on every pull. Existing duplicates (such as the repeated Reserve queue stories) clear on the next pull/auto-sync after you open the planner.
+- New workstreams typed in the planner are still created in GUS under the epic as "WS:" stories, and GUS stories missing from the epic are pulled in.
+
 ### 1.1.1-LIVE r53 (folded)
 - Grouped by Outcome: the epic text on the first line never wraps (it runs across the empty space to its right); "+ WS", the menu and the workstream/effort details stay on the second line.
 - Multi-team roll-up: no more "Request timed out". Teams load one at a time (retrying a failed team once, with a Retry button), loaded plans are kept for the session, and progress shows which team is loading.

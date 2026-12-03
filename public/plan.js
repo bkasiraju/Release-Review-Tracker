@@ -1172,7 +1172,15 @@ function presentPlan(act,scope,mode,btn){
       const nd=planDeckData(scope,mode,live);nd.mode=undefined;return nd;},
     onChange:d=>{pl.deck={notes:{...(pl.deck||{}).notes,...d.notes},asks:d.asks};queueSave();}});
 }
-async function refreshFromGus(btn,auto){setGs('run');try{await refreshFromGusRun(btn,auto);setGs('ok');}catch(e){setGs('err');throw e;}}
+/** One workstream per GUS story per epic: copies that share a story id (from overlapping pulls, or a pull racing the create-in-GUS) are folded into the first. Returns how many were removed. */
+function dedupeWs(pl){let n=0;const k=v=>String(v||'').slice(0,15);(pl&&pl.epics||[]).forEach(e=>{const seen=new Map(),keep=[];
+  (e.workstreams||[]).forEach(w=>{const ids=[w.gusId,w.storyId].filter(Boolean).map(k);const hit=ids.map(i=>seen.get(i)).find(Boolean);
+    if(hit){if(!hit.gusId&&w.gusId)hit.gusId=w.gusId;if(!hit.storyId&&w.storyId)hit.storyId=w.storyId;n++;return;}
+    ids.forEach(i=>seen.set(i,w));keep.push(w);});
+  if(keep.length!==(e.workstreams||[]).length)e.workstreams=keep;});return n;}
+let pulling=null;
+function refreshFromGus(btn,auto){if(pulling)return pulling; // a second pull while one is reading/reviewing would add every new story twice
+  setGs('run');pulling=(async()=>{try{if(P.plan&&dedupeWs(P.plan))queueSave();await refreshFromGusRun(btn,auto);if(P.plan&&dedupeWs(P.plan)){queueSave();draw();}setGs('ok');}catch(e){setGs('err');throw e;}finally{pulling=null;}})();return pulling;}
 /** What Pull from GUS can sync, per entity. `on` marks the critical fields proposed by default; the rest are offered but unticked. */
 const SYNC_DEF={
   p:{label:'Project',fields:[['pname','Title',1],['pmethod','V2MOM method',1],['pprog','Program',1],['pmove','Move into this team’s program (edits GUS)',1],['plink','Link an unlinked project to its GUS project',1]]},
@@ -1335,6 +1343,7 @@ async function refreshFromGusRun0(btn,auto){
       else if(c.f==='epri')e.priority=g.priority;
       else if(c.f==='esmart')e.smartGoal=g.smartGoal||'';
       else if(c.f==='edesc')e.description=g.descriptionHtml||'';
+      else if((c.f==='wnews'||c.f==='wnew')&&gw&&gw.gusId&&e.workstreams.some(x=>k15(x.gusId)===k15(gw.gusId)||k15(x.storyId)===k15(gw.gusId))){/* already on the epic: never add a copy */}
       else if(c.f==='wnews'){const m=P.members.find(x=>k15(x.id)===k15(gw.assigneeId));
         e.workstreams=e.workstreams.filter(x=>!(x.name==='Planned in GUS'&&!x.gusId&&!x.storyId));
         e.workstreams.push({id:uid('w'),name:gw.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:gw.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(gw.assigneeName?[gw.assigneeName]:[]),days:gw.days,sprint:'',line:e.line,storyId:gw.gusId,storyNo:gw.no});}
