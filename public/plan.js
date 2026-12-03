@@ -136,7 +136,7 @@ async function commitChunked(btl,epicIds){
   const res=[];let failed=0,pending=0;const t0=Date.now(),names=new Map(P.plan.epics.map(e=>[e.id,e.name])),nm=id=>names.get(id)||'epic';
   const G=P.gs=P.gs||{};G.state='syncing';G.step='commit';G.total=epicIds.length;G.done=0;G.at=Date.now();P.gsPaint&&P.gsPaint();
   const prog=(i,note)=>{const t=`Saving to GUS… ${i} of ${epicIds.length} done${failed?` · ${failed} failed`:''}${note?' · '+note:''}`;const b=document.getElementById('pl-confirm');if(b&&b.isConnected)b.textContent=t;G.done=i;P.gsPaint&&P.gsPaint();runPush({state:'running',total:epicIds.length,done:i,failed});runPaint();};
-  const persist=async()=>{if(!pending||!same())return;pending=0;setState('dirty');runPush({},true);try{await flush(true);}catch(_){}};
+  let persisting=null;const persist=async()=>{while(persisting)await persisting;if(!pending||!same())return;pending=0;setState('dirty');runPush({},true);persisting=flush(true).catch(()=>{});try{await persisting;}finally{persisting=null;}}; // one plan save at a time from this run
   const tid=(P.run&&P.run.teamId)||H.team.Id,runId=P.run&&P.run.id,gen=P.seq,same=()=>!!(P.plan&&H.team&&H.team.Id===tid&&P.seq===gen);let stop=''; // same team and same load: a merge after a teammate's save keeps the run going
   try{
     prog(0);await runPush({},true); // confirm this browser still holds the team's run before the first GUS write
@@ -159,12 +159,17 @@ async function commitChunked(btl,epicIds){
       prog(++done);
       if(pending>=SAVE_PAR*2)await persist();
     };
-    const byId=new Map(P.plan.epics.map(e=>[e.id,e])),prjOf=new Map(P.plan.projects.map(p=>[p.id,p])),first=[],seen=new Set();
-    for(const id of epicIds){const e=byId.get(id),p=e&&prjOf.get(e.projectId);if(!p||p.gusId)continue;const k=String(p.name||p.id).trim().toLowerCase();if(seen.has(k))continue;seen.add(k);first.push(id);}
-    const firstSet=new Set(first),rest=epicIds.filter(id=>!firstSet.has(id));
+    const byId=new Map(P.plan.epics.map(e=>[e.id,e])),prjOf=new Map(P.plan.projects.map(p=>[p.id,p])),pk=p=>String(p.name||p.id).trim().toLowerCase(),first=[],seen=new Set(),newPrj=new Map();
+    for(const id of epicIds){const e=byId.get(id),p=e&&prjOf.get(e.projectId);if(!p||p.gusId)continue;const k=pk(p);newPrj.set(id,p);if(seen.has(k))continue;seen.add(k);first.push(id);}
+    const firstSet=new Set(first);
     await pool(first,SAVE_PAR,saveOne);
     if(first.length)await persist(); // the new GUS projects reach the shared plan before their other epics are sent
-    await pool(rest,SAVE_PAR,saveOne);
+    // An epic whose new project did not get a GUS id (its first epic failed) is not sent: parallel requests would each create the project.
+    const rest=[];for(const id of epicIds){if(firstSet.has(id))continue;const p=newPrj.get(id);
+      if(p&&!p.gusId&&!(P.plan.projects.find(x=>x.id===p.id)||{}).gusId){failed++;res.push({ok:false,epicId:id,name:nm(id),error:`Not sent: the project “${p.name||'(unnamed)'}” could not be created in GUS (see its first epic). Save to GUS again.`});prog(++done);continue;}rest.push(id);}
+    // Epics not yet in GUS that share a name go one after another in one lane (GUS links an epic by team + name, so two at once would both create it).
+    const lanes=new Map();for(const id of rest){const e=byId.get(id),k=e&&!e.gusId?'n:'+String(e.name||'').trim().toLowerCase():'i:'+id;(lanes.get(k)||lanes.set(k,[]).get(k)).push(id);}
+    await pool([...lanes.values()],SAVE_PAR,async lane=>{for(const id of lane)await saveOne(id);});
     await persist();
     G.state=failed?'error':'done';G.at=Date.now();{const fin={state:failed?'error':'done',total:epicIds.length,done:epicIds.length,failed,finishedAt:Date.now(),note:stop};runPush(fin,true).then(x=>{if(!x)setTimeout(()=>{if(P.run&&P.run.id===runId)runPush(fin,true);},3000);});}runPaint();GSL().unshift({at:Date.now(),n:epicIds.length,bad:failed,err:failed?'Save to GUS finished with errors':'',ok:!failed,ms:Date.now()-t0});GSL().length=Math.min(GSL().length,30);{const bad=res.filter(x=>x&&x.ok===false);if(failed||bad.length||stop)notify('commit','error',`Save to GUS: ${bad.length||failed} of ${epicIds.length} epic${epicIds.length>1?'s':''} not saved`,[stop,...bad.map(x=>(x.name||'Epic')+': '+(x.error||x.err||'GUS refused it'))].filter(Boolean).join('\n'),{ids:bad.map(x=>x.epicId||x.gusId).filter(Boolean)});else notify('commit','ok');}
     return {results:res,failed};
@@ -1554,10 +1559,10 @@ function gsPaint(){const c=gsChip();if(!c)return;const g=P.gs||{state:'idle'},lo
   if(P.gsOpen){pop=document.createElement('div');pop.id='pl-gs-pop';pop.className='pl-gs-pop';pop.innerHTML=`<b>Pushes to GUS</b><small>Edits save to the dashboard first, then go to GUS one push at a time.</small>${log.length?`<ul>${log.slice(0,12).map(x=>`<li class="${x.ok?'ok':'bad'}"><time>${esc(tm(x.at))}</time><span>${x.n?x.n+' epic'+(x.n===1?'':'s'):'Workstreams'}${x.bad?` · ${x.bad} failed`:''}${x.err?' · '+esc(x.err):''}</span><em>${Math.max(0.1,x.ms/1000).toFixed(1)}s</em></li>`).join('')}</ul>`:'<p>Nothing sent yet in this session.</p>'}`;c.after(pop);}}
 P.gsPaint=gsPaint;
 // ── Notifications & Sync: one top-bar icon. Its panel shows the save / sync statuses and, below them, every failure of this session (kept in this
-// browser for 3 days). A failure opens to its full GUS message, the epics it touched (open in GUS / show in the plan), what to do and a Retry.
-const NF={list:null,open:false,sel:'',html:''},NFKEY='ri-notifications',k15n=v=>String(v||'').slice(0,15);
-const nfAll=()=>{if(!NF.list){try{NF.list=JSON.parse(localStorage.getItem(NFKEY)||'[]');}catch(_){NF.list=[];}if(!Array.isArray(NF.list))NF.list=[];const old=Date.now()-3*864e5;NF.list=NF.list.filter(n=>n&&n.at>old);}return NF.list;};
-const nfSave=()=>{try{localStorage.setItem(NFKEY,JSON.stringify(nfAll().slice(0,40)));}catch(_){}};
+// page). A failure opens to its full GUS message, the epics it touched (open in GUS / show in the plan), what to do and a Retry.
+const NF={list:null,open:false,sel:'',html:''},k15n=v=>String(v||'').slice(0,15);
+const nfAll=()=>NF.list||(NF.list=[]);
+const nfSave=()=>{}; // kept in memory for this page only (no new browser storage)
 const nfTeam=()=>(H.team&&H.team.Id)||'';
 const nfMine=()=>nfAll().filter(n=>!n.team||n.team===nfTeam());
 const NFKIND={pull:'Pull from GUS',commit:'Save to GUS',push:'Sync to GUS',autosave:'Plan save',app:'Message'};
@@ -1600,14 +1605,16 @@ function nfItem(n){const on=NF.sel===n.id,ep=(n.ids||[]).map(i=>({i,e:nfEpic(i)}
     <p class="ri-nf-hint"><b>What to do</b>${esc(nfHint(n.detail+' '+n.title))}</p>
     ${ep.length?`<div class="ri-nf-eps"><b>Affected epics (${ep.length})</b><ul>${ep.slice(0,30).map(({i,e})=>{const g=(e&&e.gusId)||(/^[a-zA-Z0-9]{15,18}$/.test(i)?i:'');return `<li><span>${esc(e?e.name||'(unnamed epic)':i)}</span>${e?`<button type="button" class="text-button" data-nf-show="${esc(e.id)}">Show in plan</button>`:''}${g?`<a href="${H.GUS}ADM_Epic__c/${esc(g)}/view" target="_blank" rel="noopener">Open in GUS ↗</a>`:''}</li>`;}).join('')}</ul>${ep.length>30?`<small>and ${ep.length-30} more</small>`:''}</div>`:''}
     <div class="ri-nf-acts">${n.fixed?'':(n.kind in {pull:1,commit:1,push:1,autosave:1})?`<button type="button" class="button small primary" data-nf-act="${n.kind==='autosave'?(/someone else/i.test(n.title)?'reload':'flush'):n.kind}" data-nf-id="${esc(n.id)}">Retry ${esc(kind)}</button>`:''}<button type="button" class="button small" data-nf-copy="${esc(n.id)}">Copy details</button><button type="button" class="button small" data-nf-del="${esc(n.id)}">Dismiss</button></div></div>`:'';
-  return `<li class="ri-nf-i${n.fixed?' fixed':''}${on?' on':''}"><button type="button" class="ri-nf-h" aria-expanded="${on}" aria-controls="ri-nf-d-${esc(n.id)}" data-nf-sel="${esc(n.id)}"><i></i><span><b>${esc(n.title)}</b><small>${esc(kind)} · ${esc(nfAgo(n.at))}${n.n>1?` · ${n.n} times`:''}${n.fixed?' · resolved':''}</small></span><em aria-hidden="true">${on?'▾':'▸'}</em></button>${body}</li>`;}
-function nfPaint(){const b=nfBtn();if(!b)return;const s=nfStatus(),k=s.bad?'bad':s.busy?'run':'ok';
+  return `<li class="ri-nf-i${n.fixed?' fixed':''}${on?' on':''}"><button type="button" class="ri-nf-h" aria-expanded="${on}"${on?` aria-controls="ri-nf-d-${esc(n.id)}"`:''} data-nf-sel="${esc(n.id)}"><i></i><span><b>${esc(n.title)}</b><small>${esc(kind)} · ${esc(nfAgo(n.at))}${n.n>1?` · ${n.n} times`:''}${n.fixed?' · resolved':''}</small></span><em aria-hidden="true">${on?'▾':'▸'}</em></button>${body}</li>`;}
+function nfPaint(tick){const b=nfBtn();if(!b)return;const s=nfStatus(),k=s.bad?'bad':s.busy?'run':'ok';
+  {let lv=document.getElementById('ri-nf-live');if(!lv){lv=document.createElement('span');lv.id='ri-nf-live';lv.className='ri-nf-live';lv.setAttribute('role','status');lv.setAttribute('aria-live','polite');b.after(lv);}const t=P.state==='error'?'Could not save the plan.':P.state==='conflict'?'Someone else changed this plan.':s.busy?'Saving and syncing…':s.open.length?s.open.length+' sync failure'+(s.open.length>1?'s':'')+'. Open Notifications and Sync.':'All saved and synced.';if(lv.textContent!==t)lv.textContent=t;} // screen readers hear the status the hidden chips used to announce
   b.className='ri-nf '+k;b.setAttribute('aria-expanded',String(NF.open));
   const lab='Notifications and sync: '+(s.busy?'syncing':'all saved')+(s.open.length?`, ${s.open.length} failure${s.open.length>1?'s':''}`:'');b.setAttribute('aria-label',lab);b.title=lab;
   const bh=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><i class="ri-nf-dot"></i>${s.unseen?`<b class="ri-nf-n">${s.unseen>9?'9+':s.unseen}</b>`:''}<span class="ri-nf-t">${s.busy?'Syncing…':s.open.length?'Needs attention':'All synced'}</span>`;
   if(b.dataset.h!==bh){b.innerHTML=bh;b.dataset.h=bh;}
   let pop=document.getElementById('ri-nf-pop');
   if(!NF.open){if(pop)pop.remove();NF.html='';return;}
+  if(tick&&pop&&pop.contains(document.activeElement)&&document.activeElement!==pop.querySelector('[data-nf-first]'))return; // no timed repaint while the user works in the panel
   const L=nfMine(),html=`<div class="ri-nf-head"><h3 id="ri-nf-title">Notifications &amp; Sync</h3><button type="button" class="ri-nf-x" data-nf-close aria-label="Close" data-nf-first>×</button></div>
     <section aria-label="Status"><h4>Status</h4><ul class="ri-nf-sts">${nfRows()}</ul></section>
     <section aria-label="Notifications"><h4>Notifications${L.length?` <small>${s.open.length} open</small>`:''}${L.length?`<button type="button" class="text-button" data-nf-clear>${L.some(n=>n.fixed)?'Clear resolved':'Clear all'}</button>`:''}</h4>${L.length?`<ul class="ri-nf-list">${L.map(nfItem).join('')}</ul>`:'<p class="ri-nf-empty">No failures. Everything this session saved and synced.</p>'}</section>`;
@@ -1633,7 +1640,7 @@ function nfClick(e){const t=e.target,L=nfAll(),q=a=>t.closest('['+a+']')?.getAtt
     else if(v==='reload')load(P.el);}}
 document.addEventListener('mousedown',e=>{if(NF.open&&!e.target.closest('#ri-nf,#ri-nf-pop')){NF.open=false;nfPaint();}},true);
 window.addEventListener('resize',()=>{if(NF.open){NF.html='';nfPaint();}});
-setInterval(()=>nfPaint(),1500);
+setInterval(()=>nfPaint(true),1500);
 document.addEventListener('mousedown',e=>{if(P.gsOpen&&!e.target.closest('#pl-gs,#pl-gs-pop')){P.gsOpen=false;gsPaint();}},true);
 function gsPush(){
   if(P.run&&P.run.mine&&P.run.state==='running'){P.gsHeld=true;return Promise.resolve();}

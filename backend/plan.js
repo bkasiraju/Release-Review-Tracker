@@ -680,7 +680,7 @@ async function syncWorkstreams(sf, teamId, items) {
     const id = gid(x && x.gusId);
     if (!id) { out.push({ gusId: '', ok: false, err: 'Not a GUS workstream' }); continue; }
     try {
-      const w = ((await sf.query(`SELECT Id, Subject__c, Details__c FROM ADM_Work__c WHERE Id = '${id}' AND (Scrum_Team__c = '${teamId}' OR (Epic__r.Team__c = '${teamId}' AND RecordType.Name = 'User Story')) LIMIT 1`)).records || [])[0];
+      const w = ((await sf.query(`SELECT Id, Subject__c, Details__c FROM ADM_Work__c WHERE Id = '${id}' AND RecordType.Name = 'User Story' AND (Scrum_Team__c = '${teamId}' OR Epic__r.Team__c = '${teamId}') LIMIT 1`)).records || [])[0];
       if (!w) throw new Error('This story is owned by another team and is not under one of this team\'s epics, so the dashboard does not change it.');
       const f = {};
       if (x.name != null) { const n = text(x.name, 200); if (!n) throw new Error('Workstream name cannot be empty.'); const cur = String(w.Subject__c || ''), pre = cur.startsWith(WS_PREFIX) ? WS_PREFIX : ''; if (cur !== pre + n) f.Subject__c = pre + n; } // a story made in GUS keeps its subject as is (no "WS: " added)
@@ -688,8 +688,8 @@ async function syncWorkstreams(sf, teamId, items) {
       if (x.days != null && Number(x.days) > 0) {
         const d = days(x.days), det = String(w.Details__c || '');
         if (/\(planned [\d.]+ days\)/.test(det)) f.Details__c = det.replace(/\(planned [\d.]+ days\)/, `(planned ${d} days)`);
-        // Only a dashboard-made story ("WS: " title) gets the template; a story written in GUS keeps its own details.
-        else if (x.name != null && x.epicName && (String(w.Subject__c || '').startsWith(WS_PREFIX) || !det.trim())) f.Details__c = wsDetails(text(x.epicName, 255), text(x.name, 200), d);
+        // Only a dashboard-made story ("WS: " title) gets the template; a story written in GUS keeps its own details (its days are read from its story points).
+        else if (x.name != null && x.epicName && String(w.Subject__c || '').startsWith(WS_PREFIX)) f.Details__c = wsDetails(text(x.epicName, 255), text(x.name, 200), d);
       }
       if (!Object.keys(f).length) { out.push({ gusId: id, ok: true }); continue; }
       const r = await sf.update('ADM_Work__c', id, f);
@@ -705,7 +705,7 @@ async function moveWorkstream(sf, teamId, input) {
   planKey(teamId);
   const id = gid(input && input.gusId), epicId = gid(input && input.epicGusId);
   if (!id || !epicId) throw new Error('Both the workstream and the target epic must be in GUS.');
-  const w = ((await sf.query(`SELECT Id FROM ADM_Work__c WHERE Id = '${id}' AND (Scrum_Team__c = '${teamId}' OR (Epic__r.Team__c = '${teamId}' AND RecordType.Name = 'User Story')) LIMIT 1`)).records || [])[0];
+  const w = ((await sf.query(`SELECT Id FROM ADM_Work__c WHERE Id = '${id}' AND RecordType.Name = 'User Story' AND (Scrum_Team__c = '${teamId}' OR Epic__r.Team__c = '${teamId}') LIMIT 1`)).records || [])[0];
   if (!w) throw new Error('This story is owned by another team and is not under one of this team\'s epics, so the dashboard does not change it.');
   const e = ((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Id = '${epicId}' AND Team__c = '${teamId}' LIMIT 1`)).records || [])[0];
   if (!e) throw new Error('The target epic does not belong to this team.');
@@ -1151,7 +1151,7 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
       if (e.foreign) { delete fields.Planned_Release__c; delete fields.Planned_Story_Points__c; delete fields.Priority__c; for (const k of Object.keys(extra)) delete extra[k]; }
       const attempt = async (fn) => {
         try { const x = await fn({ ...fields, ...extra }); if (x && !ok(x)) throw new Error(plain(errText(x))); return x; }
-        catch (err) { r.note = 'saved without description/lead (' + String(err && err.message || err).slice(0, 120) + ')'; return Object.keys(fields).length ? fn(fields) : null; }
+        catch (err) { r.note = 'saved without description/lead (' + String(err && err.message || err).slice(0, 120) + ')'; if (!Object.keys(fields).length) throw err; return fn(fields); }
       };
       let epicId = e.gusId;
       if (!epicId) {
@@ -1162,14 +1162,15 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
         // Delta only: a field GUS already holds with the same value is not sent (the long description is the heaviest part of the write).
         const live = e.gusId && liveSame.rows ? liveSame.rows.get(String(epicId).slice(0, 15)) : null;
         if (live) {
-          const i15 = v => String(v == null ? '' : v).slice(0, 15), same = (k, v) => k === 'Description__c' ? plainText(String(live[k] || '')) === plainText(String(v || '')) : /__c$/.test(k) && /^(Project|Planned_Release|Development_Lead)__c$|_Lead__c$|Owner__c$/.test(k) ? i15(live[k]) === i15(v) : typeof v === 'number' ? Math.abs(Number(live[k] || 0) - v) < 0.001 : String(live[k] == null ? '' : live[k]) === String(v == null ? '' : v);
+          const i15 = v => String(v == null ? '' : v).slice(0, 15), nd = v => String(v == null ? '' : v).replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim(), same = (k, v) => k === 'Description__c' ? nd(live[k]) === nd(v) : /__c$/.test(k) && /^(Project|Planned_Release|Development_Lead)__c$|_Lead__c$|Owner__c$/.test(k) ? i15(live[k]) === i15(v) : typeof v === 'number' ? Math.abs(Number(live[k] || 0) - v) < 0.001 : String(live[k] == null ? '' : live[k]) === String(v == null ? '' : v);
           for (const k of Object.keys(fields)) if (k in live && same(k, fields[k])) delete fields[k];
           for (const k of Object.keys(extra)) if (k !== 'OwnerId' && k in live && same(k, extra[k])) delete extra[k];
           if (extra.OwnerId && !('Development_Lead__c' in extra)) delete extra.OwnerId; // the owner follows the development lead only when the lead changes
         }
-        const u = live && !Object.keys(fields).length && !Object.keys(extra).length ? null : await attempt(f => sf.update('ADM_Epic__c', epicId, f));
+        const nothing = live && !Object.keys(fields).length && !Object.keys(extra).length; // GUS already holds every value
+        const u = nothing ? null : await attempt(f => sf.update('ADM_Epic__c', epicId, f));
         if (u && !ok(u)) throw new Error('GUS rejected the epic update.');
-        r.action = e.foreign ? 'tagged to project (epic of another team)' : e.gusId ? 'updated' : 'linked and updated existing epic';
+        r.action = nothing ? 'unchanged (GUS already has these values)' : e.foreign ? 'tagged to project (epic of another team)' : e.gusId ? 'updated' : 'linked and updated existing epic';
       } else {
         const c = await attempt(f => sf.create('ADM_Epic__c', { Name: String(e.name).slice(0, EPIC_NAME_MAX), Team__c: teamId, ...f }));
         if (!ok(c) || !newId(c)) throw new Error('GUS rejected the epic: ' + plain(errText(c)));

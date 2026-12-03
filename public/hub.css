@@ -4595,3 +4595,4 @@ html body:not([data-hub=plan]) .ri-nf{display:none}
 .ri-nf-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 tr.ri-nf-flash>td{animation:rinff 2.4s ease-out}
 @keyframes rinff{0%,40%{background:#fff3c4}}
+.ri-nf-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
