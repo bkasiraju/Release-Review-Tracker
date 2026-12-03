@@ -1,5 +1,10 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r87)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r88)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r88 (folded)
+- Outcome is now also saved in the GUS Epic Description, right below the SMART Goal (if there is one), as well as in the first line of Epic Health Comments. It is saved both when the Outcome is edited on the dashboard and on Save to GUS. Editing the Outcome or the SMART goal replaces only its own block at the top of the Description: the rest of the description is kept as it is, repeated edits never add a second copy, and older duplicate blocks are merged. Pull from GUS and the description hover card leave these blocks out.
+- Notifications and Sync panel simplified to "Sync": a Plan row and a GUS row (a Connection row only when the connection fails), with problems listed below. A plan-save problem is shown only if it is still there after 15 seconds, and the "This record changed" toast from the automatic merge is no longer shown.
+- Verified with unit tests and fixture browser flows; live GUS verification is pending.
 
 ### 1.1.2-LIVE r87 (folded)
 - Outcome sync fixed: saving an epic that has an Outcome failed in GUS with "only aggregate expressions use field aliasing" (the Outcome read used a field alias GUS only allows on totals). The other fields of those epics were already saved; only the Outcome line in Epic Health Comments was not. A test now checks every GUS query for this.
