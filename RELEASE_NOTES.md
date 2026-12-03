@@ -1,3 +1,6 @@
+### 1.1.1-LIVE r63 (folded)
+- Presentation mode: child work items (those with a parent work item) are no longer listed under an epic's workstreams. The epic drawer and GUS-matching counts outside the deck are unchanged.
+
 ### 1.1.1-LIVE r62 (folded)
 - Fixed "GUS Apps returned HTTP 413" when saving a large plan: the save is now split into requests of about 40 KB each (the previous limit was one request of up to 120 KB, and the retry could still be too big). If a 413 still happens the message now shows the plan size and the largest piece sent.
 

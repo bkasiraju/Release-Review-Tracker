@@ -398,7 +398,7 @@ function fsToggle(el){try{const p=document.fullscreenElement?document.exitFullsc
  async function hydrate(){
   if(!state||!state.api||state.mode!=='review')return;
   const todo=(state.epics||[]).filter(e=>e.gusId&&!(e.workItems||[]).length&&!WI.has(e.gusId));
-  const worker=async()=>{for(let e;(e=todo.shift());){try{const r=await state.api('work-items',{epicId:e.gusId});WI.set(e.gusId,(r.items||[]).map(w=>({id:w.number||w.id,subject:String(w.title||'').replace(/\s+/g,' ').trim(),status:w.status||'',assignee:w.assignee||'',days:0,url:''})).filter(w=>w.subject));}catch(_){/* summary falls back to the engineer updates */}}};
+  const worker=async()=>{for(let e;(e=todo.shift());){try{const r=await state.api('work-items',{epicId:e.gusId});WI.set(e.gusId,(r.items||[]).filter(w=>!w.parentId).map(w=>({id:w.number||w.id,subject:String(w.title||'').replace(/\s+/g,' ').trim(),status:w.status||'',assignee:w.assignee||'',days:0,url:''})).filter(w=>w.subject));}catch(_){/* summary falls back to the engineer updates */}}};
   await Promise.all([worker(),worker()]);applyWI(state.epics);
  }
  function aiPrefetch(){
