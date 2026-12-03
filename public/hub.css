@@ -4478,3 +4478,13 @@ html body .pl-rfbar .pl-rf-q input{height:28px;padding:0 8px 0 28px;font-size:12
 html body .pl-rfbar .pl-rf-n{flex:0 0 auto;grid-column:auto;border-top:0;padding:0 0 6px 4px;margin:0;font-size:11px;white-space:nowrap;justify-content:flex-start}
 html body .pl-rfbar>.text-button{flex:0 0 auto;margin:0 0 5px;font-size:11px}
 html body #pl-rps.pl-fs-on .pl-rfbar{display:none}
+
+/* Filter dropdown menus: not clipped, normal case, modern list (r78) */
+html body .pl-rfbar .pl-rf{overflow:visible;text-overflow:clip}
+html body .pl-rfbar .pl-rf .cs{position:relative}
+html body .pl-rfbar .cs-menu{left:0;right:auto;min-width:100%;width:max-content;max-width:300px;max-height:300px;padding:5px;border:1px solid #dbe2ee;border-radius:12px;box-shadow:0 14px 32px rgba(15,23,42,.16);text-transform:none;letter-spacing:0;font-weight:500;z-index:95}
+html body .pl-rfbar .cs-menu li{padding:7px 10px 7px 8px;border-radius:8px;font-size:12.5px;font-weight:500;color:#1e293b;text-transform:none;letter-spacing:0;line-height:1.25}
+html body .pl-rfbar .cs-menu li:hover,html body .pl-rfbar .cs-menu li.act{background:#f1f5fb}
+html body .pl-rfbar .cs-menu li.on{background:#eef0ff;color:#3730a3;font-weight:600}
+html body .pl-rfbar .cs-menu li i{color:#4338ca;width:12px}
+html body .pl-rfbar .pl-rf:nth-last-of-type(-n+3) .cs-menu{left:auto;right:0}

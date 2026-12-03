@@ -1,5 +1,8 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r77)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r78)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r78 (folded)
+- Summary filter dropdowns: the option lists were cut off inside the compact bar; they now open fully, in normal case, with a cleaner modern list style.
 
 ### 1.1.2-LIVE r77 (folded)
 - Summary full screen: the filter and Group by bar is hidden so the table gets the whole screen; it returns on exit.
