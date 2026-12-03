@@ -38,6 +38,7 @@ const newId = r => (r && (r.id || r.Id)) || '';
 
 const { SEED_VERSION, SEED_PROJECTS } = require('./seed-projects');
 const crypto = require('crypto');
+const { merge3 } = require('./plan-merge');
 const hash = o => crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex').slice(0, 24);
 const wsEngNames = w => (w.engNames && w.engNames.length ? w.engNames : [w.engName].filter(Boolean)).join(', ');
 /** Fingerprint of one workstream as written to GUS (inside the epic description and effort). */
@@ -245,6 +246,35 @@ async function applyPatch(store, teamId, patch) {
   let rest = patch.rest || { ...storedRest, ...(patch.restPart && typeof patch.restPart === 'object' ? patch.restPart : {}) };
   if (Array.isArray(patch.keep)) rest = Object.fromEntries(Object.entries(rest).filter(([k]) => patch.keep.includes(k)));
   return { ...rest, epics: order.map(id => by.get(id)).filter(Boolean) };
+}
+/** Inline edit from one person, merged on the server into whatever teammates saved meanwhile, so ten people can edit at once without reloading.
+ * `change` carries only what this person changed since their last save: each changed epic before/after (null = added/removed), changed plan fields before/after, and the order if they re-ordered.
+ * Three-way merge per field: teammates' other edits are kept; when both changed the very same value, this save wins and the overlap is returned. */
+function mergeChange(stored, change) {
+  const clone = v => JSON.parse(JSON.stringify(v || {}));
+  const base = clone(stored), mine = clone(stored); base.epics = base.epics || []; mine.epics = mine.epics || [];
+  const put = (arr, id, v) => { const i = arr.findIndex(e => e && e.id === id); if (v) { if (i >= 0) arr[i] = clone(v); else arr.push(clone(v)); } else if (i >= 0) arr.splice(i, 1); };
+  for (const c of (Array.isArray(change.epics) ? change.epics : [])) { if (!c || !c.id) continue; put(base.epics, c.id, c.before); put(mine.epics, c.id, c.after); }
+  for (const [k, c] of Object.entries(change.rest && typeof change.rest === 'object' ? change.rest : {})) {
+    if (k === 'epics' || !c || typeof c !== 'object') continue;
+    if (c.before === undefined || c.before === null) delete base[k]; else base[k] = clone({ v: c.before }).v;
+    if (c.after === undefined || c.after === null) delete mine[k]; else mine[k] = clone({ v: c.after }).v;
+  }
+  if (Array.isArray(change.order) && Array.isArray(change.baseOrder)) {
+    const pos = ids => new Map(ids.map((id, i) => [id, i]));
+    const sortBy = (arr, ids) => { const p = pos(ids); return arr.map((e, i) => [e, p.has(e.id) ? p.get(e.id) : ids.length + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]); };
+    base.epics = sortBy(base.epics, change.baseOrder); mine.epics = sortBy(mine.epics, change.order);
+  }
+  return merge3(base, mine, stored || {});
+}
+async function savePlanChange(store, teamId, change, undelete, by) {
+  // A teammate can save between our read and write: read again and re-merge (each try is one read and one write).
+  for (let i = 0; ; i++) {
+    const doc = await store.get('settings', planKey(teamId)), stored = (doc && doc.plan) || {};
+    const out = mergeChange(stored, change || {});
+    try { const r = await savePlan(store, teamId, out.plan, doc ? doc.revision : null, undelete, by); return { ...r, conflicts: out.conflicts.filter(c => c.field).slice(0, 20) }; }
+    catch (e) { if (i >= 3 || !/changed/i.test(e && e.message || '')) throw e; await new Promise(k => setTimeout(k, 150 + Math.random() * 450)); }
+  }
 }
 async function savePlan(store, teamId, plan, expected, undelete, by) {
   const key = planKey(teamId);
@@ -1364,4 +1394,4 @@ async function assignBacklog(sf, teamId, input) {
   return { results: out };
 }
 
-module.exports = { applyPatch, __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, withOutcomeDesc, descHead, epicDescription, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };
+module.exports = { applyPatch, mergeChange, savePlanChange, __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, withOutcomeDesc, descHead, epicDescription, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };
