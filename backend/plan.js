@@ -720,16 +720,17 @@ async function epicScope(sf, teamId) {
 }
 
 // The team's epics already in GUS, so they can be added to the plan table instead of retyped.
-async function listEpics(sf, teamId, after, store) {
+async function listEpics(sf, teamId, after, store, limit) {
+  const lim = Math.max(25, Math.min(250, Math.floor(Number(limit)) || 250));
   planKey(teamId);
   const dead = new Set(); // epics this team deleted from its dashboard never come back through Pull from GUS
   if (store) { try { ((await getPlan(store, teamId)).plan.deleted || []).forEach(d => dead.add(String(d.gusId).slice(0, 15))); } catch (_) { /* the list still works */ } }
   // One page of 250 per request (ordered by Id; `next` is the cursor for the following page), so a big release never runs into the host's 25 s limit.
   const cursor = /^[a-zA-Z0-9]{15,18}$/.test(String(after || '')) ? ` AND Id > '${after}'` : '';
   const scope = await epicScope(sf, teamId);
-  const rows = (await sf.query(`SELECT Id, Name, Team__c, Team__r.Name, Project__c, Project__r.Name, Project__r.V2MOM_Method__c, Project__r.Program__c, Project__r.Program__r.Name, Planned_Release__c, Planned_Release__r.Name, Development_Lead__c, Development_Lead__r.Name, OwnerId, Owner.Name, Planned_Story_Points__c FROM ADM_Epic__c WHERE ${scope.where} AND (NOT Name LIKE '\\_\\_%')${cursor} ORDER BY Id LIMIT 250`)).records || [];
+  const rows = (await sf.query(`SELECT Id, Name, Team__c, Team__r.Name, Project__c, Project__r.Name, Project__r.V2MOM_Method__c, Project__r.Program__c, Project__r.Program__r.Name, Planned_Release__c, Planned_Release__r.Name, Development_Lead__c, Development_Lead__r.Name, OwnerId, Owner.Name, Planned_Story_Points__c FROM ADM_Epic__c WHERE ${scope.where} AND (NOT Name LIKE '\\_\\_%')${cursor} ORDER BY Id LIMIT ${lim}`)).records || [];
   const tprog = await teamProgram(sf, teamId);
-  return { epics: rows.filter(r => !dead.has(String(r.Id).slice(0, 15))).map(r => ownProject({ id: r.Id, name: r.Name, teamId: r.Team__c || '', teamName: (r.Team__r && r.Team__r.Name) || '', projectId: r.Project__c || '', projectName: (r.Project__r && r.Project__r.Name) || '', method: (r.Project__r && r.Project__r.V2MOM_Method__c) || '', programId: (r.Project__r && r.Project__r.Program__c) || '', programName: (r.Project__r && r.Project__r.Program__r && r.Project__r.Program__r.Name) || '', releaseId: r.Planned_Release__c || '', releaseName: (r.Planned_Release__r && r.Planned_Release__r.Name) || '', ...leadOf(r), points: Number(r.Planned_Story_Points__c) || 0 }, tprog)), next: rows.length >= 250 ? String(rows[rows.length - 1].Id) : '' };
+  return { epics: rows.filter(r => !dead.has(String(r.Id).slice(0, 15))).map(r => ownProject({ id: r.Id, name: r.Name, teamId: r.Team__c || '', teamName: (r.Team__r && r.Team__r.Name) || '', projectId: r.Project__c || '', projectName: (r.Project__r && r.Project__r.Name) || '', method: (r.Project__r && r.Project__r.V2MOM_Method__c) || '', programId: (r.Project__r && r.Project__r.Program__c) || '', programName: (r.Project__r && r.Project__r.Program__r && r.Project__r.Program__r.Name) || '', releaseId: r.Planned_Release__c || '', releaseName: (r.Planned_Release__r && r.Planned_Release__r.Name) || '', ...leadOf(r), points: Number(r.Planned_Story_Points__c) || 0 }, tprog)), next: rows.length >= lim ? String(rows[rows.length - 1].Id) : '' };
 }
 
 // The epic's owner as the planner shows it: the development lead, or the GUS record owner when no lead is set (queues are ignored).
@@ -1066,23 +1067,27 @@ function review(plan, releaseIds, program, includeBtl, liveSame) {
 }
 
 const inFlight = new Set();
-async function commitPlan(sf, store, teamId, confirm, includeBtl, acknowledged, only) {
+async function commitPlan(sf, store, teamId, confirm, includeBtl, acknowledged, only, defer) {
   planKey(teamId);
   if (!confirm) return commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, only);
+  if (defer === true) return commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, only, true); // one epic per request; the shared run record (plan-gsrun-set) keeps it to one save per team across server instances
   // One save per team at a time: a double click or second tab can never race into duplicate epics.
   if (inFlight.has(teamId)) throw new Error('A save to GUS is already running for this team. Wait for it to finish, then review again.');
   inFlight.add(teamId);
   try { return await commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, only); } finally { inFlight.delete(teamId); }
 }
-async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, only) {
+async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, only, defer) {
   if (confirm && acknowledged === false) throw new Error('Review the summary and accept it before the epics are created in GUS.');
-  const { plan } = await getPlan(store, teamId);
+  // The plan and the team look-ups do not depend on each other: read them side by side so one request stays far below the host's 25 s limit.
+  const [{ plan }, rel, program, common] = await Promise.all([
+    getPlan(store, teamId),
+    Promise.all([teamReleases(sf, teamId, true), teamReleases(sf, teamId, false)]).then(([a, b]) => new Set([...a, ...b].map(x => x.Id)), () => null), // upcoming releases too: the full list is capped at 100 rows and can miss them
+    teamProgram(sf, teamId),
+    commonProgram(sf).catch(() => null)
+  ]);
   // A request names the epics it covers (`only`): the GUS look-ups below are limited to those epics, so every request stays well under the host's 25 s limit however large the plan is.
   const onlySet = Array.isArray(only) && only.length ? new Set(only.map(String)) : null, scoped = onlySet ? plan.epics.filter(x => onlySet.has(String(x.id))) : plan.epics, scopedProjects = new Set(scoped.map(x => x.projectId));
-  const rel = await Promise.all([teamReleases(sf, teamId, true), teamReleases(sf, teamId, false)]).then(([a, b]) => new Set([...a, ...b].map(x => x.Id)), () => null); // upcoming releases too: the full list is capped at 100 rows and can miss them
-  const program = await teamProgram(sf, teamId);
   // A shared project linked to another team's program (older shared links) is treated as unlinked: it is found or created by name in this team's own program.
-  const common = await commonProgram(sf).catch(() => null);
   if (program) { const seeded = new Set(SEED_PROJECTS.map(x => x.id)); for (const p of plan.projects) if (seeded.has(p.id) && p.gusId && p.programId !== program.id && !(common && p.programId === common.id)) { p.gusId = ''; p.programId = ''; p.programName = ''; } }
   // HRP measures live once in the common program: a plan project still linked to this team's old copy (or unlinked) is pointed at the shared one so a save never moves epics back.
   if (common) await Promise.all(plan.projects.filter(p => scopedProjects.has(p.id) && isHrpMeasure(p.name) && !(p.gusId && p.programId === common.id)).map(async p => {
@@ -1165,6 +1170,14 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
       done.synced.set(e.id, { hash: hash(epicPayload(e, project, includeBtl === true, projectId)), outcome: e.outcome || '', at: new Date().toISOString(), ws: Object.fromEntries(e.workstreams.filter(w => includeBtl === true || wsLine(e, w) === 'ABL').map(w => [w.id, wsHash(e, w)])) });
     } catch (err) { r.ok = false; r.error = String(err && err.message || err).slice(0, 300); }
     results.push(r);
+  }
+  // Deferred (one epic per request): GUS is written, the dashboard plan is not. The browser records the returned GUS ids in its next small autosave,
+  // so a run of N epics is N quick GUS requests instead of N full plan writes, and teammates' saves are not forced to merge after every epic.
+  // A retry before that autosave lands is still safe: the epic and project are found by name in GUS above and linked, never duplicated.
+  if (defer) {
+    const records = { projects: Object.fromEntries(done.projects), epics: Object.fromEntries([...done.epics].map(([id, g]) => { const pe = plan.epics.find(x => x.id === id); return [id, { gusId: g, foreign: !!(pe && pe.foreign === true), synced: done.synced.get(id) || null }]; })) };
+    refsCache.delete(teamId);
+    return { results, failed: results.filter(x => !x.ok).length, records };
   }
   // Record the GUS ids on a fresh copy so concurrent engineer edits are kept and a retry never duplicates records.
   const fresh = await getPlan(store, teamId), next = fresh.plan;

@@ -350,3 +350,12 @@ test('shared HRP program: HRP measures resolve to the common project, other name
   const m=await plan.moveProject({...sf,async query(q){return /FROM PPM_Project__c WHERE Id/.test(q)?{records:[{Id:HP,Name:NAME,Program__c:HRP}]}:sf.query(q);}},T,{gusId:HP});assert.equal(m.moved,false);assert.equal(m.programId,HRP);   // never pulled into one team's program
   plan.__resetCommon();
 });
+test('deferred commit writes GUS only, returns the GUS ids for the browser to save, and does not rewrite the plan',async()=>{
+  const store=mkStore(),log=[];await plan.savePlan(store,T,draft(),null);const before=(await plan.getPlan(store,T)).revision;
+  const r=await plan.commitPlan(sfMock(log),store,T,true,false,true,['e1'],true);
+  assert.equal(r.failed,0);assert.equal(r.plan,undefined);
+  assert.deepEqual(r.records.projects,{p1:'a1PEE00000PRJ0001A'});
+  assert.equal(r.records.epics.e1.gusId,'a0XEE00000EPC0001A');assert.match(r.records.epics.e1.synced.hash,/^[0-9a-f]{24}$/);
+  assert.equal((await plan.getPlan(store,T)).revision,before,'the dashboard plan is not rewritten per epic');
+  assert.deepEqual(log.filter(x=>x[0]==='c').map(x=>x[1]),['PPM_Project__c','ADM_Epic__c']);
+});
