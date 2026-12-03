@@ -1,5 +1,8 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r72)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r73)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r73 (folded)
+- HTTP 413: the two remaining places that sent the whole plan in one request (merging with a teammate's newer save, and saving a newly created epic after a conflict) now use the same small-pieces save as the normal autosave.
 
 ### 1.1.2-LIVE r72 (folded)
 - Outcome: saving an outcome on the dashboard now saves the plan at once and writes it to the GUS Epic Health Comments (first line, `Outcome: …`) straight away, like the other epic fields. Before, it waited for the next Save to GUS.

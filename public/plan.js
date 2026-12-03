@@ -1447,6 +1447,24 @@ async function syncGus(){
     if(!bad&&sent.length)window.toast?.(`Updated ${sent.length} epic${sent.length>1?'s':''} in GUS.`,false);
   }catch(e){if(/restricted/i.test(e.message))P.noGusSync=true;else window.toast?.('GUS update failed: '+e.message,true);}
 }
+/** Save a plan to GUS Apps in small requests (a plan in one request exceeds the host limit, HTTP 413): the epics that differ from `baseJson` in groups, each changed plan field alone, then the epic order. Halves the piece size on every 413. Returns the last response. */
+function planSaveParts(plan,baseJson,whole){
+  const lim=P.chunk||24000;
+  if(whole.length<Math.min(lim,24000)&&!P.patch413)return [{plan}];
+  let base;try{base=JSON.parse(baseJson||'null')||{epics:[]};}catch(_){base={epics:[]};}
+  const old=new Map((base.epics||[]).map(e=>[e.id,JSON.stringify(e)])),{epics,...rest}=plan,groups=[[]];let n=0;
+  for(const e of epics.filter(e=>old.get(e.id)!==JSON.stringify(e))){const l=JSON.stringify(e).length;if(n&&n+l>lim){groups.push([]);n=0;}groups[groups.length-1].push(e);n+=l;}
+  const out=groups.filter(g=>g.length).map(g=>({patch:{epics:g}}));let rp={},rn=0;const fl=()=>{if(Object.keys(rp).length)out.push({patch:{restPart:rp}});rp={};rn=0;};
+  for(const [k,v] of Object.entries(rest)){if(JSON.stringify(v)===JSON.stringify(base[k]))continue;const l=JSON.stringify(v===undefined?null:v).length+k.length;if(rn&&rn+l>lim)fl();rp[k]=v===undefined?null:v;rn+=l;}fl();
+  out.push({patch:{order:epics.map(e=>e.id),keep:Object.keys(rest)}});return out;
+}
+async function planSaveChunked(plan,revision,baseJson){
+  const whole=JSON.stringify(plan);let rev=revision;
+  for(;;){
+    try{let r;for(const part of planSaveParts(plan,baseJson,whole)){r=await call('plan-save',{teamId:H.team.Id,...part,revision:rev});rev=r.revision;}return r;}
+    catch(e){if(!/413/.test(e.message)||(P.patch413&&(P.chunk||24000)<=1500))throw e;P.chunk=P.patch413?Math.max(1500,Math.floor((P.chunk||24000)/2)):P.chunk;P.patch413=1;}
+  }
+}
 /** Save the plan to the shared backend right now (not after the autosave delay), so what was just created in GUS shows for every user of the team. If someone else saved first, add this epic to their latest plan and retry once. */
 async function persistNow(epic,project){
   clearTimeout(P.timer);setState('dirty');
@@ -1454,12 +1472,12 @@ async function persistNow(epic,project){
   if(P.state==='saved')return true;
   if(P.state!=='conflict')return false;
   try{
-    const g=await call('plan-get',{teamId:H.team.Id}),sp=g.plan;
+    const g=await call('plan-get',{teamId:H.team.Id}),sp=g.plan,spBase=JSON.stringify(sp);
     if(!sp.epics.some(x=>x.id===epic.id||(x.gusId&&x.gusId===epic.gusId))){
       if(!sp.projects.some(x=>x.id===project.id))sp.projects.push(project);
       sp.epics.push(epic);
     }
-    const r=await call('plan-save',{teamId:H.team.Id,plan:sp,revision:g.revision});
+    const r=await planSaveChunked(sp,g.revision,spBase);
     P.plan=r.plan.window&&r.plan.window.start?r.plan:{...r.plan,window:emptyPlan().window};P.rev=r.revision;P.plan.epics.forEach(deriveLine);setBase();snapGus();draw();setState('saved');
     return true;
   }catch(_){setState('error');return false;}
@@ -1495,7 +1513,7 @@ async function reconcile(my,quiet){
     if(!M||!P.base)throw new Error('changed');
     const g=await call('plan-get',{teamId:H.team.Id});if(my!==P.seq)return;
     const mine=JSON.stringify(P.plan),out=M.merge3(JSON.parse(P.base),P.plan,g.plan);
-    const r=await call('plan-save',{teamId:H.team.Id,plan:out.plan,revision:g.revision});if(my!==P.seq)return;
+    const r=await planSaveChunked(out.plan,g.revision,JSON.stringify(g.plan));if(my!==P.seq)return;
     const keep=JSON.parse(mine),saved=r.plan.window&&r.plan.window.start?r.plan:{...r.plan,window:emptyPlan().window};
     const typed=JSON.stringify(P.plan)!==mine;
     P.plan=typed?M.merge3(keep,P.plan,saved).plan:saved;P.rev=r.revision;P.base=JSON.stringify(saved);P.plan.epics.forEach(deriveLine);
