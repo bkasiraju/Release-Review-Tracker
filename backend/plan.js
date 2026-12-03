@@ -253,6 +253,8 @@ async function savePlan(store, teamId, plan, expected, undelete, by) {
   const back = new Set((Array.isArray(undelete) ? undelete : []).map(v => gid(v).slice(0, 15)).filter(Boolean));
   const next = cleanPlan({ ...(plan || {}), ...(by ? { savedBy: { name: by } } : {}), deleted: [...(prevPlan.deleted || []), ...((plan && plan.deleted) || [])].filter(d => !back.has(String(d.gusId).slice(0, 15))) });
   if (back.size) { const keep = cleanPlan({ ...(plan || {}), deleted: [] }); next.epics = keep.epics; }
+  // An otherwise unchanged save keeps the previous saver, so it stays a no-op write (no new revision for teammates to merge).
+  { const strip = x => JSON.stringify({ ...x, savedBy: undefined }); if (strip(next) === strip(prevPlan)) { if (prevPlan.savedBy) next.savedBy = prevPlan.savedBy; else delete next.savedBy; } }
   const saved = await store.put('settings', key, { plan: next }, expected === undefined ? undefined : expected);
   // Only edits to the shared seeded projects (name, short name, method, theme) are published. Projects a team adds or imports stay in its own plan.
   let cat = { projects: [], leaked: new Set() };
