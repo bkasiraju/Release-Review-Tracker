@@ -1,3 +1,6 @@
+### 1.0.0-LIVE r43 (folded)
+- The epic-level add-workstream control is now a small round "+" icon (tooltip: Add a workstream to this epic) instead of a text label.
+
 ### 1.0.0-LIVE r42 (folded)
 - Each epic row has a "+ Workstream" button (a short "+ WS" on narrower screens), so an epic with no workstreams can still get one. The per-workstream "+" is removed and workstream names line up under the epic name.
 - Save to GUS, Pull from GUS and the other long GUS syncs now run as background jobs, so GUS Apps' 25-second "Request timed out" no longer applies. The button shows a spinner with the number of syncs running, and a message appears when each finishes. Job results are held in server memory for 15 minutes; if the server restarts mid-job the page says so and the sync should be re-run after checking GUS.

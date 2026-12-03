@@ -4,7 +4,7 @@
   "product": "ReleaseIQ",
   "artifact": "cfs-release-review-tracker.zip",
   "sha256": "7b6282a8c861731876a02a325d57cac3ccbc63627f625ecfcdbd24a40c219beb",
-  "sourceBuild": "9.0.0-GA r42",
+  "sourceBuild": "9.0.0-GA r43",
   "sourceCommit": "47fc57e",
   "gitTags": [
     "v1.0.0-LIVE",
