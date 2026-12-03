@@ -17,6 +17,9 @@ function connection(ctx){
 }
 // Background jobs: GUS Apps cuts any single request off at 25 s, so long GUS syncs run as a job. job-start answers at once with an id and the work
 // carries on; the page polls job-status (each poll is instant) and is told when it finishes. Results are held in memory for 15 minutes.
+// Pushes to GUS for one team run one at a time (in the order they arrive), so two people saving together never write over each other.
+const SYNC_Q=new Map();
+const syncLock=(k,fn)=>{const prev=SYNC_Q.get(k)||Promise.resolve(),run=prev.then(fn,fn),tail=run.then(()=>{},()=>{});SYNC_Q.set(k,tail);tail.then(()=>{if(SYNC_Q.get(k)===tail)SYNC_Q.delete(k);});return run;};
 const JOBS=new Map(),JOB_ACTIONS=new Set(['plan-commit','plan-refresh-epics','plan-gus-epics','plan-sync-epics','plan-sync-workstreams','plan-epic-workstreams','plan-epic-stories','plan-find-epics','plan-epic-leads','plan-refs']),JOB_TTL=15*60*1000;
 function sweepJobs(){const now=Date.now();for(const [id,j] of JOBS)if(j.finishedAt&&now-j.finishedAt>JOB_TTL||now-j.startedAt>60*60*1000)JOBS.delete(id);while(JOBS.size>200)JOBS.delete(JOBS.keys().next().value);}
 function jobStart(ctx,b){
@@ -139,7 +142,17 @@ async function handleRequest(ctx){
       case 'plan-v2mom-import':payload=await planner.importV2mom(sf,store,b.teamId,b);break;
       case 'plan-program-projects':payload=await planner.programProjects(sf,b.teamId,b.programName);break;
       case 'plan-create-project':payload=await planner.createProject(sf,b.teamId,b.project);break;
-      case 'plan-sync-epics':payload=await planner.syncEpics(sf,b.teamId,b.epics);break;
+      case 'plan-gsrun-get':case 'plan-gsrun-set':{ // shared "Save to GUS" run state for the team, so every open dashboard shows the same progress
+        const tid=String(b.teamId||'');if(!/^[a-zA-Z0-9]{15,18}$/.test(tid))throw Error('Team required.');
+        const cur=await store.get('settings','gsrun-'+tid),run=(cur&&cur.run)||null,live=r=>r&&r.state==='running'&&Date.now()-(r.beat||0)<150000;
+        if(b.action==='plan-gsrun-get'){payload={run};break;}
+        const x=b.run||{};let by=String(x.by||'');if(typeof sf?.identity==='function'){try{by=(await sf.identity()).username||by;}catch{}}
+        const n=v=>Math.max(0,Math.min(100000,Number(v)||0));
+        if(x.start&&live(run)&&run.id!==x.id){payload={busy:true,run};break;}
+        const nr={id:String(x.id||'').slice(0,40),by:by.slice(0,80),state:['running','done','error'].includes(x.state)?x.state:'running',total:n(x.total),done:n(x.done),failed:n(x.failed),startedAt:n(x.startedAt),beat:Date.now(),finishedAt:x.state==='running'?0:Date.now(),note:String(x.note||'').slice(0,200)};
+        if(run&&run.id===nr.id&&!x.start&&run.state!=='running'){payload={run};break;}
+        await store.put('settings','gsrun-'+tid,{run:nr},cur?cur.revision:null);payload={run:nr};break;}
+      case 'plan-sync-epics':payload=await syncLock(b.teamId,()=>planner.syncEpics(sf,b.teamId,b.epics));break;
       case 'v2mom-measures':payload=await require('./v2mom-measures').getMeasures(ctx.googleSheets||ctx.google?.sheets,!!b.refresh);break;
       case 'hrp-measures':payload=await require('./hrp').getMeasures(sf,!!b.refresh);break;
       case 'plan-smart-goal-gen':payload=await planner.generateSmartGoal(sf,b.teamId,b.epic);break;
@@ -147,7 +160,7 @@ async function handleRequest(ctx){
       case 'plan-refresh-epics':payload=await planner.refreshEpics(sf,b.teamId,b.ids,b.projectIds);break;
       case 'plan-gus-epics':payload=await planner.listEpics(sf,b.teamId,b.after,store);break;
       case 'plan-find-epics':payload=await planner.findEpics(sf,b.teamId,b.query);break;
-      case 'plan-sync-workstreams':payload=await planner.syncWorkstreams(sf,b.teamId,b.items);break;
+      case 'plan-sync-workstreams':payload=await syncLock(b.teamId,()=>planner.syncWorkstreams(sf,b.teamId,b.items));break;
       case 'plan-create-workstream':payload=await planner.createWorkstream(sf,b.teamId,b.workstream);break;
       case 'plan-epic-desc':payload=await planner.epicDescriptionHtml(sf,b.teamId,b.id);break;
       case 'plan-adopt-epic':payload=await planner.adoptEpic(sf,b.teamId,b.epic,store);break;

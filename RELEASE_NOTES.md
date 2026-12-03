@@ -1,5 +1,11 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r83)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r84)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r84 (folded)
+- Save to GUS no longer times out (504) on large plans: epics are now saved one per request (was three), a timed-out request is retried once, and a failure on one epic no longer stops the others. The dialog shows live progress ("Saving to GUS… 12 of 30 done · 1 failed" with a progress bar and elapsed time) and ends with a result list of what was saved and what failed.
+- New GUS push status chip in the top bar: waiting, sending, in sync (with time) or needs attention; click it for a time-stamped history of pushes (epics sent, failures, duration). Pushes from several people run one at a time per team on the server.
+- Outcome edits now always go to GUS: the epic is re-queued on every Outcome change, and an epic GUS rejected is retried on the next save instead of being marked as synced.
+- Save to GUS now closes the dialog as soon as you accept and runs in the background. A banner at the top of the planner shows "Saving to GUS… NN%" with a progress bar and "x of y epics" for everyone who has the team open (progress is shared through the team's saved state and refreshed every few seconds), and ends with "Completed saving to GUS" (or "…with errors" and a View details button). While one person is saving, a second Save to GUS is refused by the server with a message naming who is saving; a save that stops reporting for 2.5 minutes is treated as interrupted so it never blocks the team. Other users' dashboards refresh from the saved plan when a run completes, unless they have unsaved edits.
 
 ### 1.1.2-LIVE r83 (folded)
 - Save to GUS: the "Fix N epics before you can save" checks for theme, effort, planned release, duplicate names and long names no longer block. Those epics are saved as they are (long names are shortened to GUS's 80 characters; a missing release is simply left out; effort saves as 0) and the review shows a note listing them. Only things GUS cannot store still block: no epic name, no project, or no program to create a new project in.
