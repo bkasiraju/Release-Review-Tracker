@@ -861,16 +861,15 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
 }
 
 // ── SMART goal ──────────────────────────────────────────────────────────────
-const SMART_RE = /^SMART Goal:[\s\S]*?(?:\n[ \t]*\n|$)\s*/;
 const SMART_KEYS = ['Specific', 'Measurable', 'Achievable', 'Relevant', 'Time-bound'];
 /** Keep line breaks (one per SMART element), squeeze spaces. */
 const goalText = v => String(v == null ? '' : v).replace(/\r/g, '').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n');
 /** Put the goal at the very top of a GUS epic description, replacing an earlier SMART Goal block. */
 // The top of a GUS epic Description carries "SMART Goal: …" then "Outcome: …" (each a <p> in rich text, or a paragraph in plain text); the rest is the description.
-// Rich blocks: <p …>/<div …> up to its close tag or a <br> before the next header; plain blocks end at a blank line or where HTML starts.
+// Rich blocks: <p …>/<div …> up to its close tag or a <br> before the next header; plain blocks end at a blank line or where an HTML tag starts (a bare "<" as in "<250 ms" is text).
 // A capture over 2000 characters is not a header (the goal is capped at 2000, the Outcome at 500): parsing stops and the text is kept as body.
-const HEAD_RES = [['goal', /^<(p|div)\b[^>]*>\s*SMART Goal:\s*([\s\S]*?)(?:<\/\1>|<br\s*\/?>\s*(?=Outcome:))\s*/i], ['goal', /^()SMART Goal:[ \t]*([^<]*?)(?:\n[ \t]*\n|(?=<)|$)\s*/],
-  ['outcome', /^<(p|div)\b[^>]*>\s*Outcome:\s*([\s\S]*?)<\/\1>\s*/i], ['outcome', /^()Outcome:[ \t]*([^\n<]*?)(?:<\/(?:p|div)>|\n[ \t]*\n|\n|(?=<)|$)\s*/]];
+const HEAD_RES = [['goal', /^<(p|div)\b[^>]*>\s*SMART Goal:\s*([\s\S]*?)(?:<\/\1>|<br\s*\/?>\s*(?=Outcome:))\s*/i], ['goal', /^()SMART Goal:[ \t]*((?:(?!<\/?[a-z])[\s\S])*?)(?:\n[ \t]*\n|(?=<\/?[a-z])|$)\s*/i],
+  ['outcome', /^<(p|div)\b[^>]*>\s*Outcome:\s*([\s\S]*?)<\/\1>\s*/i], ['outcome', /^()Outcome:[ \t]*((?:(?!<\/?[a-z])[^\n])*?)(?:<\/(?:p|div)>|\n[ \t]*\n|\n|(?=<\/?[a-z])|$)\s*/i]];
 const unHtml = v => String(v || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 /** Split a GUS epic Description into its SMART goal, Outcome and the remaining description. */
 function descHead(desc) {

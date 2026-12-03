@@ -407,3 +407,13 @@ test('Description header parsing never swallows the body: single-newline goal, G
   const long = 'SMART Goal: ' + 'x '.repeat(1500);
   assert.equal(descHead(long).rest, long);
 });
+
+test('Plain-text header: a bare "<" (as in "<250 ms") is text, not a tag: no truncation and no duplicate blocks on repeated edits', () => {
+  const { withOutcomeDesc, withSmartGoal, descHead } = plan;
+  const d0 = 'SMART Goal: Reduce p95 to <250 ms by Q4\n\nOutcome: X\n\nProject: P';
+  assert.deepEqual(descHead(d0), { goal: 'Reduce p95 to <250 ms by Q4', outcome: 'X', rest: 'Project: P' });
+  let d = d0; for (const o of ['<5 min restores', 'Y', '<1% errors']) d = withOutcomeDesc(d, o);
+  assert.equal(d, 'SMART Goal: Reduce p95 to <250 ms by Q4\n\nOutcome: <1% errors\n\nProject: P');
+  assert.equal(withSmartGoal(d, 'p99 <300 ms'), 'SMART Goal: p99 <300 ms\n\nOutcome: <1% errors\n\nProject: P');
+  assert.equal(descHead('Outcome: <5 min restores\n\nBody').outcome, '<5 min restores');
+});
