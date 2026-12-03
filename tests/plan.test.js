@@ -394,3 +394,16 @@ test('Outcome / SMART goal edits replace only their own blocks: repeated edits n
   assert.equal(withOutcomeDesc('Outcome: a\n\nOutcome: b\n\nSMART Goal: G\n\nBody', 'c'), 'SMART Goal: G\n\nOutcome: c\n\nBody');
   assert.equal(withSmartGoal(withOutcomeDesc('Body', ''), ''), 'Body');
 });
+
+test('Description header parsing never swallows the body: single-newline goal, GUS-rewritten rich header, over-long capture', () => {
+  const { withOutcomeDesc, descHead } = plan;
+  // plain goal followed directly by rich body: the goal stops where HTML starts
+  assert.equal(withOutcomeDesc('SMART Goal: G\n<p>Body <a href="x">link</a></p>', 'O'), '<p>SMART Goal: G</p><p>Outcome: O</p><p>Body <a href="x">link</a></p>');
+  // GUS editor rewrites: styled paragraph, div, and both lines in one paragraph
+  assert.equal(withOutcomeDesc('<p style="margin:0">SMART Goal: G</p><p>Outcome: old</p><p>Body</p>', 'new'), '<p>SMART Goal: G</p><p>Outcome: new</p><p>Body</p>');
+  assert.deepEqual(descHead('<div>SMART Goal: G</div><div>Outcome: O</div><p>B</p>'), { goal: 'G', outcome: 'O', rest: '<p>B</p>' });
+  assert.equal(withOutcomeDesc('<p>SMART Goal: G<br>Outcome: old</p><p>Body</p>', 'new'), '<p>SMART Goal: G</p><p>Outcome: new</p><p>Body</p>');
+  // a capture too long to be a header is left as body
+  const long = 'SMART Goal: ' + 'x '.repeat(1500);
+  assert.equal(descHead(long).rest, long);
+});

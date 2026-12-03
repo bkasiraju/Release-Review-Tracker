@@ -798,7 +798,7 @@ async function syncEpics(sf, teamId, epics) {
         const was = cur ? cur.Epic_Health_Comments__c || '' : '', next = withOutcome(was, o);
         if (next !== was) up.Epic_Health_Comments__c = next;
         const wasD = cur ? cur.Description__c || '' : '', nextD = withOutcomeDesc(wasD, o).slice(0, 30000);
-        if (nextD !== wasD) up.Description__c = nextD;
+        if (cur && nextD !== wasD) up.Description__c = nextD;
         if (Object.keys(up).length) { const u = await sf.update('ADM_Epic__c', id, up); if (u && !ok(u)) throw new Error('Outcome not written to the epic: ' + plain(errText(u))); }
       }
       out.push(res);
@@ -867,8 +867,10 @@ const SMART_KEYS = ['Specific', 'Measurable', 'Achievable', 'Relevant', 'Time-bo
 const goalText = v => String(v == null ? '' : v).replace(/\r/g, '').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n');
 /** Put the goal at the very top of a GUS epic description, replacing an earlier SMART Goal block. */
 // The top of a GUS epic Description carries "SMART Goal: …" then "Outcome: …" (each a <p> in rich text, or a paragraph in plain text); the rest is the description.
-const OUTCOME_D_RE = /^Outcome:[^\n]*(?:\n[ \t]*\n|\n|$)\s*/;
-const HEAD_RES = [['goal', /^<p>\s*SMART Goal:\s*([\s\S]*?)<\/p>\s*/i], ['goal', /^SMART Goal:\s*([\s\S]*?)(?:\n[ \t]*\n|$)\s*/], ['outcome', /^<p>\s*Outcome:\s*([\s\S]*?)<\/p>\s*/i], ['outcome', /^Outcome:[ \t]*([^\n]*)(?:\n[ \t]*\n|\n|$)\s*/]];
+// Rich blocks: <p …>/<div …> up to its close tag or a <br> before the next header; plain blocks end at a blank line or where HTML starts.
+// A capture over 2000 characters is not a header (the goal is capped at 2000, the Outcome at 500): parsing stops and the text is kept as body.
+const HEAD_RES = [['goal', /^<(p|div)\b[^>]*>\s*SMART Goal:\s*([\s\S]*?)(?:<\/\1>|<br\s*\/?>\s*(?=Outcome:))\s*/i], ['goal', /^()SMART Goal:[ \t]*([^<]*?)(?:\n[ \t]*\n|(?=<)|$)\s*/],
+  ['outcome', /^<(p|div)\b[^>]*>\s*Outcome:\s*([\s\S]*?)<\/\1>\s*/i], ['outcome', /^()Outcome:[ \t]*([^\n<]*?)(?:<\/(?:p|div)>|\n[ \t]*\n|\n|(?=<)|$)\s*/]];
 const unHtml = v => String(v || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 /** Split a GUS epic Description into its SMART goal, Outcome and the remaining description. */
 function descHead(desc) {
@@ -877,7 +879,8 @@ function descHead(desc) {
     hit = false;
     for (const [k, re] of HEAD_RES) {
       const m = re.exec(rest); if (!m) continue;
-      const v = k === 'goal' ? goalText(unHtml(m[1])) : unHtml(m[1]).replace(/\s+/g, ' ').trim();
+      if (m[2].length > (k === 'goal' ? 2000 : 600)) { hit = false; break; } // too long to be a header: leave the description as it is
+      const v = k === 'goal' ? goalText(unHtml(m[2])) : unHtml(m[2]).replace(/\s+/g, ' ').trim();
       if (k === 'goal' && !goal) goal = v; else if (k === 'outcome' && !outcome) outcome = v;
       rest = rest.slice(m[0].length).replace(/^\s+/, ''); hit = true; break;
     }
