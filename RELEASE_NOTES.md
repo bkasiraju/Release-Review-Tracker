@@ -1,5 +1,8 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r86)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r87)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r87 (folded)
+- Outcome sync fixed: saving an epic that has an Outcome failed in GUS with "only aggregate expressions use field aliasing" (the Outcome read used a field alias GUS only allows on totals). The other fields of those epics were already saved; only the Outcome line in Epic Health Comments was not. A test now checks every GUS query for this.
 
 ### 1.1.2-LIVE r86 (folded)
 - Pull from GUS no longer times out: each read runs its GUS queries side by side (it ran 6 to 12 in a row), the team's program is looked up once every 10 minutes instead of on every request, and the long story details are no longer read. A slice GUS still cannot read is reported ("N epics could not be read") and the rest of the pull applies; unread epics are never offered as deleted in GUS.
