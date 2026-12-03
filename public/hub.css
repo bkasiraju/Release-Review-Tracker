@@ -4362,11 +4362,22 @@ html body .pl-grid .pl-addws .pl-aw-l{display:none!important}
 html body .pl-grid .pl-addws .pl-aw-s{display:inline!important}
 html body .pl-grid .pl-addws{width:auto;min-width:0;height:24px;padding:0 8px 0 5px!important;border-radius:12px;margin-left:6px;gap:3px}
 /* plan r47: Outcome view shows the SMART goal on the epic row (toggle in View) */
-html body .pl-grid .pl-nmw>input.pl-goalin{flex:1 1 auto;width:auto!important;min-width:12ch;max-width:none;cursor:pointer;text-overflow:ellipsis;font-weight:500}
-html body .pl-grid .pl-nmw>input.pl-goalin.pl-nogoal{font-style:italic;color:#5c6b7a}
-html body .pl-grid .pl-nmw>input.pl-goalin:hover,html body .pl-grid .pl-nmw>input.pl-goalin:focus{background:#eef6fc;border-color:#9cc3e0}
+html body .pl-grid .pl-nmw>.pl-goalin{flex:1 1 auto;width:auto!important;min-width:12ch;max-width:none;cursor:pointer;text-overflow:ellipsis;font-weight:500}
+html body .pl-grid .pl-nmw>.pl-goalin.pl-nogoal{font-style:italic;color:#5c6b7a}
+html body .pl-grid .pl-nmw>.pl-goalin:hover,html body .pl-grid .pl-nmw>.pl-goalin:focus{background:#eef6fc;border-color:#9cc3e0}
 /* plan r48: epic name shown in place of a missing SMART goal carries a red indicator */
-html body .pl-grid .pl-nmw>input.pl-goalin.pl-nogoal{font-style:normal;color:inherit;border-left:3px solid #c23934;border-radius:0 4px 4px 0}
+html body .pl-grid .pl-nmw>.pl-goalin.pl-nogoal{font-style:normal;color:inherit;border-left:3px solid #c23934;border-radius:0 4px 4px 0}
 html body .pl-grid .pl-nmw>button.pl-nog{flex:none;height:20px;padding:0 8px;margin-left:6px;border:1px solid #f3b4ae;border-radius:10px;background:#fdecea;color:#b3261e;font:700 11px/18px inherit;white-space:nowrap;cursor:pointer}
 html body .pl-grid .pl-nmw>button.pl-nog:hover{background:#f9d3cf}
 html body .pl-grid .pl-nmw>button.pl-nog::before{content:"";display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:#c23934;vertical-align:1px}
+/* plan r49: Outcome rows wrap inside the page instead of widening the grid */
+html body .pl-grid tr.pl-g-out>td{max-width:0;overflow:hidden}
+html body .pl-grid tr.pl-g-out .pl-pj-bar{width:100%;min-width:0;align-items:flex-start}
+html body .pl-grid tr.pl-g-out .pl-pj-l{flex:1 1 0;min-width:0;align-items:flex-start}
+html body .pl-grid tr.pl-g-out .pl-pj-t{min-width:0;white-space:normal;flex:1 1 auto}
+html body .pl-grid tr.pl-g-out .pl-pj-n{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;display:inline;max-width:none}
+html body .pl-grid tr.pl-g-out .pl-pj-r{flex:none}
+html body .pl-grid tr.pl-g-out .pl-g-meas{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:8px;vertical-align:middle}
+/* plan r49: the SMART goal takes the whole row width and wraps */
+html body .pl-grid .pl-nmw>.pl-goalin{flex:1 1 0;min-width:12ch;width:auto;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:18px;padding:3px 8px;border:1px solid transparent;border-radius:4px;font:500 13px/18px inherit;color:inherit;text-overflow:clip;overflow:visible;height:auto}
+html body .pl-grid tr[data-e]:not([data-wr]) td.c-name .pl-nmw:has(>.pl-goalin){align-items:flex-start;flex-wrap:nowrap}

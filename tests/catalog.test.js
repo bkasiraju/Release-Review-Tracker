@@ -191,3 +191,8 @@ test('commit with an epic slice saves only those epics',async()=>{
   assert.equal(r.results.length,0);assert.equal(made.filter(m=>m[0]==='ADM_Epic__c').length,0);const r2=await plan.commitPlan(sf,store,T1,true,false,true,['e1']);
   assert.equal(r2.results.length,1);assert.equal(r2.failed,0);
 });
+
+test('workstream baseline (gb) survives a save so reloads do not re-push every linked story to GUS', () => {
+  const p = plan.cleanPlan({ epics: [{ id: 'e1', name: 'E', workstreams: [{ id: 'w1', name: 'W', gusId: 'a07000000000001AAA', gb: { name: 'W', assigneeId: 'x', days: 3 } }] }] });
+  assert.deepStrictEqual(p.epics[0].workstreams[0].gb, { name: 'W', assigneeId: 'x', days: 3 });
+});

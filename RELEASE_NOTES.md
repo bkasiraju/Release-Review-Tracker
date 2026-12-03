@@ -1,3 +1,8 @@
+### 1.1.1-LIVE r49 (folded)
+- Outcome view fits one page: long outcome names wrap. The SMART goal now fills the row width like Group by Project and wraps when long.
+- Fixed "Updated N epics / 24 workstreams in GUS" on every refresh: the per-workstream GUS baseline was not saved, so every reload treated all linked workstreams as dashboard edits and re-pushed them. The baseline is now saved, and a workstream with no baseline takes GUS's value instead of overwriting GUS.
+- Stories moved to another epic in GUS now move their workstream with them on Pull (previously they were added to the new epic and left on the old one). Pull from GUS applies this automatically.
+
 ### 1.1.1-LIVE r48 (folded)
 - Grouped by Outcome, an epic with no SMART goal shows its epic name with a red bar and a red "No SMART goal" tag (click it to add one). Epics with a goal look as before.
 
