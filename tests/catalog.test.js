@@ -196,3 +196,12 @@ test('workstream baseline (gb) survives a save so reloads do not re-push every l
   const p = plan.cleanPlan({ epics: [{ id: 'e1', name: 'E', workstreams: [{ id: 'w1', name: 'W', gusId: 'a07000000000001AAA', gb: { name: 'W', assigneeId: 'x', days: 3 } }] }] });
   assert.deepStrictEqual(p.epics[0].workstreams[0].gb, { name: 'W', assigneeId: 'x', days: 3 });
 });
+
+test('a patch save keeps stored epics, replaces changed ones and follows the new order', async () => {
+  const plan = require('../backend/plan'), docs = new Map();
+  const store = { get: async (t, k) => docs.get(k) || null, put: async (t, k, v) => { docs.set(k, { ...v, revision: 'r' }); return docs.get(k); } };
+  const TEAM = 'a00B0000000w4ZhIAI';
+  docs.set('plan-' + TEAM, { plan: { epics: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }, revision: 'r' });
+  const out = await plan.applyPatch(store, TEAM, { rest: { projects: [] }, order: ['b', 'a', 'c'], epics: [{ id: 'a', name: 'A2' }, { id: 'c', name: 'C' }] });
+  assert.deepStrictEqual(out.epics.map(e => e.id + e.name), ['bB', 'aA2', 'cC']);
+});

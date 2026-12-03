@@ -227,6 +227,13 @@ function planChanges(prev, next) {
   for (const k of ['releaseId', 'start', 'end']) if (String(ow[k] || '') !== String(nw2[k] || '')) say(`Planning window ${k === 'releaseId' ? 'release' : k}: ${SHOW(ow[k])} → ${SHOW(nw2[k])}`);
   return out;
 }
+/** A save that sends only what changed (a big plan does not fit in one GUS Apps request): the stored plan with `epics` replaced/added by id and re-ordered to `order`, plus the other plan fields in `rest`. */
+async function applyPatch(store, teamId, patch) {
+  const doc = await store.get('settings', planKey(teamId)), cur = (doc && doc.plan && doc.plan.epics) || [], by = new Map(cur.map(e => [e.id, e]));
+  for (const e of (patch.epics || [])) if (e && e.id) by.set(e.id, e);
+  const order = Array.isArray(patch.order) ? patch.order : cur.map(e => e.id);
+  return { ...(patch.rest || {}), epics: order.map(id => by.get(id)).filter(Boolean) };
+}
 async function savePlan(store, teamId, plan, expected) {
   const key = planKey(teamId), next = cleanPlan(plan);
   const prevDoc = await store.get('settings', key), prevPlan = cleanPlan(prevDoc && prevDoc.plan), prev = new Map(prevPlan.projects.map(p => [p.id, p]));
@@ -1238,4 +1245,4 @@ async function assignBacklog(sf, teamId, input) {
   return { results: out };
 }
 
-module.exports = { __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };
+module.exports = { applyPatch, __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };

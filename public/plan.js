@@ -1512,7 +1512,10 @@ async function flush(quiet){
   const my=P.seq;setState('saving');
   if(dedupeWs(P.plan))draw(); // duplicate workstreams bloat the save past the GUS Apps request limit (HTTP 413): fold them first
   const sent=JSON.stringify(P.plan);
-  P.inflight=call('plan-save',{teamId:H.team.Id,plan:P.plan,revision:P.rev}).then(r=>{if(my!==P.seq)return;P.rev=r.revision;P.base=sent;if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return syncGus().then(syncWs).then(syncWsEdits);},e=>{if(my!==P.seq)return;if(/changed/i.test(e.message))return reconcile(my,quiet);setState('error');if(/413/.test(e.message)&&!P.retry413){P.retry413=1;const n=dedupeWs(P.plan);if(n)draw();setTimeout(()=>{P.retry413=0;},60000);if(n){queueSave();window.toast?.('The plan was too large to save: '+n+' duplicate workstream'+(n===1?'':'s')+' were removed. Saving again…',false);return;}}if(!quiet)window.toast?.(e.message,true);});
+  // A large plan does not fit in one GUS Apps request (HTTP 413): send only the epics that changed since the last save.
+  const body=()=>{if(sent.length<120000&&!P.patch413)return {plan:P.plan};try{const base=JSON.parse(P.base||'null');if(!base)return {plan:P.plan};const old=new Map((base.epics||[]).map(e=>[e.id,JSON.stringify(e)])),{epics,...rest}=P.plan;
+      return {patch:{rest,order:epics.map(e=>e.id),epics:epics.filter(e=>old.get(e.id)!==JSON.stringify(e))}};}catch(_){return {plan:P.plan};}};
+  P.inflight=call('plan-save',{teamId:H.team.Id,...body(),revision:P.rev}).then(r=>{if(my!==P.seq)return;P.rev=r.revision;P.base=sent;if(P.state==='saving'){setState('saved');if(JSON.stringify(P.plan)===sent)P.userEdit=false;}return syncGus().then(syncWs).then(syncWsEdits);},e=>{if(my!==P.seq)return;if(/changed/i.test(e.message))return reconcile(my,quiet);setState('error');if(/413/.test(e.message)&&!P.patch413){P.patch413=1;const n=dedupeWs(P.plan);if(n)draw();queueSave();window.toast?.('The plan is large: saving only what changed'+(n?' ('+n+' duplicate workstream'+(n===1?'':'s')+' removed)':'')+'…',false);return;}if(!quiet)window.toast?.(e.message,true);});
   return P.inflight;
 }
 

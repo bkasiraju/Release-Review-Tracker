@@ -1,3 +1,6 @@
+### 1.1.1-LIVE r56 (folded)
+- Saving to the GUS Apps dashboard no longer fails with HTTP 413 on a large plan: the planner sends only the epics that changed since the last save (the server merges them into the stored plan), automatically when the plan is large or after a 413. The save to the dashboard is what lets Pull/Save to GUS and the auto-sync run, so a stuck save no longer blocks them.
+
 ### 1.1.1-LIVE r55 (folded)
 - Save to GUS / autosave "HTTP 413": duplicate workstreams made the saved plan too big for the GUS Apps request limit. Duplicates are now folded before every save and when the planner opens (and a 413 triggers one clean-up and automatic retry), so a plan that was stuck in the error state saves again.
 
