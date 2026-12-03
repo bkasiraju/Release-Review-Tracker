@@ -1,3 +1,6 @@
+### 1.1.1-LIVE r51 (folded)
+- Grouped by Outcome: removed the red "No SMART goal" tag and bar. The outcome is the goal, so an epic without a SMART goal simply shows its epic name. The presentation outcome slides no longer flag missing goals.
+
 ### 1.1.1-LIVE r50 (folded)
 - Presentation: new "Group by outcome" button (on by default when the planner is grouped by outcome). Each outcome gets a slide listing its epics with their SMART goals, then its epic slides; the epic list is grouped under outcome headings.
 - Grouped by Outcome: the per-epic icons (GUS link, SMART goal, outcome, activity, comments) are in one "..." menu next to + WS, so the SMART goal text uses the freed width.
