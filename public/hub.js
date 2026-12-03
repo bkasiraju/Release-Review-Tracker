@@ -443,7 +443,7 @@ H.paintStatus();
 function setFocus(on){
   document.body.classList.toggle('focus-mode',on);
   const b=document.getElementById('focus-toggle');if(b){b.setAttribute('aria-pressed',String(on));b.querySelector('span').textContent=on?'Exit full screen':'Full screen';b.title=on?'Exit full screen (Esc)':'Focus on this page — hide everything else';}
-  try{if(on&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(_){}
+  try{if(on&&(!navigator.userActivation||navigator.userActivation.isActive)&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(_){}
 }
 H.focus=()=>document.body.classList.contains('focus-mode');
 H.setFocus=setFocus;

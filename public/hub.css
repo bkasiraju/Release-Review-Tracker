@@ -4421,3 +4421,11 @@ html body .pl-grid .pl-acts>.pl-ib.pl-acts-t{width:auto!important;min-width:0!im
 html body .pl-grid .pl-acts>.pl-ib.pl-acts-t svg{display:inline-block!important;width:14px!important;height:14px!important;flex:0 0 auto}
 html body .pl-grid .pl-acts>.pl-ib.pl-acts-t svg:last-child{width:10px!important;height:10px!important}
 html body .pl-grid .pl-acts>.pl-ib.pl-acts-t:hover{background:#dcebf8!important}
+/* plan r60: Actions shown inline (icons on line 2); epic marks aligned on line 1 with minimal padding */
+html body .pl-acts-pop.pl-acts-inl{position:static!important;display:inline-flex!important;align-items:center;gap:4px!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts{margin-left:var(--nm-ind,48px)!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-grip,html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-caret,html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-ty{align-self:flex-start!important;margin-top:0!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk){gap:3px!important;padding-left:0!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-egrip{top:3px!important;transform:none!important;left:-8px!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-caret{padding:0!important;min-width:14px!important;line-height:20px!important;height:20px!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin{line-height:20px!important;padding-top:0!important;margin-top:0!important}

@@ -64,10 +64,9 @@ class ContentStore{
     for(const doc of docs.values())validateDoc(doc);
     return docs;
   }
-  async get(type,id){const title=this.title(type,id);const where=`Title = '${title}'`,rows=await this.query(`SELECT Id, Title, Description, CreatedDate FROM ContentVersion WHERE ${where} ORDER BY CreatedDate DESC, Id DESC LIMIT 10001`,l=>this.after(where,l));let kept=rows;if(rows.length>10000){
+  async get(type,id){const title=this.title(type,id),isPlan=/^CFSMonthlyReview_v1_settings_plan-/.test(title);const where=`Title = '${title}'`,rows=await this.query(`SELECT Id, Title, Description, CreatedDate FROM ContentVersion WHERE ${where} ORDER BY CreatedDate DESC, Id DESC LIMIT ${isPlan?3001:10001}`,l=>this.after(where,l));let kept=rows;if(isPlan&&rows.length>3000){kept=rows.slice(0,3000);try{await this.trim(title,'',{max:1000,budget:4000});}catch(_){/* best effort */}}else if(rows.length>10000){
       // A plan revision holds the whole plan, so the newest 10,000 rows are enough to load it. Read those, then delete the oldest rows in the background of this request so the next load is under the limit. Every other record type still refuses.
-      if(!/^CFSMonthlyReview_v1_settings_plan-/.test(title))throw Error('Saved history needs archive maintenance before it can be loaded safely. No revisions were discarded.');
-      kept=rows.slice(0,10000);try{await this.trim(title,'',{max:2000,budget:8000});}catch(_){/* best effort: the next load trims again */}}
+      throw Error('Saved history needs archive maintenance before it can be loaded safely. No revisions were discarded.');}
     return this.decode(kept).get(title)||null;}
   async getMany(type,ids){
     if(!Array.isArray(ids)||ids.length>100)throw Error('Read up to 100 saved records at a time.');if(!ids.length)return new Map();

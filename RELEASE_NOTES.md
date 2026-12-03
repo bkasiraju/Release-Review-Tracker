@@ -1,4 +1,8 @@
 ### 1.1.1-LIVE r60 (folded)
+- Fixed the "Request timed out" (25 s) on the plan: a plan now reads only its newest 3,000 saved rows (was up to 10,000) and cleans up at most 1,000 old rows per load.
+- Fixed the console error "requestFullscreen ... user gesture": opening a #/plan?full link no longer asks the browser for full screen until you click.
+
+### 1.1.1-LIVE r60 (folded)
 - Grouped view: expanding or collapsing an epic keeps that same row where it was clicked and the page no longer jumps.
 - Presentation: the full-screen button/key no longer raises "requestFullscreen ... user gesture" errors; a refused full screen is ignored quietly.
 
