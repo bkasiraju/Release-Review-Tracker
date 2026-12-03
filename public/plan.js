@@ -2516,7 +2516,7 @@ async function renderMulti(el,cached){
   const rows=[],pkeys=new Map();
   got.filter(g=>g.pl).forEach(({t,pl})=>{const pj=new Map((pl.projects||[]).map(x=>[x.id,x]));
     (pl.epics||[]).forEach(e=>{const pr=pj.get(e.projectId),sh=pr?projShort(pr):'',no=mNo(sh)||mNo(pr&&pr.name),key=pr?(no?'n:'+no.join('.'):'t:'+String(pr.name||sh).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()):'none';
-      if(!pkeys.has(key))pkeys.set(key,{key,no,label:pr?projLabel(pr):'(no project)',method:(pr&&pr.method||'').trim()});
+      if(!pkeys.has(key))pkeys.set(key,{key,no,label:pr?projLabel(pr):'(no project)',short:pr?projShort(pr):'(no project)',tip:pr?[projLabel(pr),pr.method?'V2MOM method: '+pr.method:'',pr.theme?'Theme: '+pr.theme:''].filter(Boolean).join('\n'):'',method:(pr&&pr.method||'').trim()});
       rows.push({e,t,pk:pkeys.get(key),days:days(e)});});});
   const state=P.mview||(P.mview={group:'project',fold:new Set()});
   const gOf=r=>{const e=r.e;switch(state.group){
@@ -2535,7 +2535,7 @@ async function renderMulti(el,cached){
   const gsorted=[...groups.values()].sort((a,b)=>a.ord-b.ord||(state.group==='project'||state.group==='outcome'?mCmp(a.no,b.no):0)||(state.group==='priority'?a.n-b.n:0)||String(a.label).localeCompare(String(b.label)));
   const cols=mCols(),span=Math.max(1,cols.length);
   const epicLink=e=>e.gusId?`<a href="${esc(H.GUS)}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener">${esc(e.name||'(unnamed epic)')}</a>`:esc(e.name||'(unnamed epic)');
-  const CELL={project:r=>esc(r.pk.label),name:r=>epicLink(r.e),team:r=>esc(r.t.short||r.t.Name),outcome:r=>esc((r.e.outcome||'').trim()||'—'),theme:r=>esc(r.e.theme||''),owners:r=>esc((r.e.ownerNames||[]).join(', ')),ws:r=>String((r.e.workstreams||[]).length),estimate:r=>String(fmt(r.days)),line:r=>r.e.line==='BTL'?'BTL':'ABL',priority:r=>r.e.priority==null?'':'P'+r.e.priority,release:r=>esc(r.e.releaseName||''),pmethod:r=>esc(r.pk.method||'')};
+  const CELL={project:r=>state.group==='outcome'&&r.pk.tip?`<span class="pl-mshort" title="${esc(r.pk.tip)}" tabindex="0">${esc(r.pk.short)}</span>`:esc(r.pk.label),name:r=>epicLink(r.e),team:r=>esc(r.t.short||r.t.Name),outcome:r=>esc((r.e.outcome||'').trim()||'—'),theme:r=>esc(r.e.theme||''),owners:r=>esc((r.e.ownerNames||[]).join(', ')),ws:r=>String((r.e.workstreams||[]).length),estimate:r=>String(fmt(r.days)),line:r=>r.e.line==='BTL'?'BTL':'ABL',priority:r=>r.e.priority==null?'':'P'+r.e.priority,release:r=>esc(r.e.releaseName||''),pmethod:r=>esc(r.pk.method||'')};
   const epicRow=r=>`<tr>${cols.map(k=>`<td${k==='estimate'||k==='ws'?' class="num"':''}>${CELL[k](r)}</td>`).join('')}</tr>`;
   const body=gsorted.map(g=>{const k=String(g.k),open=!state.fold.has(k),d=g.rs.reduce((n,r)=>n+r.days,0),tn=new Set(g.rs.map(r=>r.t.Id)).size;
     return `<tr class="pl-m-pj"><th colspan="${span}"><button type="button" class="pl-caret" data-mg="${esc(k)}" aria-expanded="${open}" aria-label="${open?'Collapse':'Expand'} ${esc(g.label)}">${open?'▾':'▸'}</button> ${esc(g.label)} <small>${g.rs.length} epic${g.rs.length===1?'':'s'} · ${tn} team${tn===1?'':'s'} · ${fmt(d)} days</small></th></tr>`+(open?g.rs.map(epicRow).join(''):'');}).join('');

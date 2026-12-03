@@ -4433,3 +4433,4 @@ html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin{line-height:20px!important;p
 html body .pl-grid tr:has(.pl-nmw>.pl-brk)>td.c-name{position:relative;z-index:2;overflow:visible!important}
 html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin{flex:0 0 auto!important;width:calc(100% - 55px + var(--wsw,0px) - 8px)!important;max-width:none!important}
 html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin{margin-right:calc(-1*var(--wsw,0px))!important}
+.pl-mshort{cursor:help;border-bottom:1px dotted currentColor;white-space:nowrap}

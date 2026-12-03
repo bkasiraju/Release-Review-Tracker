@@ -1,5 +1,8 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r68)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r69)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r69 (folded)
+- Release Planning roll-up of several teams, grouped by outcome: the Project (Measure) column shows the short form (e.g. M1.1.1); hovering shows the full name, V2MOM method and theme.
 
 ### 1.1.2-LIVE r68 (folded)
 - Save to GUS HTTP 413: the plan is now saved in small pieces only. Changed epics go in groups under about 24 KB, each plan field (people, projects, window...) in its own request and only when it changed, then a tiny request with the epic order. The old fallback that sent the whole plan in one request is gone, and the piece size halves on every 413. The error message now says the plan size, the largest piece sent and the largest epic.
