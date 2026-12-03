@@ -1,3 +1,6 @@
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r67)
+- Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
 ### 1.1.1-LIVE r66 (folded)
 - Fixed "Saved history needs archive maintenance. No records were truncated.": loading many epic summaries at once now reads 8 epics per query (100 together held more than 10,000 saved rows).
 - 504 Gateway Timeout: every plan save also writes the audit log, which re-read the audit history (4,000+ rows, three times) each time. The audit log and action items are now read from their newest rows only and their old revisions are cleaned up like the plan's.
