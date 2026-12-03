@@ -1,5 +1,15 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r91)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r92)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r92 (folded)
+- Planner sync bar: the Save-to-GUS progress and the To GUS / From GUS schedule are now one compact line directly below the tabs. From GUS sits on the left (status, countdown, interval, Pull from GUS), progress in the middle ("Saving to GUS n%", "Pulling from GUS"), To GUS on the right (status, countdown, last saved, Save now, interval, Save to GUS). Small 3D upload/download icons and green/amber/blue status pills; on narrow screens the section names are dropped so the bar stays on one line. Dark mode follows the app theme.
+- "✓ Saved to GUS" disappears after 5 seconds.
+- A Save to GUS run that stops reporting (tab closed, computer asleep, offline) shows "Save to GUS stopped at d/t" with a "Save to GUS again" button. The running browser now reports every 30 s, so a single slow epic no longer looks stopped, and your own run is never shown as stopped.
+- Scheduled saves never overlap: a save that comes due while one is still running waits and runs once right after, only if edits are still waiting.
+- GUS writes send only what changed: each epic sends only the fields that differ from what GUS last agreed (name, owner, release, effort, outcome); each workstream sends only a changed name, assignee or days. Applies to every user and team; GUS scoping per team and release is unchanged.
+- Release Planner and Planned Release Summary tab labels are bold.
+- Code review: independent static-only review (no tests or browser run by the reviewer), ApproveWithCaveats with no blocking issues, for f830a29 and the follow-up 8620ad8. Caveats: an unchanged epic field is no longer re-sent with another change, so a stale GUS value is corrected only on the next pull or edit of that field; the 5 s auto-hide uses the starting browser's clock; Save now pressed during a running push gives no feedback (it runs right after); duplicate CSS rules to tidy up.
+- Verified with unit tests (381 pass, 44 pre-existing failures, same set as before) and fixture browser flows (bar order and one-line fit at 1500 and 1050 px in light and dark, middle progress during a pull, delta payloads for an epic rename and a workstream days change, 5 s dismiss, stalled run and Save to GUS again, cadence strip, epic delete with retry). Fixture verification only; live GUS verification is pending.
 
 ### 1.1.2-LIVE r91 (folded)
 - Team-wide GUS schedule: edits go to GUS every 5 min by default (1, 5, 15 or 30 min, or Save now only), set once in the plan for the whole team. A strip above the plan shows what is waiting, the countdown to the next save and pull, Save now and Pull now. Pulls from GUS run every 5, 10 or 15 min (or Off) and also when the tab is shown again. Each browser sends a few seconds after the shared time so a team does not call GUS in the same second. Rows show grey (waiting), green (in GUS) or red (refused); closing the tab with your own edits still waiting asks first.
