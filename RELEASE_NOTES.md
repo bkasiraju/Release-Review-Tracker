@@ -1,3 +1,10 @@
+### 1.1.1-LIVE r50 (folded)
+- Presentation: new "Group by outcome" button (on by default when the planner is grouped by outcome). Each outcome gets a slide listing its epics with their SMART goals, then its epic slides; the epic list is grouped under outcome headings.
+- Grouped by Outcome: the per-epic icons (GUS link, SMART goal, outcome, activity, comments) are in one "..." menu next to + WS, so the SMART goal text uses the freed width.
+- Expanded projects/epics no longer fold shut when the plan is saved, merged or synced: only rows never seen before start collapsed.
+- Pull from GUS (and the automatic poll) removes workstreams that are no longer on the epic in GUS (deleted, Never or Duplicate), and moves workstreams whose story moved to another epic.
+- Deleting a project from GUS now deletes this dashboard's epics of that project in GUS first (GUS refuses a project that still has epics); it stops with a clear message if GUS will not delete one.
+
 ### 1.1.1-LIVE r49 (folded)
 - Outcome view fits one page: long outcome names wrap. The SMART goal now fills the row width like Group by Project and wraps when long.
 - Fixed "Updated N epics / 24 workstreams in GUS" on every refresh: the per-workstream GUS baseline was not saved, so every reload treated all linked workstreams as dashboard edits and re-pushed them. The baseline is now saved, and a workstream with no baseline takes GUS's value instead of overwriting GUS.

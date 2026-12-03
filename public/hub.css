@@ -4381,3 +4381,9 @@ html body .pl-grid tr.pl-g-out .pl-g-meas{display:inline-flex;flex-wrap:wrap;gap
 /* plan r49: the SMART goal takes the whole row width and wraps */
 html body .pl-grid .pl-nmw>.pl-goalin{flex:1 1 0;min-width:12ch;width:auto;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:18px;padding:3px 8px;border:1px solid transparent;border-radius:4px;font:500 13px/18px inherit;color:inherit;text-overflow:clip;overflow:visible;height:auto}
 html body .pl-grid tr[data-e]:not([data-wr]) td.c-name .pl-nmw:has(>.pl-goalin){align-items:flex-start;flex-wrap:nowrap}
+
+/* plan r49: outcome grouping keeps the epic icons in one menu */
+html body .pl-grid .pl-acts{position:relative;flex:0 0 auto;display:inline-flex}
+html body .pl-grid .pl-acts-t{width:26px;height:26px;border-radius:50%;font-size:16px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0}
+html body .pl-acts-pop{position:fixed;z-index:2000;display:flex;align-items:center;gap:6px;padding:6px 8px;background:#fff;border:1px solid #d8dde6;border-radius:12px;box-shadow:0 6px 20px rgba(3,45,96,.18)}
+html body .pl-acts-pop[hidden]{display:none}
