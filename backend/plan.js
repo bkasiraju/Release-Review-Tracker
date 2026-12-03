@@ -102,7 +102,8 @@ async function liveInSync(sf, plan, includeBtl) {
     if (x.Development_Lead__c && id15(g.Development_Lead__c) !== id15(x.Development_Lead__c)) continue;
     if (Object.values(ROLE_FIELDS).some(([f]) => x[f] && id15(g[f]) !== id15(x[f]))) continue;
     const gh = descHead(g.Description__c), xh = descHead(x.Description__c);
-    if (plainText(gh.rest) !== plainText(xh.rest) || gh.outcome !== xh.outcome) continue; // the Outcome in the description must match too
+    const isH = v => /<\/?[a-z][^>]*>/i.test(String(v || ''));
+    if (plainText(gh.rest) !== plainText(xh.rest) || gh.outcome !== xh.outcome || isH(g.Description__c) !== isH(x.Description__c)) continue; // a description still in the old plain format is rewritten once with line breaks // the Outcome in the description must match too
     same.add(e.id);
   }
   same.rows = rows; // the live GUS values, so a save sends only the fields that differ
@@ -1063,23 +1064,23 @@ function epicDescription(e, project, includeBtl) {
   // An epic described by the user keeps exactly that rich text in GUS (after its SMART goal, if any); nothing generated is appended.
   // The Outcome follows the SMART goal at the top of the description (it is also the first line of Epic Health Comments).
   if (e.description) return composeDesc(e.smartGoal, e.outcome, descHead(e.description).rest, true).slice(0, 30000);
-  const L = [];
-  if (e.smartGoal) L.push(/^SMART Goal:/.test(goalText(e.smartGoal)) ? goalText(e.smartGoal) : 'SMART Goal: ' + goalText(e.smartGoal), '');
-  if (e.outcome) L.push(outcomeLine(e.outcome), '');
-  if (project) L.push('Project: ' + (project.name || '') + (project.short ? ' (' + project.short + ')' : ''));
-  if (e.releaseName) L.push('Planned release: ' + e.releaseName);
-  L.push('Line: ' + (e.line === 'ABL' ? 'Above the line (ABL)' : 'Below the line (BTL)'));
-  if (e.status) L.push('Status: ' + e.status);
-  if (e.theme) L.push('Theme: ' + e.theme);
-  if (e.hrp) L.push('HRP: ' + e.hrp);
-  if (e.v2mom) L.push('V2MOM: ' + e.v2mom);
-  if (e.ownerNames && e.ownerNames.length) L.push('Owner(s): ' + e.ownerNames.join(', '));
-  if (e.doc) L.push('Design doc: ' + e.doc);
-  L.push('Planned effort: ' + effortOf(e, includeBtl) + ' days');
+  // Generated description, as rich text so GUS shows it on separate lines: SMART goal and Outcome, then one line per plan detail, then the workstreams as a list.
+  const lines = [];
+  if (project) lines.push(['Measure', (project.name || '') + (project.short ? ' (' + project.short + ')' : '')]);
+  if (e.releaseName) lines.push(['Planned release', e.releaseName]);
+  lines.push(['Line', e.line === 'ABL' ? 'Above the line (ABL)' : 'Below the line (BTL)']);
+  if (e.status) lines.push(['Status', e.status]);
+  if (e.theme) lines.push(['Theme', e.theme]);
+  if (e.hrp) lines.push(['HRP', e.hrp]);
+  if (e.v2mom) lines.push(['V2MOM', e.v2mom]);
+  if (e.ownerNames && e.ownerNames.length) lines.push(['Owner(s)', e.ownerNames.join(', ')]);
+  if (e.doc) lines.push(['Design doc', e.doc]);
+  lines.push(['Planned effort', effortOf(e, includeBtl) + ' days']);
+  let body = '<p>' + lines.map(([k, v]) => '<b>' + escH(k) + ':</b> ' + escH(v)).join('<br>') + '</p>';
   const ws = e.workstreams.filter(w => includeBtl || wsLine(e, w) === 'ABL');
-  if (ws.length) { L.push('', 'Workstreams:'); for (const w of ws) L.push('- ' + (w.name || '(unnamed)') + ' | ' + ((w.engNames && w.engNames.length ? w.engNames : [w.engName].filter(Boolean)).join(', ') || 'unassigned') + ' | ' + w.days + 'd' + (w.status ? ' | ' + w.status : '')); }
-  L.push('', 'Created from the ReleaseIQ release plan.');
-  return L.join('\n').slice(0, 30000);
+  if (ws.length) body += '<p><b>Workstreams:</b></p><ul>' + ws.map(w => '<li>' + escH([w.name || '(unnamed)', (w.engNames && w.engNames.length ? w.engNames : [w.engName].filter(Boolean)).join(', ') || 'unassigned', w.days + 'd', w.status || ''].filter(Boolean).join(' | ')) + '</li>').join('') + '</ul>';
+  body += '<p>Created from the ReleaseIQ release plan.</p>';
+  return composeDesc(e.smartGoal, e.outcome, body, true).slice(0, 30000);
 }
 
 // New projects are tagged to the team's program automatically; `program` is that program (or null when GUS has none).

@@ -68,13 +68,21 @@ function banner(text,type='',options={}){const el=$('global-banner');clearTimeou
 // Host handlers have a 25 s limit. These actions persist partial progress (snapshot/work caches), so a retry resumes cheaply.
 const RETRY_ACTIONS=new Set(['executive-plan','executive-blurb','measure-summary-cache','executive-cache-save']);
 const isHostTimeout=error=>error?.name!=='TimeoutError'&&/timed out|took too long|25 seconds|HTTP 50[234]/i.test(error?.message||'');
+// One request queue for the whole page: at most NET.max requests in flight, and after a 429 every request waits out the same pause (instead of each caller retrying on its own and keeping GUS Apps rate limiting).
+const NET={max:4,active:0,q:[],gate:0};
+function netSlot(){return new Promise(res=>{const go=()=>{const w=NET.gate-Date.now();if(w>0){setTimeout(go,w+Math.random()*400);return;}if(NET.active<NET.max){NET.active++;res();}else NET.q.push(go);};go();});}
+function netFree(){NET.active=Math.max(0,NET.active-1);const n=NET.q.shift();if(n)n();}
+window.apiRateLimited=()=>Date.now()<NET.gate||!!(state.rateLimitedUntil&&Date.now()<state.rateLimitedUntil);
 async function api(action,data={},metric=null){
   const attempts=RETRY_ACTIONS.has(action)?4:1;
   let waits=0;
-  for(let attempt=1;;attempt++){try{return await apiOnce(action,data,metric);}catch(error){if(error&&error.status===429){if(waits>=3)throw error;const ms=Math.min(30000,(error.retryAfter||[2,5,10][waits]||10)*1000);waits++;attempt--;await new Promise(r=>setTimeout(r,ms+Math.random()*500));continue;} // rate limited: the request was not processed, so wait and send it again
+  for(let attempt=1;;attempt++){try{return await apiOnce(action,data,metric);}catch(error){if(error&&error.status===429){if(waits>=3)throw error;const ms=Math.min(30000,(error.retryAfter||[3,8,15][waits]||15)*1000);waits++;attempt--;NET.gate=Math.max(NET.gate,Date.now()+ms);continue;} // rate limited: the request was not processed, so wait and send it again
    if(!isHostTimeout(error))throw error;if(attempt>=attempts){if(attempts>1)error.message+=` (retried ${attempts} times; the request exceeded the GUS Apps time limit. Try again shortly.)`;throw error;}await new Promise(r=>setTimeout(r,1000*attempt));}}
 }
 async function apiOnce(action,data={},metric=null){
+  await netSlot();try{return await apiSend(action,data,metric);}finally{netFree();}
+}
+async function apiSend(action,data={},metric=null){
   if(metric)metric.requests++;
   const local=['localhost','127.0.0.1'].includes(location.hostname);
   const match=location.pathname.match(/\/applets\/([a-z0-9-]+)/i);

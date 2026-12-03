@@ -37,7 +37,7 @@ test('commit creates project then epic for ABL only, saves effort, and stores GU
   assert.deepEqual(writes[0][2],{Name:'M1: Baseline',Program__c:PROG});
   const {Description__c:desc,...core}=writes[1][2];
   assert.deepEqual(core,{Name:'ABL epic',Team__c:T,Project__c:'a1PEE00000PRJ0001A',Planned_Release__c:REL,Planned_Story_Points__c:9.5,Priority__c:2});
-  assert.match(desc,/Workstreams:/);assert.match(desc,/Planned release: /);
+  assert.match(desc,/Workstreams:/);assert.match(desc,/Planned release:<\/b> /);
   const saved=(await plan.getPlan(store,T)).plan;assert.equal(saved.epics[0].gusId,'a0XEE00000EPC0001A');assert.equal(saved.epics[1].gusId,'');assert.equal(saved.projects[0].gusId,'a1PEE00000PRJ0001A');
   const log2=[];await plan.commitPlan(sfMock(log2),store,T,true);assert.equal(log2.filter(x=>x[0]==='c').length,0);assert.equal(log2.filter(x=>x[0]==='u').length,0);
 });
@@ -371,7 +371,9 @@ test('Outcome: kept below the SMART goal at the top of the GUS Description (plai
   assert.deepEqual(descHead('<p>SMART Goal: G</p><p>Outcome: O &amp; P</p><p>Body</p>'), { goal: 'G', outcome: 'O & P', rest: '<p>Body</p>' });
   const e = { name: 'E', line: 'ABL', smartGoal: 'G', outcome: 'O', description: '<p>Body</p>', workstreams: [] };
   assert.equal(epicDescription(e, null, false), '<p>SMART Goal: G</p><p>Outcome: O</p><p>Body</p>');
-  assert.match(epicDescription({ ...e, description: '' }, null, false), /^SMART Goal: G\n\nOutcome: O\n\n/);
+  const gen = epicDescription({ ...e, description: '', releaseName: 'MQ 268', ownerNames: ['A B'], workstreams: [{ id: 'w', name: 'WS <1>', days: 5, engNames: ['C D'], line: 'ABL' }] }, { name: 'HRP M1.1.3 - Availability', short: 'HRP M1.1.3' }, false);
+  assert.equal(gen, '<p>SMART Goal: G</p><p>Outcome: O</p><p><b>Measure:</b> HRP M1.1.3 - Availability (HRP M1.1.3)<br><b>Planned release:</b> MQ 268<br><b>Line:</b> Above the line (ABL)<br><b>Owner(s):</b> A B<br><b>Planned effort:</b> 5 days</p><p><b>Workstreams:</b></p><ul><li>WS &lt;1&gt; | C D | 5d</li></ul><p>Created from the ReleaseIQ release plan.</p>');
+  assert.deepEqual(descHead(gen).goal, 'G'); assert.equal(withOutcomeDesc(gen, 'O2'), gen.replace('Outcome: O<', 'Outcome: O2<'));
   assert.equal(epicDescription({ ...e, smartGoal: '', outcome: '' }, null, false), '<p>Body</p>');
   // dashboard edit: Epic Health Comments and Description written together
   const EP = 'a0XEE00000EPC0001A', upd = [];
