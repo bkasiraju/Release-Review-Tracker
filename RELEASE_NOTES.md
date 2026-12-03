@@ -1,4 +1,10 @@
 ### 1.1.1-LIVE r63 (folded)
+- Timeouts on Save to GUS and Pull from GUS: every request now covers only a slice of the plan and runs one after another, so none nears the 25 s host limit however many epics there are or who else is saving.
+  - The Save to GUS review is read 30 epics per request, and each save request looks up GUS only for its own epics (before, every 3-epic save request re-checked the whole plan).
+  - Pull from GUS lists the release's epics 250 per request (it was one request for up to 1,000).
+- Auto-save now starts immediately after an edit (was after 1.5 s) and also when you leave the tab.
+
+### 1.1.1-LIVE r63 (folded)
 - Presentation mode: child work items (those with a parent work item) are no longer listed under an epic's workstreams. The epic drawer and GUS-matching counts outside the deck are unchanged.
 
 ### 1.1.1-LIVE r62 (folded)

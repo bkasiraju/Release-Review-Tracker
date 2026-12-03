@@ -698,12 +698,14 @@ async function epicScope(sf, teamId) {
 }
 
 // The team's epics already in GUS, so they can be added to the plan table instead of retyped.
-async function listEpics(sf, teamId) {
+async function listEpics(sf, teamId, after) {
   planKey(teamId);
+  // One page of 250 per request (ordered by Id; `next` is the cursor for the following page), so a big release never runs into the host's 25 s limit.
+  const cursor = /^[a-zA-Z0-9]{15,18}$/.test(String(after || '')) ? ` AND Id > '${after}'` : '';
   const scope = await epicScope(sf, teamId);
-  const rows = (await sf.query(`SELECT Id, Name, Team__c, Team__r.Name, Project__c, Project__r.Name, Project__r.V2MOM_Method__c, Project__r.Program__c, Project__r.Program__r.Name, Planned_Release__c, Planned_Release__r.Name, Development_Lead__c, Development_Lead__r.Name, OwnerId, Owner.Name, Planned_Story_Points__c FROM ADM_Epic__c WHERE ${scope.where} AND (NOT Name LIKE '\\_\\_%') ORDER BY Name LIMIT 1000`)).records || [];
+  const rows = (await sf.query(`SELECT Id, Name, Team__c, Team__r.Name, Project__c, Project__r.Name, Project__r.V2MOM_Method__c, Project__r.Program__c, Project__r.Program__r.Name, Planned_Release__c, Planned_Release__r.Name, Development_Lead__c, Development_Lead__r.Name, OwnerId, Owner.Name, Planned_Story_Points__c FROM ADM_Epic__c WHERE ${scope.where} AND (NOT Name LIKE '\\_\\_%')${cursor} ORDER BY Id LIMIT 250`)).records || [];
   const tprog = await teamProgram(sf, teamId);
-  return { epics: rows.map(r => ownProject({ id: r.Id, name: r.Name, teamId: r.Team__c || '', teamName: (r.Team__r && r.Team__r.Name) || '', projectId: r.Project__c || '', projectName: (r.Project__r && r.Project__r.Name) || '', method: (r.Project__r && r.Project__r.V2MOM_Method__c) || '', programId: (r.Project__r && r.Project__r.Program__c) || '', programName: (r.Project__r && r.Project__r.Program__r && r.Project__r.Program__r.Name) || '', releaseId: r.Planned_Release__c || '', releaseName: (r.Planned_Release__r && r.Planned_Release__r.Name) || '', ...leadOf(r), points: Number(r.Planned_Story_Points__c) || 0 }, tprog)) };
+  return { epics: rows.map(r => ownProject({ id: r.Id, name: r.Name, teamId: r.Team__c || '', teamName: (r.Team__r && r.Team__r.Name) || '', projectId: r.Project__c || '', projectName: (r.Project__r && r.Project__r.Name) || '', method: (r.Project__r && r.Project__r.V2MOM_Method__c) || '', programId: (r.Project__r && r.Project__r.Program__c) || '', programName: (r.Project__r && r.Project__r.Program__r && r.Project__r.Program__r.Name) || '', releaseId: r.Planned_Release__c || '', releaseName: (r.Planned_Release__r && r.Planned_Release__r.Name) || '', ...leadOf(r), points: Number(r.Planned_Story_Points__c) || 0 }, tprog)), next: rows.length >= 250 ? String(rows[rows.length - 1].Id) : '' };
 }
 
 // The epic's owner as the planner shows it: the development lead, or the GUS record owner when no lead is set (queues are ignored).
@@ -1030,7 +1032,7 @@ function review(plan, releaseIds, program, includeBtl, liveSame) {
 const inFlight = new Set();
 async function commitPlan(sf, store, teamId, confirm, includeBtl, acknowledged, only) {
   planKey(teamId);
-  if (!confirm) return commitRun(sf, store, teamId, confirm, includeBtl, acknowledged);
+  if (!confirm) return commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, only);
   // One save per team at a time: a double click or second tab can never race into duplicate epics.
   if (inFlight.has(teamId)) throw new Error('A save to GUS is already running for this team. Wait for it to finish, then review again.');
   inFlight.add(teamId);
@@ -1039,26 +1041,29 @@ async function commitPlan(sf, store, teamId, confirm, includeBtl, acknowledged, 
 async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, only) {
   if (confirm && acknowledged === false) throw new Error('Review the summary and accept it before the epics are created in GUS.');
   const { plan } = await getPlan(store, teamId);
+  // A request names the epics it covers (`only`): the GUS look-ups below are limited to those epics, so every request stays well under the host's 25 s limit however large the plan is.
+  const onlySet = Array.isArray(only) && only.length ? new Set(only.map(String)) : null, scoped = onlySet ? plan.epics.filter(x => onlySet.has(String(x.id))) : plan.epics, scopedProjects = new Set(scoped.map(x => x.projectId));
   const rel = await Promise.all([teamReleases(sf, teamId, true), teamReleases(sf, teamId, false)]).then(([a, b]) => new Set([...a, ...b].map(x => x.Id)), () => null); // upcoming releases too: the full list is capped at 100 rows and can miss them
   const program = await teamProgram(sf, teamId);
   // A shared project linked to another team's program (older shared links) is treated as unlinked: it is found or created by name in this team's own program.
   const common = await commonProgram(sf).catch(() => null);
   if (program) { const seeded = new Set(SEED_PROJECTS.map(x => x.id)); for (const p of plan.projects) if (seeded.has(p.id) && p.gusId && p.programId !== program.id && !(common && p.programId === common.id)) { p.gusId = ''; p.programId = ''; p.programName = ''; } }
   // HRP measures live once in the common program: a plan project still linked to this team's old copy (or unlinked) is pointed at the shared one so a save never moves epics back.
-  if (common) await Promise.all(plan.projects.filter(p => isHrpMeasure(p.name) && !(p.gusId && p.programId === common.id)).map(async p => {
+  if (common) await Promise.all(plan.projects.filter(p => scopedProjects.has(p.id) && isHrpMeasure(p.name) && !(p.gusId && p.programId === common.id)).map(async p => {
     const c = await commonProject(sf, p.name).catch(() => null);
     if (c) { p.gusId = c.id; p.programId = common.id; p.programName = common.name; }
   }));
   // Do not trust the browser's flag for epics of other teams: look up each saved epic's real team (best effort; the flag is kept if the lookup fails).
   const teamOf = new Map();
-  const gids = [...new Set(plan.epics.map(e => e.gusId).filter(Boolean))];
+  const gids = [...new Set(scoped.map(e => e.gusId).filter(Boolean))];
   const teamChunks = []; for (let i = 0; i < gids.length; i += 150) teamChunks.push(gids.slice(i, i + 150));
   await Promise.all(teamChunks.map(async ch => {
     try { for (const r of (await sf.query(`SELECT Id, Team__c FROM ADM_Epic__c WHERE Id IN (${ch.map(x => `'${gid(x)}'`).join(',')})`)).records || []) teamOf.set(String(r.Id).slice(0, 15), String(r.Team__c || '').slice(0, 15)); } catch (_) { /* keep the saved flags */ }
   }));
-  for (const e of plan.epics) if (e.gusId && teamOf.has(String(e.gusId).slice(0, 15))) e.foreign = teamOf.get(String(e.gusId).slice(0, 15)) !== String(teamId).slice(0, 15);
-  const liveSame = await liveInSync(sf, plan, includeBtl === true).catch(() => new Set());
+  for (const e of scoped) if (e.gusId && teamOf.has(String(e.gusId).slice(0, 15))) e.foreign = teamOf.get(String(e.gusId).slice(0, 15)) !== String(teamId).slice(0, 15);
+  const liveSame = await liveInSync(sf, { ...plan, epics: scoped }, includeBtl === true).catch(() => new Set());
   const preview = review(plan, rel, program, includeBtl === true, liveSame);
+  if (onlySet) { preview.items = preview.items.filter(i => onlySet.has(String(i.epicId))); preview.blockers = preview.blockers.filter(b => onlySet.has(String(b.epicId))); preview.counts = { create: preview.items.filter(i => i.action === 'create').length, update: preview.items.filter(i => i.action === 'update').length, unchanged: preview.items.filter(i => i.action === 'unchanged').length }; }
   if (!confirm) return { preview };
   if (!preview.items.length) throw new Error('No epics to save. Mark epics ABL (or include below-the-line epics) to save them to GUS.');
   if (preview.blockers.length) throw new Error(`Fix ${preview.blockers.length} epic(s) before saving to GUS.`);
@@ -1066,7 +1071,6 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
   refsCache.delete(teamId);
   const done = { projects: new Map(), epics: new Map(), synced: new Map() }, results = [];
   const byProject = new Map(plan.projects.map(p => [p.id, p]));
-  const onlySet = Array.isArray(only) && only.length ? new Set(only.map(String)) : null; // one slice of the save per request keeps each call under the host's 25 s limit
   for (const e of plan.epics.filter(x => (includeBtl === true || x.line === 'ABL') && (!onlySet || onlySet.has(String(x.id))))) {
     const project = byProject.get(e.projectId), r = { epicId: e.id, name: e.name };
     const pv = actionOf.get(e.id);

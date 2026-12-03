@@ -12,6 +12,18 @@ async function callJob(action,data,kind){ // a plain request with the button spi
   SYNC[kind]++;syncBadge();
   try{return await retry1(()=>call(action,data));}finally{SYNC[kind]--;syncBadge();}
 }
+/** Every GUS epic of the release scope, read a page of 250 per request (each request stays far below the host's 25 s limit). */
+async function gusEpicsAll(){const out=[];let after='';for(let n=0;n<40;n++){const r=await retry1(()=>call('plan-gus-epics',{teamId:H.team.Id,...(after?{after}:{})}));out.push(...(r.epics||[]));after=r.next||'';if(!after)break;}return {epics:out};}
+/** The Save to GUS review, read in slices of 30 epics (a few at a time) and joined, so the check of a large plan never runs past the host's 25 s limit. */
+async function previewChunked(btl){
+  SYNC.save++;syncBadge();
+  try{
+    const ids=P.plan.epics.filter(e=>btl||e.line==='ABL').map(e=>e.id),sl=[];for(let i=0;i<ids.length;i+=30)sl.push(ids.slice(i,i+30));if(!sl.length)sl.push([]);
+    const parts=await pool(sl,3,only=>retry1(()=>call('plan-commit',{teamId:H.team.Id,confirm:false,includeBtl:!!btl,...(only.length?{only}:{})})));
+    const items=parts.flatMap(r=>r.preview.items),blockers=parts.flatMap(r=>r.preview.blockers),c=a=>items.filter(i=>i.action===a).length;
+    return {preview:{...parts[0].preview,items,blockers,counts:{create:c('create'),update:c('update'),unchanged:c('unchanged')}}};
+  }finally{SYNC.save--;syncBadge();}
+}
 /** Send a long list in small slices, a few at a time, and join the {results:[]} in order. */
 async function callSliced(action,data,key,size,kind){
   SYNC[kind]++;syncBadge();
@@ -463,7 +475,7 @@ function newEpicAt(pid){
     ed.addEventListener('paste',ev=>{const cd=ev.clipboardData;if(!cd)return;ev.preventDefault();const h=cd.getData('text/html');document.execCommand('insertHTML',false,h?cleanRich(h):esc(cd.getData('text/plain')).replace(/\n/g,'<br>'));});
     ed.addEventListener('keydown',ev=>{if((ev.metaKey||ev.ctrlKey)&&!ev.altKey){const k={b:'bold',i:'italic',u:'underline'}[ev.key.toLowerCase()];if(k){ev.preventDefault();document.execCommand(k,false,null);}}});
   }
-  call('plan-gus-epics',{teamId:H.team.Id}).then(r=>{const inPlan=new Set(pl.epics.map(e=>e.gusId).filter(Boolean)),own=(r.epics||[]).filter(g=>!inPlan.has(g.id)&&pr.gusId&&g.projectId===pr.gusId),found=xeps.filter(g=>!own.some(o=>o.id===g.id));xeps=own.concat(found);const had=xSel.value;
+  gusEpicsAll().then(r=>{const inPlan=new Set(pl.epics.map(e=>e.gusId).filter(Boolean)),own=(r.epics||[]).filter(g=>!inPlan.has(g.id)&&pr.gusId&&g.projectId===pr.gusId),found=xeps.filter(g=>!own.some(o=>o.id===g.id));xeps=own.concat(found);const had=xSel.value;
     xSel.innerHTML=xeps.length?`<option value="">Select an epic…</option>`+xeps.map(g=>opt(g.id,g.name,false)).join(''):opt('',pr.gusId?'No other epics of this project — use Find above for any GUS epic':'Use Find above to add any GUS epic',true);
     if(found.length)fill(had);
     pc.textContent=`${xeps.length-found.length} of this project not yet in the table`;},e=>{xSel.innerHTML=opt('','Could not load GUS epics',true);pc.textContent=String(e&&e.message||e).slice(0,60);});
@@ -928,12 +940,12 @@ function stateEl(){let c=document.getElementById('pl-state');if(!c){const t=docu
 function showSaved(d,flash){const n=document.getElementById('ri-saved');if(!n||!d)return;const t=new Date(d);if(isNaN(t))return;n.hidden=false;n.textContent='Saved '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});n.title='Saved to GUS Apps '+t.toLocaleString();n.classList.remove('flash');if(flash){void n.offsetWidth;n.classList.add('flash');}}
 function setState(s){P.state=s;if(s==='saved'){P.stateAt=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});showSaved(new Date(),true);}const c=stateEl();if(c){c.className='pl-state '+s;c.innerHTML=stateText();}}
 // Auto-save: every edit is saved quietly in the background shortly after the last change, and a 2-minute heartbeat retries anything still unsaved.
-const AUTOSAVE_MS=1500,HEARTBEAT_MS=120000;
+const AUTOSAVE_MS=0,HEARTBEAT_MS=120000;
 function queueSave(){setState('dirty');clearTimeout(P.timer);P.timer=setTimeout(()=>{if(P.plan&&P.el&&P.el.isConnected)flush(true);},AUTOSAVE_MS);}
 setInterval(()=>{if(P.plan&&P.el&&P.el.isConnected&&(P.state==='dirty'||P.state==='error'))flush(true);},HEARTBEAT_MS);
 /** Keep the dashboard current with GUS: a quiet two-way sync every minute while the planner is open and nothing is unsaved, and whenever the tab comes back into view. */
 const gusPoll=()=>{if(P.plan&&P.el&&P.el.isConnected&&P.state==='saved'&&!P.autoBusy&&!document.hidden&&!document.querySelector('.pl-modal,.nd-overlay')){P.autoBusy=true;Promise.resolve(refreshFromGus(null,true)).catch(()=>{}).finally(()=>{P.autoBusy=false;});}};
-setInterval(gusPoll,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(gusPoll,500);});
+setInterval(gusPoll,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(gusPoll,500);else if(P.plan&&/^(dirty|error)$/.test(P.state))flush(true).catch(()=>{});}); // leaving the tab saves at once
 // Only warn when the plan really differs from what was last saved (a stale 'dirty'/'error' flag with nothing to lose must not block a reload); also push any pending save out now.
 // Only a person's own edits warrant the "Reload site?" prompt: values the page fills in by itself on load (GUS sync, derived fields) are rebuilt on the next load, so they must not trigger it.
 ['input','change','drop','click','keydown'].forEach(t=>document.addEventListener(t,ev=>{if(ev.isTrusted&&P.el&&ev.target&&ev.target.closest&&ev.target.closest('#pl-planner,.pl-modal,.pl-pop,.pl-mspop'))P.userEdit=true;},true));
@@ -1197,7 +1209,7 @@ async function pullEntry(btn){
   const pl=P.plan,k15=v=>String(v||'').slice(0,15),rid=k15(pl.window&&pl.window.releaseId);
   let list=[];btn.disabled=true;
   try{
-    const r=await callJob('plan-gus-epics',{teamId:H.team.Id},'pull'),inPlan=new Set(pl.epics.map(e=>k15(e.gusId)).filter(Boolean));
+    const r=await (async()=>{SYNC.pull++;syncBadge();try{return await gusEpicsAll();}finally{SYNC.pull--;syncBadge();}})(),inPlan=new Set(pl.epics.map(e=>k15(e.gusId)).filter(Boolean));
     list=(r.epics||[]).filter(g=>!inPlan.has(k15(g.id))&&(!rid||k15(g.releaseId)===rid));
   }catch(_){/* the normal pull below still works */}
   finally{btn.disabled=false;}
@@ -2363,7 +2375,7 @@ async function openCommit(btl){
   const el=openModal('Save to GUS','<div class="hub-loading" role="status"><span class="executive-spinner" aria-hidden="true"></span> Checking the plan…</div>',opener);
   el.querySelector('.nd-modal').classList.add('pl-cm');
   try{
-    const {preview}=await callJob('plan-commit',{teamId:H.team.Id,confirm:false,includeBtl:!!btl},'save'),it=preview.items.filter(x=>x.action!=='unchanged'),bl=preview.blockers.length,inSync=preview.items.length-it.length;
+    const {preview}=await previewChunked(btl),it=preview.items.filter(x=>x.action!=='unchanged'),bl=preview.blockers.length,inSync=preview.items.length-it.length;
     const rels=[...new Set(it.map(x=>x.release).filter(Boolean))],tot=it.reduce((a,x)=>a+(Number(x.effort)||0),0),nc=it.filter(x=>x.action==='create').length,nu=it.filter(x=>x.action==='update').length,nn=inSync,np=new Set(it.filter(x=>x.projectAction==='create-or-link').map(x=>x.project)).size;
     const wsRows=x=>x.workstreams.length?`<table class="pl-rv-ws"><thead><tr><th>Workstream</th><th>Engineer(s)</th><th>Days</th><th>Status</th></tr></thead><tbody>${x.workstreams.map(w=>`<tr><td>${esc(w.name||'(unnamed)')}</td><td>${esc(w.eng||'Unassigned')}</td><td>${fmt(w.days)}</td><td>${esc(w.status||'—')}</td></tr>`).join('')}</tbody></table>`:'<p class="note">No workstreams.</p>';
     const kv=(k,v)=>v?`<span><i>${k}</i>${esc(v)}</span>`:'';
