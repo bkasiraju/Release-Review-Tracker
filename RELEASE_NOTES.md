@@ -1,5 +1,9 @@
-## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r74)
+## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r75)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
+
+### 1.1.2-LIVE r75 (folded)
+- Planned Release Summary > Epic review: added an ATL/BTL column and a "Columns" chooser (tick the columns to show; remembered in this browser). Epics and groups are sorted by Project / measure in ascending order (M1.1.1, M1.1.2, M1.2.1 …); grouped views are shown as padded cards with the measure chips, epic count and points. The presentation deck also follows measure order.
+- Full screen on the summary tab now makes the whole summary full screen, with the filters and Group by visible. Filter bar redesigned: one card with a clean grid, search icon, and Group by / Epic row shows set apart.
 
 ### 1.1.2-LIVE r74 (folded)
 - Planned Release Summary > Epic review: the Group by menu (it was missing on this tab) with an Outcome option; groups can be collapsed and show their epic count and points. When grouped by Outcome, "Epic row shows" switches rows between the epic name and the SMART goal, like the planner's View menu.
