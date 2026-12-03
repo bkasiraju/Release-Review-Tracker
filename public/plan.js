@@ -132,14 +132,14 @@ async function commitChunked(btl,epicIds){
   const res=[];let failed=0,pending=0;const t0=Date.now(),nm=id=>((P.plan.epics.find(e=>e.id===id)||{}).name)||'epic';
   const G=P.gs=P.gs||{};G.state='syncing';G.step='commit';G.total=epicIds.length;G.done=0;G.at=Date.now();P.gsPaint&&P.gsPaint();
   const prog=(i,note)=>{const t=`Saving to GUS… ${i} of ${epicIds.length} done${failed?` · ${failed} failed`:''}${note?' · '+note:''}`;const b=document.getElementById('pl-confirm');if(b&&b.isConnected)b.textContent=t;G.done=i;P.gsPaint&&P.gsPaint();runPush({state:'running',total:epicIds.length,done:i,failed});runPaint();};
-  const persist=async()=>{if(!pending||P.plan!==plan0)return;pending=0;setState('dirty');runPush({},true);try{await flush(true);}catch(_){}};
-  const tid=(P.run&&P.run.teamId)||H.team.Id,runId=P.run&&P.run.id,plan0=P.plan;let stop='';
+  const persist=async()=>{if(!pending||!same())return;pending=0;setState('dirty');runPush({},true);try{await flush(true);}catch(_){}};
+  const tid=(P.run&&P.run.teamId)||H.team.Id,runId=P.run&&P.run.id,gen=P.seq,same=()=>!!(P.plan&&H.team&&H.team.Id===tid&&P.seq===gen);let stop=''; // same team and same load: a merge after a teammate's save keeps the run going
   try{
-    prog(0);
+    prog(0);await runPush({},true); // confirm this browser still holds the team's run before the first GUS write
     for(let i=0;i<epicIds.length;i++){
       // Stop (never write GUS) if this browser no longer holds the team's run, or the user switched team or reloaded the plan.
       if(RUN.lost&&RUN.lost===runId)stop='Another Save to GUS took over this run, so this one stopped.';
-      else if(!H.team||H.team.Id!==tid||P.plan!==plan0)stop='The team or plan changed during Save to GUS, so it stopped.';
+      else if(!same())stop='The team or plan changed during Save to GUS, so it stopped.';
       if(stop){for(let k=i;k<epicIds.length;k++){failed++;res.push({ok:false,name:nm(epicIds[k]),error:stop+' Not saved: run Save to GUS again.'});}break;}
       const src=P.plan.epics.find(e=>e.id===epicIds[i]),pre={};if(src)pre[src.id]=JSON.parse(JSON.stringify(src));
       let r=null,err='';
@@ -147,13 +147,13 @@ async function commitChunked(btl,epicIds){
         try{r=await call('plan-commit',{teamId:tid,confirm:true,includeBtl:!!btl,acknowledged:true,defer:true,only:[epicIds[i]]});}
         catch(e){err=String(e&&e.message||e);if(a===0&&isSlow(err)){prog(i,'retrying '+nm(epicIds[i]));await wait(4000);}else break;} // retry only a host cut-off, after the first request has surely ended
       }
-      if(r){res.push(...(r.results||[]));failed+=r.failed||0;if(P.plan===plan0)pending+=applyCommit(r.records,pre);}
+      if(r){res.push(...(r.results||[]));failed+=r.failed||0;if(same())pending+=applyCommit(r.records,pre);}
       else{failed++;res.push({ok:false,name:nm(epicIds[i]),error:isSlow(err)?`${err} — it may still have reached GUS; Save to GUS again to confirm (nothing is duplicated).`:err});}
       prog(i+1);
       if(pending&&(i+1)%5===0)await persist();
     }
     await persist();
-    G.state=failed?'error':'done';G.at=Date.now();runPush({state:failed?'error':'done',total:epicIds.length,done:epicIds.length,failed,finishedAt:Date.now(),note:stop},true);runPaint();GSL().unshift({at:Date.now(),n:epicIds.length,bad:failed,err:failed?'Save to GUS finished with errors':'',ok:!failed,ms:Date.now()-t0});GSL().length=Math.min(GSL().length,30);
+    G.state=failed?'error':'done';G.at=Date.now();{const fin={state:failed?'error':'done',total:epicIds.length,done:epicIds.length,failed,finishedAt:Date.now(),note:stop};runPush(fin,true).then(x=>{if(!x)setTimeout(()=>runPush(fin,true),3000);});}runPaint();GSL().unshift({at:Date.now(),n:epicIds.length,bad:failed,err:failed?'Save to GUS finished with errors':'',ok:!failed,ms:Date.now()-t0});GSL().length=Math.min(GSL().length,30);
     return {results:res,failed};
   }finally{SYNC.save--;syncBadge();P.gsPaint&&P.gsPaint();if(P.gsHeld){P.gsHeld=false;setTimeout(()=>gsPush(),0);}}
 }

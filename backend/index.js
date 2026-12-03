@@ -142,7 +142,7 @@ async function handleRequest(ctx){
       case 'plan-gsrun-get':case 'plan-gsrun-set':{ // shared "Save to GUS" run state for the team, so every open dashboard shows the same progress
         const tid=String(b.teamId||'');if(!/^[a-zA-Z0-9]{15,18}$/.test(tid))throw Error('Team required.');
         const cur=await store.get('settings','gsrun-'+tid),run=(cur&&cur.run)||null,live=r=>r&&r.state==='running'&&Date.now()-(r.beat||0)<150000;
-        if(b.action==='plan-gsrun-get'){payload={run};break;}
+        if(b.action==='plan-gsrun-get'){if(cur&&!cur.snapshot&&store.putSnapshot){try{await store.putSnapshot('settings','gsrun-'+tid,{run,snapshot:true},cur.revision);}catch(_){/* another browser converted it first */}}payload={run};break;} // one-time move of an r84 run record (journal of every heartbeat) to a trimmed snapshot
         const x=b.run||{};let by=String(x.by||'');if(typeof sf?.identity==='function'){try{by=(await sf.identity()).username||by;}catch{}}
         const n=v=>Math.max(0,Math.min(100000,Number(v)||0));
         if(x.start&&live(run)&&run.id!==x.id){payload={busy:true,run};break;}
