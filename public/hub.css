@@ -4634,13 +4634,13 @@ html body.pl-fs-on:not(#_) .pl-grid-wrap,html body:not(#_) .pl-fs-on .pl-grid-wr
 html body .pl-grid-wrap::after{content:"";display:block;height:72px;pointer-events:none}
 
 /* Per-row save status in the planner grid: spinner while saving / syncing, green tick once in GUS, red mark if GUS refused it */
-html body .pl-grid .pl-rs{position:static;flex:none;margin:0 6px;vertical-align:middle;width:16px;height:16px;border-radius:50%;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;pointer-events:auto;z-index:2}
-html body .pl-grid .pl-rs.run{border:2px solid #9fc3e3;border-top-color:#1d6fa5;animation:plrs .8s linear infinite!important}
-html body .pl-grid .pl-rs.ok{background:#1f9d55}
-html body .pl-grid .pl-rs.ok svg{width:11px;height:11px;fill:none!important;stroke:#fff!important;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-html body .pl-grid .pl-rs.bad{background:#d9363e;color:#fff;font:700 11px/16px system-ui}
+html body .pl-grid .pl-rst{position:static;flex:none;margin:0 6px;vertical-align:middle;width:16px;height:16px;border-radius:50%;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;pointer-events:auto;z-index:2}
+html body .pl-grid .pl-rst.run{border:2px solid #9fc3e3;border-top-color:#1d6fa5;animation:plrs .8s linear infinite!important}
+html body .pl-grid .pl-rst.ok{background:#1f9d55}
+html body .pl-grid .pl-rst.ok svg{width:11px;height:11px;fill:none!important;stroke:#fff!important;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+html body .pl-grid .pl-rst.bad{background:#d9363e;color:#fff;font:700 11px/16px system-ui}
 @keyframes plrs{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){html body .pl-grid .pl-rs.run{animation-duration:2.4s!important}}
+@media (prefers-reduced-motion:reduce){html body .pl-grid .pl-rst.run{animation-duration:2.4s!important}}
 /* Sync status rows: name and status on one line, the short description full width underneath (no narrow wrapped column). */
 html body .ri-nf-st.ri-nf-st2{display:grid;grid-template-columns:10px minmax(0,1fr) auto;grid-template-areas:"d n s" ". t t";column-gap:10px;row-gap:3px;align-items:center;padding:10px 2px}
 html body .ri-nf-st.ri-nf-st2>i{grid-area:d;margin-top:0}
@@ -4658,4 +4658,24 @@ html body .pl-cad-r b{font-weight:600}html body .pl-cad-r b.ok{color:#2e844a}htm
 html body .pl-cad-r time{font-variant-numeric:tabular-nums;font-weight:600;color:#1f2d3d}
 html body .pl-cad-r .text-button[disabled]{opacity:.45;cursor:default}
 html body .pl-cad-sel{font-size:12px;padding:2px 6px;border:1px solid #d5dce5;border-radius:6px;background:#fff;color:#3e4c5e}
-html body .pl-grid .pl-rs.wait{background:#aab4c0}html body .pl-grid .pl-rs.wait svg{width:11px;height:11px;fill:none!important;stroke:#fff!important;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+html body .pl-grid .pl-rst.wait{background:#aab4c0}html body .pl-grid .pl-rst.wait svg{width:11px;height:11px;fill:none!important;stroke:#fff!important;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+/* r91: Filters (n) popover + column pick-lists */
+html body .pl-rfbar .pl-rf-fm{position:relative;flex:0 0 auto;overflow:visible}
+html body .pl-rf-fb{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid #d5dce8;border-radius:8px;background:#fff;font:inherit;font-size:12px;font-weight:600;color:#1e293b;text-transform:none;letter-spacing:0;cursor:pointer;white-space:nowrap}
+html body .pl-rf-fb:hover{border-color:#8da2c8}
+html body .pl-rf-fb.on{border-color:#1b73b3;background:#eef5fb}
+html body .pl-rf-fb b{min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#1b73b3;color:#fff;font-size:11px;line-height:18px;text-align:center}
+html body .pl-rf-fb i{font-style:normal;font-size:10px;color:#64748b}
+html body .pl-rf-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:96;display:grid;grid-template-columns:repeat(2,minmax(170px,1fr));gap:10px 12px;width:max-content;max-width:min(460px,90vw);padding:12px;background:#fff;border:1px solid #dbe2ee;border-radius:12px;box-shadow:0 14px 32px rgba(15,23,42,.16)}
+html body .pl-rf-pop[hidden]{display:none}
+html body .pl-rfbar .pl-rf-pop .pl-rf{flex:none;overflow:visible}
+html body .pl-rf-pn{grid-column:1/-1;font-size:11px;font-weight:500;color:#64748b;text-transform:none;letter-spacing:0;white-space:normal}
+html body .pl-cfpk{position:relative;display:block}
+html body .pl-cfpk-b{display:block;text-align:left;cursor:pointer;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .pl-cfpk-b::after{content:"▾";float:right;font-size:9px;color:#94a3b8}
+html body .pl-cfpk-b.on{color:#16325c;font-weight:600;border-color:#1b73b3;background:#eef5fb}
+html body .pl-cfpk-pop{position:absolute;top:calc(100% + 4px);left:0;z-index:97;display:flex;flex-direction:column;gap:2px;min-width:100%;width:max-content;max-width:260px;max-height:280px;overflow:auto;padding:6px;background:#fff;border:1px solid #dbe2ee;border-radius:10px;box-shadow:0 12px 28px rgba(15,23,42,.16);font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:#1e293b}
+html body .pl-cfpk-pop[hidden]{display:none}
+html body .pl-cfpk-pop label{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;cursor:pointer;white-space:nowrap}
+html body .pl-cfpk-pop label:hover{background:#f1f5fb}
+html body .pl-cfpk-pop .text-button{align-self:flex-end;margin-top:4px;font-size:11px}
