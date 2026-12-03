@@ -4407,3 +4407,8 @@ html body .pl-multi .pl-m-cw{position:relative}
 html body .pl-multi .pl-m-cm{position:absolute;z-index:30;top:100%;left:0;min-width:220px;background:#fff;border:1px solid #c9d3e3;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:8px 10px;display:flex;flex-direction:column;gap:4px}
 html body .pl-multi .pl-m-cm[hidden]{display:none}
 html body .pl-multi .pl-m-cm label{display:flex;gap:6px;align-items:center;font-size:13px}
+/* plan r57: outcome rows - line 1 (epic text, theme, owners, ATL/BTL, priority, row actions) is top-aligned together; line 2 (+ WS, menu, workstream count, estimates) sits on the bottom edge. The epic text clips at its cell instead of running over the next column. */
+html body .pl-grid tr:has(.pl-nmw>.pl-brk)>td{vertical-align:top!important;padding-top:6px!important}
+html body .pl-grid tr:has(.pl-nmw>.pl-brk)>td.c-ws,html body .pl-grid tr:has(.pl-nmw>.pl-brk)>td.c-days,html body .pl-grid tr:has(.pl-nmw>.pl-brk)>td.c-estimate{vertical-align:bottom!important;padding-top:0!important;padding-bottom:7px!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin{overflow:hidden!important;text-overflow:ellipsis!important}
+html body .pl-grid tr.pl-g-out .pl-pj-bar{position:sticky!important;left:0;width:var(--wrapw,100%)!important;max-width:var(--wrapw,100%)!important;box-sizing:border-box}

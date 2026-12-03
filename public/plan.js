@@ -1954,7 +1954,7 @@ function drawPdiff(){const box=P.el&&P.el.querySelector('#pl-tools');if(!box)ret
   box.querySelector('[data-pfix-all]').onclick=()=>{let n=0;live.forEach(id=>{if(fixProject(id))n++;});if(n){queueSave();draw();window.toast?.(`Moved ${n} epic${n===1?'':'s'} to the project GUS has them in.`,false);}};}
 // Fit all columns: when the grid is wider than its frame at 100% browser zoom, shrink it (never below 60%) so every column is visible without sideways scrolling. On by default; View > "Fit all columns" turns it off.
 const FITKEY='ri-fit-cols-v2',fitOn=()=>{try{return localStorage.getItem(FITKEY)==='1';}catch(_){return false;}};
-function fitGrid(){const g=P.el&&P.el.querySelector('.pl-grid'),w=g&&g.closest('.pl-grid-wrap');if(!g||!w)return;
+function fitGrid(){const g=P.el&&P.el.querySelector('.pl-grid'),w=g&&g.closest('.pl-grid-wrap');if(!g||!w)return;w.style.setProperty('--wrapw',w.clientWidth+'px');
   if(!fitOn()){if(g.style.zoom)g.style.zoom='';return;}
   // scrollWidth is the unzoomed natural width, so the zoom is computed without resetting it first (no flash); a tiny change keeps the current zoom so expanding or collapsing rows never makes the grid twitch
   const avail=w.clientWidth,need=g.scrollWidth,cur=Number(g.style.zoom)||1;if(avail<=40)return;

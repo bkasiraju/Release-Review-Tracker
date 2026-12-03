@@ -1,3 +1,7 @@
+### 1.1.1-LIVE r57 (folded)
+- Grouped by Outcome, row alignment: line 1 holds the epic text, theme, owners, ATL/BTL, priority and row actions, all top-aligned; line 2 holds "+ WS", the menu, the workstream count and the estimates, on the bottom edge.
+- The epic text stays on one line and clips at its own column (full text on hover) instead of running over the Theme column. The outcome header bar stays within the visible width, so its title and M-badge are no longer cut off when the grid scrolls sideways.
+
 ### 1.1.1-LIVE r56 (folded)
 - Saving to the GUS Apps dashboard no longer fails with HTTP 413 on a large plan: the planner sends only the epics that changed since the last save (the server merges them into the stored plan), automatically when the plan is large or after a 413. The save to the dashboard is what lets Pull/Save to GUS and the auto-sync run, so a stuck save no longer blocks them.
 
