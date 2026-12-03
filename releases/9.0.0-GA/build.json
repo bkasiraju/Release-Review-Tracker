@@ -3,7 +3,7 @@
   "label": "GOLDEN BUILD",
   "product": "Release Intelligence",
   "artifact": "cfs-release-review-tracker.zip",
-  "sha256": "5a9cf6096dec3eb6831ced2bab593ece828f1339e161578c8a9f0c0f5f18522f",
+  "sha256": "56da72e6f8532aad4a98e0dd860e5eaff7f92116183814ad0e5ed010a995a894",
   "gitTags": [
     "v9.0.0-GA",
     "GOLDEN-BUILD-9.0.0-GA"

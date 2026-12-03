@@ -3,9 +3,9 @@
   "label": "GOLDEN-LIVE BUILD",
   "product": "ReleaseIQ",
   "artifact": "cfs-release-review-tracker.zip",
-  "sha256": "5a9cf6096dec3eb6831ced2bab593ece828f1339e161578c8a9f0c0f5f18522f",
+  "sha256": "56da72e6f8532aad4a98e0dd860e5eaff7f92116183814ad0e5ed010a995a894",
   "sourceBuild": "9.0.0-GA r39",
-  "sourceCommit": "f34c75e",
+  "sourceCommit": "7639ba0",
   "gitTags": [
     "v1.0.0-LIVE",
     "GOLDEN-LIVE-BUILD-1.0.0"
