@@ -153,7 +153,7 @@ window.XS_V2_INIT=function(ctx){
     'Reply with one JSON object only: {"wins":[{"theme":"","cards":[CARD]}],"priorities":[{"theme":"","cards":[CARD]}]} where CARD is '+
     '{"icon":"one emoji","title":"","tag":"short status phrase","stat":{"v":"","l":""},"bullets":[{"ic":"one emoji","lead":"","text":"","sub":[""]}]}. '+
     'wins: 1-2 slides, each with a short theme (e.g. "Powering the Platform") and 2-4 cards, one card per significant delivered or near-delivered result of the wins release (prefer Completed / On Track epics and AI summarised accomplishments). '+
-    'priorities: 1-2 slides of 3-5 cards from the plans list, KEEPING THE GIVEN ORDER; the first card of the first slide is the top-ranked item (shown as the flagship); every priority CARD also has "rank": the number of its line in the plans list. '+
+    'priorities: 1-2 slides of 3-5 cards from the plans list, KEEPING THE GIVEN ORDER; the first card of the first slide is the top-ranked item (shown as the flagship); every priority CARD also has "rank": the number of its line in the plans list, and "epic": that line\'s epic name copied exactly (without the number or the [ATL P0] part). '+
     '"title" 3-8 words; "tag" a status such as "Pilot complete" or "GA in 268" only if the evidence says so, else the health; "stat" only when the evidence states that number (copy it exactly), else {"v":"","l":""}; '+
     '2-5 bullets per card, "lead" 1-4 words (optional), "text" one crisp sentence (at most 22 words), "sub" 0-2 short sub-points. No markdown.';
   const SYS_ISSUE='You turn the user\'s notes about recent production issues into executive "recent issue" slides. Use ONLY the notes; never add facts, numbers, customers or causes. '+
@@ -170,7 +170,7 @@ window.XS_V2_INIT=function(ctx){
   const grounded=(v,h,l)=>{v=String(v||'').trim();if(!v||!nums(v).length)return false;return numsIn(v,h)&&numsIn(l,h)&&[...words(v),...words(l)].every(w=>h.includes(w));};
   function aiCards(list,h,fallbackTone){
     return (Array.isArray(list)?list:[]).slice(0,8).map((c,j)=>{const st=c&&c.stat||{},keep=grounded(st.v,h,st.l);
-      return {rank:c&&c.rank,tone:fallbackTone(j),icon:clip(c&&c.icon,8),title:clip(c&&c.title,90),tag:clip(c&&c.tag,80),statV:keep?clip(st.v,30):'',statL:keep?clip(st.l,90):'',
+      return {rank:c&&c.rank,epic:clip(c&&c.epic,200),tone:fallbackTone(j),icon:clip(c&&c.icon,8),title:clip(c&&c.title,90),tag:clip(c&&c.tag,80),statV:keep?clip(st.v,30):'',statL:keep?clip(st.l,90):'',
         body:ul((Array.isArray(c&&c.bullets)?c.bullets:[]).slice(0,6).map(b=>({ic:clip(b&&b.ic,8),lead:clip(b&&b.lead,40),text:clip(b&&b.text,220),sub:(Array.isArray(b&&b.sub)?b.sub:[]).slice(0,3).map(x=>clip(x,140)).filter(Boolean)})).filter(b=>b.text||b.lead))};}).filter(c=>c.title);
   }
   const parseJson=out=>{const t=String(out&&(out.text||out.content||out.message)||out||''),m=t.match(/\{[\s\S]*\}/);if(!m)throw Error('no JSON');return JSON.parse(m[0]);};
@@ -179,22 +179,21 @@ window.XS_V2_INIT=function(ctx){
      rank-1 plan epic. If the AI left that one out, null: the caller uses the no-AI priorities, which follow the plan exactly. */
   function aiPriorities(list,src,h){
     const ranks=src.planEpics.slice(0,11).map(e=>String(e.rank)),seen=new Set(),themes=[];
-    /* A card must name its ranked epic: its title has to share a word that sets that epic's name apart from the other plan epics (a card about another epic is dropped, not relabelled) */
-    const tok=x=>String(x||'').toLowerCase().match(/[a-z]{4,}|\d+/g)||[],nameTok=src.planEpics.slice(0,11).map(e=>new Set(tok(strip(e.name))));
-    const own=j=>[...nameTok[j]].filter(w=>nameTok.every((o,k)=>k===j||!o.has(w)));
-    const names=(c,j)=>{const d=own(j);if(!d.length)return true;const t=new Set(tok(c.title));return d.some(w=>t.has(w));};
+    /* A card must name its ranked epic: the AI copies the epic name of its plans line into "epic", and it has to equal the plan epic at that rank
+       (case and spacing aside). A card naming another epic, or none, is dropped, never relabelled. */
+    const norm=x=>String(x||'').toLowerCase().replace(/\s+/g,' ').trim(),names=(c,j)=>!!norm(c.epic)&&norm(c.epic)===norm(strip(src.planEpics[j].name));
     const cs=(Array.isArray(list)?list:[]).slice(0,2).flatMap(w=>{themes.push(clip(w&&w.theme,80));return aiCards(w&&w.cards,h,()=>'blue');})
       .map(c=>({c,j:ranks.indexOf(String(c.rank).replace(/\D/g,''))})).filter(x=>x.j>=0&&names(x.c,x.j)&&!seen.has(x.j)&&seen.add(x.j)).sort((a,b)=>a.j-b.j);
     if(!cs.length||cs[0].j!==0)return null;
-    const out=cs.map(({c,j},k)=>{const {rank,...rest}=c;return {...rest,title:clip(strip(src.planEpics[j].name),80)||rest.title,tone:k===0?'flag':TONES[(k-1)%3]};});   // matched cards show the plan epic's own name
+    const out=cs.map(({c,j},k)=>{const {rank,epic,...rest}=c;return {...rest,title:clip(strip(src.planEpics[j].name),80)||rest.title,tone:k===0?'flag':TONES[(k-1)%3]};});   // matched cards show the plan epic's own name
     return [{theme:themes[0]||'',cards:out.slice(0,5)}].concat(out.length>5?[{theme:themes[1]||'',cards:out.slice(5,11)}]:[]);
   }
   const chunk=(a,n)=>{const out=[];for(let j=0;j<a.length;j+=n)out.push(a.slice(j,j+n));return out;};
   async function teamSlides(t,src,useAi,note){
-    const name=LABEL(t);let wins=null,pri=null,how='draft';
-    if(useAi){note(`${name}: writing the V2 slides with AI…`);try{const j=await ask(SYS,ctx.evidence(name,src)),h=evText(src);
-      wins=(Array.isArray(j.wins)?j.wins:[]).slice(0,2).map(w=>({theme:clip(w&&w.theme,80),cards:aiCards(w&&w.cards,h,k=>TONES[k%3]).slice(0,4).map(({rank,...c})=>c)})).filter(w=>w.cards.length);
-      pri=aiPriorities(j.priorities,src,h);
+    const name=LABEL(t);let wins=null,pri=null,aiPri=null,answered=false,how='draft';
+    if(useAi){note(`${name}: writing the V2 slides with AI…`);try{const j=await ask(SYS,ctx.evidence(name,src)),h=evText(src);answered=true;
+      wins=(Array.isArray(j.wins)?j.wins:[]).slice(0,2).map(w=>({theme:clip(w&&w.theme,80),cards:aiCards(w&&w.cards,h,k=>TONES[k%3]).slice(0,4).map(({rank,epic,...c})=>c)})).filter(w=>w.cards.length);
+      pri=aiPri=aiPriorities(j.priorities,src,h);
       if(wins.length||pri)how='ai';}catch(_){wins=pri=null;}}
     if(!wins||!wins.length){const c=winCardsNoAi(src);wins=chunk(c,4).slice(0,2).map(cs=>({theme:'',cards:cs}));}
     if(!pri||!pri.length){const c=planCardsNoAi(src);pri=c.length?[{theme:'',cards:c.slice(0,5)}].concat(c.length>5?[{theme:'',cards:c.slice(5,11)}]:[]):[];}
@@ -202,7 +201,7 @@ window.XS_V2_INIT=function(ctx){
     const acc=wins.map((w,k)=>({kind:'x2cards',teamId:t.Id,title:`${name} ${ctx.S.wins} Accomplishments`,subtitle:w.theme||projects(w.cards)||(wins.length>1?`Highlights (${k+1} of ${wins.length})`:'Highlights'),cards:w.cards}));
     const pr=pri.map((w,k)=>({kind:'x2cards',teamId:t.Id,title:`${ctx.S.plans} Priorities`,subtitle:w.theme||(pri.length>1?`${name} (${k+1} of ${pri.length})`:name),cards:w.cards}));
     if(!acc.length)acc.push({kind:'x2cards',teamId:t.Id,title:`${name} ${ctx.S.wins} Accomplishments`,subtitle:'Highlights',cards:[{tone:'blue',icon:'ℹ️',title:'No updates found',tag:'',statV:'',statL:'',body:ul([{text:`No GUS epic updates in ${src.winReleases.join(', ')||'a '+ctx.S.wins+' release'} yet.`}])}]});
-    return {acc,pr,how};
+    return {acc,pr,how,priFb:answered&&!aiPri&&src.planEpics.length>0};
   }
   /* Notes -> issue slides without AI: one paragraph per issue; "Stabilized:", "Next:" and "Bottom line:" / "Lesson:" lines are recognised. */
   function issuesNoAi(notes){
@@ -231,16 +230,16 @@ window.XS_V2_INIT=function(ctx){
   }
   /* Whole deck: title, every team's accomplishments, recent issues (from the user's notes), every team's priorities. */
   async function draft(pick,notes,useAi,note,title){
-    const acc=[],pr=[],fails=[];let nAi=0;
+    const acc=[],pr=[],fails=[];let nAi=0,priFb=0;
     for(const t of pick){try{note(`${LABEL(t)}: reading GUS and the planner…`);const src=await ctx.call('xs-source',{teamId:t.Id,wins:ctx.S.wins,plans:ctx.S.plans});
-      if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);const r=await teamSlides(t,src,useAi,note);if(r.how==='ai')nAi++;acc.push(...r.acc);pr.push(...r.pr);}
+      if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);const r=await teamSlides(t,src,useAi,note);if(r.how==='ai')nAi++;if(r.priFb)priFb++;acc.push(...r.acc);pr.push(...r.pr);}
       catch(e){fails.push(LABEL(t)+': '+e.message);}}
     const iss=await issueSlides(notes,useAi,note),names=pick.map(LABEL),W=ctx.S.wins,P=ctx.S.plans;
     const agenda=[`🏆 ${W} Accomplishments`,...(iss.length?['🔥 Recent Issues']:[]),`🎯 ${P} Priorities`];
     /* Regenerate keeps the user's title slide text (like V1); the agenda follows the new deck */
     const t0=title?{...title,kind:'x2title',agenda}:{kind:'x2title',kicker:names.join(' · '),title:`${names.length===1?names[0].replace(/\s*\(.*\)$/,'')+' ':''}${W} Accomplishments${iss.length?', Recent Issues':''} & ${P} Top Priorities`,
       subtitle:'Executive review',agenda,meta:names.join(', ')};
-    return {slides:[t0,...acc,...iss,...pr],nAi,fails,teams:pick.length,issues:iss.length};
+    return {slides:[t0,...acc,...iss,...pr],nAi,priFb,fails,teams:pick.length,issues:iss.length};
   }
 
   /* ---------- standalone HTML (one file: the slides, this CSS, keyboard / click navigation, print = one slide per page) ---------- */

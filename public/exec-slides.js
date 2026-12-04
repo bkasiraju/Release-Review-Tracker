@@ -220,7 +220,7 @@ function markDirty(){if(!S.dirty){S.dirty=true;const b=S.el.querySelector('#xs-s
 
 async function load(){
   S.busy=true;S.deck=null;S.revision=null;S.dirty=false;S.savedAt='';S.savedBy='';paint();status('Loading the saved deck…');
-  try{const r=await call('xs-get',{deckId:deckId()});S.deck=r.deck||null;S.notes='';if(S.deck){S.deck.format=S.deck.format==='v2'?'v2':'v1';if(S.deck.format!==S.ver)S.deck=null;else if(S.ver==='v2')S.notes=S.deck.notes||'';}S.revision=r.revision??null;S.savedAt=r.updatedAt||'';S.savedBy=r.savedBy||'';S.busy=false;paint();status('');}
+  S.notes='';try{const r=await call('xs-get',{deckId:deckId()});S.deck=r.deck||null;if(S.deck){S.deck.format=S.deck.format==='v2'?'v2':'v1';if(S.deck.format!==S.ver)S.deck=null;else if(S.ver==='v2')S.notes=S.deck.notes||'';}S.revision=r.revision??null;S.savedAt=r.updatedAt||'';S.savedBy=r.savedBy||'';S.busy=false;paint();status('');}
   catch(e){S.busy=false;paint();status('Could not load the saved deck: '+e.message,true);}
 }
 async function generate(){if(S.busy)return;
@@ -246,7 +246,7 @@ async function generateV2(pick){
   S.busy=true;paint();const useAi=ai();let r;
   try{r=await V2.draft(pick,S.notes,useAi,m=>status(m),t0?{...t0}:null);}catch(e){S.busy=false;paint();status('Not drafted: '+e.message,true);return;}
   S.deck={format:'v2',wins:S.wins,plans:S.plans,notes:S.notes,slides:r.slides};S.busy=false;S.dirty=true;paint();
-  const what=`${r.slides.length} V2 slides drafted for ${r.teams-r.fails.length} team${r.teams-r.fails.length===1?'':'s'}${useAi?` (${r.nAi} with AI${r.nAi<r.teams-r.fails.length?', the rest from the GUS evidence':''})`:' from the GUS evidence'}${r.issues?`, ${r.issues} recent issue${r.issues===1?'':'s'} from your notes`:''}.${r.fails.length?' Not drafted: '+r.fails.join('; ')+'.':''}`;
+  const what=`${r.slides.length} V2 slides drafted for ${r.teams-r.fails.length} team${r.teams-r.fails.length===1?'':'s'}${useAi?` (${r.nAi} with AI${r.nAi<r.teams-r.fails.length?', the rest from the GUS evidence':''})`:' from the GUS evidence'}${r.priFb?` (priorities for ${r.priFb} team${r.priFb===1?'':'s'} follow the plan-order draft: the AI cards did not match the plan epics)`:''}${r.issues?`, ${r.issues} recent issue${r.issues===1?'':'s'} from your notes`:''}.${r.fails.length?' Not drafted: '+r.fails.join('; ')+'.':''}`;
   if(r.fails.length===r.teams){status(what,true);return;}
   status(what+' Saving…',!!r.fails.length);await save(what+' ');
 }
