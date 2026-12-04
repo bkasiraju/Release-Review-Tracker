@@ -449,6 +449,9 @@ test('syncEpics writes the outcome on its own: a refused outcome never fails the
   assert.equal(bodies.length,2);assert.ok(bodies[0].every(x=>!('Epic_Health_Comments__c' in x)&&x.Name));assert.ok(bodies[1].every(x=>!('Name' in x)&&/^Outcome: Ship it/.test(x.Epic_Health_Comments__c)));
   assert.deepEqual(r.results.map(x=>x.ok),[true,false]);assert.match(r.results[1].err,/^Outcome not written/);
   // the outcome cannot be read: the core fields are still written
-  bodies.length=0;const sf2={...sf,async query(q){if(/Epic_Health_Comments__c/.test(q))throw Error('No such column');return sf.query(q);}};
-  const r2=await plan.syncEpics(sf2,T,[{gusId:E[0],name:'A',outcome:'x'}]);assert.equal(bodies.length,0);assert.match(r2.results[0].err,/^Outcome not written/);
+  const u2=[],sf2={...sf,async query(q){if(/Epic_Health_Comments__c/.test(q))throw Error('No such column');return sf.query(q);},async update(o,id,f){u2.push(f);return {success:true};}};
+  const r2=await plan.syncEpics(sf2,T,[{gusId:E[0],name:'A',outcome:'x'}]);assert.deepEqual(u2,[{Name:'A'}]);assert.match(r2.results[0].err,/^Outcome not written/);
+  // the epic is not read back: nothing is written over its comments, and the outcome is reported as not written so it is sent again
+  const ups=[],sf3={...sf,async query(q){if(/Epic_Health_Comments__c/.test(q))return {records:[]};return sf.query(q);},async update(o,id,f){ups.push(f);return {success:true};}};
+  const r3=await plan.syncEpics(sf3,T,[{gusId:E[0],name:'A',outcome:'x'}]);assert.deepEqual(ups,[{Name:'A'}]);assert.match(r3.results[0].err,/could not be read back/);
 });

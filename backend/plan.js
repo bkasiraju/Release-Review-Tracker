@@ -978,7 +978,7 @@ async function syncEpics(sf, teamId, epics) {
       try {
         const cur = byId((await sf.query(`SELECT Id, Epic_Health_Comments__c, Description__c FROM ADM_Epic__c WHERE Id IN (${inList([...new Set(outs.map(it => it.id))])})`)).records), up = [];
         for (const it of outs) {
-          const c = cur.get(it.id); if (!c) continue; // not read back: never write over comments we did not see
+          const c = cur.get(it.id); if (!c) { it.err = 'Outcome not written to the epic: the epic could not be read back.'; continue; } // never write over comments we did not see
           const o = it.x.outcome.slice(0, 500), was = c.Epic_Health_Comments__c || '', next = withOutcome(was, o), wasD = c.Description__c || '', nextD = withOutcomeDesc(wasD, o).slice(0, 30000), f = {};
           if (next !== was) f.Epic_Health_Comments__c = next;
           if (nextD !== wasD) f.Description__c = nextD;
