@@ -20,7 +20,8 @@
       "runtime.test.js",
       "audit.test.js",
       "queue.test.js",
-      "teams.config.test.js"
+      "teams.config.test.js",
+      "exec-slides.test.js"
     ],
     "browser": ["browser_must_planner.py"]
   },
