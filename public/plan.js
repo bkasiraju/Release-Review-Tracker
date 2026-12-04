@@ -409,7 +409,7 @@ function newWorkstreamAt(epicId,afterWid){
       if(!tagId){tSel.focus();throw new Error('Select a product tag. GUS requires one on every user story.');}
       detach();
       const r=await call('plan-create-workstream',{teamId:H.team.Id,workstream:{epicGusId:e.gusId,name,assigneeId:gid,tagId,days,projectShort:projShort(prj.get(e.projectId)||{name:''})}});
-      w.gusId=r.gusId;try{localStorage.setItem(tagKey,tagId);}catch(_){}
+      w.gusId=r.gusId;if(r.created)w.gb=wsVals(w);try{localStorage.setItem(tagKey,tagId);}catch(_){}
       msg=r.created?`Created workstream “${name}” in GUS.`:`Workstream “${name}” already existed in GUS and was linked.`;
       if(r.warnings&&r.warnings.length){warn=true;msg+=' Themes were not fully applied: '+r.warnings[0];}
     }
@@ -514,7 +514,7 @@ function newEpicAt(pid){
       try{r=await call('plan-create-workstream',{teamId:H.team.Id,workstream:{epicGusId:e.gusId,name:x.name,assigneeId:x.engId,tagId,days:x.days,projectShort:projShort(pr)}});}
       catch(err){throw new Error(`The epic is in the table, but workstream “${x.name}” was not created in GUS: ${String(err&&err.message||err)} Fix it and press the button again; workstreams already created are kept.`);}
       const m=eng.find(g=>g.id===x.engId),w={id:uid('w'),gusId:r.gusId,name:x.name,priority:e.priority==null?0:e.priority,engId:m?m.id:'',engName:m?m.name:'',engIds:m?[m.id]:[],engNames:m?[m.name]:[],days:x.days,sprint:'',line:e.line};
-      e.workstreams.push(w);made.ws.set(x.r,w);if(r.warnings&&r.warnings.length)window.toast?.('Themes were not fully applied: '+r.warnings[0],true);
+      e.workstreams.push(w);if(r.created)w.gb=wsVals(w);made.ws.set(x.r,w);if(r.warnings&&r.warnings.length)window.toast?.('Themes were not fully applied: '+r.warnings[0],true);
       try{localStorage.setItem(tagKey,tagId);}catch(_){}
     }
     closeModal();drawKeep();flashRow(e);
@@ -1333,8 +1333,10 @@ function dedupeWs(pl){let n=0;const k=v=>String(v||'').slice(0,15);(pl&&pl.epics
     ids.forEach(i=>seen.set(i,w));keep.push(w);});
   if(keep.length!==(e.workstreams||[]).length)e.workstreams=keep;});return n;}
 let pulling=null;
+/** Pull reads GUS only after the dashboard's own waiting changes have been sent, so the dialog lists genuine GUS-side changes, not our backlog. */
+async function gusFlushBeforePull(){if(!P.plan||P.noGusSync)return;try{adoptOrphanWs();for(let i=0;i<60&&cadRunning;i++)await wait(500);if(gusMine().length)await cadPush();for(let i=0;i<60&&cadRunning;i++)await wait(500);}catch(_){/* Pull still runs; anything unsent stays queued */}}
 function refreshFromGus(btn,auto){if(pulling)return pulling; // a second pull while one is reading/reviewing would add every new story twice
-  setGs('run');pulling=(async()=>{try{if(P.plan&&dedupeWs(P.plan))queueSave();P.pullFailed=0;await refreshFromGusRun(btn,auto);if(P.plan&&dedupeWs(P.plan)){queueSave();draw();}setGs(P.pullFailed?'err':'ok');}catch(e){setGs('err');throw e;}finally{pulling=null;}})();return pulling;}
+  setGs('run');pulling=(async()=>{try{if(P.plan&&dedupeWs(P.plan))queueSave();P.pullFailed=0;await gusFlushBeforePull();await refreshFromGusRun(btn,auto);if(P.plan&&dedupeWs(P.plan)){queueSave();draw();}setGs(P.pullFailed?'err':'ok');}catch(e){setGs('err');throw e;}finally{pulling=null;}})();return pulling;}
 /** What Pull from GUS can sync, per entity. `on` marks the critical fields proposed by default; the rest are offered but unticked. */
 const SYNC_DEF={
   p:{label:'Project',fields:[['pname','Title',1],['pmethod','V2MOM method',1],['pprog','Program',1],['pmove','Move into this team’s program (edits GUS)',1],['plink','Link an unlinked project to its GUS project',1]]},
@@ -1538,6 +1540,14 @@ async function refreshFromGusRun0(btn,auto){
   {const want=syncSet();ch=ch.filter(c=>want.has(SYNC_ALIAS[c.f]||c.f));}
   // A field never seen before (no baseline) that differs is still shown in the Pull dialog, unticked, so a GUS edit is never hidden; the automatic pull leaves it alone.
   ch=ch.filter(c=>{const x=bl(c);if(x&&x.base===undefined&&!IDENT.has(c.f)&&!GUS_OWNED.has(c.f))c.unsure=true;return true;}).filter(c=>{const x=bl(c);return !x||GUS_OWNED.has(c.f)||x.base===undefined||x.base!==x.gus;});
+  // A linked workstream whose owner differs from GUS and that has no baseline: the dashboard owner is sent to GUS when there is evidence it is the newer edit (this browser edited it, or GUS still holds the generic team user). Otherwise the row is listed, unticked.
+  const ownEv=c=>c.f==='wown'&&c.w&&c.w.gusId&&!c.w.gb&&c.gw&&!!wsEngs(c.w)[0]&&(wsMineOk(c.w)||/team user\s*$/i.test(c.gw.assigneeName||''))&&!(P.wsFail&&P.wsFail.get(c.w.id));
+  if(!P.noGusSync){const fix=ch.filter(ownEv);
+    if(fix.length){try{const r=await callSliced('plan-sync-workstreams',{teamId:H.team.Id,items:fix.map(c=>({gusId:c.w.gusId,assigneeId:wsEngs(c.w)[0]}))},'items',10,'save',SAVE_PAR),done=new Set();
+        r.results.forEach((x,i)=>{if(x.ok){const c=fix[i];done.add(c);mirrorGf(c.w,{bowner:k15(wsEngs(c.w)[0])});}});
+        if(done.size){ch=ch.filter(c=>!done.has(c));queueSave();if(!auto)window.toast?.(`Sent ${done.size} workstream owner${done.size>1?'s':''} from the dashboard to GUS.`,false);}}
+      catch(_){/* left in the list below */}}}
+  ch.forEach(c=>{if(c.f==='wown'&&c.w&&c.w.gusId&&!c.w.gb)c.unsure=true;});   // no baseline and no evidence: list unticked, never pull silently
   const dirOf=c=>{
     if(c.unsure||dismissed(c))return 'skip';
     if(c.f==='pname'||c.f==='pmethod'||c.f==='pgf'||c.f==='egf'||c.f==='wnew'||c.f==='wlink'||c.f==='wmove'||c.f==='wgone')return 'pull';
@@ -1547,7 +1557,7 @@ async function refreshFromGusRun0(btn,auto){
     if(c.w&&c.w.storyId&&!c.w.gusId)return 'skip';
     if(c.f==='wdays'&&c.w&&!c.w.gusId)return 'skip';
     if(FE[c.f]&&c.e){let b={};try{b=JSON.parse((P.gsnap&&P.gsnap.get(c.e.gusId))||'{}');}catch(_){}const k=FE[c.f];const cur=k==='projectId'?gusProj(c.e):k==='name'?(c.e.name||''):(c.e.releaseId||'');return 'pull';}
-    if(FW[c.f]&&c.w){const k=FW[c.f],b=c.w.gb;if(!b)return 'pull';const cur=wv(c.w)[k],gv=k==='name'?c.gw.name:k==='days'?c.gw.days:c.gw.assigneeId;
+    if(FW[c.f]&&c.w){const k=FW[c.f],b=c.w.gb;if(!b)return k==='assigneeId'?'skip':'pull';/* no baseline: never replace a dashboard owner silently */const cur=wv(c.w)[k],gv=k==='name'?c.gw.name:k==='days'?c.gw.days:c.gw.assigneeId;
       if(cur===b[k]||(k==='assigneeId'&&String(cur).slice(0,15)===String(b[k]).slice(0,15)))return 'pull';if(gv===b[k]||(k==='assigneeId'&&String(gv).slice(0,15)===String(b[k]).slice(0,15)))return 'push';return 'pull';}
     return 'skip';};
   // Baselines record the GUS values the dashboard has now dealt with. Items with a change the user did not apply (Cancel, or unticked) keep their old
@@ -1755,6 +1765,8 @@ async function cadAdopt(){const pl=P.plan;if(!pl||!pl.gq||P.cadAdopting||P.noGus
     if(!P.gsnap)snapGus();const now=Date.now();for(const id of take){const e=pl.epics.find(x=>x.id===id);if(!e)continue;if(e.gusId)P.gsnap.delete(e.gusId);e.workstreams.forEach(w=>P.wsMine.add(w.id));pl.gq[id]=now;P.gqMine.add(id);}
     queueSave();return true;}catch(_){return false;}finally{P.cadAdopting=false;}}
 let cadRunning=false;
+/** A saved workstream edit (dashboard differs from GUS baseline) that no open browser is sending (its editor closed before the push, and nothing is queued for its epic) is taken over at once. */
+function adoptOrphanWs(){const pl=P.plan;if(!pl||P.noGusSync)return 0;let n=0;pl.epics.forEach(e=>{if(!e.gusId||e.foreign)return;e.workstreams.forEach(w=>{if(!P.wsMine.has(w.id)&&w.gusId&&w.gb&&!sameJson(w.gb,wsVals(w))&&!(pl.gq&&pl.gq[e.id]!=null&&!P.gqMine.has(e.id))){P.wsMine.add(w.id);n++;}});});return n;}
 // What this browser has to send: its own edits (and ones it adopted). A teammate's edits are sent by the teammate's browser.
 const gusMine=()=>{const m=P.gqMine||new Set(),by=new Map((P.plan?P.plan.epics:[]).map(e=>[e.id,e]));return [...cadPending()].filter(id=>m.has(id)||(by.get(id)||{workstreams:[]}).workstreams.some(wsMineOk));};
 // One save to GUS at a time: an edit saved while one is running is sent right after it.
@@ -1770,6 +1782,7 @@ function gusSoon(ms){if(!P.plan||P.noGusSync)return;clearTimeout(P.gusT);P.gusT=
 // Safety net: anything of this browser's still waiting (GUS was slow or refused the call, a workstream name was being typed) is retried, with a growing pause after errors; abandoned edits are adopted.
 setInterval(()=>{if(!P.plan||!P.el||!P.el.isConnected)return;const now=Date.now();
   if(!cadRunning&&now-(P.gusTry||0)>Math.min(60000,3000*Math.pow(2,P.gusErrN||0))&&!(window.apiRateLimited&&window.apiRateLimited())&&!/^(saving|dirty)$/.test(P.state)){P.gusTry=now;
+    adoptOrphanWs();
     if(gusMine().length&&!editing())cadPush();else if(now-(P.adoptTry||0)>60000){P.adoptTry=now;cadAdopt().then(t=>{if(t)setTimeout(()=>cadPush(),1500);});}}
   cadPaint();},1000);
 // Leaving a workstream name: it can now be created in GUS.
@@ -1871,8 +1884,9 @@ async function syncWs(){
   P.wsBusy=true;let ok=0,bad=0;
   for(const [e,w] of todo){
     try{const pr=pl.projects.find(x=>x.id===e.projectId)||{name:''};
+      const sent=wsVals(w);
       const r=await call('plan-create-workstream',{teamId:H.team.Id,workstream:{epicGusId:e.gusId,name:w.name.trim(),assigneeId:wsEngs(w)[0]||'',tagId,days:w.days||0,projectShort:projShort(pr)}});
-      if(P.plan!==pl)break;w.gusId=r.gusId;ok++;}
+      if(P.plan!==pl)break;w.gusId=r.gusId;if(r.created)w.gb=sent;/* GUS now holds what was sent; an owner or days edit made later is a change to send (without this baseline it was never pushed) */ok++;}
     catch(x){bad++;window.toast?.(`GUS did not create workstream “${w.name}”: ${x.message}`,true);}
   }
   P.wsBusy=false;

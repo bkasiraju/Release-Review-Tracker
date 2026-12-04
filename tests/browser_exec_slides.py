@@ -135,6 +135,7 @@ with tempfile.TemporaryDirectory() as tmp:
             page.wait_for_function("!RI_XS.busy && RI_XS.ver==='v2' && RI_XS.deck && RI_XS.deck.format==='v2' && !RI_XS.dirty && /Saved/.test(document.getElementById('xs-saved').textContent)", timeout=30000)
             kinds = page.evaluate("RI_XS.deck.slides.map(s=>s.kind)")
             check(kinds[0] == 'x2title' and kinds.count('x2issue') == 1 and kinds.count('x2cards') >= 4, 'V2 deck: title, accomplishments, recent issue, priorities %s' % kinds)
+            check(page.evaluate("document.querySelectorAll('#xs-deck .x2-use').length") == len(kinds) and page.evaluate("/^AI: /.test(document.querySelector('#xs-deck .x2-use').textContent)") and page.evaluate("RI_XS.deck.usage && typeof RI_XS.deck.usage.calls==='number'"), 'every V2 slide footer shows the rough AI usage and cost')
             check(page.evaluate("document.querySelectorAll('#xs-deck .xs-slide.x2').length") == len(kinds) and not page.evaluate("!!document.querySelector('.xs-thanks')"), 'V2 slides rendered in the executive review layout')
             check(page.evaluate("!!document.querySelector('.x2-card.flag')") and 'Plan epic 1' in page.inner_text('.x2-card.flag'), 'priorities lead with the top-ranked plan epic as the flagship')
             iss = page.inner_text('.x2-issue').lower()

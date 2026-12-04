@@ -66,7 +66,7 @@ async function draftTeam(t,useAi,note){
   note(`${LABEL(t)}: reading GUS and the planner…`);
   const src=await call('xs-source',{teamId:t.Id,wins:S.wins,plans:S.plans});
   let d=null,how='draft';
-  if(useAi){note(`${LABEL(t)}: writing with AI…`);for(let n=0;n<2&&!d;n++){try{d=parseAi(await window.AppletAI.complete('release-summary',{message:evidence(LABEL(t),src)+(n?'\n\nYour previous reply was not valid JSON. Reply with the JSON object only.':''),systemPromptOverride:SYSTEM}));how='ai';}catch(_){/* retry, then draft */}}}
+  if(useAi){note(`${LABEL(t)}: writing with AI…`);for(let n=0;n<2&&!d;n++){try{const m=evidence(LABEL(t),src)+(n?'\n\nYour previous reply was not valid JSON. Reply with the JSON object only.':''),out=await window.AppletAI.complete('release-summary',{message:m,systemPromptOverride:SYSTEM});window.XS_USE&&window.XS_USE.rec(SYSTEM+m,String(out&&(out.text||out.content||out.message)||out||''));d=parseAi(out);how='ai';}catch(_){/* retry, then draft */}}}
   if(!d)d=draftNoAi(src);if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);
   const stats=`${src.winsEpics.length} epics in ${src.winReleases.join(', ')||'no '+S.wins+' release'} · ${src.planEpics.length} planned in ${src.planReleases.join(', ')||S.plans}`;
   return {kind:'team',teamId:t.Id,title:LABEL(t),subtitle:stats,winsTitle:`${S.wins} Wins 🏆`,plansTitle:`${S.plans} Plans 🚀`,riskTitle:'Dependencies and Risks',
@@ -207,7 +207,7 @@ function paint(){
     ${S.ver==='v2'?`<button class="button" id="xs-html" ${S.deck?'':'disabled'}>Download HTML</button>`:`<button class="button" id="xs-ppt" ${S.deck?'':'disabled'}>Download PowerPoint</button>`}
     <button class="button" id="xs-print" ${S.deck?'':'disabled'}>Print / PDF</button></div>
   <div class="xs-state"><span id="xs-status" role="status" aria-live="polite"></span><span id="xs-saved">${esc(savedLine())}</span>${ai()?'':'<span class="xs-noai">AI is not available here: Generate builds a draft from the same GUS evidence.</span>'}</div>
-  <div class="xs-deck" id="xs-deck"${S.busy?' inert aria-busy="true"':''}>${!XL()?'<div class="empty-state hub-empty"><h3>The slide template did not load</h3><p>Reload the page.</p></div>':S.deck?(isV2()?(V2?S.deck.slides.map((s,i)=>V2.slideHtml(s,i,S.deck)).join(''):'<div class="empty-state hub-empty"><h3>The V2 slide format did not load</h3><p>Reload the page.</p></div>'):S.deck.slides.map(slideHtml).join('')+thanksHtml()):`<div class="empty-state hub-empty"><h3>No saved ${esc(VERS[S.ver])} deck for ${esc(S.wins)} / ${esc(S.plans)} yet</h3><p>Pick the releases and teams, then Generate slides (you choose V1 or V2 there).</p></div>`}</div>`;
+  <div class="xs-deck" id="xs-deck"${S.busy?' inert aria-busy="true"':''}>${!XL()?'<div class="empty-state hub-empty"><h3>The slide template did not load</h3><p>Reload the page.</p></div>':S.deck?(isV2()?(V2?S.deck.slides.map((s,i)=>V2.slideHtml(s,i,S.deck)).join(''):'<div class="empty-state hub-empty"><h3>The V2 slide format did not load</h3><p>Reload the page.</p></div>'):S.deck.slides.map(slideHtml).join('')+thanksHtml()+(window.XS_USE&&window.XS_USE.line(S.deck)?`<p class="xs-use" style="font-size:11px;color:#706E6B;margin:6px 2px">${esc(window.XS_USE.line(S.deck))}</p>`:'')):`<div class="empty-state hub-empty"><h3>No saved ${esc(VERS[S.ver])} deck for ${esc(S.wins)} / ${esc(S.plans)} yet</h3><p>Pick the releases and teams, then Generate slides (you choose V1 or V2 there).</p></div>`}</div>`;
   if(S.deck)requestAnimationFrame(()=>fit(el));
 }
 function readBack(){
@@ -233,9 +233,9 @@ async function generate(){if(S.busy)return;
   if(S.ver==='v2')return generateV2(pick);
   if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces the text on every slide with a new draft. The new draft is saved at once and replaces the saved deck for everyone.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
   readBack();const title=S.deck&&S.deck.slides.find(s=>s.kind==='title');
-  S.busy=true;paint();const useAi=ai(),slides=[title?{...title}:{kind:'title',title:'CFS Teams',subtitle:`${S.wins} Release Readout`}],fails=[];let nAi=0;
+  window.XS_USE&&window.XS_USE.reset();S.busy=true;paint();const useAi=ai(),slides=[title?{...title}:{kind:'title',title:'CFS Teams',subtitle:`${S.wins} Release Readout`}],fails=[];let nAi=0;
   for(const t of pick){try{const s=await draftTeam(t,useAi,m=>status(m));if(s._how==='ai')nAi++;delete s._how;slides.push(s);}catch(e){fails.push(LABEL(t)+': '+e.message);}}
-  S.deck={wins:S.wins,plans:S.plans,slides};S.busy=false;S.dirty=true;paint();
+  S.deck={wins:S.wins,plans:S.plans,slides,usage:window.XS_USE?window.XS_USE.get():undefined};S.busy=false;S.dirty=true;paint();
   const what=`${slides.length-1} team slide${slides.length===2?'':'s'} drafted${useAi?` (${nAi} with AI${nAi<slides.length-1?', the rest from the GUS evidence':''})`:' from the GUS evidence'}.${fails.length?' Not drafted: '+fails.join('; ')+'.':''}`;
   if(slides.length<2){status(what,true);return;}
   status(what+' Saving…',!!fails.length);await save(what+' ');   // saved for everyone straight away; edit and Save again any time
@@ -244,9 +244,9 @@ async function generateV2(pick){
   if(!v2()){status('The V2 slide format did not load. Reload the page.',true);return;}
   if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces every V2 slide with a new draft. The new draft is saved at once and replaces the saved deck for everyone.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
   readBack();const t0=S.deck&&S.deck.format==='v2'&&S.deck.slides.find(s=>s.kind==='x2title');
-  S.busy=true;paint();const useAi=ai();let r;
+  window.XS_USE&&window.XS_USE.reset();S.busy=true;paint();const useAi=ai();let r;
   try{r=await V2.draft(pick,S.notes,useAi,m=>status(m),t0?{...t0}:null);}catch(e){S.busy=false;paint();status('Not drafted: '+e.message,true);return;}
-  S.deck={format:'v2',wins:S.wins,plans:S.plans,notes:S.notes,slides:r.slides};S.busy=false;S.dirty=true;paint();
+  S.deck={format:'v2',wins:S.wins,plans:S.plans,notes:S.notes,slides:r.slides,usage:window.XS_USE?window.XS_USE.get():undefined};S.busy=false;S.dirty=true;paint();
   const what=`${r.slides.length} V2 slides drafted for ${r.teams-r.fails.length} team${r.teams-r.fails.length===1?'':'s'}${useAi?` (${r.nAi} with AI${r.nAi<r.teams-r.fails.length?', the rest from the GUS evidence':''})`:' from the GUS evidence'}${r.priFb?` (priorities for ${r.priFb} team${r.priFb===1?'':'s'} follow the plan-order draft: the AI cards did not match the plan epics)`:''}${r.issues?`, ${r.issues} recent issue${r.issues===1?'':'s'} from your notes`:''}.${r.fails.length?' Not drafted: '+r.fails.join('; ')+'.':''}`;
   if(r.fails.length===r.teams){status(what,true);return;}
   status(what+' Saving…',!!r.fails.length);await save(what+' ');

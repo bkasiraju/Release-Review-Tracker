@@ -19,7 +19,8 @@ Executive Slides changes: run `python3 tests/browser_exec_slides.py` (fixture, s
 - the AI path with a mocked AI (priorities back in plan order with the plan epic names, a card about another epic dropped, a misranked flagship falls back to the plan-order draft, ungrounded stats and issue text dropped);
 - shrink-to-fit in the exported HTML;
 - the V1/V2 decks kept apart;
-- a save that fails after a re-render leaves the page usable (busy lock released).
+- a save that fails after a re-render leaves the page usable (busy lock released);
+- every V2 slide (title included) shows the small AI usage and cost line (`.x2-use`, starts with "AI: ") and the deck carries numeric `usage.calls`. Figures are estimates (tokens ≈ characters/4, assumed Sonnet-class rates), not billing data.
 
 `XS_KEEP_PPTX=<path>` keeps the generated file. `XS_KEEP_SHOTS=<dir>` saves V2 slide screenshots, and `XS_KEEP_HTML=<path>` saves the V2 HTML export.
 

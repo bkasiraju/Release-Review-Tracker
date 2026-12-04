@@ -12,6 +12,13 @@
 - Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
 
 
+### 2.0.0-LIVE r101 (folded)
+- **GUS sync (workstreams):** the Pull from GUS list showed ~35 owner differences because a workstream created in GUS from the dashboard had no baseline, so an owner or days edit made afterwards was never sent (and its queue entry was cleared). Now: a created workstream records what GUS holds; edits no browser is sending (the editor closed first) are taken over at once; Pull from GUS first waits for and sends the dashboard's waiting changes, then reads GUS; an owner that differs with no baseline is sent from the dashboard only with evidence (this browser edited it, or GUS holds the generic team user); otherwise it is listed unticked and never pulled silently. Name and days differences with no baseline are still listed for you to decide.
+- **V2 slides:** shorter text (cards 2-3 bullets of at most ~110 characters, no sub-points, shorter titles/tags, issue slides trimmed), ABL / BTL / ATL and priority labels no longer shown, outcome-first bullets that never repeat the card title or each other, and a fitting icon per bullet.
+- **Slides footer:** every V2 slide (and the V1 deck on screen) shows rough AI usage: calls, estimated tokens, estimated cost at assumed Sonnet-class rates.
+- **Logo and icon:** V2 slides use the real Salesforce cloud logo from the CFS template instead of a drawn lookalike; the Executive Slides rail icon now grows on hover like the others.
+- Verification: fixture only (MUST unit, MUST browser, Executive Slides browser flow); not production, real GUS, or real AI wording.
+
 ### 2.0.0-LIVE r100 (folded)
 - V1 **Dependencies and Risks** slide: the text was too small because up to 2 dependencies and 3 risks of two lines each had to fit the small panel. New drafts now have at most 2 dependencies and 2 risks, each a short sentence (the AI is asked for at most 14 words, a lead of at most 4 words, and the text is clipped to 115 characters; the no-AI draft is clipped the same way). With that content the panel text stays at about 12 pt (3+3 long items shrink to 8 pt). Existing saved decks are not changed: Regenerate to get the shorter text, or edit the panel.
 - Tests: `tests/browser_exec_slides.py` checks the panel size for short against long content.

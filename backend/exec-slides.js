@@ -73,14 +73,17 @@ function cleanV2(s){
   if(s.kind==='x2issue')return {kind:'x2issue',kicker:cleanText(s.kicker),headline:cleanText(s.headline),steps:arr(s.steps,3).map(x=>({e:clip(cleanText(x&&x.e),16),h:cleanText(x&&x.h),p:cleanText(x&&x.p)})),fix:cleanHtml(s.fix),next:cleanHtml(s.next),lesson:cleanHtml(s.lesson)};
   return {kind:'x2cards',teamId:SF_ID.test(String(s.teamId||''))?String(s.teamId):'',title:cleanText(s.title),subtitle:cleanText(s.subtitle),cards:arr(s.cards,8).map(cleanCard)};
 }
+function cleanUsage(u){u=u&&typeof u==='object'?u:null;if(!u)return undefined;const n=v=>{v=Math.round(Number(v));return Number.isFinite(v)&&v>=0?Math.min(v,1e9):0;};return {calls:n(u.calls),inTok:n(u.inTok),outTok:n(u.outTok)};}
 function cleanDeck(d){
-  d=d&&typeof d==='object'?d:{};
+  d=cleanDeck0(d);return d;}
+function cleanDeck0(d){
+  d=d&&typeof d==='object'?d:{};const usage=cleanUsage(d.usage),withU=o=>usage?{...o,usage}:o;
   const v2=d.format==='v2';
-  if(v2)return {format:'v2',wins:REL.test(String(d.wins))?String(d.wins):'',plans:REL.test(String(d.plans))?String(d.plans):'',notes:String(d.notes||'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').slice(0,4000),
-    slides:arr(d.slides,40).map(s=>cleanV2(s&&typeof s==='object'?s:{}))};
+  if(v2)return withU({format:'v2',wins:REL.test(String(d.wins))?String(d.wins):'',plans:REL.test(String(d.plans))?String(d.plans):'',notes:String(d.notes||'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').slice(0,4000),
+    slides:arr(d.slides,40).map(s=>cleanV2(s&&typeof s==='object'?s:{}))});
   const slides=(Array.isArray(d.slides)?d.slides:[]).slice(0,40).map(s=>({kind:s&&s.kind==='title'?'title':'team',teamId:SF_ID.test(String(s&&s.teamId||''))?String(s.teamId):'',title:cleanText(s&&s.title),subtitle:cleanText(s&&s.subtitle),
     winsTitle:cleanText(s&&s.winsTitle),plansTitle:cleanText(s&&s.plansTitle),riskTitle:cleanText(s&&s.riskTitle),wins:cleanHtml(s&&s.wins),plans:cleanHtml(s&&s.plans),deps:cleanHtml(s&&s.deps),risks:cleanHtml(s&&s.risks)}));
-  return {format:'v1',wins:REL.test(String(d.wins))?String(d.wins):'',plans:REL.test(String(d.plans))?String(d.plans):'',slides};
+  return withU({format:'v1',wins:REL.test(String(d.wins))?String(d.wins):'',plans:REL.test(String(d.plans))?String(d.plans):'',slides});
 }
 const key=id=>{id=String(id||'');if(!DECK.test(id))throw Error('Unknown deck.');return 'xs-'+id;};
 async function get(store,b){const d=await store.get('settings',key(b&&b.deckId));return d&&d.deck?{deck:d.deck,revision:d.revision,updatedAt:d.updatedAt||'',savedBy:d.savedBy||''}:{deck:null,revision:d?d.revision:null};}
