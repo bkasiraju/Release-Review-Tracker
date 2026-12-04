@@ -31,3 +31,13 @@ t('source is read-only, validates input and keeps plan order',async()=>{const qs
   a.ok(qs.every(q=>/^SELECT /.test(q)));
   await a.rejects(x.source({sf,store,planner},{teamId:"x' OR Id!='",wins:'266',plans:'268'}),/Unknown team/);
   await a.rejects(x.source({sf,store,planner},{teamId:TEAM,wins:"266' OR",plans:'268'}),/three digits/);});
+t('slide text is always balanced: crafted closers cannot break out of the slide box',()=>{
+  const bal=h=>{const st=[];for(const m of h.matchAll(/<(\/?)([a-z]+)>/g)){if(m[2]==='br')continue;if(!m[1])st.push(m[2]);else if(st.pop()!==m[2])return false;}return !st.length;};
+  for(const bad of ['</div></div></section><div class="x">','<div><div>open','<b><i>x</b>y</i>','</ul></li><li>z','<ul><li>a</ul></div></div>','<p>'.repeat(80)+'x','</span></span>a<span>'])
+    {const h=x.cleanHtml(bad);a.ok(bal(h),bad+' -> '+h);}
+  a.equal(x.cleanHtml('</div></div></section><b>x'),'<b>x</b>');
+  a.equal(x.cleanHtml('<b><i>x</b>y</i>'),'<b><i>x</i></b>y');
+  a.equal(x.cleanHtml('a<br/>b</br>'),'a<br>b');
+  a.equal(x.cleanHtml('<ul><li><b>Lead</b>: t</li></ul>'),'<ul><li><b>Lead</b>: t</li></ul>');
+  a.equal(x.cleanDeck({slides:[{wins:'<div>x'}]}).slides[0].wins,'<div>x</div>');
+});

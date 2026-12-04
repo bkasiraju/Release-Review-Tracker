@@ -143,10 +143,11 @@ function placeGus(){
     }
 }
 let gusObs;function watchGus(){if(gusObs)return;const m=document.querySelector('main')||document.body;gusObs=new MutationObserver(placeGus);gusObs.observe(m,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});}
+const GUS_BAR=new Set(['plan','epics']);
 function renderGusLinks(id){
   let el=gusEl||$('gus-links');
   if(!el){el=document.createElement('nav');el.id='gus-links';el.className='gus-links';el.setAttribute('aria-label','Open in GUS');$('hub-panel').before(el);watchGus();}gusEl=el;
-  el.hidden=id==='home'||id==='audit';
+  el.hidden=!GUS_BAR.has(id);   // "Open in GUS" + "V2MOM Import" belong to Release Planning and Release Review only (user, 4 Dec 2026)
   const l=GUS_LINKS[id]||GUS_LINKS.home;
   const ext='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4H4v12h12v-4M11 4h5v5M16 4l-7 7"/></svg>',item=([t,u])=>`<a class="gus-mi" role="menuitem" tabindex="-1" href="${u}" target="_blank" rel="noopener noreferrer">${t}${ext}</a>`;
   const mk=l.filter(x=>/^New /.test(x[0])),go=l.filter(x=>!/^New /.test(x[0]));

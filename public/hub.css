@@ -4818,27 +4818,34 @@ html body .xs-tlist{position:absolute;z-index:30;top:calc(100% + 4px);left:0;min
 html body .xs-tlist label{display:flex;padding:4px 6px;font-weight:500}
 html body .xs-state{display:flex;flex-wrap:wrap;gap:14px;min-height:20px;margin:0 2px 12px;font-size:12.5px;color:#64748b}html body #xs-status.bad{color:#b3261e}html body .xs-noai{color:#9a4b00}
 html body .xs-deck{display:flex;flex-direction:column;gap:22px;align-items:center;padding-bottom:30px}
-html body .xs-slide{container-type:inline-size;position:relative;width:min(100%,1100px);aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:linear-gradient(160deg,#eaf5fe 0%,#d9ecfb 100%);box-shadow:0 6px 22px rgba(15,23,42,.13);display:flex;flex-direction:column;color:#1f2937;font-family:"Salesforce Sans",system-ui,-apple-system,Segoe UI,sans-serif}
-html body .xs-head{display:flex;align-items:center;gap:2cqw;padding:1.6cqw 2.4cqw;background:linear-gradient(90deg,#f26b1d 0%,#f89a1c 60%,#fbb33f 100%);color:#fff}
-html body .xs-h{flex:1;font-size:3cqw;font-weight:800;line-height:1.15;outline:none}
-html body .xs-logo{flex:0 0 auto;padding:.4cqw 1.1cqw;border-radius:2cqw;background:#00a1e0;color:#fff;font-size:1.25cqw;font-weight:800;letter-spacing:.02em}
-html body .xs-title .xs-logo{position:absolute;top:2cqw;right:2.4cqw}
-html body .xs-body{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1.6cqw;padding:1.6cqw 2.4cqw 0;min-height:0}
-html body .xs-right{display:grid;grid-template-rows:1.2fr 1fr;gap:1.6cqw;min-height:0}
-html body .xs-panel{background:#fff;border-radius:1.2cqw;padding:1.2cqw 1.5cqw;box-shadow:0 1px 4px rgba(15,23,42,.08);overflow:hidden;min-height:0;display:flex;flex-direction:column}
-html body .xs-pt{font-size:1.75cqw;font-weight:800;color:#c2410c;margin-bottom:.5cqw;outline:none}
-html body .xs-sub{font-size:1.25cqw;font-weight:700;color:#334155;margin:.3cqw 0 .1cqw}
-html body .xs-risk .xs-ed{font-size:1.1cqw}html body .xs-ed{font-size:1.22cqw;line-height:1.38;outline:none;overflow:auto;min-height:1.6cqw;flex:0 1 auto}
-html body .xs-wins .xs-ed,html body .xs-plans .xs-ed{flex:1 1 auto}
-html body .xs-ed ul{margin:0;padding-left:1.5cqw}html body .xs-ed li{margin:0 0 .45cqw}html body .xs-ed b,html body .xs-ed strong{color:#0f172a}
-html body .xs-ed:hover,html body .xs-ed1:hover{background:rgba(242,107,29,.05);border-radius:4px}
-html body .xs-ed:focus,html body .xs-ed1:focus{box-shadow:0 0 0 2px #f89a1c;border-radius:4px;background:#fffdf9}
-html body .xs-head .xs-ed1:focus{background:rgba(255,255,255,.18);color:#fff}
-html body .xs-foot{padding:.6cqw 2.4cqw .8cqw}html body .xs-fs{font-size:1cqw;color:#64748b;outline:none}
-html body .xs-tbar{position:absolute;left:0;top:0;bottom:0;width:2.2cqw;background:linear-gradient(180deg,#f26b1d,#fbb33f)}
-html body .xs-title{justify-content:center;padding:0 8cqw}html body .xs-tt{font-size:5.4cqw;font-weight:800;line-height:1.1;color:#0f172a;outline:none}
-html body .xs-ts{margin-top:1.6cqw;font-size:2.1cqw;color:#c2410c;font-weight:600;outline:none}
+/* Slides follow the readout template (scripts/build_xs_template.py), widescreen 13.333x7.5 in: boxes are placed from the
+   template's own EMU geometry (inline styles), so 1cqw = 9.6pt of slide width. Panel text starts at the template's 10pt. */
+html body .xs-slide{container-type:inline-size;position:relative;width:min(100%,1180px);aspect-ratio:16/9;overflow:hidden;border-radius:6px;background:#cfe9fe;box-shadow:0 6px 22px rgba(15,23,42,.13);color:#1d1c1d;font-family:"Salesforce Sans",Arial,system-ui,sans-serif}
+html body .xs-art,html body .xs-art>*{position:absolute;pointer-events:none;user-select:none}html body .xs-art{inset:0}html body .xs-art svg{inset:0;width:100%;height:100%}
+html body .xs-box{position:absolute;box-sizing:border-box}
+html body .xs-af{font-family:"Avant Garde Demi SFDC","ITC Avant Garde Gothic","Poppins","Century Gothic","Salesforce Sans",sans-serif;font-weight:600}
+html body .xs-ttl{display:flex;align-items:flex-start;padding:.95cqw;font-size:2.5cqw;line-height:1.15;color:#000;font-weight:700}
+html body .xs-ttl .xs-ed1{flex:1;outline:none}
+html body .xs-card{background:#fff;border-radius:.5cqw}
+html body .xs-hd{display:flex;align-items:center;justify-content:center;border-radius:.75cqw .75cqw 0 0;background:radial-gradient(ellipse at center,#fe9b22 0%,#975607 100%);color:#fff;font-size:1.46cqw;text-align:center;padding:0 1cqw}
+html body .xs-hd,html body .xs-hd .xs-ed1{color:#fff!important}html body .xs-hd .xs-ed1{min-width:30%;outline:none}
+html body .xs-pb{position:absolute;overflow:hidden;font-size:calc(1.042cqw * var(--k,1));line-height:1.3}html body .xs-pb.xs-over{box-shadow:inset 0 -3px 0 #b3261e}html body .xs-deck.xs-show .xs-pb.xs-over,body.xs-printing .xs-pb.xs-over{box-shadow:none}
+html body .xs-pb .xs-ed{outline:none;min-height:1.4em}
+html body .xs-ed ul{margin:0;padding-left:1.25em}html body .xs-ed li{margin:0 0 .45em}html body .xs-risk-pb .xs-ed li{margin:0}
+html body .xs-sub{font-weight:700;margin:.2em 0 .1em}html body .xs-sub+.xs-ed{margin-left:.6em}html body .xs-risk-pb .xs-ed{margin-bottom:.45em}
+html body .xs-ed:hover,html body .xs-ed1:hover{background:rgba(254,155,34,.07);border-radius:3px}
+html body .xs-ed:focus,html body .xs-ed1:focus{box-shadow:0 0 0 2px #fe9b22;border-radius:3px;background:#fffdf8}
+html body .xs-hd .xs-ed1:hover,html body .xs-hd .xs-ed1:focus{background:rgba(255,255,255,.16);color:#fff}
+html body .xs-tbox{display:flex;flex-direction:column;justify-content:flex-end;color:#000;font-family:Arial,"Salesforce Sans",sans-serif}
+html body .xs-tt{font-size:3.75cqw;line-height:1.12;outline:none}
+html body .xs-ts{display:flex;gap:1.6cqw;font-size:2.5cqw;line-height:1.25;outline:none}html body .xs-ts::before{content:"-";color:#1b96ff;flex:0 0 auto}
+html body .xs-ts .xs-ed1{flex:1;outline:none}
+html body .xs-thx{display:flex;align-items:flex-start;justify-content:center;font-size:2.81cqw;color:#000;padding:.95cqw;font-weight:700}
+html body .xs-cap{width:min(100%,1180px);margin:-14px 0 0;font-size:12px;color:#64748b!important}
 html body .xs-deck.xs-show{position:fixed;inset:0;z-index:9999;background:#000;justify-content:center;padding:0;gap:0}
-html body .xs-deck.xs-show .xs-slide{display:none;width:min(100vw,177.78vh);border-radius:0;box-shadow:none}html body .xs-deck.xs-show .xs-slide.on{display:flex}
+html body .xs-deck.xs-show .xs-slide{display:none;width:min(100vw,177.78vh);border-radius:0;box-shadow:none}html body .xs-deck.xs-show .xs-slide.on{display:block}html body .xs-deck.xs-show .xs-cap{display:none}
 @media print{body.xs-printing *{visibility:hidden}body.xs-printing .xs-deck,body.xs-printing .xs-deck *{visibility:visible}body.xs-printing .xs-deck{position:absolute;left:0;top:0;width:100%;gap:0}
-  body.xs-printing .xs-slide{width:100%;box-shadow:none;border-radius:0;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:landscape;margin:0}}
+  body.xs-printing .xs-cap{display:none}body.xs-printing .xs-slide{width:100%;box-shadow:none;border-radius:0;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:landscape;margin:0}}
+
+/* Executive Slides is its own page: no Release Health metrics strip or release epics table under it (user, 4 Dec 2026) */
+body[data-hub=xslides] #overview-panel,body[data-hub=xslides] #table-card{display:none!important}

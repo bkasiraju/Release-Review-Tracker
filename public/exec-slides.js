@@ -2,14 +2,21 @@
  *   left "<wins> Wins 🏆" (GUS epics of the wins release: latest AI summarised update, latest epic update, health),
  *   right top "<plans> Plans 🚀" (planner epics of the plans release, in plan order),
  *   right bottom "Dependencies and Risks" (🔗 Dependencies / ⚠️ Risks from the updates and Path to Green).
- * Every text box is editable on the slide; Save shares the deck with everyone (backend xs-save, revision-checked).
- * Generation uses the GUS Apps AI when available and a grounded no-AI draft otherwise; it never invents items. */
+ * Every text box is editable on the slide; Save shares the deck with everyone (backend xs-save, revision-checked). Generate saves the new
+ * deck straight away; later edits are saved with Save.
+ * Generation uses the GUS Apps AI when available and a grounded no-AI draft otherwise; it never invents items.
+ * Look and export follow the readout template (scripts/build_xs_template.py) on a widescreen 13.333 x 7.5 in slide: the in-app slides
+ * place every box from window.XS_LAYOUTS (template EMU), and "Download PowerPoint" fills the template's own slide XML (window.XS_TPL,
+ * loaded on demand) so the .pptx uses the template master, layouts, pictures and text formats. Panel text starts at 14pt and shrinks to fit (down to 7pt),
+ * and the same scale is written into the .pptx. */
 (function(){
 'use strict';
 const H=window.Hub;if(!H)return;const {esc,icon,call}=H;
+const VER=((document.currentScript&&/[?&]v=([^&#]+)/.exec(document.currentScript.src))||[])[1]||'';
+const XL=()=>window.XS_LAYOUTS||null;
 const DEF_TEAMS=[t=>t.short==='MQ'||/^Message Queue$/i.test(t.Name),t=>t.short==='MAPS'||/Managed Async Processing/i.test(t.Name),t=>/^Caching Services$/i.test(t.Name)];
 const LABEL=t=>/^Caching Services$/i.test(t.Name)?'Caching Services':t.short==='MQ'||/^Message Queue$/i.test(t.Name)?'Message Queue (MQ)':t.short==='MAPS'?'MAPS':(t.Name||t.short||'Team');
-const S={edits:0,wins:'266',plans:'268',teams:null,deck:null,revision:null,dirty:false,busy:false,savedAt:'',savedBy:'',el:null,present:-1};
+const S={edits:0,wins:'266',plans:'268',teams:null,deck:null,revision:null,dirty:false,busy:false,savedAt:'',savedBy:'',el:null,present:-1,_end:null};
 const deckId=()=>'r'+S.wins+'-'+S.plans;
 const ai=()=>{try{return typeof window.AppletAI?.complete==='function'&&window.AppletAI.isAvailable()===true;}catch(_){return false;}};
 const li=(items,none)=>items.length?'<ul>'+items.map(x=>`<li>${x.lead?`<b>${esc(x.lead)}</b>${x.text?': ':''}`:''}${esc(x.text||'')}</li>`).join('')+'</ul>':`<ul><li>${esc(none||'')}</li></ul>`;
@@ -62,18 +69,124 @@ async function draftTeam(t,useAi,note){
 /* ---------- rendering ---------- */
 const ed=(f,html,cls)=>`<div class="xs-ed ${cls||''}" contenteditable="true" spellcheck="true" data-xf="${f}" role="textbox" aria-multiline="true" aria-label="${esc(f)}">${html}</div>`;
 const edl=(f,txt,cls)=>`<div class="xs-ed1 ${cls||''}" contenteditable="true" spellcheck="true" data-xf="${f}" role="textbox" aria-label="${esc(f)}">${esc(txt||'')}</div>`;
+const pc=(v,t)=>(v/t*100).toFixed(3)+'%';
+const at=(r,cls,inner,extra)=>{const [W,Hh]=XL().size;return `<div class="xs-box ${cls}" style="left:${pc(r[0],W)};top:${pc(r[1],Hh)};width:${pc(r[2],W)};height:${pc(r[3],Hh)}"${extra||''}>${inner}</div>`;};
+function art(kind){
+  const L=XL()[kind],[W,Hh]=XL().size;
+  return `<div class="xs-art" aria-hidden="true">${L.art.map(a=>a.t==='img'?`<img alt="" draggable="false" src="./${esc(a.src)}${VER?'?v='+esc(VER):''}" style="left:${pc(a.x,W)};top:${pc(a.y,Hh)};width:${pc(a.w,W)};height:${pc(a.h,Hh)}${a.fh?';transform:scaleX(-1)':''}">`
+    :`<svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><path d="${esc(a.d)}" fill="${esc(a.fill)}"/></svg>`).join('')}</div>`;
+}
+/* Panel text box: inside the white card, below its header, with the template's text insets (EMU). */
+function textBox(body,head,ins){const top=Math.max(body[1],head[1]+head[3])+ins[0];return [body[0]+ins[1],top,body[2]-2*ins[1],body[1]+body[3]-top-ins[2]];}
 function slideHtml(s,i){
-  if(s.kind==='title')return `<section class="xs-slide xs-title" data-xi="${i}"><div class="xs-logo">salesforce</div><div class="xs-tbar"></div>${edl('title',s.title,'xs-tt')}${edl('subtitle',s.subtitle,'xs-ts')}</section>`;
-  return `<section class="xs-slide" data-xi="${i}"><div class="xs-head">${edl('title',s.title,'xs-h')}<div class="xs-logo">salesforce</div></div>
-    <div class="xs-body"><div class="xs-panel xs-wins">${edl('winsTitle',s.winsTitle,'xs-pt')}${ed('wins',s.wins)}</div>
-    <div class="xs-right"><div class="xs-panel xs-plans">${edl('plansTitle',s.plansTitle,'xs-pt')}${ed('plans',s.plans)}</div>
-    <div class="xs-panel xs-risk">${edl('riskTitle',s.riskTitle,'xs-pt')}<div class="xs-sub">🔗 Dependencies</div>${ed('deps',s.deps)}<div class="xs-sub">⚠️ Risks</div>${ed('risks',s.risks)}</div></div></div>
-    <div class="xs-foot">${edl('subtitle',s.subtitle,'xs-fs')}</div></section>`;
+  const L=XL();if(!L)return '';
+  if(s.kind==='title')return `<section class="xs-slide xs-title" data-xi="${i}" style="background:${L.title.bg}">${art('title')}${at(L.titleBoxes.title,'xs-tbox',edl('title',s.title,'xs-tt')+`<div class="xs-ts">${edl('subtitle',s.subtitle)}</div>`)}</section>`;
+  const B=L.teamBoxes,ins=[90000,68575,68575];
+  return `<section class="xs-slide xs-team" data-xi="${i}" style="background:${L.team.bg}">${art('team')}
+    ${at(B.title,'xs-ttl xs-af',edl('title',s.title))}
+    ${at(B.wins,'xs-card','')}${at(B.plans,'xs-card','')}${at(B.risk,'xs-card','')}
+    ${at(B.winsHead,'xs-hd xs-af',edl('winsTitle',s.winsTitle))}${at(B.plansHead,'xs-hd xs-af',edl('plansTitle',s.plansTitle))}${at(B.riskHead,'xs-hd xs-af',edl('riskTitle',s.riskTitle))}
+    ${at(textBox(B.wins,B.winsHead,ins),'xs-pb xs-fit',ed('wins',s.wins),' data-p="wins"')}
+    ${at(textBox(B.plans,B.plansHead,ins),'xs-pb xs-fit',ed('plans',s.plans),' data-p="plans"')}
+    ${at(textBox(B.risk,B.riskHead,[60000,68575,68575]),'xs-pb xs-fit xs-risk-pb',`<div class="xs-sub">🔗 Dependencies -</div>${ed('deps',s.deps)}<div class="xs-sub">⚠️ Risks</div>${ed('risks',s.risks)}`,' data-p="risk"')}
+  </section>${s.subtitle?`<p class="xs-cap">${esc(LABEL0(s))}GUS evidence: ${esc(s.subtitle)}</p>`:''}`;
+}
+const LABEL0=s=>s.title?s.title+' · ':'';
+function thanksHtml(){const L=XL();return L?`<section class="xs-slide xs-thanks" style="background:${L.thanks.bg}">${art('thanks')}${at(L.thanksBoxes.title,'xs-thx xs-af','Thank you!')}</section>`:'';}
+/* Panel text starts at 14pt (k=1.4; the template's 10pt is k=1) and shrinks in 5% steps until it fits its box, down to 7pt;
+   still too long -> flagged for the editor. */
+function fit(root){
+  (root||S.el)?.querySelectorAll('.xs-fit').forEach(n=>{let k=KMAX;n.style.setProperty('--k',String(k));
+    while(n.scrollHeight>n.clientHeight+1&&k>0.71){k=Math.round((k-0.05)*100)/100;n.style.setProperty('--k',String(k));}
+    n.dataset.k=String(k);const over=n.scrollHeight>n.clientHeight+1;n.classList.toggle('xs-over',over);n.title=over?'Too much text for this panel: shorten it (it is cut off on the slide)':'';});
+}
+const KMAX=1.4;let fitT=0;const fitSoon=sec=>{clearTimeout(fitT);fitT=setTimeout(()=>fit(sec),120);};
+
+/* ---------- PowerPoint export (the template's own parts) ---------- */
+function loadTpl(){
+  if(window.XS_TPL)return Promise.resolve(window.XS_TPL);
+  return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='./xs-template.js'+(VER?'?v='+encodeURIComponent(VER):'');sc.async=true;
+    sc.onload=()=>window.XS_TPL?res(window.XS_TPL):rej(Error('the slide template did not load'));sc.onerror=()=>rej(Error('the slide template did not load'));document.head.appendChild(sc);});
+}
+const xe=t=>String(t==null?'':t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+/** Slide-text HTML -> paragraphs [{bullet, runs:[{t,b,i,u}]}]; parsed in a detached document (nothing runs or loads). */
+function paras(html){
+  const body=new DOMParser().parseFromString('<!doctype html><body>'+String(html||''),'text/html').body,out=[];let cur=null;
+  const flush=()=>{if(cur){const r=cur.runs;if(r.length){r[0].t=r[0].t.replace(/^\s+/,'');r[r.length-1].t=r[r.length-1].t.replace(/\s+$/,'');}if(r.some(x=>x.t))out.push(cur);}cur=null;};
+  const walk=(n,f)=>{for(const c of n.childNodes){
+    if(c.nodeType===3){const t=c.nodeValue.replace(/\s+/g,' ');if(!t||(!cur&&!t.trim()))continue;if(!cur)cur={bullet:f.li,runs:[]};cur.runs.push({t,b:f.b,i:f.i,u:f.u});}
+    else if(c.nodeType===1){const tg=c.tagName.toLowerCase();if(tg==='br'){flush();continue;}const blk=/^(li|p|div|ul|ol)$/.test(tg);if(blk)flush();
+      walk(c,{b:f.b||tg==='b'||tg==='strong',i:f.i||tg==='i'||tg==='em',u:f.u||tg==='u',li:f.li||tg==='li'});if(blk)flush();}}};
+  walk(body,{b:false,i:false,u:false,li:false});flush();return out;
+}
+const SFS='<a:latin typeface="Salesforce Sans"/><a:ea typeface="Salesforce Sans"/><a:cs typeface="Salesforce Sans"/><a:sym typeface="Salesforce Sans"/>';
+const runX=(r,sz,force)=>`<a:r><a:rPr lang="en" sz="${sz}"${r.b||force?' b="1"':''}${r.i?' i="1"':''}${r.u?' u="sng"':''}><a:solidFill><a:srgbClr val="1D1C1D"/></a:solidFill>${SFS}</a:rPr><a:t>${xe(r.t)}</a:t></a:r>`;
+const SP=v=>`<a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="${v}"/></a:spcAft>`;
+const plainP=(runs,sz,marL)=>`<a:p><a:pPr indent="0" lvl="0" marL="${marL||0}" rtl="0" algn="l">${SP(0)}<a:buNone/></a:pPr>${runs}<a:endParaRPr sz="${sz}">${SFS}</a:endParaRPr></a:p>`;
+/* Paragraph formats of the template's three panels (marL / indent / space after, EMU and 1/100 pt). */
+const FMT={wins:[91396,-109167,1000],plans:[457200,-292069,1000],risk:[457200,-292100,0]};
+function bodyX(html,sz,fmt,lead){
+  const [marL,ind,aft]=fmt,k=sz/1000;
+  return paras(html).map(p=>p.bullet?`<a:p><a:pPr indent="${ind}" lvl="0" marL="${marL}" rtl="0" algn="l">${SP(Math.round(aft*k))}<a:buClr><a:srgbClr val="1D1C1D"/></a:buClr><a:buSzPts val="${sz}"/><a:buFont typeface="Salesforce Sans"/><a:buChar char="●"/></a:pPr>${p.runs.map(r=>runX(r,sz)).join('')}<a:endParaRPr sz="${sz}">${SFS}</a:endParaRPr></a:p>`
+    :plainP(p.runs.map(r=>runX(r,sz)).join(''),sz,lead?0:marL)).join('');
+}
+function headX(tpl,text){
+  const m=/^([\s\S]*?)\s*((?:\p{Extended_Pictographic}|\uFE0F|\u200D)+)\s*$/u.exec(String(text||'')),t=m?m[1]:String(text||''),emo=m?m[2]:'';
+  return `<a:p><a:pPr indent="0" lvl="0" marL="0" rtl="0" algn="ctr">${SP(0)}<a:buNone/></a:pPr>${tpl.replace('{sz}','1400').replace('{text}',xe(t+(emo?' ':'')))}${emo?`<a:r><a:rPr b="1" lang="en" sz="1600"><a:solidFill><a:schemeClr val="dk1"/></a:solidFill><a:latin typeface="Verdana"/><a:ea typeface="Verdana"/><a:cs typeface="Verdana"/><a:sym typeface="Verdana"/></a:rPr><a:t>${xe(emo)}</a:t></a:r>`:''}</a:p>`;
+}
+const fill=(xml,map)=>xml.replace(/\{\{([A-Z_]+)\}\}/g,(m0,k)=>k in map?map[k]:m0);
+/** Build the .pptx bytes: {slides, scale(i,panel)} -> Uint8Array. Pure apart from the template, media and PlanIO.zip (tests call it). */
+function buildPptx(tpl,deck,scale,media){
+  const P=tpl.parts,enc=new TextEncoder(),files=[],RT='http://schemas.openxmlformats.org/officeDocument/2006/relationships/',PK='http://schemas.openxmlformats.org/package/2006/relationships';
+  const sz=(i,p)=>{const k=Number(scale(i,p))||1;return Math.max(700,Math.min(1000*KMAX,Math.round(1000*k/50)*50));};
+  const slides=[];
+  deck.slides.forEach((s,i)=>{
+    if(s.kind==='title'){slides.push([fill(P['@slideTitle'],{TITLE:xe(s.title),SUB:xe(s.subtitle)}),1]);return;}
+    const empty=plainP('',1000),w=sz(i,'wins'),pl=sz(i,'plans'),rk=sz(i,'risk');
+    const label=(e,t)=>plainP(`<a:r><a:rPr lang="en" sz="${rk}"><a:solidFill><a:schemeClr val="dk1"/></a:solidFill>${SFS}</a:rPr><a:t>${e}</a:t></a:r><a:r><a:rPr b="1" lang="en" sz="${rk}">${SFS}</a:rPr><a:t>${t}</a:t></a:r>`,rk);
+    slides.push([fill(P['@slideTeam'],{TITLE:xe(s.title),
+      WINS:empty+bodyX(s.wins,w,FMT.wins),PLANS:empty+bodyX(s.plans,pl,FMT.plans),
+      RISKS:label('🔗','Dependencies - ')+bodyX(s.deps,rk,FMT.risk)+plainP('',rk)+label('⚠️','Risks')+bodyX(s.risks,rk,FMT.risk),
+      WINS_T:headX(P['@headRun'],s.winsTitle),PLANS_T:headX(P['@headRun'],s.plansTitle),RISK_T:headX(P['@headRun'],s.riskTitle)}),2]);
+  });
+  slides.push([P['@slideThanks'],3]);
+  const ct=['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',P['@ctDefaults']];
+  const ov=(n,t)=>ct.push(`<Override PartName="/${n}" ContentType="application/vnd.openxmlformats-officedocument.${t}"/>`);
+  const put=(n,x)=>files.push([n,typeof x==='string'?enc.encode(x):x]);
+  put('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PK}"><Relationship Id="rId1" Type="${RT}officeDocument" Target="ppt/presentation.xml"/></Relationships>`);
+  put('ppt/presentation.xml',P['ppt/presentation.xml'].replace('{{SLDIDS}}','<p:sldIdLst>'+slides.map((_,i)=>`<p:sldId id="${256+i}" r:id="rIdS${i+1}"/>`).join('')+'</p:sldIdLst>'));ov('ppt/presentation.xml','presentationml.presentation.main+xml');
+  const extra=[['ppt/presProps.xml','rIdP','presProps','presentationml.presProps+xml'],['ppt/viewProps.xml','rIdV','viewProps','presentationml.viewProps+xml'],['ppt/tableStyles.xml','rIdTS','tableStyles','presentationml.tableStyles+xml']].filter(x=>P[x[0]]);
+  put('ppt/_rels/presentation.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PK}"><Relationship Id="rIdM" Type="${RT}slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rIdT" Type="${RT}theme" Target="theme/theme1.xml"/>`
+    +extra.map(x=>`<Relationship Id="${x[1]}" Type="${RT}${x[2]}" Target="${x[0].slice(4)}"/>`).join('')+slides.map((_,i)=>`<Relationship Id="rIdS${i+1}" Type="${RT}slide" Target="slides/slide${i+1}.xml"/>`).join('')+P['@presRelsFonts']+'</Relationships>');
+  for(const x of extra){put(x[0],P[x[0]]);ov(x[0],x[3]);}
+  put('ppt/slideMasters/slideMaster1.xml',P['ppt/slideMasters/slideMaster1.xml']);put('ppt/slideMasters/_rels/slideMaster1.xml.rels',P['ppt/slideMasters/_rels/slideMaster1.xml.rels']);ov('ppt/slideMasters/slideMaster1.xml','presentationml.slideMaster+xml');
+  for(const n of [1,2,3]){put(`ppt/slideLayouts/slideLayout${n}.xml`,P[`ppt/slideLayouts/slideLayout${n}.xml`]);put(`ppt/slideLayouts/_rels/slideLayout${n}.xml.rels`,P[`ppt/slideLayouts/_rels/slideLayout${n}.xml.rels`]);ov(`ppt/slideLayouts/slideLayout${n}.xml`,'presentationml.slideLayout+xml');}
+  put('ppt/theme/theme1.xml',P['ppt/theme/theme1.xml']);ov('ppt/theme/theme1.xml','theme+xml');
+  slides.forEach(([x,lay],i)=>{put(`ppt/slides/slide${i+1}.xml`,x);put(`ppt/slides/_rels/slide${i+1}.xml.rels`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PK}"><Relationship Id="rId1" Type="${RT}slideLayout" Target="../slideLayouts/slideLayout${lay}.xml"/></Relationships>`);ov(`ppt/slides/slide${i+1}.xml`,'presentationml.slide+xml');});
+  for(const [n,b64] of Object.entries(tpl.fonts||{})){const bin=atob(b64),u=new Uint8Array(bin.length);for(let j=0;j<bin.length;j++)u[j]=bin.charCodeAt(j);put(n,u);}
+  for(const [n,u] of Object.entries(media))put('ppt/media/'+n,u);
+  ct.push('</Types>');files.unshift(['[Content_Types].xml',enc.encode(ct.join(''))]);
+  return window.PlanIO.zip(files);
+}
+async function downloadPptx(){
+  if(!S.deck)return;readBack();const b=S.el.querySelector('#xs-ppt');if(b){b.disabled=true;b.textContent='Building…';}
+  try{
+    if(!window.PlanIO||typeof window.PlanIO.zip!=='function')throw Error('the file writer is not loaded');
+    const tpl=await loadTpl(),media={};
+    await Promise.all(tpl.media.map(async m=>{const r=await fetch('./'+m+(VER?'?v='+encodeURIComponent(VER):''),{credentials:'same-origin'});if(!r.ok)throw Error('picture '+m+' did not load ('+r.status+')');media[m]=new Uint8Array(await r.arrayBuffer());}));
+    const scale=(i,p)=>{const n=S.el.querySelector(`.xs-slide[data-xi="${i}"] [data-p="${p}"]`);return n?n.dataset.k:1;};
+    const bytes=buildPptx(tpl,S.deck,scale,media),t=S.deck.slides.find(x=>x.kind==='title');
+    const name=((t?t.title+' '+t.subtitle:'Release Readout '+S.wins).replace(/[^\w.-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'')||'Release-Readout').slice(0,80)+'.pptx';
+    const a=document.createElement('a'),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}));
+    a.href=url;a.download=name;a.rel='noopener';a.style.display='none';a.addEventListener('click',e=>e.stopPropagation());document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    status(`Downloaded ${name} (${S.deck.slides.length+1} slides on the readout template, widescreen).`);
+  }catch(e){status('PowerPoint not built: '+e.message,true);}
+  finally{if(b){b.disabled=false;b.textContent='Download PowerPoint';}}
 }
 function status(msg,bad){const n=S.el&&S.el.querySelector('#xs-status');if(n){n.textContent=msg||'';n.classList.toggle('bad',!!bad);}}
 function savedLine(){return S.dirty?'Unsaved changes':S.savedAt?`Saved ${new Date(S.savedAt).toLocaleString()}${S.savedBy?' by '+S.savedBy:''}`:S.deck?'Not saved yet':'';}
 function paint(){
-  const el=S.el;if(!el)return;const teams=H.teams||[];
+  const el=S.el;if(!el)return;if(S._end)S._end();const teams=H.teams||[];
   if(!S.teams)S.teams=DEF_TEAMS.map(f=>teams.find(f)).filter(Boolean).map(t=>t.Id);
   el.innerHTML=`<div class="executive-heading"><div><h2>${icon('publish','amber')} Executive Slides</h2><p>Release readout: ${esc(S.wins)} wins from GUS epic updates and AI summarised updates, ${esc(S.plans)} plans from the planner. Click any text on a slide to edit it, then Save.</p></div></div>
   <div class="xs-bar"><label>Wins release <input id="xs-w" class="xs-rel" value="${esc(S.wins)}" inputmode="numeric" maxlength="3" aria-label="Wins release"></label>
@@ -83,13 +196,15 @@ function paint(){
     <button class="button primary" id="xs-gen" ${S.busy?'disabled':''}>${S.deck?'Regenerate':'Generate slides'}</button>
     <button class="button" id="xs-save" ${S.deck&&S.dirty&&!S.busy?'':'disabled'}>Save</button>
     <button class="button" id="xs-show" ${S.deck?'':'disabled'}>Present</button>
+    <button class="button" id="xs-ppt" ${S.deck?'':'disabled'}>Download PowerPoint</button>
     <button class="button" id="xs-print" ${S.deck?'':'disabled'}>Print / PDF</button></div>
   <div class="xs-state"><span id="xs-status" role="status" aria-live="polite"></span><span id="xs-saved">${esc(savedLine())}</span>${ai()?'':'<span class="xs-noai">AI is not available here: Generate builds a draft from the same GUS evidence.</span>'}</div>
-  <div class="xs-deck" id="xs-deck">${S.deck?S.deck.slides.map(slideHtml).join(''):`<div class="empty-state hub-empty"><h3>No saved deck for ${esc(S.wins)} / ${esc(S.plans)} yet</h3><p>Pick the releases and teams, then Generate slides.</p></div>`}</div>`;
+  <div class="xs-deck" id="xs-deck">${!XL()?'<div class="empty-state hub-empty"><h3>The slide template did not load</h3><p>Reload the page.</p></div>':S.deck?S.deck.slides.map(slideHtml).join('')+thanksHtml():`<div class="empty-state hub-empty"><h3>No saved deck for ${esc(S.wins)} / ${esc(S.plans)} yet</h3><p>Pick the releases and teams, then Generate slides.</p></div>`}</div>`;
+  if(S.deck)requestAnimationFrame(()=>fit(el));
 }
 function readBack(){
   if(!S.deck||!S.el)return;
-  S.el.querySelectorAll('.xs-slide').forEach(sec=>{const s=S.deck.slides[+sec.dataset.xi];if(!s)return;sec.querySelectorAll('[data-xf]').forEach(n=>{const f=n.dataset.xf;s[f]=n.classList.contains('xs-ed1')?n.textContent.replace(/\s+/g,' ').trim():n.innerHTML;});});
+  S.el.querySelectorAll('.xs-slide[data-xi]').forEach(sec=>{const s=S.deck.slides[+sec.dataset.xi];if(!s)return;sec.querySelectorAll('[data-xf]').forEach(n=>{const f=n.dataset.xf;s[f]=n.classList.contains('xs-ed1')?n.textContent.replace(/\s+/g,' ').trim():n.innerHTML;});});
 }
 function paintKeep(){const b=S.el&&S.el.querySelector('#xs-save');if(b){b.textContent='Save';b.disabled=!S.dirty;}}
 function markDirty(){if(!S.dirty){S.dirty=true;const b=S.el.querySelector('#xs-save');if(b)b.disabled=false;}const n=S.el.querySelector('#xs-saved');if(n)n.textContent=savedLine();}
@@ -104,35 +219,37 @@ async function generate(){
   if(!pick.length){status('Pick at least one team.',true);return;}
   if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces the text on every slide with a new draft. Your edits (and the saved deck once you Save) are replaced.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
   readBack();const title=S.deck&&S.deck.slides.find(s=>s.kind==='title');
-  S.busy=true;paint();const useAi=ai(),slides=[title?{...title}:{kind:'title',title:`CFS Teams — ${S.plans} Release Readout`,subtitle:`${S.wins} Wins · ${S.plans} Plans · ${pick.map(LABEL).join(' · ')}`}],fails=[];let nAi=0;
+  S.busy=true;paint();const useAi=ai(),slides=[title?{...title}:{kind:'title',title:'CFS Teams',subtitle:`${S.wins} Release Readout`}],fails=[];let nAi=0;
   for(const t of pick){try{const s=await draftTeam(t,useAi,m=>status(m));if(s._how==='ai')nAi++;delete s._how;slides.push(s);}catch(e){fails.push(LABEL(t)+': '+e.message);}}
   S.deck={wins:S.wins,plans:S.plans,slides};S.busy=false;S.dirty=true;paint();
-  status(`${slides.length-1} team slide${slides.length===2?'':'s'} drafted${useAi?` (${nAi} with AI${nAi<slides.length-1?', the rest from the GUS evidence':''})`:' from the GUS evidence'}. Review and edit, then Save.${fails.length?' Not drafted: '+fails.join('; '):''}`,!!fails.length);
+  const what=`${slides.length-1} team slide${slides.length===2?'':'s'} drafted${useAi?` (${nAi} with AI${nAi<slides.length-1?', the rest from the GUS evidence':''})`:' from the GUS evidence'}.${fails.length?' Not drafted: '+fails.join('; ')+'.':''}`;
+  if(slides.length<2){status(what,true);return;}
+  status(what+' Saving…',!!fails.length);await save(what+' ');   // saved for everyone straight away; edit and Save again any time
 }
-async function save(){
+async function save(pre){pre=typeof pre==='string'?pre:'';
   if(!S.deck)return;readBack();S.busy=true;const b=S.el.querySelector('#xs-save');if(b){b.disabled=true;b.textContent='Saving…';}
   const e0=S.edits;
   try{const r=await call('xs-save',{deckId:deckId(),deck:S.deck,revision:S.revision});S.revision=r.revision;S.savedAt=r.updatedAt;S.busy=false;
-    if(S.edits!==e0){S.dirty=false;markDirty();paintKeep();status('Saved. You typed more while saving: Save again to keep that too.');return;}S.dirty=false;
+    if(S.edits!==e0){S.dirty=false;markDirty();paintKeep();status(pre+'Saved. You typed more while saving: Save again to keep that too.');return;}S.dirty=false;
     const g=await call('xs-get',{deckId:deckId()}).catch(()=>null);if(g&&g.deck&&S.edits===e0){S.deck=g.deck;S.revision=g.revision;S.savedBy=g.savedBy||'';}
-    paint();status('Saved. Everyone opening '+S.wins+' / '+S.plans+' sees this deck.');window.toast?.('Executive slides saved',false);}
-  catch(e){S.busy=false;if(b){b.disabled=false;b.textContent='Save';}status('Not saved: '+e.message,true);}
+    paint();status(pre+'Saved. Everyone opening '+S.wins+' / '+S.plans+' sees this deck; edit any text and Save again.');window.toast?.('Executive slides saved',false);}
+  catch(e){S.busy=false;if(b){b.disabled=false;b.textContent='Save';}status(pre+'Not saved: '+e.message+' Your slides are still here: Save to try again.',true);}
 }
 function present(){
   if(S.present>=0)return;readBack();const deck=S.el.querySelector('#xs-deck');if(!deck)return;S.present=0;deck.classList.add('xs-show');
   const show=()=>deck.querySelectorAll('.xs-slide').forEach((s,i)=>s.classList.toggle('on',i===S.present));show();
   const n=deck.querySelectorAll('.xs-slide').length,key=e=>{if(!deck.isConnected){end();return;}if(e.target.closest&&e.target.closest('[contenteditable]'))return;if(['ArrowRight','PageDown',' '].includes(e.key)){S.present=Math.min(n-1,S.present+1);show();e.preventDefault();}else if(['ArrowLeft','PageUp'].includes(e.key)){S.present=Math.max(0,S.present-1);show();e.preventDefault();}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end();}};
-  const end=()=>{window.removeEventListener('keydown',key,true);deck.classList.remove('xs-show');deck.querySelectorAll('.xs-slide').forEach(s=>s.classList.remove('on'));S.present=-1;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});};
-  window.addEventListener('keydown',key,true);
+  const end=()=>{S._end=null;window.removeEventListener('keydown',key,true);deck.classList.remove('xs-show');deck.querySelectorAll('.xs-slide').forEach(s=>s.classList.remove('on'));S.present=-1;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});};
+  S._end=end;window.addEventListener('keydown',key,true);
   const fs=()=>{if(!document.fullscreenElement){document.removeEventListener('fullscreenchange',fs);if(S.present>=0)end();}};
   if(deck.requestFullscreen)deck.requestFullscreen().then(()=>document.addEventListener('fullscreenchange',fs)).catch(()=>{});
 }
 function bind(el){
   el.addEventListener('click',e=>{const t=e.target;
-    if(t.closest('#xs-gen'))generate();else if(t.closest('#xs-save'))save();else if(t.closest('#xs-show'))present();
+    if(t.closest('#xs-gen'))generate();else if(t.closest('#xs-save'))save();else if(t.closest('#xs-show'))present();else if(t.closest('#xs-ppt'))downloadPptx();
     else if(t.closest('#xs-print')){readBack();document.body.classList.add('xs-printing');window.print();setTimeout(()=>document.body.classList.remove('xs-printing'),500);}
     else if(S.present>=0&&t.closest('.xs-show')&&!t.closest('[contenteditable]')){const n=el.querySelectorAll('.xs-slide').length;S.present=(S.present+1)%n;el.querySelectorAll('.xs-slide').forEach((s,i)=>s.classList.toggle('on',i===S.present));}});
-  el.addEventListener('input',e=>{const n=e.target.closest('[data-xf]');if(!n)return;const sec=n.closest('.xs-slide'),sl=S.deck&&sec&&S.deck.slides[+sec.dataset.xi];if(sl)sl[n.dataset.xf]=n.classList.contains('xs-ed1')?n.textContent.replace(/\s+/g,' ').trim():n.innerHTML;S.edits++;markDirty();});
+  el.addEventListener('input',e=>{const n=e.target.closest('[data-xf]');if(!n)return;const sec=n.closest('.xs-slide'),sl=S.deck&&sec&&S.deck.slides[+sec.dataset.xi];if(sl)sl[n.dataset.xf]=n.classList.contains('xs-ed1')?n.textContent.replace(/\s+/g,' ').trim():n.innerHTML;S.edits++;markDirty();if(sec)fitSoon(sec);});
   el.addEventListener('paste',e=>{const n=e.target.closest&&e.target.closest('[data-xf]');if(!n)return;e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t);});
   el.addEventListener('keydown',e=>{const n=e.target.closest&&e.target.closest('.xs-ed1');if(n&&e.key==='Enter'){e.preventDefault();n.blur();}
     if(e.target.closest&&e.target.closest('[data-xf]')&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(S.dirty)save();}});
@@ -145,6 +262,6 @@ function bind(el){
 window.addEventListener('beforeunload',e=>{if(S.dirty&&S.el&&S.el.isConnected){e.preventDefault();e.returnValue='';}});
 H.register({id:'xslides',label:'Executive Slides',icon:'publish',tone:'amber',desc:'Release readout slides: wins from GUS updates, plans from the planner',needsTeam:false,
   stat:()=>({text:'Executive release readout slides (editable, saved for everyone)'}),
-  render(host){host.innerHTML='<div class="xs-page"></div>';const el=host.firstChild;S.el=el;bind(el);if(S.deck&&(S.dirty||S.busy)){paint();return;}load();}});
-window.RI_XS=S;   // tests
+  render(host){if(S._end)S._end();host.innerHTML='<div class="xs-page"></div>';const el=host.firstChild;S.el=el;bind(el);if(S.deck&&(S.dirty||S.busy)){paint();return;}load();}});
+window.RI_XS=S;window.RI_XS_PPTX={buildPptx,paras};   // tests
 })();

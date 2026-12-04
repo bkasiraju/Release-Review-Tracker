@@ -45,14 +45,21 @@ const OK_TAG=/^(b|strong|i|em|u|br|ul|ol|li|p|div|span)$/i;
 function cleanHtml(h){
   const src=String(h||'').slice(0,20000).replace(/<(script|style|iframe|object|embed|svg|math|template|textarea|title|noscript)\b[\s\S]*?<\/\1\s*>/gi,'').replace(/<!--[\s\S]*?-->/g,'');
   const TAG=/^<(\/?)([a-zA-Z][a-zA-Z0-9]*)(?:\s[^<>]*)?\/?>/,ENT=/^&(?:[a-zA-Z][a-zA-Z0-9]{1,30}|#[0-9]{1,7}|#x[0-9a-fA-F]{1,6});/;let out='';
+  const open=[];   // tags are kept balanced: a closer with no open match is dropped, a closer of an outer tag closes the inner ones, and
+                   // anything left open is closed at the end, so slide text can never close (or leave open) the slide's own markup
   for(let i=0;i<src.length;){
     const c=src[i];
-    if(c==='<'){const m=TAG.exec(src.slice(i,i+400));if(m){if(OK_TAG.test(m[2]))out+=`<${m[1]}${m[2].toLowerCase()}>`;i+=m[0].length;continue;}out+='&lt;';i++;continue;}
+    if(c==='<'){const m=TAG.exec(src.slice(i,i+400));if(m){if(OK_TAG.test(m[2])){const t=m[2].toLowerCase();
+        if(t==='br'){if(!m[1])out+='<br>';}
+        else if(!m[1]){if(open.length<40){open.push(t);out+=`<${t}>`;}}
+        else{const k=open.lastIndexOf(t);if(k>=0)while(open.length>k)out+=`</${open.pop()}>`;}}
+      i+=m[0].length;continue;}out+='&lt;';i++;continue;}
     if(c==='>'){out+='&gt;';i++;continue;}
     if(c==='&'){const m=ENT.exec(src.slice(i,i+40));if(m){out+=m[0];i+=m[0].length;continue;}out+='&amp;';i++;continue;}
     if(c==='"'){out+='&quot;';i++;continue;}
     out+=c;i++;
   }
+  while(open.length)out+=`</${open.pop()}>`;
   return out;
 }
 const cleanText=s=>clip(String(s||'').replace(/<[^>]*>/g,''),300);

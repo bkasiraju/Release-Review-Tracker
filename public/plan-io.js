@@ -94,6 +94,6 @@ async function read(buf){
   }
   return out;
 }
-const api={write,read};
+const api={write,read,zip};   // zip: store-only package writer, also used by the Executive Slides .pptx export
 g.PlanIO=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

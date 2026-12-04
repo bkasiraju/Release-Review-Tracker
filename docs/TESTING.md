@@ -9,6 +9,8 @@ The tiers are listed in `tests/tiers.json` and run by `scripts/test.js`.
 | **MUST browser** | `tests/browser_must_planner.py`: Hub + planner load with no errors, an epic edit is saved and sent to GUS within 2 s, a teammate's edit arrives, Pull/auto-pull respects Cancel, user-set epic/workstream order is kept, expanded groups/epics stay open, epic view Prev/Next walks outcome by outcome | Every deploy (`scripts/deploy.py` runs it), and before committing UI changes | ~20 s |
 | **Good-to-have** | Every other unit test and `tests/browser_*.py` flow (AI text, decks, Slack, monthly review, layout and styling) | Before marking a build LIVE/GOLDEN, or when that feature changes | minutes |
 
+Executive Slides changes: run `python3 tests/browser_exec_slides.py` (fixture, synthetic evidence): GUS bar per page, no metrics/table, Generate auto-saves, widescreen template slides, shrink-to-fit, edit persistence, the .pptx package (parts parse, relationships resolve, 16:9 size, headers/text), Present reset. `XS_KEEP_PPTX=<path>` keeps the generated file.
+
 ## Commands
 
 ```bash
