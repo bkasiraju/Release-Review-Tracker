@@ -9,6 +9,7 @@ const sf={async identity(){return {user_id:'005000000000001AAA',username:'ann@x.
 test('records who changed what per team, and reads it back newest first',async()=>{
   const s=mem();
   await audit.record(s,sf,{},'plan-create-epic',{teamId:T1,epic:{name:'Epic A'}},{});
+  await new Promise(r=>setTimeout(r,5));   // the two events need different timestamps for "newest first" (same-millisecond writes made this flaky)
   await audit.record(s,sf,{},'plan-delete-epic',{teamId:T2,epic:{name:'Epic B'}},{});
   const r=await audit.read(s,{teamId:T1});assert.equal(r.events.length,1);
   assert.equal(r.events[0].actor.name,'Ann Lee');assert.equal(r.events[0].summary,'Created epic "Epic A"');assert.equal(r.events[0].area,'Epics & workstreams');assert.equal(r.events[0].teamId,T1);

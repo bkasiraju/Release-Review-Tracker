@@ -78,7 +78,10 @@ Executive Slides V2 (r98): Generate always asks for the format (`pickFormat`: V1
   - `x2issue` {kicker,headline,steps[3]{e,h,p},fix,next,lesson}.
 - Deck order: title, then every team's accomplishments, then the recent issues, then every team's priorities. The first priority card is the flagship, and priorities keep plan order.
 - Recent issues come only from the user's notes (GUS has no record of them); never invent them from GUS.
-- A card stat is kept only if its numbers appear in the evidence (`grounded`).
+- A card stat is kept only if its numbers (on number boundaries) and the words of its value and label appear in the evidence prose (`evText`: no IDs, ranks or timestamps; `grounded`).
+- AI priorities carry `rank`; `aiPriorities` re-sorts them by plan rank and drops unknown or repeated ranks. The flagship must be rank 1, otherwise the no-AI plan-order draft is used.
+- AI issue text is checked against the notes (`numsIn`); the kicker is kept only if the notes name it. The no-AI parser never adds step labels.
+- The export runs the same shrink-to-fit on open (`fitText`). The slides and bar controls are inert while `S.busy`.
 - `backend/exec-slides.js` `cleanV2` keeps only the typed fields and runs `cleanHtml` on the html ones.
 - V2 exports a standalone read-only HTML file (one script, no contenteditable); it has no PowerPoint export.
 - The layout and styling come from the user's executive review HTML. Never copy its content, people or links into this public repo.

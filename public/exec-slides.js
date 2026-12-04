@@ -196,9 +196,9 @@ function paint(){
   if(!S.teams)S.teams=DEF_TEAMS.map(f=>teams.find(f)).filter(Boolean).map(t=>t.Id);
   v2();
   el.innerHTML=`<div class="executive-heading"><div><h2>${icon('publish','amber')} Executive Slides</h2><p>Release readout: ${esc(S.wins)} wins from GUS epic updates and AI summarised updates, ${esc(S.plans)} plans from the planner. Click any text on a slide to edit it, then Save.</p></div></div>
-  <div class="xs-bar"><div class="xs-fmt" role="group" aria-label="Slide format">${Object.entries(VERS).map(([k,v])=>`<button type="button" data-xv="${k}" aria-pressed="${S.ver===k}">${esc(v)}</button>`).join('')}</div><label>Wins release <input id="xs-w" class="xs-rel" value="${esc(S.wins)}" inputmode="numeric" maxlength="3" aria-label="Wins release"></label>
-    <label>Plans release <input id="xs-p" class="xs-rel" value="${esc(S.plans)}" inputmode="numeric" maxlength="3" aria-label="Plans release"></label>
-    <details class="xs-teams"><summary>Teams: ${esc(S.teams.map(id=>{const t=teams.find(x=>x.Id===id);return t?LABEL(t):'';}).filter(Boolean).join(', ')||'none')}</summary><div class="xs-tlist">${teams.map(t=>`<label><input type="checkbox" data-xt="${esc(t.Id)}" ${S.teams.includes(t.Id)?'checked':''}> ${esc(LABEL(t))}</label>`).join('')}</div></details>
+  <div class="xs-bar"><div class="xs-fmt" role="group" aria-label="Slide format">${Object.entries(VERS).map(([k,v])=>`<button type="button" data-xv="${k}" aria-pressed="${S.ver===k}" ${S.busy?'disabled':''}>${esc(v)}</button>`).join('')}</div><label>Wins release <input id="xs-w" class="xs-rel" value="${esc(S.wins)}" inputmode="numeric" maxlength="3" aria-label="Wins release" ${S.busy?'disabled':''}></label>
+    <label>Plans release <input id="xs-p" class="xs-rel" value="${esc(S.plans)}" inputmode="numeric" maxlength="3" aria-label="Plans release" ${S.busy?'disabled':''}></label>
+    <details class="xs-teams"><summary>Teams: ${esc(S.teams.map(id=>{const t=teams.find(x=>x.Id===id);return t?LABEL(t):'';}).filter(Boolean).join(', ')||'none')}</summary><div class="xs-tlist">${teams.map(t=>`<label><input type="checkbox" data-xt="${esc(t.Id)}" ${S.teams.includes(t.Id)?'checked':''} ${S.busy?'disabled':''}> ${esc(LABEL(t))}</label>`).join('')}</div></details>
     <span class="toolbar-spacer"></span>
     <button class="button primary" id="xs-gen" ${S.busy?'disabled':''}>${S.deck?'Regenerate':'Generate slides'}</button>
     <button class="button" id="xs-save" ${S.deck&&S.dirty&&!S.busy?'':'disabled'}>Save</button>
@@ -206,7 +206,7 @@ function paint(){
     ${S.ver==='v2'?`<button class="button" id="xs-html" ${S.deck?'':'disabled'}>Download HTML</button>`:`<button class="button" id="xs-ppt" ${S.deck?'':'disabled'}>Download PowerPoint</button>`}
     <button class="button" id="xs-print" ${S.deck?'':'disabled'}>Print / PDF</button></div>
   <div class="xs-state"><span id="xs-status" role="status" aria-live="polite"></span><span id="xs-saved">${esc(savedLine())}</span>${ai()?'':'<span class="xs-noai">AI is not available here: Generate builds a draft from the same GUS evidence.</span>'}</div>
-  <div class="xs-deck" id="xs-deck">${!XL()?'<div class="empty-state hub-empty"><h3>The slide template did not load</h3><p>Reload the page.</p></div>':S.deck?(isV2()?(V2?S.deck.slides.map((s,i)=>V2.slideHtml(s,i,S.deck)).join(''):'<div class="empty-state hub-empty"><h3>The V2 slide format did not load</h3><p>Reload the page.</p></div>'):S.deck.slides.map(slideHtml).join('')+thanksHtml()):`<div class="empty-state hub-empty"><h3>No saved ${esc(VERS[S.ver])} deck for ${esc(S.wins)} / ${esc(S.plans)} yet</h3><p>Pick the releases and teams, then Generate slides (you choose V1 or V2 there).</p></div>`}</div>`;
+  <div class="xs-deck" id="xs-deck"${S.busy?' inert aria-busy="true"':''}>${!XL()?'<div class="empty-state hub-empty"><h3>The slide template did not load</h3><p>Reload the page.</p></div>':S.deck?(isV2()?(V2?S.deck.slides.map((s,i)=>V2.slideHtml(s,i,S.deck)).join(''):'<div class="empty-state hub-empty"><h3>The V2 slide format did not load</h3><p>Reload the page.</p></div>'):S.deck.slides.map(slideHtml).join('')+thanksHtml()):`<div class="empty-state hub-empty"><h3>No saved ${esc(VERS[S.ver])} deck for ${esc(S.wins)} / ${esc(S.plans)} yet</h3><p>Pick the releases and teams, then Generate slides (you choose V1 or V2 there).</p></div>`}</div>`;
   if(S.deck)requestAnimationFrame(()=>fit(el));
 }
 function readBack(){
@@ -214,7 +214,7 @@ function readBack(){
   S.el.querySelectorAll('.xs-slide[data-xi]').forEach(sec=>{const s=S.deck.slides[+sec.dataset.xi];if(!s)return;sec.querySelectorAll('[data-xf]').forEach(n=>setF(s,n.dataset.xf,edVal(n)));});
 }
 function paintKeep(){const b=S.el&&S.el.querySelector('#xs-save');if(b){b.textContent='Save';b.disabled=!S.dirty;}}
-function markDirty(){if(!S.dirty){S.dirty=true;const b=S.el.querySelector('#xs-save');if(b)b.disabled=false;}const n=S.el.querySelector('#xs-saved');if(n)n.textContent=savedLine();}
+function markDirty(){if(!S.dirty){S.dirty=true;const b=S.el.querySelector('#xs-save');if(b&&!S.busy)b.disabled=false;}const n=S.el.querySelector('#xs-saved');if(n)n.textContent=savedLine();}
 
 async function load(){
   S.busy=true;S.deck=null;S.revision=null;S.dirty=false;S.savedAt='';S.savedBy='';paint();status('Loading the saved deck…');
@@ -240,8 +240,9 @@ async function generate(){if(S.busy)return;
 async function generateV2(pick){
   if(!v2()){status('The V2 slide format did not load. Reload the page.',true);return;}
   if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces every V2 slide with a new draft. The new draft is saved at once and replaces the saved deck for everyone.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
+  readBack();const t0=S.deck&&S.deck.format==='v2'&&S.deck.slides.find(s=>s.kind==='x2title');
   S.busy=true;paint();const useAi=ai();let r;
-  try{r=await V2.draft(pick,S.notes,useAi,m=>status(m));}catch(e){S.busy=false;paint();status('Not drafted: '+e.message,true);return;}
+  try{r=await V2.draft(pick,S.notes,useAi,m=>status(m),t0?{...t0}:null);}catch(e){S.busy=false;paint();status('Not drafted: '+e.message,true);return;}
   S.deck={format:'v2',wins:S.wins,plans:S.plans,notes:S.notes,slides:r.slides};S.busy=false;S.dirty=true;paint();
   const what=`${r.slides.length} V2 slides drafted for ${r.teams-r.fails.length} team${r.teams-r.fails.length===1?'':'s'}${useAi?` (${r.nAi} with AI${r.nAi<r.teams-r.fails.length?', the rest from the GUS evidence':''})`:' from the GUS evidence'}${r.issues?`, ${r.issues} recent issue${r.issues===1?'':'s'} from your notes`:''}.${r.fails.length?' Not drafted: '+r.fails.join('; ')+'.':''}`;
   if(r.fails.length===r.teams){status(what,true);return;}
@@ -261,7 +262,10 @@ function pickFormat(){
     const val=()=>(ov.querySelector('input[name=xs-v]:checked')||{}).value||S.ver;
     const done=ok=>{document.removeEventListener('keydown',key,true);const r=ok?{ver:val(),notes:String(ov.querySelector('#xs-pk-n').value||'').slice(0,4000)}:null;ov.remove();try{prev&&prev.focus&&prev.focus();}catch(_){}res(r);};
     const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false);}};
-    ov.addEventListener('change',()=>{ov.querySelector('.xs-pk-notes').hidden=val()!=='v2';});
+    /* Picking V2 from a V1 session fills the box with the notes saved on the V2 deck (unless the user already typed some), so they are not lost on Regenerate */
+    const ta=ov.querySelector('#xs-pk-n');let typed=false,asked=false;ta.addEventListener('input',()=>{typed=true;});
+    ov.addEventListener('change',()=>{ov.querySelector('.xs-pk-notes').hidden=val()!=='v2';
+      if(val()==='v2'&&S.ver!=='v2'&&!asked&&!typed&&!ta.value){asked=true;call('xs-get',{deckId:'v2-r'+S.wins+'-'+S.plans}).then(r=>{const n=r&&r.deck&&r.deck.format==='v2'&&r.deck.notes;if(n&&!typed&&!ta.value&&ov.isConnected)ta.value=String(n).slice(0,4000);}).catch(()=>{});}});
     ov.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(b)done(b.dataset.pk==='1');else if(e.target===ov)done(false);});
     document.addEventListener('keydown',key,true);(H.popHost?H.popHost():document.body).appendChild(ov);ov.querySelector('input[name=xs-v]:checked')?.focus();
   });
@@ -298,12 +302,13 @@ function bind(el){
     else if(t.closest('#xs-print')){readBack();document.body.classList.add('xs-printing');window.print();setTimeout(()=>document.body.classList.remove('xs-printing'),500);}
     else if(S.present>=0&&t.closest('.xs-show')&&!t.closest('[contenteditable]')){const n=el.querySelectorAll('.xs-slide').length;S.present=(S.present+1)%n;el.querySelectorAll('.xs-slide').forEach((s,i)=>s.classList.toggle('on',i===S.present));}});
   el.addEventListener('input',e=>{const n=e.target.closest('[data-xf]');if(!n)return;const sec=n.closest('.xs-slide'),sl=S.deck&&sec&&S.deck.slides[+sec.dataset.xi];if(sl)setF(sl,n.dataset.xf,edVal(n));S.edits++;markDirty();if(sec)fitSoon(sec);});
+  el.addEventListener('drop',e=>{if(e.target.closest&&e.target.closest('[data-xf]'))e.preventDefault();});   // dropped HTML would skip the text-only paste
   el.addEventListener('paste',e=>{const n=e.target.closest&&e.target.closest('[data-xf]');if(!n)return;e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t);});
   el.addEventListener('keydown',e=>{const n=e.target.closest&&e.target.closest('.xs-ed1');if(n&&e.key==='Enter'){e.preventDefault();n.blur();}
     if(e.target.closest&&e.target.closest('[data-xf]')&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(S.dirty)save();}});
   el.addEventListener('change',async e=>{const t=e.target;
     if(t.matches('[data-xt]')){S.teams=[...el.querySelectorAll('[data-xt]:checked')].map(x=>x.dataset.xt);const sm=el.querySelector('.xs-teams summary');if(sm)sm.textContent='Teams: '+((H.teams||[]).filter(x=>S.teams.includes(x.Id)).map(LABEL).join(', ')||'none');}
-    else if(t.matches('.xs-rel')){const w=el.querySelector('#xs-w').value.trim(),p=el.querySelector('#xs-p').value.trim();if(!/^\d{3}$/.test(w)||!/^\d{3}$/.test(p)){status('Releases are three digits, e.g. 266 and 268.',true);return;}
+    else if(t.matches('.xs-rel')){if(S.busy){el.querySelector('#xs-w').value=S.wins;el.querySelector('#xs-p').value=S.plans;return;}const w=el.querySelector('#xs-w').value.trim(),p=el.querySelector('#xs-p').value.trim();if(!/^\d{3}$/.test(w)||!/^\d{3}$/.test(p)){status('Releases are three digits, e.g. 266 and 268.',true);return;}
       if(S.dirty&&!(await H.confirm({title:'Unsaved changes',message:'Switching releases drops the edits you have not saved. Continue?',ok:'Switch',cancel:'Stay',danger:true}))){el.querySelector('#xs-w').value=S.wins;el.querySelector('#xs-p').value=S.plans;return;}
       S.wins=w;S.plans=p;load();}});
 }

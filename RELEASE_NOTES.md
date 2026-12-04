@@ -27,9 +27,19 @@
   - a panel header containing `$'` or `` $` `` no longer breaks the PowerPoint file;
   - the Regenerate warning now says that the new draft is saved for everyone at once;
   - Generate and Save are ignored while a save is in progress.
+- From the r98 code review (static-only, ApproveWithCaveats, no blockers):
+  - **AI card stats:** a stat is kept only if every number in it (whole numbers, not parts of IDs, ranks or timestamps) and every word of its value and label appear in the GUS evidence text.
+  - **AI priorities:** they are put back in plan order by rank; unknown or repeated ranks are dropped, and the flagship is always the rank-1 epic. If the AI leaves rank 1 out, the plan-order draft is used instead.
+  - **AI recent issues:** they are checked against your notes. Text with a number your notes don't have is dropped. The customer/severity label is kept only if your notes name it. There can be 1–3 steps.
+  - **No-AI issue drafts:** they no longer add step labels of their own. Sentences after the third step are kept in step 3, and "At 10:30 …" is no longer read as a label.
+  - **Exported HTML:** long text shrinks to fit when the file opens, and the flagship card is fitted too.
+  - **Notes:** picking V2 fills in the notes saved on the V2 deck, so they are not lost on Regenerate.
+  - **Regenerate:** your V2 title slide text is kept, and the agenda is rebuilt.
+  - **While drafting or saving:** the slides, releases, teams and format switch are locked, and dropping content into a slide is blocked.
+  - **Remaining (accepted):** grounding checks numbers and words, not meaning. For example, "6 regions" passes when the evidence has a 6 and the word "regions" anywhere, so AI text still needs your review before you share it. Recent-issue notes are stored on the shared deck, so everyone opening it sees them, and they are sent to the GUS Apps AI.
 - Tests:
   - MUST unit test: the V2 deck keeps only its typed fields and is cleaned like V1;
-  - `tests/browser_exec_slides.py` gains 13 V2 checks.
+  - `tests/browser_exec_slides.py` gains 17 V2 checks, including the AI path with a mocked AI that returns out-of-order, ungrounded output, and shrink-to-fit in the exported file.
 - Verification: fixture only (local fixture server, synthetic GUS evidence and synthetic issue notes, GUS and AI mocked, so the AI path was not exercised). The exported HTML was checked for structure, not opened by hand. Production check after deploy: see below.
 
 ### 2.0.0-LIVE r97 (folded)

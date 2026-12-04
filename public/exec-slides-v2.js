@@ -105,7 +105,7 @@ window.XS_V2_INIT=function(ctx){
   const footer=(deck,i)=>{const t=(deck.slides||[]).find(x=>x.kind==='x2title');return `<div class="x2-foot"><span>${esc(clip((t&&t.title)||'Executive review',140))} | Salesforce Internal</span><span>${i+1}</span></div>`;};
   function card(c,p,e){
     const fl=c.tone==='flag';
-    return `<div class="x2-card ${esc(c.tone||'blue')}${fl?'':' xs-fit'}" data-kmin="0.55" data-kmax="1">${fl?'<span class="x2-pill">FLAGSHIP</span>':''}
+    return `<div class="x2-card ${esc(c.tone||'blue')} xs-fit" data-kmin="0.55" data-kmax="1">${fl?'<span class="x2-pill">FLAGSHIP</span>':''}
       <h3>${fl?'':`<span class="x2-ic">${e.t(p+'.icon',c.icon,'','icon')}</span>`}${e.t(p+'.title',c.title,'x2-t','Card title')}</h3>
       ${e.t(p+'.tag',c.tag,'x2-tag','tag')}
       ${c.statV?`<div class="x2-stat"><div class="x2-v">${e.t(p+'.statV',c.statV,'','stat')}</div><div class="x2-l">${e.t(p+'.statL',c.statL,'','stat label')}</div></div>`:''}
@@ -153,29 +153,45 @@ window.XS_V2_INIT=function(ctx){
     'Reply with one JSON object only: {"wins":[{"theme":"","cards":[CARD]}],"priorities":[{"theme":"","cards":[CARD]}]} where CARD is '+
     '{"icon":"one emoji","title":"","tag":"short status phrase","stat":{"v":"","l":""},"bullets":[{"ic":"one emoji","lead":"","text":"","sub":[""]}]}. '+
     'wins: 1-2 slides, each with a short theme (e.g. "Powering the Platform") and 2-4 cards, one card per significant delivered or near-delivered result of the wins release (prefer Completed / On Track epics and AI summarised accomplishments). '+
-    'priorities: 1-2 slides of 3-5 cards from the plans list, KEEPING THE GIVEN ORDER; the first card of the first slide is the top-ranked item (shown as the flagship). '+
+    'priorities: 1-2 slides of 3-5 cards from the plans list, KEEPING THE GIVEN ORDER; the first card of the first slide is the top-ranked item (shown as the flagship); every priority CARD also has "rank": the number of its line in the plans list. '+
     '"title" 3-8 words; "tag" a status such as "Pilot complete" or "GA in 268" only if the evidence says so, else the health; "stat" only when the evidence states that number (copy it exactly), else {"v":"","l":""}; '+
     '2-5 bullets per card, "lead" 1-4 words (optional), "text" one crisp sentence (at most 22 words), "sub" 0-2 short sub-points. No markdown.';
   const SYS_ISSUE='You turn the user\'s notes about recent production issues into executive "recent issue" slides. Use ONLY the notes; never add facts, numbers, customers or causes. '+
-    'Reply with one JSON object only: {"issues":[{"kicker":"CUSTOMER · SEV","headline":"one punchy sentence","steps":[{"e":"emoji","h":"2-3 words","p":"one sentence"}],"stabilized":[{"ic":"emoji","text":""}],"next":[{"ic":"emoji","text":""}],"lesson":"one sentence bottom line, may be empty"}]}. '+
-    'One issue per issue described in the notes (at most 4); exactly 3 steps that tell how it happened, the last one being the impact. No markdown.';
-  const hay=src=>JSON.stringify(src).toLowerCase();
-  /* A stat is kept only when every number in it appears in the evidence. */
-  const grounded=(v,h)=>{v=String(v||'').trim();if(!v)return false;const nums=v.match(/\d[\d.,]*/g);return nums?nums.every(n=>h.includes(n.replace(/[.,]$/,'').toLowerCase())):h.includes(v.toLowerCase());};
+    'Reply with one JSON object only: {"issues":[{"kicker":"","headline":"one punchy sentence","steps":[{"e":"emoji","h":"2-3 words","p":"one sentence"}],"stabilized":[{"ic":"emoji","text":""}],"next":[{"ic":"emoji","text":""}],"lesson":"one sentence bottom line, may be empty"}]}. '+
+    '"kicker": the customer and severity exactly as the notes name them, else "". One issue per issue described in the notes (at most 4); 1-3 steps that tell how it happened (the last one the impact), only what the notes say. No markdown.';
+  /* Grounding text: only the evidence prose (names, AI summaries, updates, goals): no record IDs, ranks, timestamps or release lists. */
+  const evText=src=>[...src.winsEpics.flatMap(e=>[e.name,e.ai&&e.ai.headline,...((e.ai&&e.ai.accomplishments)||[]),e.update,e.pathToGreen]),...src.planEpics.flatMap(e=>[e.name,e.smartGoal,e.outcome])].filter(Boolean).join(' \n ').toLowerCase();
+  const words=s=>String(s||'').toLowerCase().match(/[a-z]{4,}/g)||[];
+  const nums=s=>String(s||'').match(/\d+(?:[.,]\d+)*/g)||[];
+  const hasNum=(n,h)=>new RegExp('(^|[^\\d.,])'+n.replace(/[.,]/g,'[.,]')+'(?!\\d|[.,]\\d)').test(h);
+  /* Every number (whole, on number boundaries) of a text appears in h. */
+  const numsIn=(t,h)=>nums(t).every(n=>hasNum(n,h));
+  /* A stat is kept only when it has a number, every number of it is in the evidence and every word of its value and label is too. */
+  const grounded=(v,h,l)=>{v=String(v||'').trim();if(!v||!nums(v).length)return false;return numsIn(v,h)&&numsIn(l,h)&&[...words(v),...words(l)].every(w=>h.includes(w));};
   function aiCards(list,h,fallbackTone){
-    return (Array.isArray(list)?list:[]).slice(0,8).map((c,j)=>{const st=c&&c.stat||{},keep=grounded(st.v,h);
-      return {tone:fallbackTone(j),icon:clip(c&&c.icon,8),title:clip(c&&c.title,90),tag:clip(c&&c.tag,80),statV:keep?clip(st.v,30):'',statL:keep?clip(st.l,90):'',
+    return (Array.isArray(list)?list:[]).slice(0,8).map((c,j)=>{const st=c&&c.stat||{},keep=grounded(st.v,h,st.l);
+      return {rank:c&&c.rank,tone:fallbackTone(j),icon:clip(c&&c.icon,8),title:clip(c&&c.title,90),tag:clip(c&&c.tag,80),statV:keep?clip(st.v,30):'',statL:keep?clip(st.l,90):'',
         body:ul((Array.isArray(c&&c.bullets)?c.bullets:[]).slice(0,6).map(b=>({ic:clip(b&&b.ic,8),lead:clip(b&&b.lead,40),text:clip(b&&b.text,220),sub:(Array.isArray(b&&b.sub)?b.sub:[]).slice(0,3).map(x=>clip(x,140)).filter(Boolean)})).filter(b=>b.text||b.lead))};}).filter(c=>c.title);
   }
   const parseJson=out=>{const t=String(out&&(out.text||out.content||out.message)||out||''),m=t.match(/\{[\s\S]*\}/);if(!m)throw Error('no JSON');return JSON.parse(m[0]);};
   async function ask(sys,msg){let last;for(let n=0;n<2;n++){try{return parseJson(await window.AppletAI.complete('release-summary',{message:msg+(n?'\n\nYour previous reply was not valid JSON. Reply with the JSON object only.':''),systemPromptOverride:sys}));}catch(e){last=e;}}throw last||Error('AI failed');}
+  /* AI priority cards are put back in plan order by their "rank" (unknown or repeated ranks are dropped); the flagship is always the
+     rank-1 plan epic. If the AI left that one out, null: the caller uses the no-AI priorities, which follow the plan exactly. */
+  function aiPriorities(list,src,h){
+    const ranks=src.planEpics.slice(0,11).map(e=>String(e.rank)),seen=new Set(),themes=[];
+    const cs=(Array.isArray(list)?list:[]).slice(0,2).flatMap(w=>{themes.push(clip(w&&w.theme,80));return aiCards(w&&w.cards,h,()=>'blue');})
+      .map(c=>({c,j:ranks.indexOf(String(c.rank).replace(/\D/g,''))})).filter(x=>x.j>=0&&!seen.has(x.j)&&seen.add(x.j)).sort((a,b)=>a.j-b.j);
+    if(!cs.length||cs[0].j!==0)return null;
+    const out=cs.map(({c},k)=>{const {rank,...rest}=c;return {...rest,tone:k===0?'flag':TONES[(k-1)%3]};});
+    return [{theme:themes[0]||'',cards:out.slice(0,5)}].concat(out.length>5?[{theme:themes[1]||'',cards:out.slice(5,11)}]:[]);
+  }
   const chunk=(a,n)=>{const out=[];for(let j=0;j<a.length;j+=n)out.push(a.slice(j,j+n));return out;};
   async function teamSlides(t,src,useAi,note){
     const name=LABEL(t);let wins=null,pri=null,how='draft';
-    if(useAi){note(`${name}: writing the V2 slides with AI…`);try{const j=await ask(SYS,ctx.evidence(name,src)),h=hay(src);
-      wins=(Array.isArray(j.wins)?j.wins:[]).slice(0,2).map(w=>({theme:clip(w&&w.theme,80),cards:aiCards(w&&w.cards,h,k=>TONES[k%3]).slice(0,4)})).filter(w=>w.cards.length);
-      let first=true;pri=(Array.isArray(j.priorities)?j.priorities:[]).slice(0,2).map(w=>{const cs=aiCards(w&&w.cards,h,k=>TONES[(k+2)%3]).slice(0,6);if(first&&cs.length){cs[0].tone='flag';first=false;}return {theme:clip(w&&w.theme,80),cards:cs};}).filter(w=>w.cards.length);
-      if(wins.length||pri.length)how='ai';}catch(_){wins=pri=null;}}
+    if(useAi){note(`${name}: writing the V2 slides with AI…`);try{const j=await ask(SYS,ctx.evidence(name,src)),h=evText(src);
+      wins=(Array.isArray(j.wins)?j.wins:[]).slice(0,2).map(w=>({theme:clip(w&&w.theme,80),cards:aiCards(w&&w.cards,h,k=>TONES[k%3]).slice(0,4).map(({rank,...c})=>c)})).filter(w=>w.cards.length);
+      pri=aiPriorities(j.priorities,src,h);
+      if(wins.length||pri)how='ai';}catch(_){wins=pri=null;}}
     if(!wins||!wins.length){const c=winCardsNoAi(src);wins=chunk(c,4).slice(0,2).map(cs=>({theme:'',cards:cs}));}
     if(!pri||!pri.length){const c=planCardsNoAi(src);pri=c.length?[{theme:'',cards:c.slice(0,5)}].concat(c.length>5?[{theme:'',cards:c.slice(5,11)}]:[]):[];}
     const projects=cs=>[...new Set(cs.map(c=>(c.tag||'').split(' · ')[1]).filter(Boolean))].slice(0,2).join(' · ');
@@ -190,20 +206,22 @@ window.XS_V2_INIT=function(ctx){
       const lines=p.split(/\n/).map(x=>x.trim()).filter(Boolean),pick=re=>{const out=[];for(const l of lines){const m=l.match(re);if(m)out.push(...m[1].split(/\s*;\s*|(?<=[.!?])\s+/).filter(Boolean));}return out;};
       const fix=pick(/^(?:stabili[sz]ed|mitigat\w*|fix)\s*:\s*(.+)$/i),next=pick(/^(?:next(?: steps)?)\s*:\s*(.+)$/i),lesson=pick(/^(?:bottom line|lesson|takeaway)\s*:\s*(.+)$/i).join(' ');
       const rest=lines.filter(l=>!/^(?:stabili[sz]ed|mitigat\w*|fix|next(?: steps)?|bottom line|lesson|takeaway)\s*:/i.test(l));
-      const head=rest.shift()||'',m=head.match(/^([^:]{2,60}):\s*(.+)$/),kicker=m?m[1]:'',all=((m?m[2]:head)+' '+rest.join(' ')).split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean);
-      /* the first sentence is the headline, the next three tell how it happened (the last one is the impact) */
-      const headline=all.shift()||'',st=all.slice(0,3);
-      return {kind:'x2issue',kicker:clip(kicker,60),headline:clip(headline,160),steps:[0,1,2].map(j=>({e:['📈','⚙️','🚨'][j],h:st[j]?['What happened','How it spread','Impact'][j]:'',p:clip(st[j]||'',200)})),
+      /* "Kicker: text" only when the colon is followed by a space and the kicker is not a URL scheme ("At 10:30 ..." is not a kicker) */
+      const head=rest.shift()||'',m0=head.match(/^([^:]{2,60}):\s+(.+)$/),m=m0&&!/^https?$/i.test(m0[1].trim())?m0:null,kicker=m?m[1]:'',all=((m?m[2]:head)+' '+rest.join(' ')).split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean);
+      /* the first sentence is the headline, the rest fill the three steps (anything past the third goes into the third); the user's words only */
+      const headline=all.shift()||'',st=all.length>3?[all[0],all[1],all.slice(2).join(' ')]:all;
+      return {kind:'x2issue',kicker:clip(kicker,60),headline:clip(headline,160),steps:[0,1,2].map(j=>({e:['📈','⚙️','🚨'][j],h:'',p:clip(st[j]||'',st[j]&&j===2?400:200)})),
         fix:ul(fix.slice(0,4).map(x=>({ic:'🧯',text:clip(x,160)}))),next:ul(next.slice(0,4).map(x=>({ic:'🎯',text:clip(x,160)}))),lesson:lesson?`<b>Bottom line:</b> ${esc(clip(lesson,240))}`:''};});
   }
   async function issueSlides(notes,useAi,note){
     notes=String(notes||'').trim();if(!notes)return [];
     if(useAi){note('Recent issues: writing with AI from your notes…');try{const j=await ask(SYS_ISSUE,'NOTES:\n'+notes.slice(0,4000));
-      const out=(Array.isArray(j.issues)?j.issues:[]).slice(0,4).map(x=>({kind:'x2issue',kicker:clip(x&&x.kicker,60),headline:clip(x&&x.headline,160),
-        steps:[0,1,2].map(k=>{const s=(Array.isArray(x&&x.steps)?x.steps:[])[k]||{};return {e:clip(s.e,8),h:clip(s.h,40),p:clip(s.p,220)};}),
-        fix:ul((Array.isArray(x&&x.stabilized)?x.stabilized:[]).slice(0,4).map(b=>({ic:clip(b&&b.ic,8),text:clip(b&&b.text,180)})).filter(b=>b.text)),
-        next:ul((Array.isArray(x&&x.next)?x.next:[]).slice(0,4).map(b=>({ic:clip(b&&b.ic,8),text:clip(b&&b.text,180)})).filter(b=>b.text)),
-        lesson:x&&x.lesson?`<b>Bottom line:</b> ${esc(clip(x.lesson,240))}`:''})).filter(x=>x.headline);
+      /* Checked against the notes: any text with a number the notes do not have is dropped; the kicker is kept only if the notes name every word of it. */
+      const nt=notes.toLowerCase(),ok=t=>numsIn(t,nt),okK=t=>ok(t)&&words(t).every(w=>nt.includes(w)),tx=(v,n)=>{const t=clip(v,n);return ok(t)?t:'';};
+      const L=a=>ul((Array.isArray(a)?a:[]).slice(0,4).map(b=>({ic:clip(b&&b.ic,8),text:tx(b&&b.text,180)})).filter(b=>b.text));
+      const out=(Array.isArray(j.issues)?j.issues:[]).slice(0,4).map(x=>{const st=(Array.isArray(x&&x.steps)?x.steps:[]).slice(0,3).map(s=>({e:clip(s&&s.e,8),h:tx(s&&s.h,40),p:tx(s&&s.p,220)})).filter(s=>s.p);
+        while(st.length<3)st.push({e:'',h:'',p:''});const k=clip(x&&x.kicker,60),ls=tx(x&&x.lesson,240);
+        return {kind:'x2issue',kicker:okK(k)?k:'',headline:tx(x&&x.headline,160),steps:st,fix:L(x&&x.stabilized),next:L(x&&x.next),lesson:ls?`<b>Bottom line:</b> ${esc(ls)}`:''};}).filter(x=>x.headline);
       if(out.length)return out;}catch(_){/* draft below */}}
     return issuesNoAi(notes);
   }
@@ -214,8 +232,10 @@ window.XS_V2_INIT=function(ctx){
       if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);const r=await teamSlides(t,src,useAi,note);if(r.how==='ai')nAi++;acc.push(...r.acc);pr.push(...r.pr);}
       catch(e){fails.push(LABEL(t)+': '+e.message);}}
     const iss=await issueSlides(notes,useAi,note),names=pick.map(LABEL),W=ctx.S.wins,P=ctx.S.plans;
-    const t0=title||{kind:'x2title',kicker:names.join(' · '),title:`${names.length===1?names[0].replace(/\s*\(.*\)$/,'')+' ':''}${W} Accomplishments${iss.length?', Recent Issues':''} & ${P} Top Priorities`,
-      subtitle:'Executive review',agenda:[`🏆 ${W} Accomplishments`,...(iss.length?['🔥 Recent Issues']:[]),`🎯 ${P} Priorities`],meta:names.join(', ')};
+    const agenda=[`🏆 ${W} Accomplishments`,...(iss.length?['🔥 Recent Issues']:[]),`🎯 ${P} Priorities`];
+    /* Regenerate keeps the user's title slide text (like V1); the agenda follows the new deck */
+    const t0=title?{...title,kind:'x2title',agenda}:{kind:'x2title',kicker:names.join(' · '),title:`${names.length===1?names[0].replace(/\s*\(.*\)$/,'')+' ':''}${W} Accomplishments${iss.length?', Recent Issues':''} & ${P} Top Priorities`,
+      subtitle:'Executive review',agenda,meta:names.join(', ')};
     return {slides:[t0,...acc,...iss,...pr],nAi,fails,teams:pick.length,issues:iss.length};
   }
 
@@ -228,10 +248,13 @@ window.XS_V2_INIT=function(ctx){
       'html body .xs-slide{display:block!important;position:relative;width:1600px;height:900px;break-after:page}#progress{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
     const js='const d=document.getElementById("deck"),s=[...d.querySelectorAll(".xs-slide")],pr=document.getElementById("progress");let c=Math.min(Math.max(parseInt(location.hash.slice(1),10)||1,1),s.length)-1;'+
       'function fit(){const k=Math.min(innerWidth/1600,innerHeight/900);d.style.transform="translate(-50%,-50%) scale("+k+")";}'+
+      /* shrink-to-fit, as in the app: each .xs-fit box steps --k down from data-kmax to data-kmin until its text fits */
+      'function fitText(){s.forEach(x=>{const was=x.classList.contains("on");x.classList.add("on");x.querySelectorAll(".xs-fit").forEach(n=>{const a=+n.dataset.kmax||1,b=+n.dataset.kmin||0.6;let k=a;n.style.setProperty("--k",String(k));'+
+      'while(n.scrollHeight>n.clientHeight+1&&k>b+0.01){k=Math.round((k-0.05)*100)/100;n.style.setProperty("--k",String(k));}});if(!was)x.classList.remove("on");});}'+
       'function show(i){c=Math.min(Math.max(i,0),s.length-1);s.forEach((x,j)=>x.classList.toggle("on",j===c));pr.style.width=((c+1)/s.length*100)+"%";history.replaceState(null,"","#"+(c+1));}'+
       'addEventListener("resize",fit);addEventListener("keydown",e=>{if(["ArrowRight","ArrowDown","PageDown"," "].includes(e.key)){e.preventDefault();show(c+1);}else if(["ArrowLeft","ArrowUp","PageUp"].includes(e.key)){e.preventDefault();show(c-1);}'+
       'else if(e.key==="Home")show(0);else if(e.key==="End")show(s.length-1);else if(e.key==="f"||e.key==="F"){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}});'+
-      'addEventListener("click",e=>show(e.clientX>innerWidth/2?c+1:c-1));fit();show(c);';
+      'addEventListener("click",e=>show(e.clientX>innerWidth/2?c+1:c-1));fit();fitText();show(c);if(document.fonts)document.fonts.ready.then(fitText);';
     return `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
 <!-- Generated by ReleaseIQ Executive Slides (V2 executive review). Navigate: arrows / Space / PageUp / PageDown / Home / End, click left or right half, F = fullscreen. Print (landscape, no margins) gives one slide per page. -->
 <style>${base}${CSS}</style></head><body><div id="deck">

@@ -127,7 +127,7 @@ with tempfile.TemporaryDirectory() as tmp:
             iss = page.inner_text('.x2-issue').lower()
             check('customer alpha' in iss and 'capacity reserved' in iss and 'dedicated cluster' in iss and 'multiply the backlog' in iss, 'recent issue slide built from the notes only')
             ix = page.evaluate("RI_XS.deck.slides.find(s=>s.kind==='x2issue')")
-            check(ix['headline'] == 'Jobs slowed after a traffic spike.' and 'duplicates' in ix['steps'][0]['p'] and 'behind' in ix['steps'][1]['p'] and ix['steps'][0]['h'],
+            check(ix['headline'] == 'Jobs slowed after a traffic spike.' and 'duplicates' in ix['steps'][0]['p'] and 'behind' in ix['steps'][1]['p'] and not ix['steps'][0]['h'],
                   'issue headline is the first sentence; the next sentences fill the steps %s' % [s['p'][:30] for s in ix['steps']])
             check('Win epic' in page.inner_text('.x2-cards') and page.evaluate("RI_XS.deck.slides[0].agenda.length") == 3, 'accomplishment cards from GUS, agenda lists 3 sections')
             check(page.evaluate("[...document.querySelectorAll('.x2-card.xs-fit')].every(n=>!n.classList.contains('xs-over'))"), 'every V2 card fits its box')
@@ -145,6 +145,26 @@ with tempfile.TemporaryDirectory() as tmp:
             check(hname.endswith('.html') and html.count('<section class="xs-slide') == len(kinds) and 'contenteditable' not in html and html.count('<script') == 1 and 'V2-EDIT &amp; more' in html, 'Download HTML: standalone deck, %d slides, read-only, our one script' % len(kinds))
             if os.environ.get('XS_KEEP_HTML'):
                 Path(os.environ['XS_KEEP_HTML']).write_text(html)
+            # AI path with a mocked AppletAI that misbehaves: priorities out of order, invented stats, a customer and numbers not in the notes
+            ai = page.evaluate("""async (notes)=>{const keep=window.AppletAI;window.AppletAI={complete:async(k,o)=>({text:JSON.stringify(/recent issue/.test(o.systemPromptOverride)?
+              {issues:[{kicker:'Customer Beta · Sev 2',headline:'Jobs slowed after a traffic spike.',steps:[{e:'📈',h:'Spike',p:'Traffic rose 40% in 5 minutes.'},{e:'⚙️',h:'Retries',p:'Retries piled duplicates on the queue.'}],stabilized:[{text:'Capacity reserved'}],next:[{text:'Move it in 2 weeks'}],lesson:'Retries multiply the backlog.'}]}:
+              {wins:[{theme:'W',cards:[{title:'Win A',stat:{v:'6',l:'regions'},bullets:[{text:'a'}]},{title:'Win B',stat:{v:'2026',l:'launches'},bullets:[{text:'b'}]}]}],
+               priorities:[{theme:'P',cards:[{rank:3,title:'Third',bullets:[{text:'x'}]},{rank:1,title:'First',stat:{v:'3x',l:'faster failover'},bullets:[{text:'y'}]},{rank:9,title:'Bogus',bullets:[{text:'q'}]},{rank:2,title:'Second',bullets:[{text:'z'}]}]}]})})};
+              try{const r=await RI_XS_V2().draft(Hub.teams.slice(0,1),notes,true,()=>{});return r;}finally{window.AppletAI=keep;}}""", notes)
+            sl = ai['slides']; cards = lambda k: [c for x in sl if x['kind'] == 'x2cards' and k in x['title'] for c in x['cards']]
+            pc, wc, ii = cards('Priorities'), cards('Accomplishments'), next(x for x in sl if x['kind'] == 'x2issue')
+            check([c['title'] for c in pc] == ['First', 'Second', 'Third'] and pc[0]['tone'] == 'flag' and not pc[0]['statV'] and all('rank' not in c for c in pc + wc),
+                  'AI priorities are put back in plan order, unknown ranks dropped, rank 1 is the flagship, ungrounded stat dropped %s' % [c['title'] for c in pc])
+            check(wc[0]['statV'] == '6' and wc[1]['statV'] == '', 'AI stats are kept only when the GUS evidence has them (6 regions kept, 2026 launches dropped)')
+            check(ii['kicker'] == '' and [x['p'] for x in ii['steps'] if x['p']] == ['Retries piled duplicates on the queue.'] and '2 weeks' not in ii['next'] and 'Capacity reserved' in ii['fix'],
+                  'AI issue text is checked against the notes: unnamed customer, 40%% / 5 minutes / 2 weeks dropped %s' % ii['steps'])
+            longer = html.replace('V2-EDIT &amp; more', 'V2-EDIT ' + ' '.join('a long sentence that keeps going, item %d.' % n for n in range(40)), 1)
+            page.set_content(longer); page.wait_for_timeout(500)
+            over = page.evaluate("[...document.querySelectorAll('.xs-slide')].map((x,i)=>{x.classList.add('on');const bad=[...x.querySelectorAll('.xs-fit')].filter(n=>n.scrollHeight>n.clientHeight+1).length;x.classList.remove('on');return bad;})")
+            k = page.evaluate("(()=>{const n=[...document.querySelectorAll('.x2-card')].find(c=>c.textContent.includes('V2-EDIT'));return parseFloat(n.style.getPropertyValue('--k'));})()")
+            check(sum(over) == 0 and k < 1, 'the exported HTML shrinks long card text to fit on open (k=%.2f) %s' % (k, over))
+            page.goto(f'http://127.0.0.1:{port}/'); page.wait_for_function('window.Hub && Hub.teams && Hub.teams.length', timeout=20000)
+            page.evaluate("Hub.go('xslides')"); page.wait_for_function('!RI_XS.busy && RI_XS.deck', timeout=15000)
             page.click('[data-xv="v1"]'); page.wait_for_function("!RI_XS.busy && RI_XS.ver==='v1' && RI_XS.deck", timeout=15000)
             check(page.evaluate("RI_XS.deck.format") == 'v1' and 'EDITED-TEXT' in page.inner_text('#xs-deck') and page.is_visible('#xs-ppt'), 'V1 deck is kept separately; switching back shows it with Download PowerPoint')
             check(not errors, 'no page errors ' + '; '.join(errors[:3]))
