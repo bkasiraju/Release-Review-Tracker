@@ -15,12 +15,14 @@
 ### 2.0.0-LIVE r99 (folded)
 - From the r98 re-review (static-only, ApproveWithCaveats, no blockers):
   - **Busy lock:** if a save failed, or you typed while it ran, after the page had been re-rendered mid-save, the slides and the Generate, format, release and team controls stayed disabled until you left the page. They are now unlocked on the page you see.
-  - **AI priorities:** each card's title is now the name of the plan epic at its rank, so a misranked AI card can no longer show up as the flagship under another epic's name.
+  - **AI priorities:** a card must name its ranked epic: its title has to contain a word that sets that epic's name apart from the other plan epics. A card written about another epic is dropped, not relabelled, and if the rank-1 card fails this check the plan-order draft is used. Matched cards show the plan epic's own name.
+  - **Notes from another release pair:** opening a deck now clears the notes held from the previous one, so V2 notes for 266/268 are not carried into another pair.
   - **Notes:** clicking Generate before the saved V2 notes had loaded into an untouched box no longer wipes them.
   - **Remaining (accepted):**
     - AI issue text is checked for numbers only, and the kicker check skips words under 4 letters, so a name with no digits can still get through: review it before sharing.
     - On Regenerate the kept title slide is not refreshed when the teams change.
-- Tests: `tests/browser_exec_slides.py` gains a check that a save failing after a re-render leaves the page usable (it fails on the r98 code). MUST unit 138/138.
+    - The epic-name check is word-level: an AI card about the wrong epic that still uses the ranked epic's distinctive name word passes. Clearing the prefilled notes box removes the notes from the shared deck on the next Generate.
+- Tests: `tests/browser_exec_slides.py` gains checks that a save failing after a re-render leaves the page usable (it fails on the r98 code) and that a misranked AI flagship falls back to the plan-order draft. MUST unit 138/138.
 - Verification: fixture only (same as r98). Production check after deploy: see below.
 
 ### 2.0.0-LIVE r98 (folded)

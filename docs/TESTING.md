@@ -16,7 +16,7 @@ Executive Slides changes: run `python3 tests/browser_exec_slides.py` (fixture, s
 - card fit;
 - edit persistence;
 - the standalone HTML download;
-- the AI path with a mocked AI (priorities back in plan order with the plan epic names, ungrounded stats and issue text dropped);
+- the AI path with a mocked AI (priorities back in plan order with the plan epic names, a card about another epic dropped, a misranked flagship falls back to the plan-order draft, ungrounded stats and issue text dropped);
 - shrink-to-fit in the exported HTML;
 - the V1/V2 decks kept apart;
 - a save that fails after a re-render leaves the page usable (busy lock released).

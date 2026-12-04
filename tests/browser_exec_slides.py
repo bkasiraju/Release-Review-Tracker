@@ -153,15 +153,20 @@ with tempfile.TemporaryDirectory() as tmp:
             ai = page.evaluate("""async (notes)=>{const keep=window.AppletAI;window.AppletAI={complete:async(k,o)=>({text:JSON.stringify(/recent issue/.test(o.systemPromptOverride)?
               {issues:[{kicker:'Customer Beta · Sev 2',headline:'Jobs slowed after a traffic spike.',steps:[{e:'📈',h:'Spike',p:'Traffic rose 40% in 5 minutes.'},{e:'⚙️',h:'Retries',p:'Retries piled duplicates on the queue.'}],stabilized:[{text:'Capacity reserved'}],next:[{text:'Move it in 2 weeks'}],lesson:'Retries multiply the backlog.'}]}:
               {wins:[{theme:'W',cards:[{title:'Win A',stat:{v:'6',l:'regions'},bullets:[{text:'a'}]},{title:'Win B',stat:{v:'2026',l:'launches'},bullets:[{text:'b'}]}]}],
-               priorities:[{theme:'P',cards:[{rank:3,title:'Third',bullets:[{text:'x'}]},{rank:1,title:'First',stat:{v:'3x',l:'faster failover'},bullets:[{text:'y'}]},{rank:9,title:'Bogus',bullets:[{text:'q'}]},{rank:2,title:'Second',bullets:[{text:'z'}]}]}]})})};
+               priorities:[{theme:'P',cards:[{rank:3,title:'Epic 3 delivery',bullets:[{text:'x'}]},{rank:1,title:'Epic 1 rollout',stat:{v:'3x',l:'faster failover'},bullets:[{text:'y'}]},{rank:9,title:'Bogus',bullets:[{text:'q'}]},{rank:2,title:'Epic 2 launch',bullets:[{text:'z'}]},{rank:4,title:'Epic 3 again',bullets:[{text:'w'}]}]}]})})};
               try{const r=await RI_XS_V2().draft(Hub.teams.slice(0,1),notes,true,()=>{});return r;}finally{window.AppletAI=keep;}}""", notes)
             sl = ai['slides']; cards = lambda k: [c for x in sl if x['kind'] == 'x2cards' and k in x['title'] for c in x['cards']]
             pc, wc, ii = cards('Priorities'), cards('Accomplishments'), next(x for x in sl if x['kind'] == 'x2issue')
             check([c['title'] for c in pc] == ['Plan epic 1', 'Plan epic 2', 'Plan epic 3'] and 'y' in pc[0]['body'] and pc[0]['tone'] == 'flag' and not pc[0]['statV'] and all('rank' not in c for c in pc + wc),
-                  'AI priorities are put back in plan order with the plan epic names, unknown ranks dropped, rank 1 is the flagship, ungrounded stat dropped %s' % [c['title'] for c in pc])
+                  'AI priorities are put back in plan order with the plan epic names, unknown ranks and a card about another epic dropped, rank 1 is the flagship, ungrounded stat dropped %s' % [c['title'] for c in pc])
             check(wc[0]['statV'] == '6' and wc[1]['statV'] == '', 'AI stats are kept only when the GUS evidence has them (6 regions kept, 2026 launches dropped)')
             check(ii['kicker'] == '' and [x['p'] for x in ii['steps'] if x['p']] == ['Retries piled duplicates on the queue.'] and '2 weeks' not in ii['next'] and 'Capacity reserved' in ii['fix'],
                   'AI issue text is checked against the notes: unnamed customer, 40%% / 5 minutes / 2 weeks dropped %s' % ii['steps'])
+            # a rank-1 card written about another epic must not become the flagship: the plan-order draft is used instead
+            mis = page.evaluate("""async ()=>{const keep=window.AppletAI;window.AppletAI={complete:async(k,o)=>({text:JSON.stringify({wins:[],priorities:[{theme:'P',cards:[{rank:1,title:'Epic 3 delivery',bullets:[{text:'about three'}]},{rank:2,title:'Epic 2 launch',bullets:[{text:'z'}]}]}]})})};
+              try{return await RI_XS_V2().draft(Hub.teams.slice(0,1),'',true,()=>{});}finally{window.AppletAI=keep;}}""")
+            mp = [c for x in mis['slides'] if x['kind'] == 'x2cards' and 'Priorities' in x['title'] for c in x['cards']]
+            check(mp and mp[0]['title'] == 'Plan epic 1' and 'about three' not in mp[0]['body'] and len(mp) == 4, 'a misranked AI flagship falls back to the plan-order draft %s' % [c['title'] for c in mp])
             longer = html.replace('V2-EDIT &amp; more', 'V2-EDIT ' + ' '.join('a long sentence that keeps going, item %d.' % n for n in range(40)), 1)
             page.set_content(longer); page.wait_for_timeout(500)
             over = page.evaluate("[...document.querySelectorAll('.xs-slide')].map((x,i)=>{x.classList.add('on');const bad=[...x.querySelectorAll('.xs-fit')].filter(n=>n.scrollHeight>n.clientHeight+1).length;x.classList.remove('on');return bad;})")

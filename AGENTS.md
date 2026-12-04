@@ -82,7 +82,7 @@ Executive Slides V2 (r98): Generate always asks for the format (`pickFormat`: V1
 - AI priorities carry `rank`; `aiPriorities` re-sorts them by plan rank and drops unknown or repeated ranks. The flagship must be rank 1, otherwise the no-AI plan-order draft is used.
 - AI issue text is checked against the notes (`numsIn`); the kicker is kept only if the notes name it. The no-AI parser never adds step labels.
 - The export runs the same shrink-to-fit on open (`fitText`). The slides and bar controls are inert while `S.busy`; when a save ends without a repaint (it failed, or the user typed during it), `unlock()` frees the page now shown, which may have been re-rendered mid-save.
-- AI priority cards take their title from the ranked plan epic's own name, so a card the AI misranks cannot pose as another epic. An untouched, empty notes box on Generate keeps the notes loaded with the V2 deck.
+- An AI priority card is kept only if its title shares a word that is distinctive to its ranked plan epic's name (no relabelling of mismatched cards); kept cards show the plan epic's name. `load()` resets `S.notes`; an untouched, empty notes box on Generate keeps the notes loaded with the V2 deck.
 - `backend/exec-slides.js` `cleanV2` keeps only the typed fields and runs `cleanHtml` on the html ones.
 - V2 exports a standalone read-only HTML file (one script, no contenteditable); it has no PowerPoint export.
 - The layout and styling come from the user's executive review HTML. Never copy its content, people or links into this public repo.

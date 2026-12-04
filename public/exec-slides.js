@@ -220,7 +220,7 @@ function markDirty(){if(!S.dirty){S.dirty=true;const b=S.el.querySelector('#xs-s
 
 async function load(){
   S.busy=true;S.deck=null;S.revision=null;S.dirty=false;S.savedAt='';S.savedBy='';paint();status('Loading the saved deck…');
-  try{const r=await call('xs-get',{deckId:deckId()});S.deck=r.deck||null;if(S.deck){S.deck.format=S.deck.format==='v2'?'v2':'v1';if(S.deck.format!==S.ver)S.deck=null;else if(S.ver==='v2')S.notes=S.deck.notes||'';}S.revision=r.revision??null;S.savedAt=r.updatedAt||'';S.savedBy=r.savedBy||'';S.busy=false;paint();status('');}
+  try{const r=await call('xs-get',{deckId:deckId()});S.deck=r.deck||null;S.notes='';if(S.deck){S.deck.format=S.deck.format==='v2'?'v2':'v1';if(S.deck.format!==S.ver)S.deck=null;else if(S.ver==='v2')S.notes=S.deck.notes||'';}S.revision=r.revision??null;S.savedAt=r.updatedAt||'';S.savedBy=r.savedBy||'';S.busy=false;paint();status('');}
   catch(e){S.busy=false;paint();status('Could not load the saved deck: '+e.message,true);}
 }
 async function generate(){if(S.busy)return;
