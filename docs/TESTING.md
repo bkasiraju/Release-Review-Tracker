@@ -31,3 +31,5 @@ The hooks live in `.githooks/` (enable once per clone: `git config core.hooksPat
 ## Order baseline (production, read-only)
 
 `node scripts/order-baseline.js capture` saves every team's epic/workstream order to `.local/order-baseline/` (private). `node scripts/order-baseline.js compare` reports what moved since then. It uses your `sf` CLI session (org `GusProduction` or `$GUS_ORG`). Only queries and GETs are allowed, and any write throws. This is production observation, not a test tier.
+
+Daily: launchd job `com.bkasiraju.cfs-order-snapshot-daily` (7:00 AM, or at the next login or load if the Mac was off) runs `node scripts/order-baseline.js daily --catchup`. It commits `order-snapshots/YYYY-MM-DD.json` to main and master (`[skip ci]`) through a separate clone in `.local/order-snapshot-git`. The repo is public, so that file carries only ranks and ReleaseIQ/GUS record IDs, no names. The full snapshot with names stays in `.local/order-baseline/`. Log: `~/Library/Logs/cfs-order-snapshot.log`. Because main gets a commit each day, run `git pull --rebase` before pushing.
