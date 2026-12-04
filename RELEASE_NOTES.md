@@ -12,7 +12,15 @@
 - Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
 
 
-### 2.0.0-LIVE r101 (folded)
+### 2.0.0-LIVE r102 (folded)
+- Pull from GUS: each workstream difference (name, days, owner) now has an Action: Send dashboard to GUS (default) or Take GUS value, plus bulk buttons. Sends run in batches of 5 so no request nears the 25 s GUS Apps limit. Before, ticked rows could only overwrite the dashboard with GUS.
+- Edits to epics and workstreams go to GUS sooner: 150 ms after the ReleaseIQ save (was 400 ms; name focus-out 200 ms, was 600 ms). The wait before a Pull for queued sends is capped at about 10 s per step (was 30 s).
+- Pull from GUS dialog redesign: each row has a Dashboard / GUS toggle (winning side highlighted), a per-row Result cell ("Saved to GUS", "Dashboard updated" or the error) and bulk buttons. Epic rows (name, project, release, owner, roles) can also be sent to GUS. Default direction follows the baseline: GUS wins only when only GUS changed. A days push never renames the GUS story.
+- Save to GUS now runs the same compare first and shows "N fields still differ" with a Review button, so it no longer says everything is saved while Pull lists differences. Backend: a days-only send to a story whose days are its story points in GUS returns a clear error instead of silently doing nothing.
+- Executive Slides: a spinner card stays visible while slides are generated. V2 slides show no status (Completed / On Track / Watch), no month labels, whole-quarter third-person wording, sentence- or word-boundary clipping, icon column with hanging text.
+- Verification: MUST tests and the slides browser test on fixtures only; the dialog toggle is not covered by a browser test and the 504 timeouts were not reproduced (mitigated with batches of 5 and shorter waits).
+
+## 2.0.0-LIVE r101 (folded)
 - **GUS sync (workstreams):** the Pull from GUS list showed ~35 owner differences because a workstream created in GUS from the dashboard had no baseline, so an owner or days edit made afterwards was never sent (and its queue entry was cleared). Now: a created workstream records what GUS holds; edits no browser is sending (the editor closed first) are taken over at once; Pull from GUS first waits for and sends the dashboard's waiting changes, then reads GUS; an owner that differs with no baseline is sent from the dashboard only with evidence (this browser edited it, or GUS holds the generic team user); otherwise it is listed unticked and never pulled silently. Name and days differences with no baseline are still listed for you to decide.
 - **V2 slides:** shorter text (cards 2-3 bullets of at most ~110 characters, no sub-points, shorter titles/tags, issue slides trimmed), ABL / BTL / ATL and priority labels no longer shown, outcome-first bullets that never repeat the card title or each other, and a fitting icon per bullet.
 - **Slides footer:** every V2 slide (and the V1 deck on screen) shows rough AI usage: calls, estimated tokens, estimated cost at assumed Sonnet-class rates.

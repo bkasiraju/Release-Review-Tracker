@@ -42,6 +42,12 @@ html body .x2-b{margin-top:calc(12U*var(--k));font-size:calc(17U*var(--k));line-
 html body .x2-b ul{list-style:none;margin:0;padding:0}html body .x2-b li{margin:0 0 calc(8U*var(--k));padding-left:4U}
 html body .x2-b ul ul{margin-top:calc(6U*var(--k));padding-left:30U;list-style:circle}html body .x2-b ul ul li{font-size:.91em;color:#3a3a3a!important;margin-bottom:5U}
 html body .x2-b b,html body .x2-b strong{color:inherit!important}
+html body .x2-card{display:flex;flex-direction:column}
+html body .x2-card .x2-b{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;margin-top:calc(14U*var(--k));font-size:calc(19U*var(--k));line-height:1.4}
+html body .x2-card .x2-b>ul{display:flex;flex-direction:column;gap:calc(18U*var(--k))}
+html body .x2-b>ul>li{display:flex;align-items:flex-start;gap:12U;padding-left:0!important;margin:0!important}
+html body .x2-b>ul>li>span:first-child{flex:0 0 1.7em;text-align:left;line-height:1.4}html body .x2-b>ul>li>span:last-child{flex:1;min-width:0}
+html body .x2-card.flag .x2-b{font-size:calc(21U*var(--k))}
 html body .x2-card.flag{background:#032D60;border:0;border-radius:18U;padding:34U 34U 28U;color:#fff!important;display:flex;flex-direction:column}
 html body .x2-card.flag::before{display:none}
 html body .x2-card.flag .x2-pill{align-self:flex-start;background:#0176D3;color:#fff!important;font-size:14U;font-weight:700;letter-spacing:.05em;padding:6U 16U;border-radius:999px}
@@ -102,7 +108,9 @@ window.XS_USE=(()=>{let u={calls:0,inC:0,outC:0};const k=n=>n>=1000?(n/1000).toF
     get(){return {calls:u.calls,inTok:Math.round(u.inC/4),outTok:Math.round(u.outC/4)};},
     line(d){const x=d&&d.usage;if(!x)return '';if(!x.calls)return 'AI: not used (GUS evidence only)';const c=x.inTok*3/1e6+x.outTok*15/1e6;return `AI: ${x.calls} call${x.calls===1?'':'s'} · ~${k(x.inTok)} in / ~${k(x.outTok)} out tokens · ≈ $${c<0.01?'<0.01':c.toFixed(2)} (estimate, Sonnet-class rates)`;}};})();
 window.XS_V2_INIT=function(ctx){
-  const {esc,clip,strip,firstSentence,LABEL}=ctx;
+  const {esc,strip,firstSentence,LABEL}=ctx;
+  /* Cut at a sentence or word boundary so a bullet never ends mid-thought; an ellipsis only when words were dropped. */
+  const clip=(t,n)=>{t=String(t==null?'':t).replace(/\s+/g,' ').trim();if(t.length<=n)return t;const c=t.slice(0,n),se=Math.max(c.lastIndexOf('. '),c.lastIndexOf('; '));if(se>n*0.5)return c.slice(0,se+1).replace(/;$/,'.');const sp=c.lastIndexOf(' ');return (sp>n*0.5?c.slice(0,sp):c).replace(/[,;:\s-]+$/,'')+'…';};
   if(!document.getElementById('xs-v2-css')){const st=document.createElement('style');st.id='xs-v2-css';st.textContent=CSS;document.head.appendChild(st);}
   /* ro = read-only (HTML export): plain elements instead of editable boxes. */
   const E=ro=>({
@@ -137,31 +145,30 @@ window.XS_V2_INIT=function(ctx){
   }
 
   /* ---------- drafting ---------- */
-  const ul=items=>'<ul>'+items.map(x=>`<li>${x.ic?esc(x.ic)+' ':''}${x.lead?`<b>${esc(x.lead)}:</b> `:''}${esc(x.text||'')}${x.sub&&x.sub.length?'<ul>'+x.sub.map(t=>`<li>${esc(t)}</li>`).join('')+'</ul>':''}</li>`).join('')+'</ul>';
+  const ul=items=>'<ul>'+items.map(x=>`<li class="x2-li">${x.ic?`<span class="x2-bi">${esc(x.ic)}</span>`:''}<span class="x2-bt">${x.lead?`<b>${esc(x.lead)}:</b> `:''}${esc(x.text||'')}${x.sub&&x.sub.length?'<ul>'+x.sub.map(t=>`<li>${esc(t)}</li>`).join('')+'</ul>':''}</span></li>`).join('')+'</ul>';
   const tone=h=>/complete/i.test(h)?'green':/watch|risk|yellow/i.test(h)?'orange':/block|red/i.test(h)?'red':'blue';
-  const hIcon=h=>/complete/i.test(h)?'✅':/watch|risk|yellow/i.test(h)?'⚠️':/block|red/i.test(h)?'⛔':'🚀';
   const sentences=s=>String(s||'').split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(x=>x.length>15);
   function winCardsNoAi(src){
     const done=e=>/complete/i.test(e.health),ok=e=>/on track|complete/i.test(e.health);
-    return src.winsEpics.filter(e=>e.ai||e.update).sort((a,b)=>(done(b)-done(a))||(ok(b)-ok(a))).slice(0,8).map(e=>{
+    return src.winsEpics.filter(e=>e.ai||e.update).sort((a,b)=>(done(b)-done(a))||(ok(b)-ok(a))).slice(0,8).map((e,j)=>{
       const items=[];
-      if(e.ai&&e.ai.headline)items.push({ic:'💡',text:clip(e.ai.headline,110)});
-      for(const a of (e.ai&&e.ai.accomplishments)||[])if(items.length<3)items.push({ic:'✅',text:clip(a,100)});
-      if(items.length<2)for(const x of sentences(e.update))if(items.length<3&&!items.some(y=>y.text===clip(x,100)))items.push({ic:'📌',text:clip(x,100)});
-      return {tone:tone(e.health),icon:hIcon(e.health),title:clip(strip(e.name),60),tag:clip(e.health||'',30),statV:'',statL:'',body:ul(distinct(strip(e.name),items))};});
+      if(e.ai&&e.ai.headline)items.push({ic:'💡',text:clip(noLine(e.ai.headline),150)});
+      for(const a of (e.ai&&e.ai.accomplishments)||[])if(items.length<3)items.push({ic:'✅',text:clip(noLine(a),150)});
+      if(items.length<2)for(const x of sentences(e.update))if(items.length<3&&!items.some(y=>y.text===clip(noLine(x),150)))items.push({ic:'📌',text:clip(noLine(x),150)});
+      return {tone:TONES[j%3],icon:'🎯',title:clip(strip(e.name),70),tag:'',statV:'',statL:'',body:ul(distinct(strip(e.name),items))};});
   }
   function planCardsNoAi(src){
     return src.planEpics.slice(0,11).map((e,j)=>({tone:j===0?'flag':TONES[(j-1)%3],icon:'🎯',title:clip(strip(e.name),80),
-      tag:j===0&&!similar(e.outcome||e.smartGoal||'',e.name)?clip(e.outcome||e.smartGoal||'',90):'',statV:'',statL:'',
-      body:ul(distinct(strip(e.name),[{ic:'📈',text:clip(e.outcome||'',110)},{ic:'🎯',text:clip(e.smartGoal||'',110)}]).slice(0,2))}));
+      tag:'',statV:'',statL:'',
+      body:ul(distinct(strip(e.name),[{ic:'📈',text:clip(e.outcome||'',150)},{ic:'🎯',text:clip(e.smartGoal||'',150)}]).slice(0,2))}));
   }
   const SYS='You write slides of an executive review deck for VP / SVP leadership. Use ONLY the supplied evidence; never invent work, numbers, dates, customers, teams or people. '+
     'Reply with one JSON object only: {"wins":[{"theme":"","cards":[CARD]}],"priorities":[{"theme":"","cards":[CARD]}]} where CARD is '+
-    '{"icon":"one emoji","title":"","tag":"short status phrase","stat":{"v":"","l":""},"bullets":[{"ic":"one emoji","lead":"","text":"","sub":[""]}]}. '+
+    '{"icon":"one emoji","title":"","tag":"","stat":{"v":"","l":""},"bullets":[{"ic":"one emoji","lead":"","text":"","sub":[""]}]}. '+
     'wins: 1-2 slides, each with a short theme (e.g. "Powering the Platform") and 2-4 cards, one card per significant delivered or near-delivered result of the wins release (prefer Completed / On Track epics and AI summarised accomplishments). '+
     'priorities: 1-2 slides of 3-5 cards from the plans list, KEEPING THE GIVEN ORDER; the first card of the first slide is the top-ranked item (shown as the flagship); every priority CARD also has "rank": the number of its line in the plans list, and "epic": that line\'s epic name copied exactly (without the number or the [ATL P0] part). '+
-    '"title" 3-6 words; "tag" a status such as "Pilot complete" or "GA in 268" only if the evidence says so, else the health; "stat" only when the evidence states that number (copy it exactly), else {"v":"","l":""}; '+
-    'OUTCOME-DRIVEN: every bullet states a result or impact (what is delivered, what improves, for whom, by when) and never restates the goal or the card title; no two bullets or cards repeat the same content; use a different fitting emoji for each bullet (e.g. 🚀 delivered, 📈 measured gain, 🛡️ security, 👥 customers, ⚠️ risk). MINIMAL WORDING: 2-3 bullets per card, no "lead" and no "sub", "text" one short phrase of at most 12 words; a card "title" of at most 6 words and a "tag" of at most 3 words; a slide "theme" of at most 4 words. Cover every significant result in the evidence, in fewer words. Never mention ABL, BTL or ATL, priority labels (P0, P1) or line labels. No markdown.';
+    '"title" 3-6 words; "tag" is always an empty string: NEVER report a status or health (no Completed, On Track, Watch, At Risk, Not Started, Green, Yellow, Red) anywhere on a slide, state what was delivered or what will be delivered instead; "stat" only when the evidence states that number (copy it exactly), else {"v":"","l":""}; '+
+    'OUTCOME-DRIVEN: every bullet states a result or impact (what is delivered, what improves, for whom, by when) and never restates the goal or the card title; no two bullets or cards repeat the same content; use a different fitting emoji for each bullet (e.g. 🚀 delivered, 📈 measured gain, 🛡️ security, 👥 customers, ⚠️ risk). THIRD PERSON: write inferred updates as an executive briefing about the team ("The team delivered…", "Large payloads up to 1 MB are now supported…"), never first person, never status labels. QUARTER VIEW: the evidence holds monthly updates; synthesise them into ONE view of the whole quarter and never name a month or write labels such as "Sept:"; merge repeated updates into a single outcome. QUALITY: write each bullet as a complete, polished sentence in the voice of a senior TPM briefing executives (a strong verb, the result delivered or the impact, never a fragment, never cut off, no ellipsis), inferring only what the evidence directly supports (for example work stated as completed and delivered is done; never add facts). MINIMAL WORDING: 2-3 bullets per card, no "lead" and no "sub", "text" one sentence of at most 20 words; a card "title" of at most 6 words and a "tag" of at most 3 words; a slide "theme" of at most 4 words. Cover every significant result in the evidence, in fewer words. Never mention ABL, BTL or ATL, priority labels (P0, P1) or line labels. No markdown.';
   const SYS_ISSUE='You turn the user\'s notes about recent production issues into executive "recent issue" slides. Use ONLY the notes; never add facts, numbers, customers or causes. '+
     'Reply with one JSON object only: {"issues":[{"kicker":"","headline":"one short sentence, at most 14 words","steps":[{"e":"emoji","h":"2-3 words","p":"one short sentence, at most 18 words"}],"stabilized":[{"ic":"emoji","text":""}],"next":[{"ic":"emoji","text":""}],"lesson":"one short sentence, may be empty"}]}. '+
     '"kicker": the customer and severity exactly as the notes name them, else "". One issue per issue described in the notes (at most 4); 1-3 steps that tell how it happened (the last one the impact), only what the notes say. No markdown.';
@@ -174,7 +181,9 @@ window.XS_V2_INIT=function(ctx){
   const numsIn=(t,h)=>nums(t).every(n=>hasNum(n,h));
   /* A stat is kept only when it has a number, every number of it is in the evidence and every word of its value and label is too. */
   const grounded=(v,h,l)=>{v=String(v||'').trim();if(!v||!nums(v).length)return false;return numsIn(v,h)&&numsIn(l,h)&&[...words(v),...words(l)].every(w=>h.includes(w));};
-  const noLine=t=>String(t==null?'':t).replace(/\[?\b(?:ABL|BTL|ATL)\b(?:\s*[,·-]?\s*P\d+)?\]?/g,'').replace(/\s{2,}/g,' ').replace(/^[\s·,:;-]+|[\s·,:;-]+$/g,'');   /* ABL / BTL / ATL labels are not shown on slides */
+  const MON='(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
+  const noMonth=t=>String(t==null?'':t).replace(new RegExp('^(?:\\s*(?:'+MON+'\\.?(?:\\s+\\d{4})?|Q[1-4](?:\\s+\\d{4})?)\\s*[:\\u2013-]\\s*)+','i'),'').replace(new RegExp('\\s*\\((?:'+MON+'\\.?(?:\\s+\\d{4})?)\\)','gi'),'');   /* the deck summarises the whole quarter: no month call-outs */
+  const noLine=t=>noMonth(String(t==null?'':t)).replace(/\[?\b(?:ABL|BTL|ATL)\b(?:\s*[,·-]?\s*P\d+)?\]?/g,'').replace(/\s{2,}/g,' ').replace(/^[\s·,:;-]+|[\s·,:;-]+$/g,'');   /* ABL / BTL / ATL labels are not shown on slides */
   /* Outcome-driven, non-repeating text: a bullet that restates the card title or another bullet is dropped, and each bullet gets an icon that fits its meaning. */
   const wset=t=>new Set((String(t||'').toLowerCase().match(/[a-z0-9]{4,}/g)||[]));
   const similar=(a,b)=>{const x=wset(a),y=wset(b);if(!x.size||!y.size)return false;let n=0;x.forEach(w=>{if(y.has(w))n++;});return n/x.size>=0.8&&x.size>=3;};   /* a (the bullet) adds almost nothing beyond b */
@@ -182,8 +191,8 @@ window.XS_V2_INIT=function(ctx){
   const distinct=(title,items)=>{const out=[],all=items.filter(it=>it.text);for(const it of all){if(similar(it.text,title)||out.some(o=>similar(o.text,it.text)||similar(it.text,o.text)))continue;out.push(it.ic?it:{...it,ic:iconFor(it.text)});}return out.length||!all.length?out:[all[0].ic?all[0]:{...all[0],ic:iconFor(all[0].text)}];};   /* never leaves a card empty */
   function aiCards(list,h,fallbackTone){
     return (Array.isArray(list)?list:[]).slice(0,8).map((c,j)=>{const st=c&&c.stat||{},keep=grounded(st.v,h,st.l);
-      return {rank:c&&c.rank,epic:clip(c&&c.epic,200),tone:fallbackTone(j),icon:clip(c&&c.icon,8),title:clip(noLine(c&&c.title),70),tag:clip(noLine(c&&c.tag),50),statV:keep?clip(st.v,30):'',statL:keep?clip(st.l,90):'',
-        body:ul(distinct(noLine(c&&c.title),(Array.isArray(c&&c.bullets)?c.bullets:[]).slice(0,4).map(b=>({ic:clip(b&&b.ic,8),lead:clip(noLine(b&&b.lead),24),text:clip(noLine(b&&b.text),110),sub:[]}))).slice(0,3))};}).filter(c=>c.title);
+      return {rank:c&&c.rank,epic:clip(c&&c.epic,200),tone:fallbackTone(j),icon:clip(c&&c.icon,8),title:clip(noLine(c&&c.title),70),tag:'',statV:keep?clip(st.v,30):'',statL:keep?clip(st.l,90):'',
+        body:ul(distinct(noLine(c&&c.title),(Array.isArray(c&&c.bullets)?c.bullets:[]).slice(0,4).map(b=>({ic:clip(b&&b.ic,8),lead:clip(noLine(b&&b.lead),24),text:clip(noLine(b&&b.text),150),sub:[]}))).slice(0,3))};}).filter(c=>c.title);
   }
   const parseJson=out=>{const t=String(out&&(out.text||out.content||out.message)||out||''),m=t.match(/\{[\s\S]*\}/);if(!m)throw Error('no JSON');return JSON.parse(m[0]);};
   async function ask(sys,msg){let last;for(let n=0;n<2;n++){try{const m=msg+(n?'\n\nYour previous reply was not valid JSON. Reply with the JSON object only.':''),out=await window.AppletAI.complete('release-summary',{message:m,systemPromptOverride:sys});window.XS_USE&&window.XS_USE.rec(sys+m,String(out&&(out.text||out.content||out.message)||out||''));return parseJson(out);}catch(e){last=e;}}throw last||Error('AI failed');}

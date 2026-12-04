@@ -190,7 +190,7 @@ async function downloadPptx(){
   }catch(e){status('PowerPoint not built: '+e.message,true);}
   finally{if(b){b.disabled=false;b.textContent='Download PowerPoint';}}
 }
-function status(msg,bad){const n=S.el&&S.el.querySelector('#xs-status');if(n){n.textContent=msg||'';n.classList.toggle('bad',!!bad);}}
+function status(msg,bad){const n=S.el&&S.el.querySelector('#xs-status');if(n){n.textContent=msg||'';n.classList.toggle('bad',!!bad);}if(msg&&!bad)S.busyMsg=msg;const m=S.el&&S.el.querySelector('#xs-busy-msg');if(m&&msg)m.textContent=msg;} // the busy card on the slide area repeats the progress line
 function savedLine(){return S.dirty?'Unsaved changes':S.savedAt?`Saved ${new Date(S.savedAt).toLocaleString()}${S.savedBy?' by '+S.savedBy:''}`:S.deck?'Not saved yet':'';}
 function paint(){
   const el=S.el;if(!el)return;if(S._end)S._end();const teams=H.teams||[];
@@ -207,7 +207,7 @@ function paint(){
     ${S.ver==='v2'?`<button class="button" id="xs-html" ${S.deck?'':'disabled'}>Download HTML</button>`:`<button class="button" id="xs-ppt" ${S.deck?'':'disabled'}>Download PowerPoint</button>`}
     <button class="button" id="xs-print" ${S.deck?'':'disabled'}>Print / PDF</button></div>
   <div class="xs-state"><span id="xs-status" role="status" aria-live="polite"></span><span id="xs-saved">${esc(savedLine())}</span>${ai()?'':'<span class="xs-noai">AI is not available here: Generate builds a draft from the same GUS evidence.</span>'}</div>
-  <div class="xs-deck" id="xs-deck"${S.busy?' inert aria-busy="true"':''}>${!XL()?'<div class="empty-state hub-empty"><h3>The slide template did not load</h3><p>Reload the page.</p></div>':S.deck?(isV2()?(V2?S.deck.slides.map((s,i)=>V2.slideHtml(s,i,S.deck)).join(''):'<div class="empty-state hub-empty"><h3>The V2 slide format did not load</h3><p>Reload the page.</p></div>'):S.deck.slides.map(slideHtml).join('')+thanksHtml()+(window.XS_USE&&window.XS_USE.line(S.deck)?`<p class="xs-use" style="font-size:11px;color:#706E6B;margin:6px 2px">${esc(window.XS_USE.line(S.deck))}</p>`:'')):`<div class="empty-state hub-empty"><h3>No saved ${esc(VERS[S.ver])} deck for ${esc(S.wins)} / ${esc(S.plans)} yet</h3><p>Pick the releases and teams, then Generate slides (you choose V1 or V2 there).</p></div>`}</div>`;
+  <div class="xs-deck" id="xs-deck"${S.busy?' inert aria-busy="true"':''}>${S.busy?`<div class="xs-busy" role="status" aria-live="polite"><span class="executive-spinner" aria-hidden="true"></span><b id="xs-busy-msg">${esc(S.busyMsg||'Working…')}</b></div>`:''}${!XL()?'<div class="empty-state hub-empty"><h3>The slide template did not load</h3><p>Reload the page.</p></div>':S.deck?(isV2()?(V2?S.deck.slides.map((s,i)=>V2.slideHtml(s,i,S.deck)).join(''):'<div class="empty-state hub-empty"><h3>The V2 slide format did not load</h3><p>Reload the page.</p></div>'):S.deck.slides.map(slideHtml).join('')+thanksHtml()+(window.XS_USE&&window.XS_USE.line(S.deck)?`<p class="xs-use" style="font-size:11px;color:#706E6B;margin:6px 2px">${esc(window.XS_USE.line(S.deck))}</p>`:'')):`<div class="empty-state hub-empty"><h3>No saved ${esc(VERS[S.ver])} deck for ${esc(S.wins)} / ${esc(S.plans)} yet</h3><p>Pick the releases and teams, then Generate slides (you choose V1 or V2 there).</p></div>`}</div>`;
   if(S.deck)requestAnimationFrame(()=>fit(el));
 }
 function readBack(){

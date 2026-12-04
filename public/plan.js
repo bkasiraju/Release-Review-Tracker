@@ -1334,7 +1334,7 @@ function dedupeWs(pl){let n=0;const k=v=>String(v||'').slice(0,15);(pl&&pl.epics
   if(keep.length!==(e.workstreams||[]).length)e.workstreams=keep;});return n;}
 let pulling=null;
 /** Pull reads GUS only after the dashboard's own waiting changes have been sent, so the dialog lists genuine GUS-side changes, not our backlog. */
-async function gusFlushBeforePull(){if(!P.plan||P.noGusSync)return;try{adoptOrphanWs();for(let i=0;i<60&&cadRunning;i++)await wait(500);if(gusMine().length)await cadPush();for(let i=0;i<60&&cadRunning;i++)await wait(500);}catch(_){/* Pull still runs; anything unsent stays queued */}}
+async function gusFlushBeforePull(){if(!P.plan||P.noGusSync)return;try{adoptOrphanWs();for(let i=0;i<20&&cadRunning;i++)await wait(500);if(gusMine().length)await cadPush();for(let i=0;i<20&&cadRunning;i++)await wait(500);}catch(_){/* Pull still runs; anything unsent stays queued */}}
 function refreshFromGus(btn,auto){if(pulling)return pulling; // a second pull while one is reading/reviewing would add every new story twice
   setGs('run');pulling=(async()=>{try{if(P.plan&&dedupeWs(P.plan))queueSave();P.pullFailed=0;await gusFlushBeforePull();await refreshFromGusRun(btn,auto);if(P.plan&&dedupeWs(P.plan)){queueSave();draw();}setGs(P.pullFailed?'err':'ok');}catch(e){setGs('err');throw e;}finally{pulling=null;}})();return pulling;}
 /** What Pull from GUS can sync, per entity. `on` marks the critical fields proposed by default; the rest are offered but unticked. */
@@ -1401,7 +1401,7 @@ function syncFieldsDialog(btn){
     const prev=JSON.stringify(P.plan.syncFields||null);P.plan.syncFields=o;if(JSON.stringify(o)!==prev)queueSave();closeModal();refreshFromGus(btn,false);};
 }
 async function refreshFromGusRun(btn,auto){const hb=auto||!H.busy?null:H.busy('Reading the latest from GUS…');try{return await refreshFromGusRun0(btn,auto);}finally{if(hb)hb();}}
-async function refreshFromGusRun0(btn,auto){
+async function refreshFromGusRun0(btn,auto,dry){
   const pl=P.plan;if(!pl)return;const mine=pl.epics.filter(e=>e.gusId),gp=pl.projects.filter(p=>p.gusId);
   if(!mine.length&&!gp.length){if(!auto)window.toast?.('No projects or epics on the dashboard are linked to GUS yet.',false);return;}
   if(btn){btn.disabled=true;btn.dataset.t=btn.textContent;btn.textContent='Checking GUS…';}
@@ -1540,6 +1540,7 @@ async function refreshFromGusRun0(btn,auto){
   {const want=syncSet();ch=ch.filter(c=>want.has(SYNC_ALIAS[c.f]||c.f));}
   // A field never seen before (no baseline) that differs is still shown in the Pull dialog, unticked, so a GUS edit is never hidden; the automatic pull leaves it alone.
   ch=ch.filter(c=>{const x=bl(c);if(x&&x.base===undefined&&!IDENT.has(c.f)&&!GUS_OWNED.has(c.f))c.unsure=true;return true;}).filter(c=>{const x=bl(c);return !x||GUS_OWNED.has(c.f)||x.base===undefined||x.base!==x.gus;});
+  if(dry)return ch.length; // Save to GUS asks only how many differences remain (nothing is applied or sent)
   // A linked workstream whose owner differs from GUS and that has no baseline: the dashboard owner is sent to GUS when there is evidence it is the newer edit (this browser edited it, or GUS still holds the generic team user). Otherwise the row is listed, unticked.
   const ownEv=c=>c.f==='wown'&&c.w&&c.w.gusId&&!c.w.gb&&c.gw&&!!wsEngs(c.w)[0]&&(wsMineOk(c.w)||/team user\s*$/i.test(c.gw.assigneeName||''))&&!(P.wsFail&&P.wsFail.get(c.w.id));
   if(!P.noGusSync){const fix=ch.filter(ownEv);
@@ -1583,7 +1584,17 @@ async function refreshFromGusRun0(btn,auto){
     return;}
   if(!ch.length)rebase();
   else{let d=false;ch.forEach(c=>{const x=bl(c),k=dKey(x);if(k&&mirrorGf(x.o,{[k]:String(x.gus)}))d=true;});if(d)queueSave();}
-  const body=ch.length?`<p class="note">GUS differs from the dashboard for ${ch.length} item(s). Untick anything you want to keep as it is on the dashboard.</p><div class="pgf-bar"><button type="button" class="button" data-rsel="1">Select all</button> <button type="button" class="button" data-rsel="0">Unselect all</button> <span class="note" data-rcount></span></div><div class="pl-mo-scroll"><table class="pl-rps-t pl-rps-m pgf-t"><thead><tr><th><input type="checkbox" data-rall checked aria-label="Select or unselect all shown"></th><th>Item</th><th>Field</th><th>Dashboard</th><th>GUS</th></tr><tr class="pgf-row"><th></th><th><input type="search" data-rfc="1" placeholder="Filter item" aria-label="Filter item"></th><th><select data-rfc="2" aria-label="Filter field"><option value="">All fields</option>${[...new Set(ch.map(c=>c.label))].sort().map(l=>`<option>${esc(l)}</option>`).join('')}</select></th><th><input type="search" data-rfc="3" placeholder="Filter dashboard" aria-label="Filter dashboard value"></th><th><input type="search" data-rfc="4" placeholder="Filter GUS" aria-label="Filter GUS value"></th></tr></thead><tbody>${ch.map((c,i)=>`<tr><td><input type="checkbox" data-rc="${i}"${c.unsure?'':' checked'} aria-label="Apply ${esc(c.label)} change"></td><td class="pl-mo-n">${esc(c.who)}</td><td>${c.label}${c.unsure?'<small class="note" style="display:block">First check: tick to take the GUS value</small>':''}</td><td>${esc(c.from)}</td><td><b>${esc(c.to)}</b></td></tr>`).join('')}</tbody></table></div>`:pgOk(pl,gp,mine,gprj,r);
+  const EP_PUSH=c=>c.f==='name'||c.f==='project'||c.f==='release'||c.f==='eowner'||/^erole_/.test(c.f);
+  const blank=v=>!v||v==='–'||v==='—';
+  const canPush=c=>{if(blank(c.from))return false;
+    if(FW[c.f]&&c.w&&c.w.gusId)return (c.f!=='wown'||!!wsEngs(c.w)[0])&&(c.f!=='wdays'||Number(c.w.days)>0)&&(c.f!=='wname'||!!(c.w.name||'').trim());
+    if(c.e&&!c.w&&c.e.gusId&&!c.e.foreign&&!P.noGusSync&&EP_PUSH(c)){if(c.f==='project'){const p=pl.projects.find(x=>x.id===c.e.projectId);return !!(p&&p.gusId);}if(c.f==='eowner')return !!(c.e.owners&&c.e.owners[0]);return true;}
+    return false;};
+  // Default direction: the dashboard value goes to GUS, except when the baseline shows only GUS changed since the dashboard last agreed (then GUS is newer).
+  const defDir=c=>{if(!canPush(c))return 'pull';if(FW[c.f]&&c.w&&c.w.gb){const k=FW[c.f],cur=wsVals(c.w)[k],b=c.w.gb[k];if(cur===b||(k==='assigneeId'&&String(cur).slice(0,15)===String(b).slice(0,15)))return 'pull';}
+    if(c.e&&!c.w&&EP_PUSH(c)){try{const sn=JSON.parse((P.gsnap&&P.gsnap.get(c.e.gusId))||'null'),cu=gusSnap(c.e);if(sn){const same=c.f==='name'?cu.name===sn.name:c.f==='project'?cu.projectId===sn.projectId:c.f==='release'?cu.releaseId===sn.releaseId:c.f==='eowner'?cu.leadId===sn.leadId:(cu.roles||{})[c.f.slice(6)]===(sn.roles||{})[c.f.slice(6)];if(same)return 'pull';}}catch(_){}}
+    return 'push';};
+  const body=ch.length?`<p class="note">GUS differs from the dashboard for ${ch.length} item(s). For each row pick a direction: <b>Dashboard → GUS</b> writes the dashboard value to GUS, <b>GUS → Dashboard</b> brings the GUS value here. The value that will be kept is highlighted. Untick a row to skip it, then press Save.</p><div class="pgf-bar"><button type="button" class="button" data-rdir="push">All: Dashboard → GUS</button> <button type="button" class="button" data-rdir="pull">All: GUS → Dashboard</button> <button type="button" class="button" data-rsel="1">Select all</button> <button type="button" class="button" data-rsel="0">Unselect all</button> <span class="note" data-rcount></span></div><div class="pl-mo-scroll"><table class="pl-rps-t pl-rps-m pgf-t"><thead><tr><th><input type="checkbox" data-rall checked aria-label="Select or unselect all shown"></th><th>Item</th><th>Field</th><th>Dashboard</th><th>GUS</th><th>Direction</th><th>Result</th></tr><tr class="pgf-row"><th></th><th><input type="search" data-rfc="1" placeholder="Filter item" aria-label="Filter item"></th><th><select data-rfc="2" aria-label="Filter field"><option value="">All fields</option>${[...new Set(ch.map(c=>c.label))].sort().map(l=>`<option>${esc(l)}</option>`).join('')}</select></th><th><input type="search" data-rfc="3" placeholder="Filter dashboard" aria-label="Filter dashboard value"></th><th><input type="search" data-rfc="4" placeholder="Filter GUS" aria-label="Filter GUS value"></th><th></th><th></th></tr></thead><tbody>${ch.map((c,i)=>{const pu=canPush(c),dd=defDir(c);return `<tr data-dir="${dd}"><td><input type="checkbox" data-rc="${i}"${c.unsure&&!pu?'':' checked'} aria-label="Apply ${esc(c.label)} change"></td><td class="pl-mo-n">${esc(c.who)}</td><td>${c.label}${c.unsure&&!pu?'<small class="note" style="display:block">First check: tick to take the GUS value</small>':''}</td><td class="pgf-d">${esc(c.from)}</td><td class="pgf-g"><b>${esc(c.to)}</b></td><td>${pu?`<span class="pgf-tg" role="radiogroup" aria-label="Direction for ${esc(c.label)}"><label><input type="radio" name="rd${i}" data-rd="${i}" value="push"${dd==='push'?' checked':''}><span>Dashboard → GUS</span></label><label><input type="radio" name="rd${i}" data-rd="${i}" value="pull"${dd==='pull'?' checked':''}><span>GUS → Dashboard</span></label></span>`:`<span class="pgf-tg one"><span>GUS → Dashboard</span></span>`}</td><td class="pgf-r" data-rr="${i}" aria-live="polite"></td></tr>`;}).join('')}</tbody></table></div>`:pgOk(pl,gp,mine,gprj,r);
   const el=openModal('Pull from GUS',body+(gone.length?`<p class="note">${gone.length} item(s) were not found in GUS and are unchanged: ${esc(gone.map(e=>e.name||'(unnamed)').join(', '))}.</p>`:'')+`<div class="nd-actions"><button type="button" class="button" data-close>${ch.length?'Cancel':'Close'}</button>${ch.length?'<button type="button" class="button primary" data-rapply>Apply selected</button>':''}</div>`,btn,true);
   const ap=el.querySelector('[data-rapply]');if(!ap)return;
   {const rows=[...el.querySelectorAll('tbody tr')],cnt=el.querySelector('[data-rcount]'),all=el.querySelector('[data-rall]'),vis=()=>rows.filter(r=>!r.hidden);
@@ -1591,14 +1602,49 @@ async function refreshFromGusRun0(btn,auto){
    const filt=()=>{const f=[...el.querySelectorAll('[data-rfc]')].map(i=>String(i.value||'').toLowerCase());rows.forEach(r=>{const t=[...r.cells];r.hidden=!(1<5&&[1,2,3,4].every(k=>!f[k-1]||(k===2?t[k].textContent.toLowerCase()===f[k-1]:t[k].textContent.toLowerCase().includes(f[k-1]))));});upd();};
    const setVis=on=>{vis().forEach(r=>{r.querySelector('[data-rc]').checked=on;});upd();};
    el.querySelectorAll('[data-rfc]').forEach(i=>{i.oninput=filt;i.onchange=filt;});
+   el.querySelectorAll('[data-rdir]').forEach(b=>{b.onclick=()=>{vis().forEach(r=>{const d=r.querySelector(`[data-rd][value="${b.dataset.rdir}"]`);if(d){d.checked=true;r.dataset.dir=b.dataset.rdir;}});};});
+   el.addEventListener('change',ev=>{const t=ev.target;if(t.matches&&t.matches('[data-rd]'))t.closest('tr').dataset.dir=t.value;});
    el.querySelectorAll('[data-rsel]').forEach(b=>{b.onclick=()=>setVis(b.dataset.rsel==='1');});
    if(all)all.onchange=()=>setVis(all.checked);
    rows.forEach(r=>{r.querySelector('[data-rc]').addEventListener('change',upd);});upd();}
-  ap.onclick=async()=>{const on=new Set([...el.querySelectorAll('[data-rc]:checked')].map(x=>+x.dataset.rc)),fails=[],movedIdx=[];let moved=0;
+  const dirOfRow=i=>{const d=el.querySelector(`[data-rd="${i}"]:checked`);return d&&canPush(ch[i])?d.value:'pull';};
+  const stat=(i,t,ok)=>{const c=el.querySelector(`[data-rr="${i}"]`);if(c){c.textContent=t;c.className='pgf-r '+(ok?'ok':'bad');}};
+  let busy=false;
+  ap.onclick=async()=>{if(ap.dataset.done){closeModal();return;}if(busy)return;
+    const on=new Set([...el.querySelectorAll('[data-rc]:checked')].map(x=>+x.dataset.rc)),fails=[],movedIdx=[],sentIdx=[];if(!on.size)return;
+    busy=true;ap.disabled=true;ap.textContent='Saving…';el.querySelectorAll('[data-rc],[data-rd],[data-rsel],[data-rdir],[data-rall]').forEach(x=>{x.disabled=true;});
+    on.forEach(i=>stat(i,'Waiting…',true));
     for(const i of [...on]){const c=ch[i];if(c.f!=='pmove')continue;on.delete(i);
-      try{const m=await call('plan-move-project',{teamId:H.team.Id,project:{gusId:(c.g&&c.g.id)||c.p.gusId}});c.p.gusId=(c.g&&c.g.id)||c.p.gusId;c.p.programId=m.programId||'';c.p.programName=m.programName||'';if(c.g&&c.g.name&&c.g.name!==c.p.name){if(!c.p.short||c.p.short===shortProj(c.p.name||''))c.p.short=shortProj(c.g.name);c.p.name=c.g.name;}if(c.g&&c.g.method&&!c.p.method)c.p.method=c.g.method;moved++;movedIdx.push(i);}catch(err){fails.push(err.message);}}
-    const n=applyIdx(on)+moved;rebase(new Set([...on,...movedIdx]));closeModal();if(fails.length)window.toast?.(fails.join(' '),true);
-    if(n){draw();queueSave();window.toast?.(`Applied ${n} change${n>1?'s':''} from GUS.`,false);}};
+      try{const m=await call('plan-move-project',{teamId:H.team.Id,project:{gusId:(c.g&&c.g.id)||c.p.gusId}});c.p.gusId=(c.g&&c.g.id)||c.p.gusId;c.p.programId=m.programId||'';c.p.programName=m.programName||'';if(c.g&&c.g.name&&c.g.name!==c.p.name){if(!c.p.short||c.p.short===shortProj(c.p.name||''))c.p.short=shortProj(c.g.name);c.p.name=c.g.name;}if(c.g&&c.g.method&&!c.p.method)c.p.method=c.g.method;movedIdx.push(i);stat(i,'✓ Moved in GUS',true);}catch(err){fails.push(err.message);stat(i,'✗ '+err.message,false);}}
+    // Dashboard → GUS. Workstream rows are written straight to their stories (batches of 5; GUS Apps cuts a request off at 25 s) and recorded as agreed.
+    const pushIdx=[...on].filter(i=>dirOfRow(i)==='push');pushIdx.forEach(i=>on.delete(i));
+    const wsP=pushIdx.filter(i=>ch[i].w),epP=pushIdx.filter(i=>!ch[i].w);
+    if(wsP.length){
+      const nameToo=new Set(wsP.filter(i=>ch[i].f==='wname').map(i=>ch[i].w));
+      const items=wsP.map(i=>{const c=ch[i],w=c.w,e=pl.epics.find(x=>x.workstreams.includes(w))||{},o={gusId:w.gusId};
+        if(c.f==='wname'){o.name=(w.name||'').trim();o.epicName=e.name||'';}
+        else if(c.f==='wdays'){o.name=nameToo.has(w)?(w.name||'').trim():(c.gw&&c.gw.name)||(w.name||'').trim();o.epicName=e.name||'';o.days=Number(w.days)||0;}   /* the GUS name unless the name row is sent too: sending days must never rename the story */
+        else o.assigneeId=wsEngs(w)[0];return o;});
+      wsP.forEach(i=>stat(i,'Sending to GUS…',true));
+      try{const r=await callSliced('plan-sync-workstreams',{teamId:H.team.Id,items},'items',5,'save',SAVE_PAR);
+        r.results.forEach((x,k)=>{const i=wsP[k],c=ch[i];if(x&&x.ok){const key=FW[c.f],g=c.gw||{},b=c.w.gb||{};const dv=wsVals(c.w),same=['name','days','assigneeId'].every(k=>k===key||(g[k]==null?'':String(g[k]))===(dv[k]==null?'':String(dv[k])));if(c.w.gb||same)c.w.gb={name:b.name!=null?b.name:dv.name,days:b.days!=null?b.days:dv.days,assigneeId:b.assigneeId!=null?b.assigneeId:dv.assigneeId,[key]:dv[key]};   /* fields not sent keep their old baseline (or the dashboard value), never the GUS value: otherwise the background sync would push them */sentIdx.push(i);stat(i,'✓ Saved to GUS',true);}else{fails.push(`“${c.who}” (${c.label}): ${(x&&x.err)||'GUS did not answer for this row'}`);stat(i,'✗ '+((x&&x.err)||'not saved'),false);}});}
+      catch(err){wsP.forEach(i=>stat(i,'✗ '+err.message+' (some values may have reached GUS; Pull again to check)',false));fails.push('Sending to GUS failed: '+err.message);}}
+    // Epic rows: the GUS value becomes the "already sent" snapshot for that field, so the dashboard value is what is pending; the normal push then writes it and the row is confirmed once nothing is pending.
+    if(epP.length){epP.forEach(i=>stat(i,'Sending to GUS…',true));
+      if(!P.gsnap)snapGus();if(!P.gqMine)P.gqMine=new Set();
+      epP.forEach(i=>{const c=ch[i],e=c.e,g=c.g||{};let sn=null;try{sn=JSON.parse(P.gsnap.get(e.gusId)||'null');}catch(_){}sn=sn||gusSnap(e);
+        if(c.f==='name')sn.name=g.name||'';else if(c.f==='project')sn.projectId=g.projectId||'';else if(c.f==='release')sn.releaseId=g.releaseId||'';else if(c.f==='eowner')sn.leadId=g.leadId||'';else if(/^erole_/.test(c.f)){const k=c.f.slice(6);sn.roles=Object.assign({},sn.roles);sn.roles[k]=((g.roles||{})[k]||{}).id||'';}
+        P.gsnap.set(e.gusId,JSON.stringify(sn));P.gqMine.add(e.id);});
+      try{if(/^(dirty|error|conflict)$/.test(P.state))await flush(true);await cadPush(true);}catch(_){}
+      const pend=cadPending();
+      epP.forEach(i=>{const c=ch[i];let sentOk=false;try{sentOk=!P.noGusSync&&!pend.has(c.e.id)&&P.gsnap.get(c.e.gusId)===JSON.stringify(gusSnap(c.e));}catch(_){}   /* saved only when GUS now holds the dashboard state: a refused or skipped update is not a save */
+        if(sentOk){sentIdx.push(i);stat(i,'✓ Saved to GUS',true);}else{fails.push(`“${c.who}” (${c.label}) was not confirmed by GUS (refused, or still queued)`);stat(i,'✗ Not confirmed by GUS; the difference stays until it is saved',false);}});}
+    // GUS → Dashboard.
+    const n=applyIdx(on);on.forEach(i=>stat(i,'✓ Dashboard updated',true));
+    rebase(new Set([...on,...movedIdx,...sentIdx]));
+    if(n||sentIdx.length||movedIdx.length){draw();queueSave();}
+    const sent=sentIdx.length;window.toast?.((`${sent?`Saved ${sent} dashboard value${sent>1?'s':''} to GUS. `:''}${n?`Updated ${n} item${n>1?'s':''} on the dashboard from GUS.`:''}${fails.length?' '+fails.length+' not done (see Result).':''}`).trim()||'Nothing to do.',!!fails.length);
+    busy=false;ap.disabled=false;ap.dataset.done='1';ap.textContent=fails.length?'Close (some rows not saved)':'Done';};
 }
 
 /** Pull from GUS with nothing to apply: one line of result, any project that needs action called out, and a compact checked list (problems first). */
@@ -1778,7 +1824,7 @@ async function cadPush(manual){if(!P.plan)return;if(cadRunning){P.cadAgain=true;
     if(!P.noGusSync&&!slow&&ran){const bad=[];for(const e of P.plan.epics){if(!e.gusId||e.foreign)continue;for(const w of e.workstreams)if(wsPend(w)&&!typing(w.id)&&P.wsFail.get(w.id)!==JSON.stringify(w)){P.wsFail.set(w.id,JSON.stringify(w));bad.push('w:'+w.id);}}if(bad.length)rsSet(bad,'err');}
     cadClear(t0);P.gusErrN=slow||(P.gsLast&&P.gsLast.err)?(P.gusErrN||0)+1:0;}catch(_){P.gusErrN=(P.gusErrN||0)+1;}finally{cadRunning=false;cadPaint();if(P.cadAgain){P.cadAgain=false;setTimeout(()=>{if(gusMine().length)cadPush();},200);}}}
 // Instant save to GUS: a moment after each successful save to ReleaseIQ (so a burst of typing goes as one write), this browser writes the changed epic and workstream fields to GUS.
-function gusSoon(ms){if(!P.plan||P.noGusSync)return;clearTimeout(P.gusT);P.gusT=setTimeout(()=>{if(!P.plan)return;if(window.apiRateLimited&&window.apiRateLimited()){gusSoon(5000);return;}if(gusMine().length)cadPush();else rsAfterSync();},ms==null?400:ms);} // nothing left for GUS (e.g. a save that only recorded what GUS now holds): its rows are done
+function gusSoon(ms){if(!P.plan||P.noGusSync)return;clearTimeout(P.gusT);P.gusT=setTimeout(()=>{if(!P.plan)return;if(window.apiRateLimited&&window.apiRateLimited()){gusSoon(5000);return;}if(gusMine().length)cadPush();else rsAfterSync();},ms==null?150:ms);} // nothing left for GUS (e.g. a save that only recorded what GUS now holds): its rows are done
 // Safety net: anything of this browser's still waiting (GUS was slow or refused the call, a workstream name was being typed) is retried, with a growing pause after errors; abandoned edits are adopted.
 setInterval(()=>{if(!P.plan||!P.el||!P.el.isConnected)return;const now=Date.now();
   if(!cadRunning&&now-(P.gusTry||0)>Math.min(60000,3000*Math.pow(2,P.gusErrN||0))&&!(window.apiRateLimited&&window.apiRateLimited())&&!/^(saving|dirty)$/.test(P.state)){P.gusTry=now;
@@ -1786,7 +1832,7 @@ setInterval(()=>{if(!P.plan||!P.el||!P.el.isConnected)return;const now=Date.now(
     if(gusMine().length&&!editing())cadPush();else if(now-(P.adoptTry||0)>60000){P.adoptTry=now;cadAdopt().then(t=>{if(t)setTimeout(()=>cadPush(),1500);});}}
   cadPaint();},1000);
 // Leaving a workstream name: it can now be created in GUS.
-document.addEventListener('focusout',ev=>{if(P.el&&ev.target&&P.el.contains(ev.target)&&ev.target.closest&&ev.target.closest('tr[data-wr]'))gusSoon(600);});
+document.addEventListener('focusout',ev=>{if(P.el&&ev.target&&P.el.contains(ev.target)&&ev.target.closest&&ev.target.closest('tr[data-wr]'))gusSoon(200);});
 // Closing the tab with edits that have not reached GUS: send them now and ask the browser to confirm leaving.
 window.addEventListener('beforeunload',ev=>{if(!P.plan)return;const mine=gusMine();if(!mine.length)return;try{cadPush();}catch(_){}ev.preventDefault();ev.returnValue='';});
 // Small dimensional tiles for the schedule bar, drawn like the side-bar glyphs: gradient tile, lower edge, gloss, white cloud and arrow.
@@ -2925,12 +2971,14 @@ async function openCommit(btl){
   const el=openModal('Save to GUS','<div class="hub-loading" role="status"><span class="executive-spinner" aria-hidden="true"></span> Checking the plan…</div>',opener);
   el.querySelector('.nd-modal').classList.add('pl-cm');
   try{
-    const {preview}=await previewChunked(btl),it=preview.items.filter(x=>x.action!=='unchanged'),bl=preview.blockers.length,inSync=preview.items.length-it.length;
+    let gdiff=0;const dq=refreshFromGusRun0(null,true,true).then(n=>{gdiff=+n||0;},()=>{});
+    const {preview}=await previewChunked(btl);await dq;const it=preview.items.filter(x=>x.action!=='unchanged'),bl=preview.blockers.length,inSync=preview.items.length-it.length;
     const rels=[...new Set(it.map(x=>x.release).filter(Boolean))],tot=it.reduce((a,x)=>a+(Number(x.effort)||0),0),nc=it.filter(x=>x.action==='create').length,nu=it.filter(x=>x.action==='update').length,nn=inSync,np=new Set(it.filter(x=>x.projectAction==='create-or-link').map(x=>x.project)).size;
     const wsRows=x=>x.workstreams.length?`<table class="pl-rv-ws"><thead><tr><th>Workstream</th><th>Engineer(s)</th><th>Days</th><th>Status</th></tr></thead><tbody>${x.workstreams.map(w=>`<tr><td>${esc(w.name||'(unnamed)')}</td><td>${esc(w.eng||'Unassigned')}</td><td>${fmt(w.days)}</td><td>${esc(w.status||'—')}</td></tr>`).join('')}</tbody></table>`:'<p class="note">No workstreams.</p>';
     const kv=(k,v)=>v?`<span><i>${k}</i>${esc(v)}</span>`:'';
     const stat=(n,l)=>`<div><b>${n}</b><span>${l}</span></div>`;
-    el.querySelector('#pl-mb').innerHTML=`<div class="cm-bar">${it.length?`<p class="cm-head"><b>${it.length} epic${it.length===1?'':'s'} to save</b><span>${[nc?nc+' new':'',nu?nu+' updated':'',nn?nn+' already in sync':'',np?np+' new project'+(np===1?'':'s'):''].filter(Boolean).join(' · ')}</span></p>`:'<span></span>'}<label class="pl-btl-opt"><input type="checkbox" id="pl-incl-btl"${btl?' checked':''}><span>Include below-the-line (BTL) epics</span></label></div>
+    const cmFix=h=>gdiff>0?`<div class="cm-diff" role="alert"><b>${gdiff} workstream or epic field${gdiff===1?'':'s'} still differ${gdiff===1?'s':''} between the dashboard and GUS</b><span>The epic save below does not cover these. Review them, pick which side wins for each (Dashboard → GUS or GUS → Dashboard) and save; every row shows its result.</span><button type="button" class="button primary" data-cmp>Review ${gdiff} difference${gdiff===1?'':'s'}</button></div>`+h.replace('Everything is already saved to GUS','Epics are saved to GUS').replace(/so there is nothing to update/,'so no epic needs saving'):h;
+    el.querySelector('#pl-mb').innerHTML=cmFix(`<div class="cm-bar">${it.length?`<p class="cm-head"><b>${it.length} epic${it.length===1?'':'s'} to save</b><span>${[nc?nc+' new':'',nu?nu+' updated':'',nn?nn+' already in sync':'',np?np+' new project'+(np===1?'':'s'):''].filter(Boolean).join(' · ')}</span></p>`:'<span></span>'}<label class="pl-btl-opt"><input type="checkbox" id="pl-incl-btl"${btl?' checked':''}><span>Include below-the-line (BTL) epics</span></label></div>
     ${bl?`<div class="cm-fix" role="alert"><b>Fix ${bl} epic${bl===1?'':'s'} before you can save</b><ul>${preview.blockers.slice(0,6).map(x=>`<li><span>${esc(x.name)}</span> ${x.problems.map(p=>`<em>${esc(p)}</em>`).join('')}</li>`).join('')}${bl>6?`<li class="more">+${bl-6} more, open the red rows below</li>`:''}</ul></div>`:''}
     ${(()=>{const w=it.filter(x=>(x.warnings||[]).length);return w.length?`<p class="note" title="${esc(w.slice(0,12).map(x=>(x.name||'(unnamed)')+': '+x.warnings.join('; ')).join('\n'))}">${w.length} epic${w.length===1?'':'s'} ${w.length===1?'has':'have'} incomplete details (theme, effort or release). They are saved to GUS as they are; hover for the list.</p>`:'';})()}
     ${it.length?`<div class="cm-meta"><span class="cm-rel"><i>Planned release${rels.length===1?'':'s'}</i>${rels.map(r=>`<em>${esc(r)}</em>`).join('')||'<em>None set</em>'}</span><details class="cm-how"><summary>How this works</summary><p>Nothing is written to GUS until you accept. Only new or changed epics are sent; a new workstream on a saved epic updates that epic's effort and description and never creates another epic. Each epic is created or updated under its planned release with its project, priority, planned effort, development lead and a description of the plan details.${preview.skipped?` ${preview.skipped} below-the-line epic(s) stay in the dashboard.`:''}</p></details></div>`:`<div class="pl-rv-empty"><b>${inSync?'Everything is already saved to GUS':'Nothing to save yet'}</b><span>${inSync?`${inSync} epic${inSync===1?' is':'s are'} in sync with GUS, so there is nothing to update. The plan itself has been saved to GUS Apps.${preview.skipped?` ${preview.skipped} below-the-line epic(s) are not included; tick the box above to include them.`:''}`:preview.skipped?`${preview.skipped} below-the-line epic(s) are not included. Tick the box above to include them.`:'No epics are above the line (ABL) yet. Mark an epic ABL in the planner, then come back.'}</span></div>`}
@@ -2938,7 +2986,8 @@ async function openCommit(btl){
       <div class="pl-rv-kv">${kv('Project',(x.project||'—')+(x.projectAction==='create-or-link'?' (created or linked)':''))}${kv('Program',x.program||'—')}${kv('Planned release',x.release||'—')}${kv('Priority',x.priority==null?'—':String(x.priority))}${kv('Owner(s)',(x.owners||[]).join(', '))}${kv('Status',x.status)}${kv('Theme',x.theme)}${kv('HRP',x.hrp)}${kv('V2MOM',x.v2mom)}${kv('Design doc',x.doc)}</div>
       ${x.action==='create'?'<p class="pl-rv-why"><b>New epic.</b> It does not exist in GUS yet, so it will be created.</p>':x.action==='update'?`<div class="pl-rv-why"><b>Already in GUS. This save will update it:</b><ul>${(x.delta&&x.delta.length?x.delta:['Epic details changed']).map(d=>`<li>${esc(d)}</li>`).join('')}</ul></div>`:''}
       ${wsRows(x)}${x.problems.map(p=>`<em>⚠ ${esc(p)}</em>`).join('')}</details>`).join('')}</div>`:''}
-    <div class="cm-foot">${it.length&&!bl?`<label class="pl-ack"><input type="checkbox" id="pl-ack"><span>I have reviewed this summary and accept creating/updating the ${it.length} epic${it.length===1?'':'s'} in GUS under the planned release${rels.length===1?'':'s'} shown.</span></label>`:it.length&&bl?`<span class="note">Saving is switched off until the ${bl} epic${bl===1?'':'s'} above ${bl===1?'is':'are'} fixed.</span>`:'<span></span>'}<div class="nd-actions"><button type="button" class="button" data-close>${it.length?'Cancel':'Close'}</button>${it.length?'<button type="button" class="button primary" id="pl-confirm" disabled>Accept &amp; create in GUS</button>':''}</div></div>`;
+    <div class="cm-foot">${it.length&&!bl?`<label class="pl-ack"><input type="checkbox" id="pl-ack"><span>I have reviewed this summary and accept creating/updating the ${it.length} epic${it.length===1?'':'s'} in GUS under the planned release${rels.length===1?'':'s'} shown.</span></label>`:it.length&&bl?`<span class="note">Saving is switched off until the ${bl} epic${bl===1?'':'s'} above ${bl===1?'is':'are'} fixed.</span>`:'<span></span>'}<div class="nd-actions"><button type="button" class="button" data-close>${it.length?'Cancel':'Close'}</button>${it.length?'<button type="button" class="button primary" id="pl-confirm" disabled>Accept &amp; create in GUS</button>':''}</div></div>`);
+    el.querySelector('[data-cmp]')&&(el.querySelector('[data-cmp]').onclick=()=>{closeModal();refreshFromGus(document.getElementById('pl-refresh-gus')||document.createElement('button'),false);});
     const ack=el.querySelector('#pl-ack'),cf=el.querySelector('#pl-confirm');if(ack)ack.onchange=()=>{cf.disabled=!ack.checked;};
     el.querySelector('#pl-incl-btl').onchange=ev=>{closeModal();openCommit(ev.target.checked);};
     if(cf)cf.onclick=async e=>{cf.disabled=true;const ids=it.map(x=>x.epicId),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
