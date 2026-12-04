@@ -62,7 +62,10 @@ Planner view state `P.view` (search, release, line, engineer, theme, group) is s
 
 `public/plan.js` (client) + `backend/plan.js` (actions `plan-get|plan-save|plan-refs|plan-commit`). Draft stored as settings key `plan-<teamId>`. Only ABL epics are written to GUS (project -> program, epic -> project + planned release, days -> `Planned_Story_Points__c`); everything else is dashboard-only. Leaders are excluded from capacity via `H.leaderRank(name)`.
 
-Release Planning is the last NAV entry; hub.js intercepts its tab/tile/rail click and opens `#/plan?full` in a new tab (`H.standalone` then enables focus mode).
+hub.js intercepts the Release Planning tab/tile/rail click and opens `#/plan?full` in a new tab (`H.standalone` then enables focus mode); NAV order is home ... plan, status, xslides.
+
+## Executive Slides tab (r96)
+`public/exec-slides.js` (Hub page `xslides`) + `backend/exec-slides.js` (actions `xs-source` read-only evidence, `xs-get`, `xs-save`). Deck stored as settings key `xs-r<wins>-<plans>`, revision-checked. Wins = GUS epics of the team's `<name> <wins>` planned releases (latest AI summary `eas-<id>` regardless of fingerprint + latest dated update); plans = planner epics of the plans release in plan order. Slide text is HTML rendered for every user: `cleanHtml` (single-pass allow-list tokenizer) is the XSS guard and `tests/exec-slides.test.js` (MUST) holds the bypass payloads; never loosen it. AI drafts use only the supplied evidence.
 
 Palette: blue-slate accents on light surfaces; no purple or dark-navy fills, and chart SVG elements must set `stroke:none` (global `svg{stroke:currentColor}` otherwise outlines them in black). Overrides sit at the end of `public/hub.css`.
 

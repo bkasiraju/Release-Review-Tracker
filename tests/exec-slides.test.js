@@ -5,6 +5,13 @@ t('slide text keeps only safe formatting (shared deck: no stored XSS)',()=>{
   a.ok(!/script|onerror|onclick|onload|<img|<a |<svg|iframe|javascript|style=/i.test(h),h);a.ok(h.includes('<ul><li><b>Lead</b>: text'),h);
   a.ok(!/<[a-z]+\s/i.test(x.cleanHtml('<div class="x" data-a=1><span id=z>t</span></div>')));
 });
+t('sanitizer bypasses from review stay text',()=>{
+  for(const bad of ['<<x>img src=x onerror=alert(1)>','x <img src=x onerror=alert(1)//','<scr<script>x</script>ipt>alert(1)</script>','<b<img src=x onerror=1>>','<<b>img onerror=1>','<b title="a>b" onclick=1>t</b>','&lt;img src=x onerror=1&gt;','<svg/onload=1>','<IMG SRC=x ONERROR=1>']){
+    const h=x.cleanHtml(bad),wrapped='<div>'+h+'</div>';
+    a.ok(!/<(?!\/?(?:b|strong|i|em|u|br|ul|ol|li|p|div|span)>)/i.test(h),bad+' -> '+h);
+    a.ok(!/<[a-z]+[^>]*\son[a-z]+=/i.test(wrapped),bad+' -> '+h);}
+  a.equal(x.cleanHtml('a &amp; b & c <br> d'),'a &amp; b &amp; c <br> d');
+});
 t('deck is bounded and typed',()=>{const d=x.cleanDeck({wins:'266',plans:'26x',slides:[{kind:'team',teamId:'bad id',title:'<b>T</b>',wins:'<p>w</p>'},...Array(50).fill({kind:'title',title:'x'})]});
   a.equal(d.plans,'');a.equal(d.slides.length,40);a.equal(d.slides[0].teamId,'');a.equal(d.slides[0].title,'T');a.equal(d.slides[0].wins,'<p>w</p>');});
 t('save checks the revision and stores the cleaned deck',async()=>{const m=new Map();const store={get:async(_,k)=>m.get(k)||null,put:async(_,k,v,rev)=>{const o=m.get(k);if((o?o.revision:null)!==rev)throw Error('changed');m.set(k,{...v,revision:'r'+(+(o&&o.revision||'r0').slice(1)+1)});}};

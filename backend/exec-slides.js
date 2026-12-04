@@ -26,7 +26,8 @@ async function source({sf,store,planner},b){
   if(winRel.length)epics=await rows(sf,`SELECT Id, Name, toLabel(Health__c), Priority__c, Epic_Health_Comments__c, Path_to_Green__c, Project__r.Name, Planned_Release__r.Name FROM ADM_Epic__c WHERE Planned_Release__c IN (${winRel.map(r=>`'${r.Id}'`).join(',')}) ORDER BY Priority__c NULLS LAST, Name LIMIT 60`);
   // Saved AI summaries, 8 reads at a time (GUS Apps rate-limits bursts; the whole request must finish inside 25 s).
   const summaries=new Array(epics.length).fill(null);let at=0;
-  await Promise.all(Array.from({length:Math.min(8,epics.length)},async()=>{while(at<epics.length){const k=at++;try{const d=await store.get('settings','eas-'+epics[k].Id.slice(0,15));if(d&&d.epicSummary&&d.epicSummary.summary)summaries[k]={...d.epicSummary.summary,generatedAt:d.epicSummary.generatedAt};}catch(_){/* no summary */}}}));
+  const t0=Date.now();let skipped=0,readErrors=0;
+  await Promise.all(Array.from({length:Math.min(8,epics.length)},async()=>{while(at<epics.length){if(Date.now()-t0>12000){skipped=epics.length-at;at=epics.length;break;}const k=at++;try{const d=await store.get('settings','eas-'+epics[k].Id.slice(0,15));if(d&&d.epicSummary&&d.epicSummary.summary)summaries[k]={...d.epicSummary.summary,generatedAt:d.epicSummary.generatedAt};}catch(_){readErrors++;}}}));
   const winsOut=epics.map((e,i)=>{const s=summaries[i]||{};return {id:e.Id,name:e.Name||'',health:e.Health__c||'',priority:e.Priority__c||'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||'',
     update:latestUpdate(e.Epic_Health_Comments__c),pathToGreen:clip(plainText(e.Path_to_Green__c||''),600),
     ai:summaries[i]?{headline:clip(s.headline,300),accomplishments:(s.accomplishments||[]).slice(0,6).map(x=>clip(tx(x),300)),inProgress:(s.inProgress||[]).slice(0,4).map(x=>clip(tx(x),300)),planForward:(s.planForward||[]).slice(0,4).map(x=>clip(tx(x),300)),learnings:(s.learnings||[]).slice(0,3).map(x=>clip(tx(x),300)),generatedAt:s.generatedAt||''}:null};});
@@ -35,14 +36,24 @@ async function source({sf,store,planner},b){
     if(pl){const prj=new Map((pl.projects||[]).map(p=>[p.id,p.name||'']));plansOut=(pl.epics||[]).filter(e=>String(e.releaseName||'').trim().endsWith(' '+plans)||planRel.some(x=>String(x.Id).slice(0,15)===String(e.releaseId||'').slice(0,15)))
       .map((e,i)=>({rank:i+1,id:e.id,gusId:e.gusId||'',name:e.name||'',smartGoal:clip(String(e.smartGoal||'').replace(/^\s*SMART Goal:\s*/i,''),500),priority:e.priority==null?'':e.priority,line:e.line==='ABL'?'ATL':'BTL',outcome:clip(e.outcome,200),project:prj.get(e.projectId)||'',release:e.releaseName||''}));}}
   catch(e){planError=clip(e.message,200);}
-  return {teamId,wins,plans,winReleases:winRel.map(r=>r.Name),planReleases:planRel.map(r=>r.Name),winsEpics:winsOut,planEpics:plansOut,planError};
+  return {teamId,wins,plans,winReleases:winRel.map(r=>r.Name),planReleases:planRel.map(r=>r.Name),winsEpics:winsOut,planEpics:plansOut,planError,summaryNote:skipped||readErrors?`${skipped+readErrors} AI summar${skipped+readErrors===1?'y':'ies'} could not be read in time${readErrors?' (read errors)':''}; those epics use their GUS update only.`:''};
 }
 
 const OK_TAG=/^(b|strong|i|em|u|br|ul|ol|li|p|div|span)$/i;
+/** One linear pass: only exact allow-listed tags are emitted (as bare <tag> / </tag>, attributes dropped); every other '<', '>' and stray '&'
+ *  is escaped as text, so removed pieces can never join into a new tag and an unclosed tag stays text. */
 function cleanHtml(h){
-  let s=String(h||'').slice(0,20000).replace(/<(script|style|iframe|object|embed|svg|math|template)[\s\S]*?<\/\1\s*>/gi,'').replace(/<!--[\s\S]*?-->/g,'');
-  s=s.replace(/<\/?([a-zA-Z0-9]+)\b[^>]*>/g,(m,t)=>OK_TAG.test(t)?(m[1]==='/'?`</${t.toLowerCase()}>`:`<${t.toLowerCase()}>`):'');
-  return s.replace(/<(?![a-z/])/g,'&lt;');
+  const src=String(h||'').slice(0,20000).replace(/<(script|style|iframe|object|embed|svg|math|template|textarea|title|noscript)\b[\s\S]*?<\/\1\s*>/gi,'').replace(/<!--[\s\S]*?-->/g,'');
+  const TAG=/^<(\/?)([a-zA-Z][a-zA-Z0-9]*)(?:\s[^<>]*)?\/?>/,ENT=/^&(?:[a-zA-Z][a-zA-Z0-9]{1,30}|#[0-9]{1,7}|#x[0-9a-fA-F]{1,6});/;let out='';
+  for(let i=0;i<src.length;){
+    const c=src[i];
+    if(c==='<'){const m=TAG.exec(src.slice(i,i+400));if(m){if(OK_TAG.test(m[2]))out+=`<${m[1]}${m[2].toLowerCase()}>`;i+=m[0].length;continue;}out+='&lt;';i++;continue;}
+    if(c==='>'){out+='&gt;';i++;continue;}
+    if(c==='&'){const m=ENT.exec(src.slice(i,i+40));if(m){out+=m[0];i+=m[0].length;continue;}out+='&amp;';i++;continue;}
+    if(c==='"'){out+='&quot;';i++;continue;}
+    out+=c;i++;
+  }
+  return out;
 }
 const cleanText=s=>clip(String(s||'').replace(/<[^>]*>/g,''),300);
 function cleanDeck(d){

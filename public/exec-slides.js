@@ -9,7 +9,7 @@
 const H=window.Hub;if(!H)return;const {esc,icon,call}=H;
 const DEF_TEAMS=[t=>t.short==='MQ'||/^Message Queue$/i.test(t.Name),t=>t.short==='MAPS'||/Managed Async Processing/i.test(t.Name),t=>/^Caching Services$/i.test(t.Name)];
 const LABEL=t=>/^Caching Services$/i.test(t.Name)?'Caching Services':t.short==='MQ'||/^Message Queue$/i.test(t.Name)?'Message Queue (MQ)':t.short==='MAPS'?'MAPS':(t.Name||t.short||'Team');
-const S={wins:'266',plans:'268',teams:null,deck:null,revision:null,dirty:false,busy:false,savedAt:'',savedBy:'',el:null,present:-1};
+const S={edits:0,wins:'266',plans:'268',teams:null,deck:null,revision:null,dirty:false,busy:false,savedAt:'',savedBy:'',el:null,present:-1};
 const deckId=()=>'r'+S.wins+'-'+S.plans;
 const ai=()=>{try{return typeof window.AppletAI?.complete==='function'&&window.AppletAI.isAvailable()===true;}catch(_){return false;}};
 const li=(items,none)=>items.length?'<ul>'+items.map(x=>`<li>${x.lead?`<b>${esc(x.lead)}</b>${x.text?': ':''}`:''}${esc(x.text||'')}</li>`).join('')+'</ul>':`<ul><li>${esc(none||'')}</li></ul>`;
@@ -53,7 +53,7 @@ async function draftTeam(t,useAi,note){
   const src=await call('xs-source',{teamId:t.Id,wins:S.wins,plans:S.plans});
   let d=null,how='draft';
   if(useAi){note(`${LABEL(t)}: writing with AI…`);for(let n=0;n<2&&!d;n++){try{d=parseAi(await window.AppletAI.complete('release-summary',{message:evidence(LABEL(t),src)+(n?'\n\nYour previous reply was not valid JSON. Reply with the JSON object only.':''),systemPromptOverride:SYSTEM}));how='ai';}catch(_){/* retry, then draft */}}}
-  if(!d)d=draftNoAi(src);
+  if(!d)d=draftNoAi(src);if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);
   const stats=`${src.winsEpics.length} epics in ${src.winReleases.join(', ')||'no '+S.wins+' release'} · ${src.planEpics.length} planned in ${src.planReleases.join(', ')||S.plans}`;
   return {kind:'team',teamId:t.Id,title:LABEL(t),subtitle:stats,winsTitle:`${S.wins} Wins 🏆`,plansTitle:`${S.plans} Plans 🚀`,riskTitle:'Dependencies and Risks',
     wins:li(d.wins),plans:li(d.plans),deps:li(d.deps.slice(0,2),'None reported in the GUS updates.'),risks:li(d.risks.slice(0,3),'None reported in the GUS updates.'),_how:how};
@@ -91,6 +91,7 @@ function readBack(){
   if(!S.deck||!S.el)return;
   S.el.querySelectorAll('.xs-slide').forEach(sec=>{const s=S.deck.slides[+sec.dataset.xi];if(!s)return;sec.querySelectorAll('[data-xf]').forEach(n=>{const f=n.dataset.xf;s[f]=n.classList.contains('xs-ed1')?n.textContent.replace(/\s+/g,' ').trim():n.innerHTML;});});
 }
+function paintKeep(){const b=S.el&&S.el.querySelector('#xs-save');if(b){b.textContent='Save';b.disabled=!S.dirty;}}
 function markDirty(){if(!S.dirty){S.dirty=true;const b=S.el.querySelector('#xs-save');if(b)b.disabled=false;}const n=S.el.querySelector('#xs-saved');if(n)n.textContent=savedLine();}
 
 async function load(){
@@ -110,15 +111,17 @@ async function generate(){
 }
 async function save(){
   if(!S.deck)return;readBack();S.busy=true;const b=S.el.querySelector('#xs-save');if(b){b.disabled=true;b.textContent='Saving…';}
-  try{const r=await call('xs-save',{deckId:deckId(),deck:S.deck,revision:S.revision});S.revision=r.revision;S.savedAt=r.updatedAt;S.dirty=false;S.busy=false;
-    const g=await call('xs-get',{deckId:deckId()}).catch(()=>null);if(g&&g.deck){S.deck=g.deck;S.revision=g.revision;S.savedBy=g.savedBy||'';}
+  const e0=S.edits;
+  try{const r=await call('xs-save',{deckId:deckId(),deck:S.deck,revision:S.revision});S.revision=r.revision;S.savedAt=r.updatedAt;S.busy=false;
+    if(S.edits!==e0){S.dirty=false;markDirty();paintKeep();status('Saved. You typed more while saving: Save again to keep that too.');return;}S.dirty=false;
+    const g=await call('xs-get',{deckId:deckId()}).catch(()=>null);if(g&&g.deck&&S.edits===e0){S.deck=g.deck;S.revision=g.revision;S.savedBy=g.savedBy||'';}
     paint();status('Saved. Everyone opening '+S.wins+' / '+S.plans+' sees this deck.');window.toast?.('Executive slides saved',false);}
   catch(e){S.busy=false;if(b){b.disabled=false;b.textContent='Save';}status('Not saved: '+e.message,true);}
 }
 function present(){
-  readBack();const deck=S.el.querySelector('#xs-deck');if(!deck)return;S.present=0;deck.classList.add('xs-show');
+  if(S.present>=0)return;readBack();const deck=S.el.querySelector('#xs-deck');if(!deck)return;S.present=0;deck.classList.add('xs-show');
   const show=()=>deck.querySelectorAll('.xs-slide').forEach((s,i)=>s.classList.toggle('on',i===S.present));show();
-  const n=deck.querySelectorAll('.xs-slide').length,key=e=>{if(e.target.closest&&e.target.closest('[contenteditable]'))return;if(['ArrowRight','PageDown',' '].includes(e.key)){S.present=Math.min(n-1,S.present+1);show();e.preventDefault();}else if(['ArrowLeft','PageUp'].includes(e.key)){S.present=Math.max(0,S.present-1);show();e.preventDefault();}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end();}};
+  const n=deck.querySelectorAll('.xs-slide').length,key=e=>{if(!deck.isConnected){end();return;}if(e.target.closest&&e.target.closest('[contenteditable]'))return;if(['ArrowRight','PageDown',' '].includes(e.key)){S.present=Math.min(n-1,S.present+1);show();e.preventDefault();}else if(['ArrowLeft','PageUp'].includes(e.key)){S.present=Math.max(0,S.present-1);show();e.preventDefault();}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end();}};
   const end=()=>{window.removeEventListener('keydown',key,true);deck.classList.remove('xs-show');deck.querySelectorAll('.xs-slide').forEach(s=>s.classList.remove('on'));S.present=-1;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});};
   window.addEventListener('keydown',key,true);
   const fs=()=>{if(!document.fullscreenElement){document.removeEventListener('fullscreenchange',fs);if(S.present>=0)end();}};
@@ -129,7 +132,7 @@ function bind(el){
     if(t.closest('#xs-gen'))generate();else if(t.closest('#xs-save'))save();else if(t.closest('#xs-show'))present();
     else if(t.closest('#xs-print')){readBack();document.body.classList.add('xs-printing');window.print();setTimeout(()=>document.body.classList.remove('xs-printing'),500);}
     else if(S.present>=0&&t.closest('.xs-show')&&!t.closest('[contenteditable]')){const n=el.querySelectorAll('.xs-slide').length;S.present=(S.present+1)%n;el.querySelectorAll('.xs-slide').forEach((s,i)=>s.classList.toggle('on',i===S.present));}});
-  el.addEventListener('input',e=>{const n=e.target.closest('[data-xf]');if(!n)return;const sec=n.closest('.xs-slide'),sl=S.deck&&sec&&S.deck.slides[+sec.dataset.xi];if(sl)sl[n.dataset.xf]=n.classList.contains('xs-ed1')?n.textContent.replace(/\s+/g,' ').trim():n.innerHTML;markDirty();});
+  el.addEventListener('input',e=>{const n=e.target.closest('[data-xf]');if(!n)return;const sec=n.closest('.xs-slide'),sl=S.deck&&sec&&S.deck.slides[+sec.dataset.xi];if(sl)sl[n.dataset.xf]=n.classList.contains('xs-ed1')?n.textContent.replace(/\s+/g,' ').trim():n.innerHTML;S.edits++;markDirty();});
   el.addEventListener('paste',e=>{const n=e.target.closest&&e.target.closest('[data-xf]');if(!n)return;e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t);});
   el.addEventListener('keydown',e=>{const n=e.target.closest&&e.target.closest('.xs-ed1');if(n&&e.key==='Enter'){e.preventDefault();n.blur();}
     if(e.target.closest&&e.target.closest('[data-xf]')&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(S.dirty)save();}});
