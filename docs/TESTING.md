@@ -27,3 +27,7 @@ The hooks live in `.githooks/` (enable once per clone: `git config core.hooksPat
 - Promote a test to MUST only when its failure would lose or corrupt data, write wrong values to GUS, open a security hole, or stop the app from loading.
 - Every test runs on fixtures: passing tests are **fixture verification**, not production verification.
 - `known-failures.txt` lists good-to-have tests that are stale (they test UI or text that has since changed on purpose) or need a product decision. Shrink it whenever you touch those features.
+
+## Order baseline (production, read-only)
+
+`node scripts/order-baseline.js capture` saves every team's epic/workstream order to `.local/order-baseline/` (private). `node scripts/order-baseline.js compare` reports what moved since then. It uses your `sf` CLI session (org `GusProduction` or `$GUS_ORG`). Only queries and GETs are allowed, and any write throws. This is production observation, not a test tier.

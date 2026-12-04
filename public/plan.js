@@ -60,7 +60,8 @@ const roleName=(e,k)=>{const r=e.roles&&e.roles[k];return r&&r.id?(r.name||memNa
 const GW={r_qa:130,r_design:130,r_perf:130,r_tpm:130,r_prod:130,project:112,name:230,ws:200,owners:120,priority:84,estimate:84,status:116,engs:170,days:72,sprint:120,release:150,line:104,theme:130,wstatus:116,doc:150,gus:84,hrp:130,v2mom:130,pmethod:240,act:92};
 const retry1=async f=>{try{return await f();}catch(e){if(e&&(e.status===429||e.retried))throw e;return await f();}}; // a 429 was already waited out and retried by the request queue
 /** Run fn over items with at most n in flight: every request stays small and several run side by side, so none nears the host's 25 s limit. */
-async function pool(items,n,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;out[k]=await fn(items[k],k);}}));return out;}
+// n is a number, or a function read before each item (a live limit: GUS saves follow the page's adaptive request limit, up to 10 at once).
+async function pool(items,n,fn){const out=new Array(items.length),lim=typeof n==='function'?n:()=>n;let i=0,run=0;await Promise.all(Array.from({length:Math.min(typeof n==='function'?((window.RI_NET&&window.RI_NET.ceil)||10):n,items.length)},async()=>{while(i<items.length){while(run>=lim())await new Promise(r=>setTimeout(r,60));if(i>=items.length)break;const k=i++;run++;try{out[k]=await fn(items[k],k);}finally{run--;}}}));return out;}
 /** Pull from GUS read, split into small parallel requests (epics in slices of 8, projects on their own) and merged. */
 async function refreshChunked(ids,projectIds){
   SYNC.pull++;syncBadge();
@@ -131,7 +132,8 @@ function applyCommit(rec,pre){
     if(!P.gsnap)snapGus();P.gsnap.set(e.gusId,JSON.stringify(gusSnap((pre&&pre[eid])||e)));} // what was sent, so an edit made while the request ran is still pushed by the next sync
   return n;
 }
-const SAVE_PAR=3; // Save to GUS requests in flight at once (the page sends at most 4 requests at a time in total)
+// GUS save requests in flight at once: one less than the page's live request limit (RI_NET.max adapts 2-10 to how GUS Apps answers), so other requests are not all queued behind saves.
+const SAVE_PAR=()=>Math.max(1,((window.RI_NET&&window.RI_NET.max)||4)-1);
 async function commitChunked(btl,epicIds){
   SYNC.save++;syncBadge();RUN.live=true;
   const res=[];let failed=0,pending=0;const t0=Date.now(),names=new Map(P.plan.epics.map(e=>[e.id,e.name])),nm=id=>names.get(id)||'epic';
@@ -158,7 +160,7 @@ async function commitChunked(btl,epicIds){
       if(r){res.push(...(r.results||[]).map(x=>({epicId:id,...x})));failed+=r.failed||0;if(same())pending+=applyCommit(r.records,pre);}
       else{failed++;res.push({ok:false,epicId:id,name:nm(id),error:isSlow(err)?`${err} — it may still have reached GUS; Save to GUS again to confirm (nothing is duplicated).`:err});}
       prog(++done);
-      if(pending>=SAVE_PAR*2)await persist();
+      if(pending>=SAVE_PAR()*2)await persist();
     };
     const byId=new Map(P.plan.epics.map(e=>[e.id,e])),prjOf=new Map(P.plan.projects.map(p=>[p.id,p])),pk=p=>String(p.name||p.id).trim().toLowerCase(),first=[],seen=new Set(),newPrj=new Map();
     for(const id of epicIds){const e=byId.get(id),p=e&&prjOf.get(e.projectId);if(!p||p.gusId)continue;const k=pk(p);newPrj.set(id,p);if(seen.has(k))continue;seen.add(k);first.push(id);}
@@ -1269,7 +1271,7 @@ const wsVals=w=>({name:(w.name||'').trim(),assigneeId:wsEngs(w)[0]||'',days:Numb
 /** Write dashboard edits of already-linked workstreams to their GUS stories; returns how many were updated. */
 async function pushWsEdits(list){
   const pl=P.plan;if(!pl||!list.length)return 0;const todo=[];pl.epics.forEach(e=>e.workstreams.forEach(w=>{if(list.includes(w)&&w.gusId&&(w.name||'').trim())todo.push([e,w]);}));if(!todo.length)return 0;
-  try{const r=await callSliced('plan-sync-workstreams',{teamId:H.team.Id,items:todo.map(([e,w])=>{const v=wsVals(w),g=w.gb||{},o={gusId:w.gusId};if(v.name!==g.name||v.days!==g.days){o.name=v.name;o.epicName=e.name||'';}if(v.assigneeId!==g.assigneeId)o.assigneeId=v.assigneeId;if(v.days!==g.days)o.days=v.days;return o;})/* only the changed fields; the name goes with a days change so a dashboard story's details can be rewritten */},'items',todo.length<=8?2:10,'save',4);
+  try{const r=await callSliced('plan-sync-workstreams',{teamId:H.team.Id,items:todo.map(([e,w])=>{const v=wsVals(w),g=w.gb||{},o={gusId:w.gusId};if(v.name!==g.name||v.days!==g.days){o.name=v.name;o.epicName=e.name||'';}if(v.assigneeId!==g.assigneeId)o.assigneeId=v.assigneeId;if(v.days!==g.days)o.days=v.days;return o;})/* only the changed fields; the name goes with a days change so a dashboard story's details can be rewritten */},'items',todo.length<=8?2:10,'save',SAVE_PAR);
     let ok=0;r.results.forEach((x,i)=>{if(x.ok){todo[i][1].gb=wsVals(todo[i][1]);ok++;}else window.toast?.(`GUS did not update workstream “${todo[i][1].name}”: ${x.err}`,true);});
     if(ok)window.toast?.(`Updated ${ok} workstream${ok>1?'s':''} in GUS.`,false);return ok;}
   catch(x){window.toast?.('GUS workstream update failed: '+x.message,true);return 0;}}
@@ -1808,7 +1810,7 @@ async function syncGus(){
   const all=P.gsAll;P.gsAll=false;const todo=P.plan.epics.filter(e=>{if(!e.gusId||e.foreign||(!all&&!P.gqMine.has(e.id)))return false;const j=JSON.stringify(gusSnap(e));return P.gsnap.get(e.gusId)!==j&&F.get(e.gusId)!==j;});if(!todo.length)return;
   const sent=todo.map(e=>({e,s:gusSnap(e)}));P.gsLast.n=sent.length;if(P.gs){P.gs.total=sent.length;P.gsPaint&&P.gsPaint();}
   try{
-    const r=await callSliced('plan-sync-epics',{teamId:H.team.Id,epics:sent.map(x=>{let was={};try{was=JSON.parse(P.gsnap.get(x.e.gusId)||'{}');}catch(_){}const o={gusId:x.e.gusId,...x.s};for(const k of ['name','leadId','releaseId','effort','outcome'])if(k in was&&JSON.stringify(x.s[k])===JSON.stringify(was[k]))delete o[k];/* only the fields that changed since GUS last agreed */if(!x.s.projectId||x.s.projectId===was.projectId)delete o.projectId;const rl={};for(const k of Object.keys(ROLES)){const now=(x.s.roles||{})[k]||'',old=(was.roles||{})[k];if(now!==(old||'')&&!(now===''&&old===undefined))rl[k]=now;}if(Object.keys(rl).length)o.roles=rl;else delete o.roles;return o;})},'epics',sent.length<=8?2:10,'save',4);
+    const r=await callSliced('plan-sync-epics',{teamId:H.team.Id,epics:sent.map(x=>{let was={};try{was=JSON.parse(P.gsnap.get(x.e.gusId)||'{}');}catch(_){}const o={gusId:x.e.gusId,...x.s};for(const k of ['name','leadId','releaseId','effort','outcome'])if(k in was&&JSON.stringify(x.s[k])===JSON.stringify(was[k]))delete o[k];/* only the fields that changed since GUS last agreed */if(!x.s.projectId||x.s.projectId===was.projectId)delete o.projectId;const rl={};for(const k of Object.keys(ROLES)){const now=(x.s.roles||{})[k]||'',old=(was.roles||{})[k];if(now!==(old||'')&&!(now===''&&old===undefined))rl[k]=now;}if(Object.keys(rl).length)o.roles=rl;else delete o.roles;return o;})},'epics',sent.length<=8?2:10,'save',SAVE_PAR);
     let bad=0,slow=0;P.gsSlow=new Set();r.results.forEach((x,i)=>{if(x.ok){P.gsnap.set(sent[i].e.gusId,JSON.stringify(sent[i].s));F.delete(sent[i].e.gusId);}else if(isSlow(x.err)){slow++;P.gsSlow.add(sent[i].e.id);}else{F.set(sent[i].e.gusId,JSON.stringify(sent[i].s));bad++;P.gsLast.bad++;P.gsLast.err=x.err||'';window.toast?.(`GUS did not update “${sent[i].e.name}”: ${x.err}`,true);}});
     const okN=sent.length-bad-slow;if(!bad&&okN)window.toast?.(`Updated ${okN} epic${okN>1?'s':''} in GUS.`,false);
     if(slow)gsLater();

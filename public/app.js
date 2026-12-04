@@ -75,16 +75,22 @@ const SAFE_RETRY=new Set('connection state list-catalog inspect-list team-releas
 window.RI_SLOW={n:0,at:0,last:''};
 const isHostTimeout=error=>error?.name!=='TimeoutError'&&/timed out|took too long|25 seconds|HTTP 50[234]/i.test(error?.message||'');
 // One request queue for the whole page: at most NET.max requests in flight, and after a 429 every request waits out the same pause (instead of each caller retrying on its own and keeping GUS Apps rate limiting).
-const NET={max:4,active:0,q:[],gate:0};
+// NET.max adapts (AIMD): it starts at 6, rises by one after every NET.max answered requests in a row, up to 10, and halves (not below 2) once per 429 or host cut-off (504) burst.
+// So saves run as wide as GUS Apps allows at that moment. window.RI_NET lets bulk GUS saves follow it (they use one slot less than the limit, so other requests are not all stuck behind saves; the queue itself is first come, first served).
+const NET={max:6,ceil:10,floor:2,ok:0,active:0,q:[],gate:0,back:0};window.RI_NET=NET;
+function netPump(){while(NET.q.length&&NET.active<NET.max)NET.q.shift()();}
+function netOk(){if(NET.max>=NET.ceil)return;if(++NET.ok>=NET.max){NET.max++;NET.ok=0;netPump();}}
+function netBack(){const t=Date.now();if(t-NET.back<3000)return;NET.back=t; // one halving per rate-limit/timeout event, not one per failed request in that burst
+  NET.max=Math.max(NET.floor,Math.floor(NET.max/2));NET.ok=0;}
 function netSlot(){return new Promise(res=>{const go=()=>{const w=NET.gate-Date.now();if(w>0){setTimeout(go,w+Math.random()*400);return;}if(NET.active<NET.max){NET.active++;res();}else NET.q.push(go);};go();});}
-function netFree(){NET.active=Math.max(0,NET.active-1);const n=NET.q.shift();if(n)n();}
+function netFree(){NET.active=Math.max(0,NET.active-1);netPump();}
 // After a host cut-off (504) background polls pause 15 s, doubling to 2 min while it continues; any answered request clears it. User actions are not held.
 const SLOW={until:0,ms:0};
 window.apiRateLimited=()=>Date.now()<NET.gate||Date.now()<SLOW.until||!!(state.rateLimitedUntil&&Date.now()<state.rateLimitedUntil);
 async function api(action,data={},metric=null){
   const attempts=RETRY_ACTIONS.has(action)?4:SAFE_RETRY.has(action)?3:1;
   let waits=0;
-  for(let attempt=1;;attempt++){try{const r=await apiOnce(action,data,metric);SLOW.ms=0;SLOW.until=0;return r;}catch(error){if(isHostTimeout(error)){SLOW.ms=Math.min(120000,SLOW.ms?SLOW.ms*2:15000);SLOW.until=Date.now()+SLOW.ms;}if(error&&error.status===429){if(waits>=3)throw error;const ms=Math.min(30000,(error.retryAfter||[3,8,15][waits]||15)*1000);waits++;attempt--;NET.gate=Math.max(NET.gate,Date.now()+ms);continue;} // rate limited: the request was not processed, so wait and send it again
+  for(let attempt=1;;attempt++){try{const r=await apiOnce(action,data,metric);SLOW.ms=0;SLOW.until=0;netOk();return r;}catch(error){if(isHostTimeout(error)||(error&&error.status===429))netBack();if(isHostTimeout(error)){SLOW.ms=Math.min(120000,SLOW.ms?SLOW.ms*2:15000);SLOW.until=Date.now()+SLOW.ms;}if(error&&error.status===429){if(waits>=3)throw error;const ms=Math.min(30000,(error.retryAfter||[3,8,15][waits]||15)*1000);waits++;attempt--;NET.gate=Math.max(NET.gate,Date.now()+ms);continue;} // rate limited: the request was not processed, so wait and send it again
    if(!isHostTimeout(error))throw error;RI_SLOW.n++;RI_SLOW.at=Date.now();RI_SLOW.last=action;if(attempt>=attempts){error.retried=attempts>1;if(attempts>1)error.message+=` (tried ${attempts} times)`;throw error;}await new Promise(r=>setTimeout(r,(attempt===1?1500:4000)+Math.random()*800));}}
 }
 async function apiOnce(action,data={},metric=null){
