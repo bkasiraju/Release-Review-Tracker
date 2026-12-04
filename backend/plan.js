@@ -958,46 +958,45 @@ async function syncEpics(sf, teamId, epics) {
     } catch (e) { it.err = String(e && e.message || e); }
   }
   const live = items.filter(it => !it.err);
-  const pjs = [...new Set(live.map(it => it.f.Project__c).filter(Boolean))];
-  if (pjs.length) {
-    const have = byId((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Id IN (${inList(pjs)})`)).records);
-    for (const it of live) if (it.f.Project__c && !have.get(it.f.Project__c)) it.err = 'That project does not exist in GUS.';
+  const pjs = [...new Set(live.map(it => it.f.Project__c).filter(Boolean))], ids = [...new Set(live.map(it => it.id))];
+  // The project check, the team-scope check and the outcome read are independent, so they run side by side (one GUS round trip of waiting, not three).
+  const wantOut = live.filter(it => typeof it.x.outcome === 'string');
+  const [pjR, rowsR, curR] = await Promise.all([
+    pjs.length ? sf.query(`SELECT Id FROM PPM_Project__c WHERE Id IN (${inList(pjs)})`) : null,
+    ids.length ? epicScope(sf, teamId).then(scope => sf.query(`SELECT Id FROM ADM_Epic__c WHERE Id IN (${inList(ids)}) AND ${scope.where}`)) : null,
+    // Read on its own and never fatal: a field GUS will not let this user read must not fail the name, owner, release or effort.
+    wantOut.length ? sf.query(`SELECT Id, Epic_Health_Comments__c, Description__c FROM ADM_Epic__c WHERE Id IN (${inList([...new Set(wantOut.map(it => it.id))])})`).catch(e => ({ failed: plain(String(e && e.message || e)) })) : null]);
+  if (pjR) { const have = byId(pjR.records); for (const it of live) if (it.f.Project__c && !have.get(it.f.Project__c)) it.err = 'That project does not exist in GUS.'; }
+  const todo = items.filter(it => !it.err);
+  if (rowsR) { const rows = byId(rowsR.records); for (const it of todo) if (!rows.get(it.id)) it.err = 'Epic does not belong to this team or its planned releases.'; }
+  // Outcome → first line of Epic Health Comments and below the SMART goal in the Description. Written in the same update as the other fields (one write, not two);
+  // if GUS refuses a record because of them, that record is written again without them and reports the outcome as not written.
+  const cur = curR && !curR.failed ? byId(curR.records) : null;
+  for (const it of wantOut) {
+    if (it.err) continue;
+    if (!cur) { it.outErr = 'Outcome not written to the epic: ' + ((curR && curR.failed) || 'the epic could not be read back.'); continue; }
+    const c = cur.get(it.id); if (!c) { it.outErr = 'Outcome not written to the epic: the epic could not be read back.'; continue; } // never write over comments we did not see
+    const o = it.x.outcome.slice(0, 500), was = c.Epic_Health_Comments__c || '', next = withOutcome(was, o), wasD = c.Description__c || '', nextD = withOutcomeDesc(wasD, o).slice(0, 30000), fo = {};
+    if (next !== was) fo.Epic_Health_Comments__c = next;
+    if (nextD !== wasD) fo.Description__c = nextD;
+    if (Object.keys(fo).length) { it.fo = fo; Object.assign(it.f, fo); }
   }
-  const todo = items.filter(it => !it.err), ids = [...new Set(todo.map(it => it.id))];
-  if (ids.length) {
-    const scope = await epicScope(sf, teamId);
-    const rows = byId((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Id IN (${inList(ids)}) AND ${scope.where}`)).records);
-    for (const it of todo) if (!rows.get(it.id)) it.err = 'Epic does not belong to this team or its planned releases.';
+  const todo2 = items.filter(it => !it.err);
+  if (todo2.length) {
     // The same epic twice in one batch is written in order, one after the other.
-    const send = todo.filter(it => !it.err && Object.keys(it.f).length), rounds = [];
+    const send = todo2.filter(it => Object.keys(it.f).length), rounds = [];
     for (const it of send) { let k = rounds.findIndex(r => !r.some(y => y.id === it.id)); if (k < 0) { rounds.push([]); k = rounds.length - 1; } rounds[k].push(it); }
     for (const round of rounds) for (let i = 0; i < round.length; i += 200) {
       const part = round.slice(i, i + 200), res = await updateMany(sf, 'ADM_Epic__c', part.map(it => ({ id: it.id, f: it.f })));
-      const again = part.filter((it, k) => !good(res[k]) && it.f.OwnerId); // GUS can refuse the owner (an inactive user, a queue): keep the rest of the edit
-      again.forEach(it => { delete it.f.OwnerId; });
-      const res2 = again.length ? await updateMany(sf, 'ADM_Epic__c', again.map(it => ({ id: it.id, f: it.f }))) : [];
-      part.forEach((it, k) => { const j = again.indexOf(it), r = j >= 0 ? res2[j] : res[k]; if (!good(r)) it.err = plain(errText(r)) || 'GUS rejected the update.'; });
+      const bad = part.map((it, k) => ({ it, k })).filter(({ it, k }) => !good(res[k]));
+      // GUS can refuse the owner (an inactive user, a queue) or the outcome text: write the rest of the edit again without them.
+      const again = bad.filter(({ it }) => it.f.OwnerId || it.fo);
+      again.forEach(({ it }) => { delete it.f.OwnerId; if (it.fo) { for (const k of Object.keys(it.fo)) delete it.f[k]; it.outErr = 'Outcome not written to the epic: ' + (plain(errText(res[part.indexOf(it)])) || 'GUS rejected the update.'); } });
+      const sendAgain = again.filter(({ it }) => Object.keys(it.f).length);
+      const res2 = sendAgain.length ? await updateMany(sf, 'ADM_Epic__c', sendAgain.map(({ it }) => ({ id: it.id, f: it.f }))) : [];
+      part.forEach((it, k) => { const j = sendAgain.findIndex(y => y.it === it), r = j >= 0 ? res2[j] : res[k]; if (!good(r) && !(again.some(y => y.it === it) && j < 0 && it.outErr)) it.err = plain(errText(r)) || 'GUS rejected the update.'; });
     }
-    // Outcome → first line of Epic Health Comments and below the SMART goal in the Description. Read and written after the core fields and on its own,
-    // so a field GUS will not let this user read or write never fails the name, owner, release or effort.
-    const outs = todo.filter(it => !it.err && typeof it.x.outcome === 'string');
-    if (outs.length) {
-      try {
-        const cur = byId((await sf.query(`SELECT Id, Epic_Health_Comments__c, Description__c FROM ADM_Epic__c WHERE Id IN (${inList([...new Set(outs.map(it => it.id))])})`)).records), up = [];
-        for (const it of outs) {
-          const c = cur.get(it.id); if (!c) { it.err = 'Outcome not written to the epic: the epic could not be read back.'; continue; } // never write over comments we did not see
-          const o = it.x.outcome.slice(0, 500), was = c.Epic_Health_Comments__c || '', next = withOutcome(was, o), wasD = c.Description__c || '', nextD = withOutcomeDesc(wasD, o).slice(0, 30000), f = {};
-          if (next !== was) f.Epic_Health_Comments__c = next;
-          if (nextD !== wasD) f.Description__c = nextD;
-          if (Object.keys(f).length) up.push({ it, f });
-        }
-        const seen = new Set(), first = up.filter(u => !seen.has(u.it.id) && seen.add(u.it.id)), later = up.filter(u => !first.includes(u));
-        for (const grp of [first, later]) for (let i = 0; i < grp.length; i += 200) {
-          const part = grp.slice(i, i + 200), res = await updateMany(sf, 'ADM_Epic__c', part.map(u => ({ id: u.it.id, f: u.f })));
-          part.forEach((u, k) => { if (!good(res[k])) u.it.err = 'Outcome not written to the epic: ' + (plain(errText(res[k])) || 'GUS rejected the update.'); });
-        }
-      } catch (e) { outs.forEach(it => { it.err = 'Outcome not written to the epic: ' + plain(String(e && e.message || e)); }); }
-    }
+    for (const it of todo2) if (!it.err && it.outErr) it.err = it.outErr;
   }
   refsCache.delete(teamId);
   return { results: items.map(it => it.err ? { gusId: it.id, ok: false, err: it.err } : { gusId: it.id, ok: true }) };

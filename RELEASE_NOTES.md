@@ -12,6 +12,10 @@
 - Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
 
 
+### 2.0.0-LIVE r103 (folded)
+- Pull from GUS dialog: "Sending to GUS" no longer waits on one big request. Rows go in slices of 2 stories, several at once, and each row shows its result the moment its slice returns; a slice that times out is split and retried. - Epic saves to GUS are faster: the project check, team-scope check and outcome read now run side by side, and the outcome is written in the same update as the name, owner, release and roles (was a second read-and-write after them). If GUS refuses a record because of the outcome or owner, that record is written again without it and reports the outcome as not written, as before.
+- Verification: MUST tests on fixtures only; the live speed was not measured.
+
 ### 2.0.0-LIVE r102 (folded)
 - Pull from GUS: each workstream difference (name, days, owner) now has an Action: Send dashboard to GUS (default) or Take GUS value, plus bulk buttons. Sends run in batches of 5 so no request nears the 25 s GUS Apps limit. Before, ticked rows could only overwrite the dashboard with GUS.
 - Edits to epics and workstreams go to GUS sooner: 150 ms after the ReleaseIQ save (was 400 ms; name focus-out 200 ms, was 600 ms). The wait before a Pull for queued sends is capped at about 10 s per step (was 30 s).

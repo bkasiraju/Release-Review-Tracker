@@ -440,13 +440,14 @@ test('syncEpics and syncWorkstreams cost a fixed number of GUS calls per batch: 
   const sf2={...sf,async request(){return {status:500};}};ups.length=0;
   const r2=await plan.syncEpics(sf2,T,[{gusId:E[0],name:'A'},{gusId:E[1],name:'B'}]);assert.deepEqual(r2.results.map(x=>x.ok),[true,true]);assert.equal(ups.length,2);
 });
-test('syncEpics writes the outcome on its own: a refused outcome never fails the name, owner or release',async()=>{
-  const E=['a0XEE00000EPC0001A','a0XEE00000EPC0002A'],bodies=[];
+test('syncEpics writes the outcome with the other fields: a refused outcome never fails the name, owner or release',async()=>{
+  const E=['a0XEE00000EPC0001A','a0XEE00000EPC0002A'],bodies=[],retried=[];
   const sf={async query(q){if(/FROM ADM_Planned_Release__c/.test(q))return {records:[]};if(/Epic_Health_Comments__c/.test(q))return {records:E.map(Id=>({Id,Epic_Health_Comments__c:'old',Description__c:''}))};if(/FROM ADM_Epic__c/.test(q))return {records:E.map(Id=>({Id}))};return {records:[]};},
     async request(o){const b=JSON.parse(o.body);bodies.push(b.records);return b.records.map(r=>'Epic_Health_Comments__c' in r&&r.Id===E[1]?{id:r.Id,success:false,errors:[{message:'field is read-only'}]}:{id:r.Id,success:true,errors:[]});},
-    async update(){return {success:true};}};
+    async update(o,id,f){retried.push({id,f});return {success:true};}};
   const r=await plan.syncEpics(sf,T,[{gusId:E[0],name:'A',outcome:'Ship it'},{gusId:E[1],name:'B',outcome:'Ship it'}]);
-  assert.equal(bodies.length,2);assert.ok(bodies[0].every(x=>!('Epic_Health_Comments__c' in x)&&x.Name));assert.ok(bodies[1].every(x=>!('Name' in x)&&/^Outcome: Ship it/.test(x.Epic_Health_Comments__c)));
+  // one merged write (name + outcome); the record GUS refused is written again without the outcome
+  assert.equal(bodies.length,1);assert.equal(bodies[0].length,2);assert.ok(bodies[0].every(x=>x.Name&&/^Outcome: Ship it/.test(x.Epic_Health_Comments__c)));assert.deepEqual(retried,[{id:E[1],f:{Name:'B'}}]);
   assert.deepEqual(r.results.map(x=>x.ok),[true,false]);assert.match(r.results[1].err,/^Outcome not written/);
   // the outcome cannot be read: the core fields are still written
   const u2=[],sf2={...sf,async query(q){if(/Epic_Health_Comments__c/.test(q))throw Error('No such column');return sf.query(q);},async update(o,id,f){u2.push(f);return {success:true};}};
