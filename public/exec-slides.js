@@ -16,8 +16,14 @@ const VER=((document.currentScript&&/[?&]v=([^&#]+)/.exec(document.currentScript
 const XL=()=>window.XS_LAYOUTS||null;
 const DEF_TEAMS=[t=>t.short==='MQ'||/^Message Queue$/i.test(t.Name),t=>t.short==='MAPS'||/Managed Async Processing/i.test(t.Name),t=>/^Caching Services$/i.test(t.Name)];
 const LABEL=t=>/^Caching Services$/i.test(t.Name)?'Caching Services':t.short==='MQ'||/^Message Queue$/i.test(t.Name)?'Message Queue (MQ)':t.short==='MAPS'?'MAPS':(t.Name||t.short||'Team');
-const S={edits:0,wins:'266',plans:'268',teams:null,deck:null,revision:null,dirty:false,busy:false,savedAt:'',savedBy:'',el:null,present:-1,_end:null};
-const deckId=()=>'r'+S.wins+'-'+S.plans;
+const S={ver:'v1',notes:'',edits:0,wins:'266',plans:'268',teams:null,deck:null,revision:null,dirty:false,busy:false,savedAt:'',savedBy:'',el:null,present:-1,_end:null};
+const deckId=()=>(S.ver==='v2'?'v2-r':'r')+S.wins+'-'+S.plans;
+const isV2=()=>!!(S.deck&&S.deck.format==='v2');
+let V2=null;const v2=()=>V2||(V2=window.XS_V2_INIT?window.XS_V2_INIT({esc,clip,strip,firstSentence,LABEL,call,S,evidence}):null);
+const VERS={v1:'V1 · Readout template',v2:'V2 · Executive review'};
+/* Field paths ("title", "cards.2.body", "steps.0.p") into a slide object. */
+const setF=(o,path,v)=>{const k=String(path).split('.');if(k.some(x=>x==='__proto__'||x==='constructor'||x==='prototype'))return;for(let j=0;j<k.length-1;j++){o=o&&o[k[j]];if(o==null||typeof o!=='object')return;}if(o)o[k[k.length-1]]=v;};
+const edVal=n=>n.classList.contains('xs-ed1')?n.textContent.replace(/\s+/g,' ').trim():n.innerHTML;
 const ai=()=>{try{return typeof window.AppletAI?.complete==='function'&&window.AppletAI.isAvailable()===true;}catch(_){return false;}};
 const li=(items,none)=>items.length?'<ul>'+items.map(x=>`<li>${x.lead?`<b>${esc(x.lead)}</b>${x.text?': ':''}`:''}${esc(x.text||'')}</li>`).join('')+'</ul>':`<ul><li>${esc(none||'')}</li></ul>`;
 const clip=(s,n)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1).replace(/\s+\S*$/,'')+'…':s;};
@@ -96,9 +102,9 @@ function thanksHtml(){const L=XL();return L?`<section class="xs-slide xs-thanks"
 /* Panel text starts at 14pt (k=1.4; the template's 10pt is k=1) and shrinks in 5% steps until it fits its box, down to 7pt;
    still too long -> flagged for the editor. */
 function fit(root){
-  (root||S.el)?.querySelectorAll('.xs-fit').forEach(n=>{let k=KMAX;n.style.setProperty('--k',String(k));
-    while(n.scrollHeight>n.clientHeight+1&&k>0.71){k=Math.round((k-0.05)*100)/100;n.style.setProperty('--k',String(k));}
-    n.dataset.k=String(k);const over=n.scrollHeight>n.clientHeight+1;n.classList.toggle('xs-over',over);n.title=over?'Too much text for this panel: shorten it (it is cut off on the slide)':'';});
+  (root||S.el)?.querySelectorAll('.xs-fit').forEach(n=>{const kmax=+n.dataset.kmax||KMAX,kmin=+n.dataset.kmin||0.7;let k=kmax;n.style.setProperty('--k',String(k));
+    while(n.scrollHeight>n.clientHeight+1&&k>kmin+0.01){k=Math.round((k-0.05)*100)/100;n.style.setProperty('--k',String(k));}
+    n.dataset.k=String(k);const over=n.scrollHeight>n.clientHeight+1;n.classList.toggle('xs-over',over);n.title=over?'Too much text for this box: shorten it (it is cut off on the slide)':'';});
 }
 const KMAX=1.4;let fitT=0;const fitSoon=sec=>{clearTimeout(fitT);fitT=setTimeout(()=>fit(sec),120);};
 
@@ -132,7 +138,7 @@ function bodyX(html,sz,fmt,lead){
 }
 function headX(tpl,text){
   const m=/^([\s\S]*?)\s*((?:\p{Extended_Pictographic}|\uFE0F|\u200D)+)\s*$/u.exec(String(text||'')),t=m?m[1]:String(text||''),emo=m?m[2]:'';
-  return `<a:p><a:pPr indent="0" lvl="0" marL="0" rtl="0" algn="ctr">${SP(0)}<a:buNone/></a:pPr>${tpl.replace('{sz}','1400').replace('{text}',xe(t+(emo?' ':'')))}${emo?`<a:r><a:rPr b="1" lang="en" sz="1600"><a:solidFill><a:schemeClr val="dk1"/></a:solidFill><a:latin typeface="Verdana"/><a:ea typeface="Verdana"/><a:cs typeface="Verdana"/><a:sym typeface="Verdana"/></a:rPr><a:t>${xe(emo)}</a:t></a:r>`:''}</a:p>`;
+  return `<a:p><a:pPr indent="0" lvl="0" marL="0" rtl="0" algn="ctr">${SP(0)}<a:buNone/></a:pPr>${tpl.replace('{sz}',()=>'1400').replace('{text}',()=>xe(t+(emo?' ':'')))}${emo?`<a:r><a:rPr b="1" lang="en" sz="1600"><a:solidFill><a:schemeClr val="dk1"/></a:solidFill><a:latin typeface="Verdana"/><a:ea typeface="Verdana"/><a:cs typeface="Verdana"/><a:sym typeface="Verdana"/></a:rPr><a:t>${xe(emo)}</a:t></a:r>`:''}</a:p>`;
 }
 const fill=(xml,map)=>xml.replace(/\{\{([A-Z_]+)\}\}/g,(m0,k)=>k in map?map[k]:m0);
 /** Build the .pptx bytes: {slides, scale(i,panel)} -> Uint8Array. Pure apart from the template, media and PlanIO.zip (tests call it). */
@@ -188,36 +194,41 @@ function savedLine(){return S.dirty?'Unsaved changes':S.savedAt?`Saved ${new Dat
 function paint(){
   const el=S.el;if(!el)return;if(S._end)S._end();const teams=H.teams||[];
   if(!S.teams)S.teams=DEF_TEAMS.map(f=>teams.find(f)).filter(Boolean).map(t=>t.Id);
+  v2();
   el.innerHTML=`<div class="executive-heading"><div><h2>${icon('publish','amber')} Executive Slides</h2><p>Release readout: ${esc(S.wins)} wins from GUS epic updates and AI summarised updates, ${esc(S.plans)} plans from the planner. Click any text on a slide to edit it, then Save.</p></div></div>
-  <div class="xs-bar"><label>Wins release <input id="xs-w" class="xs-rel" value="${esc(S.wins)}" inputmode="numeric" maxlength="3" aria-label="Wins release"></label>
+  <div class="xs-bar"><div class="xs-fmt" role="group" aria-label="Slide format">${Object.entries(VERS).map(([k,v])=>`<button type="button" data-xv="${k}" aria-pressed="${S.ver===k}">${esc(v)}</button>`).join('')}</div><label>Wins release <input id="xs-w" class="xs-rel" value="${esc(S.wins)}" inputmode="numeric" maxlength="3" aria-label="Wins release"></label>
     <label>Plans release <input id="xs-p" class="xs-rel" value="${esc(S.plans)}" inputmode="numeric" maxlength="3" aria-label="Plans release"></label>
     <details class="xs-teams"><summary>Teams: ${esc(S.teams.map(id=>{const t=teams.find(x=>x.Id===id);return t?LABEL(t):'';}).filter(Boolean).join(', ')||'none')}</summary><div class="xs-tlist">${teams.map(t=>`<label><input type="checkbox" data-xt="${esc(t.Id)}" ${S.teams.includes(t.Id)?'checked':''}> ${esc(LABEL(t))}</label>`).join('')}</div></details>
     <span class="toolbar-spacer"></span>
     <button class="button primary" id="xs-gen" ${S.busy?'disabled':''}>${S.deck?'Regenerate':'Generate slides'}</button>
     <button class="button" id="xs-save" ${S.deck&&S.dirty&&!S.busy?'':'disabled'}>Save</button>
     <button class="button" id="xs-show" ${S.deck?'':'disabled'}>Present</button>
-    <button class="button" id="xs-ppt" ${S.deck?'':'disabled'}>Download PowerPoint</button>
+    ${S.ver==='v2'?`<button class="button" id="xs-html" ${S.deck?'':'disabled'}>Download HTML</button>`:`<button class="button" id="xs-ppt" ${S.deck?'':'disabled'}>Download PowerPoint</button>`}
     <button class="button" id="xs-print" ${S.deck?'':'disabled'}>Print / PDF</button></div>
   <div class="xs-state"><span id="xs-status" role="status" aria-live="polite"></span><span id="xs-saved">${esc(savedLine())}</span>${ai()?'':'<span class="xs-noai">AI is not available here: Generate builds a draft from the same GUS evidence.</span>'}</div>
-  <div class="xs-deck" id="xs-deck">${!XL()?'<div class="empty-state hub-empty"><h3>The slide template did not load</h3><p>Reload the page.</p></div>':S.deck?S.deck.slides.map(slideHtml).join('')+thanksHtml():`<div class="empty-state hub-empty"><h3>No saved deck for ${esc(S.wins)} / ${esc(S.plans)} yet</h3><p>Pick the releases and teams, then Generate slides.</p></div>`}</div>`;
+  <div class="xs-deck" id="xs-deck">${!XL()?'<div class="empty-state hub-empty"><h3>The slide template did not load</h3><p>Reload the page.</p></div>':S.deck?(isV2()?(V2?S.deck.slides.map((s,i)=>V2.slideHtml(s,i,S.deck)).join(''):'<div class="empty-state hub-empty"><h3>The V2 slide format did not load</h3><p>Reload the page.</p></div>'):S.deck.slides.map(slideHtml).join('')+thanksHtml()):`<div class="empty-state hub-empty"><h3>No saved ${esc(VERS[S.ver])} deck for ${esc(S.wins)} / ${esc(S.plans)} yet</h3><p>Pick the releases and teams, then Generate slides (you choose V1 or V2 there).</p></div>`}</div>`;
   if(S.deck)requestAnimationFrame(()=>fit(el));
 }
 function readBack(){
   if(!S.deck||!S.el)return;
-  S.el.querySelectorAll('.xs-slide[data-xi]').forEach(sec=>{const s=S.deck.slides[+sec.dataset.xi];if(!s)return;sec.querySelectorAll('[data-xf]').forEach(n=>{const f=n.dataset.xf;s[f]=n.classList.contains('xs-ed1')?n.textContent.replace(/\s+/g,' ').trim():n.innerHTML;});});
+  S.el.querySelectorAll('.xs-slide[data-xi]').forEach(sec=>{const s=S.deck.slides[+sec.dataset.xi];if(!s)return;sec.querySelectorAll('[data-xf]').forEach(n=>setF(s,n.dataset.xf,edVal(n)));});
 }
 function paintKeep(){const b=S.el&&S.el.querySelector('#xs-save');if(b){b.textContent='Save';b.disabled=!S.dirty;}}
 function markDirty(){if(!S.dirty){S.dirty=true;const b=S.el.querySelector('#xs-save');if(b)b.disabled=false;}const n=S.el.querySelector('#xs-saved');if(n)n.textContent=savedLine();}
 
 async function load(){
   S.busy=true;S.deck=null;S.revision=null;S.dirty=false;S.savedAt='';S.savedBy='';paint();status('Loading the saved deck…');
-  try{const r=await call('xs-get',{deckId:deckId()});S.deck=r.deck||null;S.revision=r.revision??null;S.savedAt=r.updatedAt||'';S.savedBy=r.savedBy||'';S.busy=false;paint();status('');}
+  try{const r=await call('xs-get',{deckId:deckId()});S.deck=r.deck||null;if(S.deck){S.deck.format=S.deck.format==='v2'?'v2':'v1';if(S.deck.format!==S.ver)S.deck=null;else if(S.ver==='v2')S.notes=S.deck.notes||'';}S.revision=r.revision??null;S.savedAt=r.updatedAt||'';S.savedBy=r.savedBy||'';S.busy=false;paint();status('');}
   catch(e){S.busy=false;paint();status('Could not load the saved deck: '+e.message,true);}
 }
-async function generate(){
+async function generate(){if(S.busy)return;
   const teams=(H.teams||[]).filter(t=>S.teams.includes(t.Id)),pick=S.teams.map(id=>teams.find(t=>t.Id===id)).filter(Boolean);
   if(!pick.length){status('Pick at least one team.',true);return;}
-  if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces the text on every slide with a new draft. Your edits (and the saved deck once you Save) are replaced.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
+  const ch=await pickFormat();if(!ch)return;
+  if(ch.ver!==S.ver){if(S.dirty&&!(await H.confirm({title:'Unsaved changes',message:'Switching to '+VERS[ch.ver]+' drops the edits you have not saved on this deck. Continue?',ok:'Switch',cancel:'Stay',danger:true})))return;S.ver=ch.ver;await load();}
+  S.notes=ch.notes;
+  if(S.ver==='v2')return generateV2(pick);
+  if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces the text on every slide with a new draft. The new draft is saved at once and replaces the saved deck for everyone.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
   readBack();const title=S.deck&&S.deck.slides.find(s=>s.kind==='title');
   S.busy=true;paint();const useAi=ai(),slides=[title?{...title}:{kind:'title',title:'CFS Teams',subtitle:`${S.wins} Release Readout`}],fails=[];let nAi=0;
   for(const t of pick){try{const s=await draftTeam(t,useAi,m=>status(m));if(s._how==='ai')nAi++;delete s._how;slides.push(s);}catch(e){fails.push(LABEL(t)+': '+e.message);}}
@@ -226,13 +237,49 @@ async function generate(){
   if(slides.length<2){status(what,true);return;}
   status(what+' Saving…',!!fails.length);await save(what+' ');   // saved for everyone straight away; edit and Save again any time
 }
+async function generateV2(pick){
+  if(!v2()){status('The V2 slide format did not load. Reload the page.',true);return;}
+  if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces every V2 slide with a new draft. The new draft is saved at once and replaces the saved deck for everyone.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
+  S.busy=true;paint();const useAi=ai();let r;
+  try{r=await V2.draft(pick,S.notes,useAi,m=>status(m));}catch(e){S.busy=false;paint();status('Not drafted: '+e.message,true);return;}
+  S.deck={format:'v2',wins:S.wins,plans:S.plans,notes:S.notes,slides:r.slides};S.busy=false;S.dirty=true;paint();
+  const what=`${r.slides.length} V2 slides drafted for ${r.teams-r.fails.length} team${r.teams-r.fails.length===1?'':'s'}${useAi?` (${r.nAi} with AI${r.nAi<r.teams-r.fails.length?', the rest from the GUS evidence':''})`:' from the GUS evidence'}${r.issues?`, ${r.issues} recent issue${r.issues===1?'':'s'} from your notes`:''}.${r.fails.length?' Not drafted: '+r.fails.join('; ')+'.':''}`;
+  if(r.fails.length===r.teams){status(what,true);return;}
+  status(what+' Saving…',!!r.fails.length);await save(what+' ');
+}
+/* Asked on every Generate: which format (V1 readout template / V2 executive review) and, for V2, optional notes on recent issues. */
+function pickFormat(){
+  return new Promise(res=>{
+    const prev=document.activeElement,ov=document.createElement('div');ov.className='hub-confirm-ov';
+    ov.innerHTML=`<div class="hub-confirm xs-pick" role="dialog" aria-modal="true" aria-labelledby="xs-pk-t"><h2 id="xs-pk-t">Generate slides: pick the format</h2>
+      <label class="xs-opt"><input type="radio" name="xs-v" value="v1" ${S.ver==='v1'?'checked':''}><div><b>${esc(VERS.v1)}</b><span>The CFS readout PowerPoint template: a title slide, one slide per team (${esc(S.wins)} wins, ${esc(S.plans)} plans, dependencies and risks), Thank you. Download as PowerPoint.</span></div></label>
+      <label class="xs-opt"><input type="radio" name="xs-v" value="v2" ${S.ver==='v2'?'checked':''}><div><b>${esc(VERS.v2)}</b><span>The executive review deck: title with agenda, ${esc(S.wins)} accomplishment cards per team, recent issues, ${esc(S.plans)} priorities with a flagship card. Download as HTML.</span></div></label>
+      <div class="xs-pk-notes" ${S.ver==='v2'?'':'hidden'}><label for="xs-pk-n"><b>Recent issues (optional)</b></label>
+        <textarea id="xs-pk-n" maxlength="4000" placeholder="One issue per paragraph, e.g.&#10;Customer A (Sev 1): what happened, why, and the impact.&#10;Stabilized: what was done&#10;Next: what comes next&#10;Bottom line: the lesson">${esc(S.notes)}</textarea>
+        <p class="xs-hint">GUS has no record of these, so they come only from what you type here. Leave empty for no recent issue slides.</p></div>
+      <div class="hub-confirm-b"><button type="button" class="button" data-pk="0">Cancel</button><button type="button" class="button primary" data-pk="1">Generate</button></div></div>`;
+    const val=()=>(ov.querySelector('input[name=xs-v]:checked')||{}).value||S.ver;
+    const done=ok=>{document.removeEventListener('keydown',key,true);const r=ok?{ver:val(),notes:String(ov.querySelector('#xs-pk-n').value||'').slice(0,4000)}:null;ov.remove();try{prev&&prev.focus&&prev.focus();}catch(_){}res(r);};
+    const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false);}};
+    ov.addEventListener('change',()=>{ov.querySelector('.xs-pk-notes').hidden=val()!=='v2';});
+    ov.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(b)done(b.dataset.pk==='1');else if(e.target===ov)done(false);});
+    document.addEventListener('keydown',key,true);(H.popHost?H.popHost():document.body).appendChild(ov);ov.querySelector('input[name=xs-v]:checked')?.focus();
+  });
+}
+function downloadHtml(){
+  if(!S.deck||!isV2()||!v2())return;readBack();
+  const t=S.deck.slides.find(x=>x.kind==='x2title'),name=((t&&t.title)||'Executive review '+S.wins).replace(/[^\w.-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').slice(0,80)+'.html';
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([V2.exportHtml(S.deck)],{type:'text/html'}));
+  a.href=url;a.download=name;a.rel='noopener';a.style.display='none';a.addEventListener('click',e=>e.stopPropagation());document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+  status(`Downloaded ${name} (${S.deck.slides.length} slides, V2 executive review: open it in a browser; arrows to move, F for full screen, print for PDF).`);
+}
 async function save(pre){pre=typeof pre==='string'?pre:'';
-  if(!S.deck)return;readBack();S.busy=true;const b=S.el.querySelector('#xs-save');if(b){b.disabled=true;b.textContent='Saving…';}
+  if(!S.deck||S.busy)return;readBack();S.busy=true;const b=S.el.querySelector('#xs-save');if(b){b.disabled=true;b.textContent='Saving…';}
   const e0=S.edits;
   try{const r=await call('xs-save',{deckId:deckId(),deck:S.deck,revision:S.revision});S.revision=r.revision;S.savedAt=r.updatedAt;S.busy=false;
     if(S.edits!==e0){S.dirty=false;markDirty();paintKeep();status(pre+'Saved. You typed more while saving: Save again to keep that too.');return;}S.dirty=false;
     const g=await call('xs-get',{deckId:deckId()}).catch(()=>null);if(g&&g.deck&&S.edits===e0){S.deck=g.deck;S.revision=g.revision;S.savedBy=g.savedBy||'';}
-    paint();status(pre+'Saved. Everyone opening '+S.wins+' / '+S.plans+' sees this deck; edit any text and Save again.');window.toast?.('Executive slides saved',false);}
+    paint();status(pre+'Saved. Everyone opening '+S.wins+' / '+S.plans+' ('+VERS[S.ver]+') sees this deck; edit any text and Save again.');window.toast?.('Executive slides saved',false);}
   catch(e){S.busy=false;if(b){b.disabled=false;b.textContent='Save';}status(pre+'Not saved: '+e.message+' Your slides are still here: Save to try again.',true);}
 }
 function present(){
@@ -246,10 +293,11 @@ function present(){
 }
 function bind(el){
   el.addEventListener('click',e=>{const t=e.target;
-    if(t.closest('#xs-gen'))generate();else if(t.closest('#xs-save'))save();else if(t.closest('#xs-show'))present();else if(t.closest('#xs-ppt'))downloadPptx();
+    if(t.closest('#xs-gen'))generate();else if(t.closest('#xs-save'))save();else if(t.closest('#xs-show'))present();else if(t.closest('#xs-ppt'))downloadPptx();else if(t.closest('#xs-html'))downloadHtml();
+    else if(t.closest('[data-xv]')){const v=t.closest('[data-xv]').dataset.xv;if(v!==S.ver&&!S.busy)(async()=>{if(S.dirty&&!(await H.confirm({title:'Unsaved changes',message:'Switching format drops the edits you have not saved. Continue?',ok:'Switch',cancel:'Stay',danger:true})))return;S.ver=v;load();})();}
     else if(t.closest('#xs-print')){readBack();document.body.classList.add('xs-printing');window.print();setTimeout(()=>document.body.classList.remove('xs-printing'),500);}
     else if(S.present>=0&&t.closest('.xs-show')&&!t.closest('[contenteditable]')){const n=el.querySelectorAll('.xs-slide').length;S.present=(S.present+1)%n;el.querySelectorAll('.xs-slide').forEach((s,i)=>s.classList.toggle('on',i===S.present));}});
-  el.addEventListener('input',e=>{const n=e.target.closest('[data-xf]');if(!n)return;const sec=n.closest('.xs-slide'),sl=S.deck&&sec&&S.deck.slides[+sec.dataset.xi];if(sl)sl[n.dataset.xf]=n.classList.contains('xs-ed1')?n.textContent.replace(/\s+/g,' ').trim():n.innerHTML;S.edits++;markDirty();if(sec)fitSoon(sec);});
+  el.addEventListener('input',e=>{const n=e.target.closest('[data-xf]');if(!n)return;const sec=n.closest('.xs-slide'),sl=S.deck&&sec&&S.deck.slides[+sec.dataset.xi];if(sl)setF(sl,n.dataset.xf,edVal(n));S.edits++;markDirty();if(sec)fitSoon(sec);});
   el.addEventListener('paste',e=>{const n=e.target.closest&&e.target.closest('[data-xf]');if(!n)return;e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t);});
   el.addEventListener('keydown',e=>{const n=e.target.closest&&e.target.closest('.xs-ed1');if(n&&e.key==='Enter'){e.preventDefault();n.blur();}
     if(e.target.closest&&e.target.closest('[data-xf]')&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(S.dirty)save();}});
@@ -263,5 +311,5 @@ window.addEventListener('beforeunload',e=>{if(S.dirty&&S.el&&S.el.isConnected){e
 H.register({id:'xslides',label:'Executive Slides',icon:'publish',tone:'amber',desc:'Release readout slides: wins from GUS updates, plans from the planner',needsTeam:false,
   stat:()=>({text:'Executive release readout slides (editable, saved for everyone)'}),
   render(host){if(S._end)S._end();host.innerHTML='<div class="xs-page"></div>';const el=host.firstChild;S.el=el;bind(el);if(S.deck&&(S.dirty||S.busy)){paint();return;}load();}});
-window.RI_XS=S;window.RI_XS_PPTX={buildPptx,paras};   // tests
+window.RI_XS=S;window.RI_XS_PPTX={buildPptx,paras};window.RI_XS_V2=()=>v2();   // tests
 })();

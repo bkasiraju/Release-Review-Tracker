@@ -12,6 +12,26 @@
 - Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
 
 
+### 2.0.0-LIVE r98 (folded)
+- Executive Slides: **Generate asks which format to use**. V1 is the readout template (r97: PowerPoint, title, one slide per team, Thank you). **V2 is the executive review**, based on the layout of the user's executive review HTML deck. It has:
+  - a dark title slide with an agenda;
+  - accomplishment cards per team, from the GUS epics of the wins release, 4 per slide;
+  - a recent issue slide: a headline, 3 steps, Stabilized, Next steps and a bottom line;
+  - priority cards from the planner's epics of the plans release, in plan order, with the top-ranked epic as the navy "Flagship" card.
+
+  Only the layout and styling were reused. No content, names or links from that deck are in the app.
+- V2 recent issues are not in GUS, so they come **only from the notes typed in the Generate dialog** (optional, one issue per paragraph; "Stabilized:", "Next:" and "Bottom line:" lines are recognised). With AI, the AI writes the slide from those notes only. Without it, the first sentence is the headline and the next sentences become the steps. With no notes there is no issue slide. A number shown as a card stat is kept only if it appears in the GUS evidence.
+- V2 decks are saved separately from V1 (one deck each per release pair, revision-checked). The switch on the toolbar moves between them. V2 has **Download HTML**: one standalone, read-only file (arrow keys / click to move, F for full screen, prints one slide per page). V2 has no PowerPoint export.
+- The V2 slides use the navy and blue fills of the source deck. This is an exception to the app's "no dark-navy fills" rule and applies only inside V2 slides.
+- From the r97 code review (static-only, ApproveWithCaveats, no blockers):
+  - a panel header containing `$'` or `` $` `` no longer breaks the PowerPoint file;
+  - the Regenerate warning now says that the new draft is saved for everyone at once;
+  - Generate and Save are ignored while a save is in progress.
+- Tests:
+  - MUST unit test: the V2 deck keeps only its typed fields and is cleaned like V1;
+  - `tests/browser_exec_slides.py` gains 13 V2 checks.
+- Verification: fixture only (local fixture server, synthetic GUS evidence and synthetic issue notes, GUS and AI mocked, so the AI path was not exercised). The exported HTML was checked for structure, not opened by hand. Production check after deploy: see below.
+
 ### 2.0.0-LIVE r97 (folded)
 - Executive Slides use the CFS readout template (GCP App Teams 266 Release Readout) on widescreen 16:9 slides (13.333 x 7.5 in): the same title, team and Thank-you layouts, pictures, orange panel headers ("266 Wins", "268 Plans", "Dependencies - Risks") and fonts. Panel text starts at 14 pt and shrinks to fit down to 7 pt; a panel that still does not fit is marked red.
 - New **Download PowerPoint** button: builds a .pptx from the template parts in the browser (title slide, one slide per team, Thank you), with the edited text. The Salesforce font Avant Garde Demi SFDC is not embedded (the repo is public); it is installed on Salesforce laptops, otherwise PowerPoint substitutes it.

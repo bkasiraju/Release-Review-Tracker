@@ -41,3 +41,17 @@ t('slide text is always balanced: crafted closers cannot break out of the slide 
   a.equal(x.cleanHtml('<ul><li><b>Lead</b>: t</li></ul>'),'<ul><li><b>Lead</b>: t</li></ul>');
   a.equal(x.cleanDeck({slides:[{wins:'<div>x'}]}).slides[0].wins,'<div>x</div>');
 });
+t('V2 executive review deck keeps only its typed fields, cleaned like V1',()=>{
+  const d=x.cleanDeck({format:'v2',wins:'266',plans:'268',notes:'Issue A\u0007\n\nStabilized: x',extra:'drop',slides:[
+    {kind:'x2title',kicker:'<b>MQ</b>',title:'T',agenda:Array(9).fill('<i>a</i>'),meta:'m',evil:'<script>'},
+    {kind:'x2cards',teamId:TEAM,title:'C',cards:[...Array(10)].map((_,i)=>({tone:i?'flag':'navy;x',icon:'🎯<img src=x onerror=1>',title:'<b>t</b>',statV:'1'.repeat(60),body:'<ul onclick=1><li>ok<script>1</script></li><img src=x onerror=1>'}))},
+    {kind:'x2issue',kicker:'K',headline:'<svg onload=1>H',steps:Array(5).fill({e:'📈',h:'h',p:'<b>p</b>'}),fix:'<li>f',next:'<a href=javascript:1>n</a>',lesson:'<b>L</b>'},
+    {kind:'whatever',title:'x'}]});
+  a.equal(d.format,'v2');a.equal(d.notes,'Issue A\n\nStabilized: x');a.ok(!('extra' in d));
+  a.deepEqual(Object.keys(d.slides[0]).sort(),['agenda','kicker','kind','meta','subtitle','title']);a.equal(d.slides[0].kicker,'MQ');a.equal(d.slides[0].agenda.length,6);
+  const c=d.slides[1];a.equal(c.cards.length,8);a.equal(c.cards[0].tone,'blue');a.equal(c.cards[1].tone,'flag');a.equal(c.cards[0].title,'t');a.ok(c.cards[0].statV.length<=40);
+  for(const k of c.cards)a.ok(!/<(?!\/?(?:b|strong|i|em|u|br|ul|ol|li|p|div|span)>)|onclick|onerror|script/i.test(k.body+k.icon),k.body+k.icon);
+  const i=d.slides[2];a.equal(i.steps.length,3);a.equal(i.steps[0].p,'p');a.ok(!/svg|onload/.test(i.headline));a.ok(!/href|<a/.test(i.next));a.equal(i.fix,'<li>f</li>');
+  a.equal(d.slides[3].kind,'x2cards');
+  a.equal(x.cleanDeck({slides:[]}).format,'v1');
+});

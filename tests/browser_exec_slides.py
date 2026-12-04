@@ -6,6 +6,8 @@ Fixture server only (never production); the GUS evidence (xs-source) is syntheti
   4. Download PowerPoint gives a widescreen .pptx built from the template parts: every part parses, every relationship resolves,
      the edited text, the panel headers and the template pictures are in it
   5. leaving the page while presenting ends the presentation (Present works again)
+  6. V2 executive review: Generate asks for the format, V2 drafts title / accomplishments / recent issue (from the typed notes) / priorities
+     with a flagship, saves, edits persist, Download HTML is a standalone read-only deck, and the V1 deck is kept separately
 Exits non-zero on the first failure."""
 import io, json, os, re, socket, subprocess, tempfile, threading, zipfile, posixpath
 from pathlib import Path
@@ -58,7 +60,9 @@ with tempfile.TemporaryDirectory() as tmp:
             check(page.evaluate("['overview-panel','table-card'].every(id=>{const e=document.getElementById(id);return !e||e.offsetParent===null;})"), 'no Release Health metrics or release epics table on Executive Slides')
 
             page.evaluate("RI_XS.teams=Hub.teams.slice(0,2).map(t=>t.Id)")
-            page.click('#xs-gen'); page.wait_for_function("!RI_XS.busy && RI_XS.deck && !RI_XS.dirty && RI_XS.revision && /Saved/.test(document.getElementById('xs-saved').textContent)", timeout=30000)
+            page.click('#xs-gen'); page.wait_for_selector('.xs-pick', timeout=5000)
+            check(page.is_checked('.xs-pick input[value="v1"]') and page.is_hidden('.xs-pk-notes'), 'Generate asks for the format (V1 preselected, no issue notes for V1)')
+            page.click('[data-pk="1"]'); page.wait_for_function("!RI_XS.busy && RI_XS.deck && !RI_XS.dirty && RI_XS.revision && /Saved/.test(document.getElementById('xs-saved').textContent)", timeout=30000)
             check('Saved' in page.inner_text('#xs-status') and 'Saved' in page.inner_text('#xs-saved'), 'Generate saves the deck straight away: ' + page.inner_text('#xs-status')[:160])
             check(page.evaluate("document.querySelectorAll('#xs-deck .xs-slide').length") == 4 and page.evaluate("!!document.querySelector('.xs-thanks')"), 'title + 2 team slides + Thank you')
             page.wait_for_function("[...document.querySelectorAll('.xs-team .xs-art img')].every(i=>i.complete&&i.naturalWidth>0)", timeout=10000)
@@ -109,6 +113,40 @@ with tempfile.TemporaryDirectory() as tmp:
             page.click('#xs-show'); page.wait_for_timeout(200)
             check(page.evaluate('RI_XS.present') == 0, 'Present runs again after coming back')
             page.keyboard.press('Escape'); page.wait_for_timeout(200)
+
+            # ---- V2 executive review ----
+            notes = 'Customer Alpha (Sev 1): Jobs slowed after a traffic spike. Retries piled duplicates on the queue. Processing fell behind for hours.\nStabilized: Capacity reserved; retry removed\nNext: Move the jobs to a dedicated cluster\nBottom line: retries on a stalled queue multiply the backlog.'
+            page.click('#xs-gen'); page.wait_for_selector('.xs-pick', timeout=5000)
+            page.check('.xs-pick input[value="v2"]'); check(page.is_visible('#xs-pk-n'), 'V2 asks for optional recent-issue notes')
+            page.fill('#xs-pk-n', notes); page.click('[data-pk="1"]')
+            page.wait_for_function("!RI_XS.busy && RI_XS.ver==='v2' && RI_XS.deck && RI_XS.deck.format==='v2' && !RI_XS.dirty && /Saved/.test(document.getElementById('xs-saved').textContent)", timeout=30000)
+            kinds = page.evaluate("RI_XS.deck.slides.map(s=>s.kind)")
+            check(kinds[0] == 'x2title' and kinds.count('x2issue') == 1 and kinds.count('x2cards') >= 4, 'V2 deck: title, accomplishments, recent issue, priorities %s' % kinds)
+            check(page.evaluate("document.querySelectorAll('#xs-deck .xs-slide.x2').length") == len(kinds) and not page.evaluate("!!document.querySelector('.xs-thanks')"), 'V2 slides rendered in the executive review layout')
+            check(page.evaluate("!!document.querySelector('.x2-card.flag')") and 'Plan epic 1' in page.inner_text('.x2-card.flag'), 'priorities lead with the top-ranked plan epic as the flagship')
+            iss = page.inner_text('.x2-issue').lower()
+            check('customer alpha' in iss and 'capacity reserved' in iss and 'dedicated cluster' in iss and 'multiply the backlog' in iss, 'recent issue slide built from the notes only')
+            ix = page.evaluate("RI_XS.deck.slides.find(s=>s.kind==='x2issue')")
+            check(ix['headline'] == 'Jobs slowed after a traffic spike.' and 'duplicates' in ix['steps'][0]['p'] and 'behind' in ix['steps'][1]['p'] and ix['steps'][0]['h'],
+                  'issue headline is the first sentence; the next sentences fill the steps %s' % [s['p'][:30] for s in ix['steps']])
+            check('Win epic' in page.inner_text('.x2-cards') and page.evaluate("RI_XS.deck.slides[0].agenda.length") == 3, 'accomplishment cards from GUS, agenda lists 3 sections')
+            check(page.evaluate("[...document.querySelectorAll('.x2-card.xs-fit')].every(n=>!n.classList.contains('xs-over'))"), 'every V2 card fits its box')
+            page.evaluate("(()=>{const n=document.querySelector('.x2-cards [data-xf=\"cards.0.body\"]');n.innerHTML='<ul><li>V2-EDIT &amp; more</li></ul>';n.dispatchEvent(new Event('input',{bubbles:true}));})()")
+            page.click('#xs-save'); page.wait_for_function('!RI_XS.busy && !RI_XS.dirty', timeout=15000)
+            page.evaluate("Hub.go('home')"); page.wait_for_timeout(300); page.evaluate("RI_XS.deck=null"); page.evaluate("Hub.go('xslides')"); page.wait_for_function('!RI_XS.busy && RI_XS.deck', timeout=15000)
+            check('V2-EDIT' in page.inner_text('#xs-deck') and page.evaluate("RI_XS.deck.notes").startswith('Customer Alpha'), 'V2 edit + Save survives reopening; the notes are kept for the next Generate')
+            page.screenshot(path=str(Path(tmp) / 'v2.png'))
+            if os.environ.get('XS_KEEP_SHOTS'):
+                for j in range(min(len(kinds), 8)):
+                    page.locator('#xs-deck .xs-slide').nth(j).screenshot(path=os.path.join(os.environ['XS_KEEP_SHOTS'], 'v2-%d.png' % j))
+            with page.expect_download(timeout=15000) as dl:
+                page.click('#xs-html')
+            html = Path(dl.value.path()).read_text(); hname = dl.value.suggested_filename
+            check(hname.endswith('.html') and html.count('<section class="xs-slide') == len(kinds) and 'contenteditable' not in html and html.count('<script') == 1 and 'V2-EDIT &amp; more' in html, 'Download HTML: standalone deck, %d slides, read-only, our one script' % len(kinds))
+            if os.environ.get('XS_KEEP_HTML'):
+                Path(os.environ['XS_KEEP_HTML']).write_text(html)
+            page.click('[data-xv="v1"]'); page.wait_for_function("!RI_XS.busy && RI_XS.ver==='v1' && RI_XS.deck", timeout=15000)
+            check(page.evaluate("RI_XS.deck.format") == 'v1' and 'EDITED-TEXT' in page.inner_text('#xs-deck') and page.is_visible('#xs-ppt'), 'V1 deck is kept separately; switching back shows it with Download PowerPoint')
             check(not errors, 'no page errors ' + '; '.join(errors[:3]))
             Path(tmp, 'out.pptx').write_bytes(blob)
             if os.environ.get('XS_KEEP_PPTX'):
