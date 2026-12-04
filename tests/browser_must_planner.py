@@ -1,0 +1,149 @@
+"""MUST browser flow (run before every deploy: `node scripts/test.js browser`).
+Starts its own fixture server (never production) with GUS writes mocked, then checks the paths that lose data or confuse users if broken:
+  1. the Hub and the planner load with no page errors
+  2. an epic edit is saved to ReleaseIQ and sent to GUS within 2 s
+  3. an edit GUS refuses shows a red mark with Retry, and Retry sends it again
+  4. an edit made in GUS is offered by Pull from GUS, is offered again after Cancel, is NOT applied by the automatic pull after Cancel,
+     and is saved to ReleaseIQ when applied
+  5. epics and workstreams the user reorders keep that order after saving, a reload, a teammate's edit, and in Epic review
+  6. expanded groups and epics in Epic review stay open when a teammate's edit arrives
+Exits non-zero on the first failure."""
+import json, os, socket, subprocess, sys, tempfile, threading, time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0)); return s.getsockname()[1]
+
+def check(ok, what):
+    print(('PASS ' if ok else 'FAIL ') + what)
+    if not ok: raise SystemExit(1)
+
+with tempfile.TemporaryDirectory() as tmp:
+    data = Path(tmp) / 'd.json'
+    data.write_text(subprocess.check_output(['node', '-e', 'process.stdout.write(JSON.stringify(require("./scripts/fixture").seed()))'], cwd=ROOT).decode())
+    port = free_port(); base = f'http://127.0.0.1:{port}'
+    srv = subprocess.Popen(['node', 'server.js', '--fixture'], cwd=ROOT, env={**os.environ, 'PORT': str(port), 'CFS_FIXTURE_FILE': str(data)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        srv.stdout.readline()
+        threading.Thread(target=lambda: [None for _ in srv.stdout], daemon=True).start()   # keep draining so a chatty server never blocks
+        with sync_playwright() as p:
+            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}
+            page = browser.new_context(viewport={'width': 1500, 'height': 900}).new_page()
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            def route(r):
+                d = json.loads(r.request.post_data or '{}'); a = d.get('action')
+                if a in ('plan-sync-epics', 'plan-sync-workstreams'):
+                    items = d.get('epics') or d.get('items') or []; sent.append((time.time(), a, [x.get('gusId') for x in items]))
+                    r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'results': [({'gusId': x['gusId'], 'ok': False, 'err': 'FIELD_CUSTOM_VALIDATION_EXCEPTION: refused by MUST test'} if x['gusId'] in refuse else {'gusId': x['gusId'], 'ok': True}) for x in items]}}))
+                elif a == 'plan-gus-epics': r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': []}}))
+                elif a == 'plan-refresh-epics' and gus:
+                    pulls.append(time.time())
+                    eps = [{'id': i, 'name': n, 'projectId': '', 'releaseId': '', 'leadId': '', 'roles': groles.get(i, {}), 'priority': None, 'smartGoal': '', 'descriptionHtml': '', 'gf': {}} for i, n in gus.items() if i in (d.get('ids') or [])]
+                    r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': eps, 'projects': [], 'projectsError': '', 'foreignProjects': [], 'workstreams': {}, 'stories': {}, 'wsOk': False, 'storiesOk': False}}))
+                else: r.continue_()
+            page.route('**/*handler*', route)
+
+            page.goto(base + '/#/plan'); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')")
+            page.wait_for_selector('.pl-grid', timeout=15000)
+            check(not errors, 'Hub and planner load with no page errors')
+
+            page.evaluate("""async()=>{const t=Hub.team.Id,g=await Hub.call('plan-get',{teamId:t}),pl=g.plan;if(!pl.projects.length)pl.projects=[{id:'p1',name:'M1: Baseline'}];const pid=pl.projects[0].id;
+              pl.epics=[1,2,3].map(i=>({id:'ex'+i,gusId:'a3QEE00000EPX00'+i+'AA',projectId:pid,name:'Epic '+i,line:'ABL',outcome:i<3?'Outcome A':'Outcome B',
+                workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[])}));
+              await Hub.call('plan-save',{teamId:t,plan:pl,revision:g.revision});}""")
+            page.reload(); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')"); page.wait_for_selector('.pl-grid'); page.wait_for_timeout(1500)
+            page.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
+
+            sent.clear(); t0 = time.time()
+            page.evaluate("""()=>{const i=document.querySelector('tr[data-e="ex1"] [data-f="name"]');i.focus();i.value='Renamed by MUST test';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")
+            for _ in range(20):
+                page.wait_for_timeout(100)
+                if any(a == 'plan-sync-epics' and 'a3QEE00000EPX001AA' in ids for _, a, ids in sent): break
+            hit = [t for t, a, ids in sent if a == 'plan-sync-epics' and 'a3QEE00000EPX001AA' in ids]
+            check(bool(hit) and hit[0] - t0 <= 2.0, f'epic edit sent to GUS within 2 s ({round(hit[0]-t0,2) if hit else "never"} s)')
+            saved = page.evaluate("async()=>(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan.epics.find(e=>e.id==='ex1').name")
+            check(saved == 'Renamed by MUST test', 'epic edit saved in ReleaseIQ')
+
+            refuse.add('a3QEE00000EPX002AA')
+            page.evaluate("""()=>{const i=document.querySelector('tr[data-e="ex2"] [data-f="name"]');i.focus();i.value='Refused once';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")
+            page.wait_for_selector('tr[data-e="ex2"] .pl-rst.bad + .pl-rst-retry', timeout=8000)
+            check(True, 'a change GUS refused shows a red mark with Retry')
+            refuse.clear(); sent.clear(); page.click('tr[data-e="ex2"] .pl-rst-retry')
+            page.wait_for_selector('tr[data-e="ex2"] .pl-rst.ok', timeout=8000)
+            check(any('a3QEE00000EPX002AA' in ids for _, a, ids in sent) and page.locator('tr[data-e="ex2"] .pl-rst-retry').count() == 0, 'Retry sends it to GUS again and clears the red mark')
+            def pull():
+                page.click('#pl-refresh-gus'); page.get_by_role('button', name='Continue').click()
+                page.wait_for_selector('.pl-modal-wide [data-close]', timeout=15000); page.wait_for_timeout(300)
+                return page.inner_text('.pl-modal-wide')
+            gus.update({'a3QEE00000EPX001AA': 'Renamed by MUST test', 'a3QEE00000EPX002AA': 'Epic 2', 'a3QEE00000EPX003AA': 'Epic 3'})
+            pull(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300)   # first pull: GUS matches, baselines recorded
+            gus['a3QEE00000EPX003AA'] = 'Renamed in GUS'
+            groles['a3QEE00000EPX003AA'] = {'qa': {'id': '005EE00000QAX01AAA', 'name': 'QA From GUS'}}   # role keys contain '_' (role_qa)
+            t = pull()
+            check('Renamed in GUS' in t and 'QA From GUS' in t, 'Pull from GUS offers an edit made in GUS (name and role)')
+            page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300)
+            check('Renamed in GUS' in pull(), 'the GUS edit is offered again after Cancel (not silently dropped)')
+            page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300)
+            # Automatic pull (team setting) must respect the choice made in the dialog: the cancelled GUS value is not applied in the background.
+            def autopull():
+                n0 = len(pulls); page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                for _ in range(60):
+                    page.wait_for_timeout(500)
+                    if len(pulls) > n0: break
+                page.wait_for_timeout(2500); return len(pulls) > n0
+            setcad = lambda v: page.evaluate("v=>{const s=document.querySelector('select[data-cad=\"pull\"]');if(!s)return false;s.value=String(v);s.dispatchEvent(new Event('change',{bubbles:true}));return true;}", v)
+            check(setcad(5), 'automatic pull can be switched on'); page.wait_for_timeout(1500)
+            ran = autopull()
+            auto3 = page.evaluate("async()=>{const e=(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan.epics.find(e=>e.id==='ex3');return [e.name,JSON.stringify((e.roles||{}).qa||null)];}")
+            check(ran and auto3[0] == 'Epic 3' and 'QAX01' not in auto3[1], f'automatic pull after Cancel keeps the dashboard name and role (ran={ran}, {auto3})')
+            setcad(0); page.wait_for_timeout(800)
+            check('Renamed in GUS' in pull(), 'the manual Pull still offers it after the automatic pull')
+            page.click('[data-rapply]'); page.wait_for_timeout(2500)
+            saved3 = page.evaluate("async()=>(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan.epics.find(e=>e.id==='ex3').name")
+            check(saved3 == 'Renamed in GUS', f'applied GUS edit is saved to ReleaseIQ ({saved3})')
+            gus.clear()
+
+            # Reorder: drag Epic 2 above Epic 1 (same project) and WS 1b above WS 1, as a user would with the grips.
+            def drag(src, dst, after=False):
+                page.evaluate("""([s,d,after])=>{const a=document.querySelector(s),b=document.querySelector(d);if(!a||!b)throw new Error('drag: missing '+(!a?s:d)+' | rows: '+[...document.querySelectorAll('.pl-grid tbody tr[data-e]')].map(t=>t.dataset.e+'/'+(t.dataset.wr||'')).join(' '));const r=b.getBoundingClientRect(),dt=new DataTransfer(),y=after?r.bottom-2:r.top+2;
+                  a.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));b.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt,clientY:y}));
+                  b.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt,clientY:y}));a.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));}""", [src, dst, after])
+                page.wait_for_timeout(600)
+            drag('[data-egrip="ex2"]', 'tr[data-e="ex1"]')
+            def expand():
+                for _ in range(8):
+                    if not page.evaluate("(()=>{const b=document.querySelector('.pl-grid .pl-caret[aria-expanded=false]');if(b)b.click();return !!b;})()"): break
+                    page.wait_for_timeout(250)
+            expand()
+            drag('[data-w="wy1"] [data-grip]', 'tr[data-e="ex1"][data-wr="wx1"]')
+            page.wait_for_timeout(2500)
+            order = lambda: page.evaluate("async()=>{const p=(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan;return [p.epics.map(e=>e.id).join(','),p.epics.find(e=>e.id==='ex1').workstreams.map(w=>w.id).join(',')];}")
+            gridOrder = lambda: page.evaluate("[[...new Set([...document.querySelectorAll('.pl-grid tbody tr[data-e]')].map(t=>t.dataset.e))].join(','),[...new Set([...document.querySelectorAll('.pl-grid tbody tr[data-e=\"ex1\"][data-wr]')].map(t=>t.dataset.wr))].join(',')]")
+            want = ['ex2,ex1,ex3', 'wy1,wx1']
+            check(order() == want, f'reordered epics and workstreams are saved in that order ({order()})')
+            page.reload(); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')"); page.wait_for_selector('.pl-grid'); page.wait_for_timeout(1500)
+            expand()
+            check(gridOrder() == want, f'the order is the same after a reload ({gridOrder()})')
+
+            page.click('[data-tab="rps"]'); page.wait_for_timeout(300); page.click('[data-rv="epics"]'); page.wait_for_timeout(300)
+            page.evaluate("""()=>{const s=document.querySelector('select[data-rf="group"]');s.value='outcome';s.dispatchEvent(new Event('change',{bubbles:true}));}"""); page.wait_for_timeout(300)
+            page.click('details.pl-epv-grp >> nth=0 >> summary'); page.click('details.pl-epv-grp >> nth=0 >> details.pl-epv-e >> nth=1 >> summary'); page.wait_for_timeout(200)
+            opened = lambda: page.evaluate("[...document.querySelectorAll('#pl-rps details[data-ok]')].filter(d=>d.open).map(d=>d.dataset.ok).sort().join(' ')")
+            before = opened()
+            page.evaluate("""async()=>{await Hub.call('plan-edit',{teamId:Hub.team.Id,edit:{id:'edmust'+Date.now(),cid:'teammate',ops:[{o:'ef',e:'ex2',k:'name',v:'Teammate rename'}]}});}""")
+            for _ in range(15):
+                page.wait_for_timeout(1000)
+                if 'Teammate rename' in page.inner_text('#pl-rps'): break
+            check('Teammate rename' in page.inner_text('#pl-rps'), "teammate's edit arrives in an open planner")
+            check(before.count(' ') >= 1 and opened() == before, f'expanded group and epic stay open after a redraw ({before})')
+            check(order() == want, f"the order is kept after a teammate's edit ({order()})")
+            rv = page.evaluate("(()=>{const t=document.querySelector('#pl-rps').innerText;return [t.indexOf('Teammate rename'),t.indexOf('Renamed by MUST test')];})()")
+            check(0 <= rv[0] < rv[1], f'Epic review ranks epics in the order the user set ({rv})')
+            check(not errors, 'no page errors during the flow' + ('' if not errors else ': ' + errors[0][:200]))
+            browser.close()
+    finally:
+        srv.kill()

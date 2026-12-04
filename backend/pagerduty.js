@@ -1,4 +1,5 @@
 'use strict';
+const { timebox } = require('./timebox');
 /**
  * PagerDuty alerts for the Trust Champion page, read from the team's PagerDuty Slack channel (the PagerDuty bot's posts).
  * Read-only. Needs the shared Slack bot to be a member of the channel (see slack-direct.js).
@@ -121,7 +122,7 @@ async function summarize(sf, slack, teamId, ts, fresh) {
     'Return ONLY JSON: {"summary":"2-3 plain sentences: what the alert is, what the thread established, and current status (say it is unresolved or the resolution is not stated when the thread does not say)","next":["up to 4 short imperative next steps"]}. ' +
     'Next steps must come from the thread or the alert\'s own action items; if none are supported return an empty list. Never invent causes, people, times or outcomes. No markdown.\n\nALERT: ' + clip(th.parent, 1200) + '\n\nTHREAD:\n' + convo;
   try {
-    const res = await Promise.race([sf.einsteinPromptGeneration(prompt), new Promise((_, rej) => setTimeout(() => rej(Error('timeout')), 15000))]);
+    const res = await timebox(sf.einsteinPromptGeneration(prompt), 15000, Error('timeout'));
     const raw = String((res && res.generations && res.generations[0] && res.generations[0].text) || (res && res.text) || (typeof res === 'string' ? res : '')), j = /\{[\s\S]*\}/.exec(raw);
     const o = j ? JSON.parse(j[0]) : null;
     if (!o || typeof o.summary !== 'string' || !o.summary.trim()) throw new Error('bad');

@@ -1,4 +1,5 @@
 'use strict';
+const {timebox}=require('./timebox');
 /**
  * Sprint Action Log: per-team action items raised against sprint work items, stored in the shared
  * ContentVersion store as one record per team. Owners must be members of that team (checked server-side).
@@ -20,7 +21,7 @@ async function enforce(store,teamId,cur){
   return cur;
 }
 /** Housekeeping must never delay or fail a request: give it 8 seconds, then carry on. */
-const bounded=p=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),8000))]).catch(()=>null);
+const bounded=p=>timebox(p,8000,null).catch(()=>null);
 async function purge(store){if(typeof store.purgeOlderThan!=='function')return null;try{return await store.purgeOlderThan('actions',RETENTION_DAYS);}catch(e){return {purged:0,failed:0,error:e.message};}}
 /** Apply retention to every team's record (throttled to once every 6 hours per runtime). */
 async function sweep(store,force){

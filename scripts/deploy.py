@@ -56,7 +56,18 @@ def unwrap(data):
     return data
 
 
+def must_tests():
+    """MUST unit tests and the MUST browser flow (docs/TESTING.md) must pass before any upload. SKIP_MUST_TESTS=1 skips them (say so in the release notes)."""
+    if os.environ.get('SKIP_MUST_TESTS') == '1':
+        print('WARNING: MUST tests skipped (SKIP_MUST_TESTS=1).')
+        return
+    for mode in ('must', 'browser'):
+        if subprocess.run(['node', 'scripts/test.js', mode], cwd=ROOT).returncode != 0:
+            raise SystemExit(f'Deploy stopped: MUST {mode} tests failed. Fix them before deploying.')
+
+
 def main():
+    must_tests()
     artifact = package()
     print('Package ready:', artifact)
     headers = auth_headers()

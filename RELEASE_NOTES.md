@@ -1,3 +1,16 @@
+## 2.0.0-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r94)
+- Marked as 2.0.0-LIVE. It includes everything in 1.1.2-LIVE r93 and the changes below. 1.1.2-LIVE (r93, commit bcd084e) is kept unchanged as the previous build.
+- Pull from GUS: a GUS edit that you cancel or untick in the review is offered again on the next Pull. Before, it was treated as seen and dropped silently. A GUS edit to an epic that has never been pulled before is also shown (unticked) instead of hidden. Applied changes are saved to ReleaseIQ at once.
+- Pull from GUS and automatic pull: when you cancel or untick a GUS change in the review, the automatic pull (team setting, Off by default) no longer applies it in the background. Your choice to keep the dashboard value stays until GUS changes that field again, and the manual Pull still offers it. Fields are tracked one at a time, so one change you keep no longer holds back the other fields of the same epic.
+- Order: the order you set by dragging epics and workstreams (or with Up/Down on the grip) is the ranking everywhere. It is saved at once, shared with teammates, and kept after a reload, a teammate's edit and Pull from GUS. Epic review and the ABL list now rank epics with the same measure and priority in your order. Before, they used name or theme. The current saved order of every team's plan is the baseline; nothing was re-sorted.
+- Pull from GUS with nothing to apply: one result line. Any project not linked to GUS is called out with what to do. The checked list is compact (Project · GUS program · Status · Open in GUS), problems first, with no IDs or repeated names.
+- Rows GUS refused to save: the red mark stays and gets a Retry button that sends that epic or workstream to GUS again. Before, the mark disappeared after a minute.
+- Planner grouped by Outcome: each epic is exactly two lines. Line 1 has the epic icon, the name or goal (clipped, full text on hover) and Open in GUS. Line 2 has the action icons.
+- Sync panel wording: the Dashboard row no longer says GUS is not changed (each edit now goes to GUS). "Slow, retrying" shows only while a retry is still pending, not next to "In sync".
+- Fixed: a VegaCache project named "…Interface" was tagged VC-FACE (theme rule now matches the whole word "FACE").
+- Tests: MUST vs good-to-have tiers (docs/TESTING.md). MUST unit tests (18 files, ~2 s) run on every commit through the git pre-commit hook. The MUST browser flow (~25 s) runs before every deploy. It checks instant GUS save, Retry, the Pull from GUS round trip (including automatic pull after Cancel), that epic and workstream order is kept (save, reload, teammate edit, Epic review), and that expanded rows stay open. Unit tests no longer hang about 20 s on uncleared timers (backend/timebox.js).
+- Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
+
 ## 1.1.2-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r93)
 - Marked as 1.1.2-LIVE. Contains r64 to r66: removed epics and work items stay removed, fewer 504 timeouts, and the archive-maintenance error is fixed. 1.1.1-LIVE (r63) is kept unchanged as the previous build.
 

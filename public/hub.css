@@ -4771,3 +4771,30 @@ html body .pl-tabs>button[role=tab]{font-weight:700!important}
 
 /* r93: the planner table scroll hands over to the page at its ends, so rows below a short window can always be reached */
 html body:not(#_) .pl-grid-wrap{overscroll-behavior-y:auto}
+/* Pull from GUS: nothing to apply (2.0.0-LIVE) */
+html body .pgo-ok{margin:2px 0 10px!important;font-size:14px}
+html body .pgo-warn{margin:0 0 10px!important;padding:8px 12px;border-radius:8px;background:#fff7e6;border:1px solid #f5d08a;color:#7a4b00;font-size:13px}
+html body .pgo-t{width:100%;border-collapse:collapse;font-size:13px}
+html body .pgo-t th{text-align:left;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;padding:4px 8px;border-bottom:1px solid #e2e8f0;background:none}
+html body .pgo-t td{padding:6px 8px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+html body .pgo-t td:nth-child(2){white-space:nowrap;color:#475569;width:1%}html body .pgo-t td:nth-child(3){white-space:nowrap;width:1%}
+html body .pgo-t small{display:block;color:#64748b;font-size:12px}
+html body .pgo-st{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:#e8f5ec;color:#1b7a3d}
+html body .pgo-t tr.bad .pgo-st{background:#fff1e0;color:#9a4d00}
+html body .pgo-a{margin-left:8px;font-size:12px;color:#0b5cab}
+/* Outcome grouping: exactly two lines per epic (2.0.0-LIVE). Line 1: grip, caret, epic icon, name or goal (one line, clipped; full text on hover) and Open in GUS. Line 2: action icons. */
+html body .pl-grid .pl-nmw:has(>.pl-brk)>input[data-f="name"]{flex:0 1 auto!important;min-width:8ch!important;max-width:calc(100% - 55px - 26px + var(--wsw,0px))!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>input[data-f="name"]:focus{text-overflow:clip!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;height:20px!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-og1{align-self:center!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk):has(>.pl-og1)>.pl-goalin,html body .pl-grid .pl-nmw:has(>.pl-brk)>input[data-f="name"]{max-width:calc(100% - 118px + var(--wsw,0px))!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk):not(:has(>.pl-og1))>.pl-goalin{width:auto!important;flex:0 1 auto!important;max-width:calc(100% - 90px + var(--wsw,0px))!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin,html body .pl-grid .pl-nmw:has(>.pl-brk)>input[data-f="name"]{margin-right:calc(-1*var(--wsw,0px))!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-og1{margin-right:0!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk):has(>.pl-og1)>.pl-goalin{margin-right:calc(-1*var(--wsw,0px))!important;width:auto!important;flex:0 1 auto!important}
+/* final: the name takes at most the line minus the icons (so it never wraps); Open in GUS follows it and may extend into the next column */
+html body .pl-grid .pl-nmw:has(>.pl-brk):has(>.pl-og1)>.pl-goalin,html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin,html body .pl-grid .pl-nmw:has(>.pl-brk)>input[data-f="name"]{margin-right:0!important;max-width:calc(100% - 92px)!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-og1{margin-right:calc(-1*var(--wsw,0px))!important}
+html body .pl-grid .pl-rst-retry{flex:none;margin:0 6px 0 -2px;padding:0 8px;height:20px;border-radius:10px;border:1px solid #d9363e;background:#fff;color:#b3261e;font:600 12px/18px inherit;cursor:pointer}
+html body .pl-grid .pl-rst-retry:hover,html body .pl-grid .pl-rst-retry:focus-visible{background:#fdecec}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-rst-retry{order:7!important;align-self:center}

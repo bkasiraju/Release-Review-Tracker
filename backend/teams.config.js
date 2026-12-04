@@ -18,7 +18,7 @@ const TEAMS = [
     leaders: ['AMIT', 'JAYANT', 'RAM', 'PRAMIT', 'BHANU'], allocLeaders: ['RAM', 'JAYANT'], pagerduty: { id: 'C09ALBDFVCY', name: '#maps-pagerduty' } },
   { key: 'mq', group: 'Message Queue Team', gus: 'Message Queue', short: 'MQ', theme: 'MQ', tag: 'Architecture Message Queue',
     leaders: ['AMIT', 'JAYANT', 'RAM', 'PRAMIT', 'BHANU'], excludeMembersOf: 'maps', allocLeaders: ['RAM', 'JAYANT'], pagerduty: { id: 'C025AEPQJQ1', name: '#mq-pagerduty' } },
-  { key: 'vegacache', group: 'VegaCache Team', gus: 'VegaCache%', theme: 'VC', themeBy: [['face', 'VC-FACE']],
+  { key: 'vegacache', group: 'VegaCache Team', gus: 'VegaCache%', theme: 'VC', themeBy: [['\\bface\\b', 'VC-FACE']],
     leaders: ['AMIT', 'JAYANT', 'AZEEM', 'VENKAT', 'KARTHIK', 'BHANU'], allocLeaders: ['JAYANT'] },
   { key: 'vegastore', group: 'VegaStore Team', gus: 'VegaStore', theme: 'VS', leaders: ['AMIT', 'JAYANT'] },
   { key: 'caching', group: 'Caching Services Team', gus: 'Caching Services', theme: 'VC', excludeMembersOf: ['vegacache', 'vegastore'], onlyOwnLeaders: true, hourglass: 'Caching', tag: 'CaaS: Cache As A Service', leaders: ['AMIT', 'JAYANT', 'AZEEM', 'VENKAT', 'BHANU'] }

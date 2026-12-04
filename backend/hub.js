@@ -1,4 +1,5 @@
 'use strict';
+const { timebox } = require('./timebox');
 /**
  * Team hub data: teams + members, bugs, team dependencies (TDs), home summary,
  * rotation rota (saved in GUS Apps ContentStore) and fast delta writes back to GUS.
@@ -315,7 +316,7 @@ async function slackAvatar(slack, email, saved, fresh) {
   return url || null;
 }
 /** Resolve to null instead of waiting past `ms`, so one slow or failing avatar lookup never delays the roster. */
-const within = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(r => setTimeout(() => r(null), ms))]);
+const within = (p, ms) => timebox(Promise.resolve(p).catch(() => null), ms, null);
 /** Avatars found live are kept in the shared store (best effort), so a newly onboarded team's people show their photo on every later visit. */
 async function getPeople(sf, slack, group, store) {
   const name = groupOf(group);

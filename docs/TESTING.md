@@ -1,0 +1,29 @@
+# Testing: MUST vs good-to-have
+
+The tiers are listed in `tests/tiers.json` and run by `scripts/test.js`.
+
+| Tier | What | When | Time |
+|------|------|------|------|
+| **MUST unit** | 18 files that guard shared-plan data, GUS writes, security/validation, app and planner loading (see `tests/tiers.json`) | Every commit (git `pre-commit` hook) and every deploy. Must be 100% green. | ~2 s |
+| **Changed-file tests** | Good-to-have unit files that load a backend/public module you changed, or that you edited | Same run as MUST, automatically. A new failure blocks; a failure already in `tests/known-failures.txt` does not. | +0-2 s |
+| **MUST browser** | `tests/browser_must_planner.py`: Hub + planner load with no errors, an epic edit is saved and sent to GUS within 2 s, a teammate's edit arrives, Pull/auto-pull respects Cancel, user-set epic/workstream order is kept, expanded groups/epics stay open | Every deploy (`scripts/deploy.py` runs it), and before committing UI changes | ~20 s |
+| **Good-to-have** | Every other unit test and `tests/browser_*.py` flow (AI text, decks, Slack, monthly review, layout and styling) | Before marking a build LIVE/GOLDEN, or when that feature changes | minutes |
+
+## Commands
+
+```bash
+node scripts/test.js                # MUST + changed-file tests (npm test)
+node scripts/test.js browser        # MUST browser flow on its own fixture server (npm run test:browser)
+node scripts/test.js full           # every unit test; fails only on NEW failures (npm run test:full)
+node scripts/test.js full --update-known   # after fixing or accepting failures, rewrite tests/known-failures.txt
+```
+
+The hooks live in `.githooks/` (enable once per clone: `git config core.hooksPath .githooks`).
+`git commit --no-verify` and `SKIP_MUST_TESTS=1 python3 scripts/deploy.py` skip the gate; if you use either, say so in the release notes.
+
+## Rules
+
+- A MUST test is never added to `known-failures.txt`. Fix the code or the test.
+- Promote a test to MUST only when its failure would lose or corrupt data, write wrong values to GUS, open a security hole, or stop the app from loading.
+- Every test runs on fixtures: passing tests are **fixture verification**, not production verification.
+- `known-failures.txt` lists good-to-have tests that are stale (they test UI or text that has since changed on purpose) or need a product decision. Shrink it whenever you touch those features.

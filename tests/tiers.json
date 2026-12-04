@@ -1,0 +1,32 @@
+{
+  "_about": "Test tiers. MUST runs on every commit (git pre-commit hook) and before every deploy, and must be fully green. GOOD-TO-HAVE runs before a build is marked LIVE/GOLDEN or when asked. See docs/TESTING.md.",
+  "must": {
+    "why": "Each file guards something that loses shared data, writes wrong values to GUS, opens a security hole, or stops the app/planner from loading.",
+    "unit": [
+      "syntax.test.js",
+      "plan-load.test.js",
+      "plan.test.js",
+      "plan-journal.test.js",
+      "plan-live-merge.test.js",
+      "plan-merge.test.js",
+      "delete-gus.test.js",
+      "http.test.js",
+      "validation.test.js",
+      "bounds.test.js",
+      "soql-alias.test.js",
+      "shared.test.js",
+      "store-keyset.test.js",
+      "golden_dataset.test.js",
+      "runtime.test.js",
+      "audit.test.js",
+      "queue.test.js",
+      "teams.config.test.js"
+    ],
+    "browser": ["browser_must_planner.py"]
+  },
+  "goodToHave": {
+    "why": "Feature behaviour (AI text, decks, Slack, monthly review, layout and styling flows). Also run automatically for MUST when the changed file is one they test (see 'affected' in scripts/test.js).",
+    "unit": "every other tests/*.test.js",
+    "browser": "every other tests/browser_*.py (run against `node server.js --fixture`)"
+  }
+}

@@ -1,4 +1,5 @@
 'use strict';
+const {timebox}=require('./timebox');
 /** Deleting in GUS is permanent: the caller must say why, and the reason is kept in the audit log. */
 function requireWhy(b){const j=String(b&&b.justification||'').replace(/\s+/g,' ').trim();if(j.length<10)throw Error('Enter a justification (at least 10 characters) before deleting in GUS.');b.justification=j.slice(0,500);}
 const {Gus,safeError,validId}=require('./gus');const {ContentStore}=require('./store');const {Service}=require('./service');const sprint=require('./sprint');const hub=require('./hub');const planner=require('./plan');
@@ -134,7 +135,7 @@ async function handleRequest(ctx){
       case 'plan-get':payload=await planner.getPlan(store,b.teamId,async()=>{const e=require('./teams.config').entryFor(await planner.teamName(sf,b.teamId));return !!(e&&e.noSharedProjects);});break;
       case 'plan-edit':{const a=await audit.actor(sf).catch(()=>null);payload=await planner.editPlan(store,b.teamId,b.edit,a&&a.name!=='Unknown user'?a:null);break;}
       case 'plan-edits':payload=await planner.planEdits(store,b.teamId,b.after,typeof b.cid==='string'?b.cid.slice(0,40):'');break;
-      case 'plan-compact':{payload=await planner.compactPlan(store,b.teamId);if(payload.folded&&payload.people)await Promise.race([audit.recordFold(store,b.teamId,payload.people,payload.auditChanges),new Promise(r=>setTimeout(r,8000))]);delete payload.people;break;}
+      case 'plan-compact':{payload=await planner.compactPlan(store,b.teamId);if(payload.folded&&payload.people)await timebox(audit.recordFold(store,b.teamId,payload.people,payload.auditChanges),8000);delete payload.people;break;}
       case 'plan-save':{for(const o of [b.plan,b.patch&&b.patch.rest,b.patch&&b.patch.restPart,b.change&&b.change.rest])if(o&&typeof o==='object'){delete o.editCur;delete o._undelete;}const by=await audit.actor(sf).then(a=>a&&a.name!=='Unknown user'?a.name:'',()=>'');payload=b.change?await planner.savePlanChange(store,b.teamId,b.change,b.undelete,by):await planner.savePlan(store,b.teamId,b.patch?await planner.applyPatch(store,b.teamId,b.patch):b.plan,b.revision,b.undelete,by);break;}
       case 'plan-refs':payload=await planner.getRefs(sf,b.teamId);break;
       case 'plan-commit':payload=await planner.commitPlan(sf,store,b.teamId,b.confirm===true,b.includeBtl===true,b.confirm===true?b.acknowledged===true:undefined,Array.isArray(b.only)?b.only.slice(0,50):undefined,b.defer===true);break;
@@ -194,7 +195,7 @@ async function handleRequest(ctx){
     // Who changed what: one audit event per successful change, bounded so it can never hold up the response.
     // The host may stop work once the response is sent, so the event is written before replying (capped at 20s); a failure is reported to the page, never thrown.
     let auditNote;
-    if(audit.audited(action)){const done=await Promise.race([audit.record(store,sf,ctx,action,b,payload,service),new Promise(r=>setTimeout(()=>r('timeout'),20000))]);
+    if(audit.audited(action)){const done=await timebox(audit.record(store,sf,ctx,action,b,payload,service),20000,'timeout');
       if(done===false)auditNote={ok:false,error:audit.failure()||'The event could not be written.'};else if(done==='timeout')auditNote={ok:false,error:'Writing the event took too long.'};}
     if(payload&&payload.auditChanges)delete payload.auditChanges;
     return auditNote?{ok:true,payload,audit:auditNote}:{ok:true,payload};

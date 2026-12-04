@@ -4,9 +4,12 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/*.test.js",
+    "test": "node scripts/test.js must",
     "package": "python3 scripts/package_app.py",
-    "deploy": "python3 scripts/deploy.py"
+    "deploy": "python3 scripts/deploy.py",
+    "test:must": "node scripts/test.js must",
+    "test:browser": "node scripts/test.js browser",
+    "test:full": "node scripts/test.js full"
   },
   "engines": {
     "node": ">=20"

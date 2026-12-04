@@ -1,0 +1,42 @@
+Engineer mapping confirmation expires when any annual reference setting changes
+Guide gates missing goals, mappings and Watch/Blocked recovery before invoking AI
+Mapping reads fresh sheet rows, matches exact measure code and rejects ambiguity instead of guessing
+SDK failure is labeled and model output rejects invented metrics, first person and work inventories
+an SDK that ignores abort cannot leave summary generation waiting indefinitely
+bracketed monthly headings accept engineer text immediately after the bracket
+complete release lifecycle survives new GUS-backed store instances
+conflict resolution rejects remote changes made after the displayed conflict
+different release years and December/January ambiguity require year resolution
+direct monthly publish changes only its approved month and retains other pending drafts
+direct monthly publish retains its draft on conflict and rejects stale revisions
+direct publishing preserves unrelated legacy headings even when other months have year mappings
+discarding or replacing a draft during the publication recheck prevents a GUS write
+draft survives fetch and new service instance; sync preserves fresh remote other month
+empty Project and short Priority/Owner/Health columns use compact content widths
+epic health and development lead sort naturally in both directions with missing values last
+every monthly save orders oldest to newest across older edits, additions and year boundaries
+every unique selected epic is planned separately, including an unmapped measure
+executive blurbs use live health comments grouped by measure/team and never query work items
+executive planning ignores stale cached grouping and generates missing-measure team updates
+generalized month headings support symbols, numeric years and rich text without absorbing narrative
+health comments remove work-item identifiers/count sentences but keep substantive testing updates
+mapped legacy years are displayed consistently and sync without duplicate months
+method consolidation includes every epic summary with dates and keeps measure/team scopes separate
+method validation uses all evidence actually supplied to AI, including V2MOM identifiers and epic goals
+monthly AI returns a consolidated executive update and separate historical context
+monthly publication orders GUS comments chronologically while preserving other months and notes
+native monthly AI corrects a task inventory once and returns only a supported paragraph
+nested signed-in user connection is preferred over the generic Salesforce facade
+new month, clear month and merge repeated sections without duplication
+older undated comments stay separate and survive replacement of a dated month
+partial failures do not stop independent epics or discard drafts
+persisted concurrent draft conflicts survive fetch and block GUS sync until resolved
+replace one month, preserve original and other months, idempotent
+rich month sorting retains links, formatting and undated notes across nested wrappers
+rich text keeps links and wrappers while escaping edits
+runtime instruction file weights current evidence, includes risk/recovery and supplies SDK system policy
+same-month remote edit reports conflict and requires explicit rebased draft
+shared epic analysis is reused across service instances; no GUS reread, work refetch or AI payload within one hour
+single-epic preview and sync do not load unrelated epic journals
+the fallback synthesizes a short paragraph from multiple epic health comments without section placeholders
+verification failures keep drafts; a later retry recognizes already saved month
