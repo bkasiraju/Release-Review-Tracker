@@ -1,0 +1,26 @@
+const t=require('node:test'),a=require('node:assert'),x=require('../backend/exec-slides.js');
+const TEAM='a00B0000000w4ZhIAI';
+t('slide text keeps only safe formatting (shared deck: no stored XSS)',()=>{
+  const h=x.cleanHtml('<ul onclick="x()"><li><b style="c">Lead</b>: text<script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:1">l</a><svg onload=1><circle/></svg></li></ul><iframe src=//e></iframe>');
+  a.ok(!/script|onerror|onclick|onload|<img|<a |<svg|iframe|javascript|style=/i.test(h),h);a.ok(h.includes('<ul><li><b>Lead</b>: text'),h);
+  a.ok(!/<[a-z]+\s/i.test(x.cleanHtml('<div class="x" data-a=1><span id=z>t</span></div>')));
+});
+t('deck is bounded and typed',()=>{const d=x.cleanDeck({wins:'266',plans:'26x',slides:[{kind:'team',teamId:'bad id',title:'<b>T</b>',wins:'<p>w</p>'},...Array(50).fill({kind:'title',title:'x'})]});
+  a.equal(d.plans,'');a.equal(d.slides.length,40);a.equal(d.slides[0].teamId,'');a.equal(d.slides[0].title,'T');a.equal(d.slides[0].wins,'<p>w</p>');});
+t('save checks the revision and stores the cleaned deck',async()=>{const m=new Map();const store={get:async(_,k)=>m.get(k)||null,put:async(_,k,v,rev)=>{const o=m.get(k);if((o?o.revision:null)!==rev)throw Error('changed');m.set(k,{...v,revision:'r'+(+(o&&o.revision||'r0').slice(1)+1)});}};
+  const r=await x.save(store,{deckId:'r266-268',deck:{wins:'266',plans:'268',slides:[{kind:'team',wins:'<script>1</script><b>ok</b>'}]},revision:null},'Ann');a.equal(r.revision,'r1');
+  a.equal((await x.get(store,{deckId:'r266-268'})).deck.slides[0].wins,'<b>ok</b>');
+  await a.rejects(x.save(store,{deckId:'r266-268',deck:{slides:[]},revision:null}),/Someone else saved/);
+  await a.rejects(x.get(store,{deckId:'../plan-x'}),/Unknown deck/);});
+t('source is read-only, validates input and keeps plan order',async()=>{const qs=[];
+  const sf={query:async q=>{qs.push(q);if(q.includes('ADM_Planned_Release__c'))return {records:[{Id:'a0HEE0000000R266',Name:'MQ 266'},{Id:'a0HEE0000000R268',Name:'MQ 268'}]};
+    return {records:[{Id:'a3QEE0000000EP1AAA',Name:'[MQ 266] Win',Health__c:'Completed',Epic_Health_Comments__c:'<p><b>Nov 2026</b>: shipped X.</p><p><b>Oct 2026</b>: older.</p>',Path_to_Green__c:''}]};},
+    update:async()=>{throw Error('no writes');},create:async()=>{throw Error('no writes');}};
+  const store={get:async(_,k)=>k==='eas-a3QEE0000000EP1'?{epicSummary:{fingerprint:'old',summary:{headline:'H',accomplishments:[{text:'did X',refs:[]}]}}}:null};
+  const planner={getPlan:async()=>({plan:{projects:[],epics:[{id:'e2',name:'B',releaseName:'MQ 268',line:'ABL'},{id:'e1',name:'A',releaseName:'MQ 268',line:'BTL'},{id:'e3',name:'C',releaseName:'MQ 266'}]}})};
+  const r=await x.source({sf,store,planner},{teamId:TEAM,wins:'266',plans:'268'});
+  a.equal(r.winsEpics[0].update,'shipped X.');a.equal(r.winsEpics[0].ai.headline,'H');a.deepEqual(r.winsEpics[0].ai.accomplishments,['did X']);
+  a.deepEqual(r.planEpics.map(e=>e.id),['e2','e1']);a.deepEqual(r.planEpics.map(e=>e.line),['ATL','BTL']);
+  a.ok(qs.every(q=>/^SELECT /.test(q)));
+  await a.rejects(x.source({sf,store,planner},{teamId:"x' OR Id!='",wins:'266',plans:'268'}),/Unknown team/);
+  await a.rejects(x.source({sf,store,planner},{teamId:TEAM,wins:"266' OR",plans:'268'}),/three digits/);});

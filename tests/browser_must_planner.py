@@ -7,6 +7,7 @@ Starts its own fixture server (never production) with GUS writes mocked, then ch
      and is saved to ReleaseIQ when applied
   5. epics and workstreams the user reorders keep that order after saving, a reload, a teammate's edit, and in Epic review
   6. expanded groups and epics in Epic review stay open when a teammate's edit arrives
+  7. Prev/Next in the full screen epic view walks the epics of an outcome, then shows the next outcome before its epics
 Exits non-zero on the first failure."""
 import json, os, socket, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -143,6 +144,19 @@ with tempfile.TemporaryDirectory() as tmp:
             check(order() == want, f"the order is kept after a teammate's edit ({order()})")
             rv = page.evaluate("(()=>{const t=document.querySelector('#pl-rps').innerText;return [t.indexOf('Teammate rename'),t.indexOf('Renamed by MUST test')];})()")
             check(0 <= rv[0] < rv[1], f'Epic review ranks epics in the order the user set ({rv})')
+            # Prev/Next in the full screen epic view: outcome overview first, then its epics, then the next outcome.
+            page.evaluate("""()=>{const b=document.querySelector('[data-rps="e:ex1"]');if(!b)throw new Error('no epic opener');b.click();}"""); page.wait_for_selector('.pl-onav', timeout=5000)
+            titles = []
+            def step(sel):
+                page.click('.pl-onav ' + sel); page.wait_for_timeout(250); titles.append(page.inner_text('#pl-mt'))
+            titles.append(page.inner_text('#pl-mt'))
+            for _ in range(4):
+                if page.locator('.pl-onav [data-onav]:not([disabled]) >> text=/Next/').count() == 0: break
+                step('button:last-child')
+            check('Renamed in GUS' in titles and any(t.startswith('Outcome: Outcome B') for t in titles) and titles.index(next(t for t in titles if t.startswith('Outcome: Outcome B'))) < titles.index('Renamed in GUS'), f'Next walks epics in the outcome, then shows the next outcome before its epics ({titles})')
+            page.keyboard.press('ArrowLeft'); page.wait_for_timeout(250)
+            check(page.inner_text('#pl-mt').startswith('Outcome: Outcome B'), 'ArrowLeft goes back to the previous view')
+            page.click('.pl-modal [data-close]'); page.wait_for_timeout(200)
             check(not errors, 'no page errors during the flow' + ('' if not errors else ': ' + errors[0][:200]))
             browser.close()
     finally:

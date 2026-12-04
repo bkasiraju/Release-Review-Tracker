@@ -4798,3 +4798,47 @@ html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-og1{margin-right:calc(-1*var(--wsw,
 html body .pl-grid .pl-rst-retry{flex:none;margin:0 6px 0 -2px;padding:0 8px;height:20px;border-radius:10px;border:1px solid #d9363e;background:#fff;color:#b3261e;font:600 12px/18px inherit;cursor:pointer}
 html body .pl-grid .pl-rst-retry:hover,html body .pl-grid .pl-rst-retry:focus-visible{background:#fdecec}
 html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-rst-retry{order:7!important;align-self:center}
+
+/* r96: Prev/Next in the full screen epic view, and the outcome overview */
+html body .pl-onav{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px 10px;border:1px solid #e3e9f1;border-radius:10px;background:#f8fafc}
+html body .pl-onav .button{flex:0 0 auto;min-width:92px}html body .pl-onav .button[disabled]{opacity:.45;cursor:default}
+html body .pl-onav-c{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.25}
+html body .pl-onav-c b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9a4b00;font-size:13px}html body .pl-onav-c small{color:#64748b;font-size:11.5px}
+html body .pl-oview-h{margin:0 0 12px;padding:12px 14px;border-radius:10px;background:linear-gradient(90deg,#fff1e0,#fff8ef);border:1px solid #fbd38d;border-left:5px solid #f08c00}
+html body .pl-oview-h small{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#9a4b00;font-weight:700}html body .pl-oview-h b{font-size:17px;color:#1f2937}
+html body .pl-oview tbody tr[data-rps]{cursor:pointer}html body .pl-oview tbody tr[data-rps]:hover,html body .pl-oview tbody tr[data-rps]:focus{background:#fff8ef;outline:none}
+html body .pl-oview-g{display:block;margin-top:2px;color:#64748b;font-size:12px;font-weight:400;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* r96: Executive Slides (release readout deck, CFS readout format: orange header, light-blue canvas, white panels) */
+html body .xs-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 8px;padding:10px 12px;border:1px solid #e3e9f1;border-radius:12px;background:#fff}
+html body .xs-bar label{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#334155}
+html body .xs-rel{width:58px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;text-align:center}
+html body .xs-teams{position:relative}html body .xs-teams summary{cursor:pointer;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;color:#334155;list-style:none;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body .xs-tlist{position:absolute;z-index:30;top:calc(100% + 4px);left:0;min-width:260px;max-height:320px;overflow:auto;padding:8px;background:#fff;border:1px solid #e3e9f1;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.14)}
+html body .xs-tlist label{display:flex;padding:4px 6px;font-weight:500}
+html body .xs-state{display:flex;flex-wrap:wrap;gap:14px;min-height:20px;margin:0 2px 12px;font-size:12.5px;color:#64748b}html body #xs-status.bad{color:#b3261e}html body .xs-noai{color:#9a4b00}
+html body .xs-deck{display:flex;flex-direction:column;gap:22px;align-items:center;padding-bottom:30px}
+html body .xs-slide{container-type:inline-size;position:relative;width:min(100%,1100px);aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:linear-gradient(160deg,#eaf5fe 0%,#d9ecfb 100%);box-shadow:0 6px 22px rgba(15,23,42,.13);display:flex;flex-direction:column;color:#1f2937;font-family:"Salesforce Sans",system-ui,-apple-system,Segoe UI,sans-serif}
+html body .xs-head{display:flex;align-items:center;gap:2cqw;padding:1.6cqw 2.4cqw;background:linear-gradient(90deg,#f26b1d 0%,#f89a1c 60%,#fbb33f 100%);color:#fff}
+html body .xs-h{flex:1;font-size:3cqw;font-weight:800;line-height:1.15;outline:none}
+html body .xs-logo{flex:0 0 auto;padding:.4cqw 1.1cqw;border-radius:2cqw;background:#00a1e0;color:#fff;font-size:1.25cqw;font-weight:800;letter-spacing:.02em}
+html body .xs-title .xs-logo{position:absolute;top:2cqw;right:2.4cqw}
+html body .xs-body{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1.6cqw;padding:1.6cqw 2.4cqw 0;min-height:0}
+html body .xs-right{display:grid;grid-template-rows:1.2fr 1fr;gap:1.6cqw;min-height:0}
+html body .xs-panel{background:#fff;border-radius:1.2cqw;padding:1.2cqw 1.5cqw;box-shadow:0 1px 4px rgba(15,23,42,.08);overflow:hidden;min-height:0;display:flex;flex-direction:column}
+html body .xs-pt{font-size:1.75cqw;font-weight:800;color:#c2410c;margin-bottom:.5cqw;outline:none}
+html body .xs-sub{font-size:1.25cqw;font-weight:700;color:#334155;margin:.3cqw 0 .1cqw}
+html body .xs-risk .xs-ed{font-size:1.1cqw}html body .xs-ed{font-size:1.22cqw;line-height:1.38;outline:none;overflow:auto;min-height:1.6cqw;flex:0 1 auto}
+html body .xs-wins .xs-ed,html body .xs-plans .xs-ed{flex:1 1 auto}
+html body .xs-ed ul{margin:0;padding-left:1.5cqw}html body .xs-ed li{margin:0 0 .45cqw}html body .xs-ed b,html body .xs-ed strong{color:#0f172a}
+html body .xs-ed:hover,html body .xs-ed1:hover{background:rgba(242,107,29,.05);border-radius:4px}
+html body .xs-ed:focus,html body .xs-ed1:focus{box-shadow:0 0 0 2px #f89a1c;border-radius:4px;background:#fffdf9}
+html body .xs-head .xs-ed1:focus{background:rgba(255,255,255,.18);color:#fff}
+html body .xs-foot{padding:.6cqw 2.4cqw .8cqw}html body .xs-fs{font-size:1cqw;color:#64748b;outline:none}
+html body .xs-tbar{position:absolute;left:0;top:0;bottom:0;width:2.2cqw;background:linear-gradient(180deg,#f26b1d,#fbb33f)}
+html body .xs-title{justify-content:center;padding:0 8cqw}html body .xs-tt{font-size:5.4cqw;font-weight:800;line-height:1.1;color:#0f172a;outline:none}
+html body .xs-ts{margin-top:1.6cqw;font-size:2.1cqw;color:#c2410c;font-weight:600;outline:none}
+html body .xs-deck.xs-show{position:fixed;inset:0;z-index:9999;background:#000;justify-content:center;padding:0;gap:0}
+html body .xs-deck.xs-show .xs-slide{display:none;width:min(100vw,177.78vh);border-radius:0;box-shadow:none}html body .xs-deck.xs-show .xs-slide.on{display:flex}
+@media print{body.xs-printing *{visibility:hidden}body.xs-printing .xs-deck,body.xs-printing .xs-deck *{visibility:visible}body.xs-printing .xs-deck{position:absolute;left:0;top:0;width:100%;gap:0}
+  body.xs-printing .xs-slide{width:100%;box-shadow:none;border-radius:0;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:landscape;margin:0}}

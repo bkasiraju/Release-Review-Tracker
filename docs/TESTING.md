@@ -4,9 +4,9 @@ The tiers are listed in `tests/tiers.json` and run by `scripts/test.js`.
 
 | Tier | What | When | Time |
 |------|------|------|------|
-| **MUST unit** | 18 files that guard shared-plan data, GUS writes, security/validation, app and planner loading (see `tests/tiers.json`) | Every commit (git `pre-commit` hook) and every deploy. Must be 100% green. | ~2 s |
+| **MUST unit** | 19 files that guard shared-plan data, GUS writes, security/validation, app and planner loading (see `tests/tiers.json`) | Every commit (git `pre-commit` hook) and every deploy. Must be 100% green. | ~2 s |
 | **Changed-file tests** | Good-to-have unit files that load a backend/public module you changed, or that you edited | Same run as MUST, automatically. A new failure blocks; a failure already in `tests/known-failures.txt` does not. | +0-2 s |
-| **MUST browser** | `tests/browser_must_planner.py`: Hub + planner load with no errors, an epic edit is saved and sent to GUS within 2 s, a teammate's edit arrives, Pull/auto-pull respects Cancel, user-set epic/workstream order is kept, expanded groups/epics stay open | Every deploy (`scripts/deploy.py` runs it), and before committing UI changes | ~20 s |
+| **MUST browser** | `tests/browser_must_planner.py`: Hub + planner load with no errors, an epic edit is saved and sent to GUS within 2 s, a teammate's edit arrives, Pull/auto-pull respects Cancel, user-set epic/workstream order is kept, expanded groups/epics stay open, epic view Prev/Next walks outcome by outcome | Every deploy (`scripts/deploy.py` runs it), and before committing UI changes | ~20 s |
 | **Good-to-have** | Every other unit test and `tests/browser_*.py` flow (AI text, decks, Slack, monthly review, layout and styling) | Before marking a build LIVE/GOLDEN, or when that feature changes | minutes |
 
 ## Commands

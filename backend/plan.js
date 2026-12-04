@@ -616,11 +616,16 @@ async function deleteWorkstream(sf, teamId, input) {
   if (n) throw new Error(`“${hit.Subject__c}” has ${n} work item${n === 1 ? '' : 's'} under it in GUS. Move or delete them in GUS first; nothing was deleted.`);
   try { await gusDelete(sf, 'ADM_Work__c', id); }
   catch (e) {
-    // Most GUS users cannot delete work records. The usual way to retire one is status "Never", so do that and say so.
+    // Most GUS users cannot delete work records. Retire it instead: status "Never" and untagged from its epic (Epic__c cleared), and say so.
     if (!/insufficient access|access rights|not allowed|cannot delete|permission/i.test(e.message)) throw e;
-    try { await sf.update('ADM_Work__c', id, { Status__c: 'Never' }); }
-    catch (e2) { throw new Error(e.message + ' It could not be set to "Never" either: ' + String(e2 && e2.message || e2)); }
-    return { deleted: false, closed: true, gusId: id, name: hit.Subject__c, reason: text(String(e.message).replace(/^GUS refused the delete:\s*/, ''), 200) };
+    let untagged = true;
+    try { await sf.update('ADM_Work__c', id, { Status__c: 'Never', Epic__c: null }); }
+    catch (e2) {
+      untagged = false;   // e.g. a validation rule that needs an epic: still retire it with Never
+      try { await sf.update('ADM_Work__c', id, { Status__c: 'Never' }); }
+      catch (e3) { throw new Error(e.message + ' It could not be set to "Never" either: ' + String(e3 && e3.message || e3)); }
+    }
+    return { deleted: false, closed: true, untagged, gusId: id, name: hit.Subject__c, reason: text(String(e.message).replace(/^GUS refused the delete:\s*/, ''), 200) };
   }
   return { deleted: true, gusId: id, name: hit.Subject__c };
 }

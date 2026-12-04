@@ -1,0 +1,64 @@
+'use strict';
+/* Executive Slides (release readout deck).
+ *   xs-source {teamId, wins:'266', plans:'268'}  evidence for one team slide (read-only):
+ *     wins  = GUS epics in the team's planned release(s) named "<anything> <wins>": health, Path to Green, the latest dated update, and the
+ *             latest saved AI summary (any fingerprint: the slide wants the newest text, not a cache hit)
+ *     plans = planner epics whose release name ends in " <plans>", in plan order (order is never changed)
+ *   xs-get / xs-save {deckId, deck, revision}  the edited deck, shared with the team (ContentStore 'settings', key xs-<deckId>).
+ * Slide text is stored as a small HTML subset (b/strong/i/em/u/br/ul/ol/li/p/div/span, no attributes); everything else is stripped here. */
+const {parseComments,plainText}=require('./comments');
+const SF_ID=/^[a-zA-Z0-9]{15,18}$/,REL=/^[0-9]{3}$/,DECK=/^[a-z0-9-]{1,40}$/;
+const tx=v=>typeof v==='string'?v:(v&&v.text)||'';
+const clip=(s,n)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s;};
+
+async function rows(sf,soql){let p=await sf.query(soql);const out=[...(p.records||[])];while(p.done===false&&p.nextRecordsUrl&&sf.queryMore){p=await sf.queryMore(p.nextRecordsUrl);out.push(...(p.records||[]));}return out;}
+function latestUpdate(raw){
+  const txt=String(raw||'');if(!txt.trim())return '';
+  try{const secs=(parseComments(txt,new Date().getFullYear()).sections||[]).filter(x=>x&&x.text&&x.text.trim()),last=secs.slice().sort((a,b)=>String(b.effectiveMonth||b.month||'').localeCompare(String(a.effectiveMonth||a.month||'')))[0];if(last)return clip(last.text,900);}catch(_){/* fall through */}
+  return clip(plainText(txt),900);
+}
+async function source({sf,store,planner},b){
+  const teamId=String(b&&b.teamId||''),wins=String(b&&b.wins||''),plans=String(b&&b.plans||'');
+  if(!SF_ID.test(teamId))throw Error('Unknown team.');if(!REL.test(wins)||!REL.test(plans))throw Error('Releases must be three digits, e.g. 266 and 268.');
+  const rel=await rows(sf,`SELECT Id, Name FROM ADM_Planned_Release__c WHERE Team__c = '${teamId}' AND (Name LIKE '% ${wins}' OR Name LIKE '% ${plans}') LIMIT 50`);
+  const winRel=rel.filter(r=>r.Name.endsWith(' '+wins)),planRel=rel.filter(r=>r.Name.endsWith(' '+plans));
+  let epics=[];
+  if(winRel.length)epics=await rows(sf,`SELECT Id, Name, toLabel(Health__c), Priority__c, Epic_Health_Comments__c, Path_to_Green__c, Project__r.Name, Planned_Release__r.Name FROM ADM_Epic__c WHERE Planned_Release__c IN (${winRel.map(r=>`'${r.Id}'`).join(',')}) ORDER BY Priority__c NULLS LAST, Name LIMIT 60`);
+  // Saved AI summaries, 8 reads at a time (GUS Apps rate-limits bursts; the whole request must finish inside 25 s).
+  const summaries=new Array(epics.length).fill(null);let at=0;
+  await Promise.all(Array.from({length:Math.min(8,epics.length)},async()=>{while(at<epics.length){const k=at++;try{const d=await store.get('settings','eas-'+epics[k].Id.slice(0,15));if(d&&d.epicSummary&&d.epicSummary.summary)summaries[k]={...d.epicSummary.summary,generatedAt:d.epicSummary.generatedAt};}catch(_){/* no summary */}}}));
+  const winsOut=epics.map((e,i)=>{const s=summaries[i]||{};return {id:e.Id,name:e.Name||'',health:e.Health__c||'',priority:e.Priority__c||'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||'',
+    update:latestUpdate(e.Epic_Health_Comments__c),pathToGreen:clip(plainText(e.Path_to_Green__c||''),600),
+    ai:summaries[i]?{headline:clip(s.headline,300),accomplishments:(s.accomplishments||[]).slice(0,6).map(x=>clip(tx(x),300)),inProgress:(s.inProgress||[]).slice(0,4).map(x=>clip(tx(x),300)),planForward:(s.planForward||[]).slice(0,4).map(x=>clip(tx(x),300)),learnings:(s.learnings||[]).slice(0,3).map(x=>clip(tx(x),300)),generatedAt:s.generatedAt||''}:null};});
+  let plansOut=[],planError='';
+  try{const r=await planner.getPlan(store,teamId,null,false),pl=r&&r.plan;
+    if(pl){const prj=new Map((pl.projects||[]).map(p=>[p.id,p.name||'']));plansOut=(pl.epics||[]).filter(e=>String(e.releaseName||'').trim().endsWith(' '+plans)||planRel.some(x=>String(x.Id).slice(0,15)===String(e.releaseId||'').slice(0,15)))
+      .map((e,i)=>({rank:i+1,id:e.id,gusId:e.gusId||'',name:e.name||'',smartGoal:clip(String(e.smartGoal||'').replace(/^\s*SMART Goal:\s*/i,''),500),priority:e.priority==null?'':e.priority,line:e.line==='ABL'?'ATL':'BTL',outcome:clip(e.outcome,200),project:prj.get(e.projectId)||'',release:e.releaseName||''}));}}
+  catch(e){planError=clip(e.message,200);}
+  return {teamId,wins,plans,winReleases:winRel.map(r=>r.Name),planReleases:planRel.map(r=>r.Name),winsEpics:winsOut,planEpics:plansOut,planError};
+}
+
+const OK_TAG=/^(b|strong|i|em|u|br|ul|ol|li|p|div|span)$/i;
+function cleanHtml(h){
+  let s=String(h||'').slice(0,20000).replace(/<(script|style|iframe|object|embed|svg|math|template)[\s\S]*?<\/\1\s*>/gi,'').replace(/<!--[\s\S]*?-->/g,'');
+  s=s.replace(/<\/?([a-zA-Z0-9]+)\b[^>]*>/g,(m,t)=>OK_TAG.test(t)?(m[1]==='/'?`</${t.toLowerCase()}>`:`<${t.toLowerCase()}>`):'');
+  return s.replace(/<(?![a-z/])/g,'&lt;');
+}
+const cleanText=s=>clip(String(s||'').replace(/<[^>]*>/g,''),300);
+function cleanDeck(d){
+  d=d&&typeof d==='object'?d:{};
+  const slides=(Array.isArray(d.slides)?d.slides:[]).slice(0,40).map(s=>({kind:s&&s.kind==='title'?'title':'team',teamId:SF_ID.test(String(s&&s.teamId||''))?String(s.teamId):'',title:cleanText(s&&s.title),subtitle:cleanText(s&&s.subtitle),
+    winsTitle:cleanText(s&&s.winsTitle),plansTitle:cleanText(s&&s.plansTitle),riskTitle:cleanText(s&&s.riskTitle),wins:cleanHtml(s&&s.wins),plans:cleanHtml(s&&s.plans),deps:cleanHtml(s&&s.deps),risks:cleanHtml(s&&s.risks)}));
+  return {wins:REL.test(String(d.wins))?String(d.wins):'',plans:REL.test(String(d.plans))?String(d.plans):'',slides};
+}
+const key=id=>{id=String(id||'');if(!DECK.test(id))throw Error('Unknown deck.');return 'xs-'+id;};
+async function get(store,b){const d=await store.get('settings',key(b&&b.deckId));return d&&d.deck?{deck:d.deck,revision:d.revision,updatedAt:d.updatedAt||'',savedBy:d.savedBy||''}:{deck:null,revision:d?d.revision:null};}
+async function save(store,b,user){
+  const k=key(b&&b.deckId),deck=cleanDeck(b&&b.deck),old=await store.get('settings',k);
+  const want=b&&b.revision!==undefined?b.revision:null;
+  if((old?old.revision:null)!==want)throw Error('Someone else saved this deck since you opened it. Reload to see their version (copy your edits first).');
+  const r=await store.put('settings',k,{id:k,deck,savedBy:clip(user,80)},old?old.revision:null);
+  const now=await store.get('settings',k);
+  return {saved:true,revision:(now&&now.revision)||(r&&r.revision)||null,updatedAt:(now&&now.updatedAt)||new Date().toISOString()};
+}
+module.exports={source,get,save,cleanHtml,cleanDeck};

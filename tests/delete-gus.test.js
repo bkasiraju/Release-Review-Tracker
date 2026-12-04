@@ -12,4 +12,6 @@ t('epicWorkstreams finds WS stories by title and by theme',async()=>{const q=[];
  return {records:[{Id:WS,Subject__c:'WS: Alpha',Epic__c:EP,Details__c:'Workstream "Alpha" of epic "E" (planned 4.5 days).'}]};}};
  const r=await p.epicWorkstreams(sf,TEAM,[EP]);const l=r.byEpic[EP];a.equal(l.length,2);a.equal(l.find(x=>x.gusId===WS).name,'Alpha');a.equal(l.find(x=>x.gusId===WS).days,4.5);a.equal(l.find(x=>x.assigneeName==='Bob').name,'Themed one');});
 t('deleteWorkstream sets the story to Never when GUS refuses the delete',async()=>{const sf=mk(()=>0);const upd=[];sf.delete=async()=>{throw new Error('insufficient access rights on object id');};sf.update=async(o,i,f)=>{upd.push([o,i,f]);};
- const r=await p.deleteWorkstream(sf,TEAM,{gusId:WS});a.equal(r.closed,true);a.equal(r.deleted,false);a.deepEqual(upd,[['ADM_Work__c',WS,{Status__c:'Never'}]]);});
+ const r=await p.deleteWorkstream(sf,TEAM,{gusId:WS});a.equal(r.closed,true);a.equal(r.deleted,false);a.equal(r.untagged,true);a.deepEqual(upd,[['ADM_Work__c',WS,{Status__c:'Never',Epic__c:null}]]);});
+t('deleteWorkstream still sets Never when GUS refuses the untag',async()=>{const sf=mk(()=>0);const upd=[];sf.delete=async()=>{throw new Error('insufficient access rights on object id');};sf.update=async(o,i,f)=>{if('Epic__c' in f)throw new Error('FIELD_CUSTOM_VALIDATION_EXCEPTION');upd.push([o,i,f]);};
+ const r=await p.deleteWorkstream(sf,TEAM,{gusId:WS});a.equal(r.closed,true);a.equal(r.untagged,false);a.deepEqual(upd,[['ADM_Work__c',WS,{Status__c:'Never'}]]);});

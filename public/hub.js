@@ -75,7 +75,7 @@ let picks;H.picklists=()=>picks||(picks=call('hub-picklists',{}).catch(e=>{picks
 
 // ── Registry + router ───────────────────────────────────────────────────────
 H.register=page=>{H.pages.set(page.id,page);};
-const NAV=['home','sprints','tds','tests','rotations','bugs','hourglass','epics','plan','status'];
+const NAV=['home','sprints','tds','tests','rotations','bugs','hourglass','epics','plan','status','xslides'];
 /** Breadcrumb follows the team dropdown and the active page: <Team> / <Page>. */
 function setCrumb(){const c=document.querySelector('.page-heading .breadcrumb'),p=H.pages.get(H.current);if(!c||!p||!H.team)return;c.innerHTML=`${esc(H.team.short||H.team.Name)} <span aria-hidden="true">/</span> <strong>${esc(p.label)}</strong>`;const t=document.querySelector('#hub-nav .hub-tab-label');if(t)t.textContent=`${H.team.short||H.team.Name} - ${p.label}`;}
 /** Team-scoped GUS destination for the active tab: the team's related list in GUS (Sprints, Epics, Team Dependencies, Work...). */

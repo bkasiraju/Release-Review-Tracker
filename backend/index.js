@@ -78,6 +78,9 @@ async function handleRequest(ctx){
       case 'publish-month':payload=await service.publishMonth(b);break;
       case 'set-year':payload=await service.setYear(b);break;
       case 'monthly-summary':payload=await service.monthlySummary(b);break;
+      case 'xs-source':payload=await require('./exec-slides').source({sf,store,planner},b);break;
+      case 'xs-get':payload=await require('./exec-slides').get(store,b);break;
+      case 'xs-save':{if(service.readOnly)throw Error('Sample preview is read-only.');const a=await audit.actor(sf).catch(()=>null);payload=await require('./exec-slides').save(store,b,a&&a.name||'');break;}
       case 'epic-summary-get':payload=await require('./epic-summary').get(service,b);break;
       case 'epic-summary-get-many':payload=await require('./epic-summary').getMany(service,b);break;
       case 'epic-summary-save':payload=await require('./epic-summary').save(service,b);break;
