@@ -279,7 +279,7 @@ async function editPlan(store, teamId, edit, by) {
 async function planEdits(store, teamId, after, cid) {
   planKey(teamId); const t = Date.now(); if (!hasJournal(store)) return { edits: [], own: [], cur: t - journal.SETTLE_MS, n: 0, oldest: 0 };
   const j = await journal.read(store, teamId, Math.max(Number(after) || 0, t - 15 * 60000));
-  return { edits: j.edits.filter(e => !cid || e.cid !== cid).map(({ docs, ...e }) => ({ ...e, ops: cleanOps(e.ops) })), own: j.edits.filter(e => cid && e.cid === cid).map(e => ({ id: e.id, at: e.at })), cur: t - journal.SETTLE_MS, n: j.edits.length, oldest: j.edits.length ? j.edits[0].at : 0 };
+  return { edits: j.edits.filter(e => !cid || e.cid !== cid).map(({ docs, ...e }) => ({ ...e, ops: cleanOps(e.ops) })), own: j.edits.filter(e => cid && e.cid === cid).map(e => ({ id: e.id, at: e.at })), cur: Math.min(t - journal.SETTLE_MS, j.safe == null ? Infinity : j.safe), n: j.edits.length, oldest: j.edits.length ? j.edits[0].at : 0 };
 }
 /** Fold settled journal edits into the full copy of the plan and delete their rows. Safe to run from several browsers: the revision check lets one win. */
 async function compactPlan(store, teamId) {
@@ -958,17 +958,9 @@ async function syncEpics(sf, teamId, epics) {
   }
   const todo = items.filter(it => !it.err), ids = [...new Set(todo.map(it => it.id))];
   if (ids.length) {
-    const scope = await epicScope(sf, teamId), withOut = todo.some(it => typeof it.x.outcome === 'string');
-    const rows = byId((await sf.query(`SELECT Id${withOut ? ', Epic_Health_Comments__c, Description__c' : ''} FROM ADM_Epic__c WHERE Id IN (${inList(ids)}) AND ${scope.where}`)).records);
-    for (const it of todo) {
-      const cur = rows.get(it.id);
-      if (!cur) { it.err = 'Epic does not belong to this team or its planned releases.'; continue; }
-      if (typeof it.x.outcome === 'string') { // Outcome → first line of Epic Health Comments and below the SMART goal in the Description, written with the other fields
-        const o = it.x.outcome.slice(0, 500), was = cur.Epic_Health_Comments__c || '', next = withOutcome(was, o), wasD = cur.Description__c || '', nextD = withOutcomeDesc(wasD, o).slice(0, 30000);
-        if (next !== was) it.f.Epic_Health_Comments__c = next;
-        if (nextD !== wasD) it.f.Description__c = nextD;
-      }
-    }
+    const scope = await epicScope(sf, teamId);
+    const rows = byId((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Id IN (${inList(ids)}) AND ${scope.where}`)).records);
+    for (const it of todo) if (!rows.get(it.id)) it.err = 'Epic does not belong to this team or its planned releases.';
     // The same epic twice in one batch is written in order, one after the other.
     const send = todo.filter(it => !it.err && Object.keys(it.f).length), rounds = [];
     for (const it of send) { let k = rounds.findIndex(r => !r.some(y => y.id === it.id)); if (k < 0) { rounds.push([]); k = rounds.length - 1; } rounds[k].push(it); }
@@ -978,6 +970,25 @@ async function syncEpics(sf, teamId, epics) {
       again.forEach(it => { delete it.f.OwnerId; });
       const res2 = again.length ? await updateMany(sf, 'ADM_Epic__c', again.map(it => ({ id: it.id, f: it.f }))) : [];
       part.forEach((it, k) => { const j = again.indexOf(it), r = j >= 0 ? res2[j] : res[k]; if (!good(r)) it.err = plain(errText(r)) || 'GUS rejected the update.'; });
+    }
+    // Outcome → first line of Epic Health Comments and below the SMART goal in the Description. Read and written after the core fields and on its own,
+    // so a field GUS will not let this user read or write never fails the name, owner, release or effort.
+    const outs = todo.filter(it => !it.err && typeof it.x.outcome === 'string');
+    if (outs.length) {
+      try {
+        const cur = byId((await sf.query(`SELECT Id, Epic_Health_Comments__c, Description__c FROM ADM_Epic__c WHERE Id IN (${inList([...new Set(outs.map(it => it.id))])})`)).records), up = [];
+        for (const it of outs) {
+          const c = cur.get(it.id) || {}, o = it.x.outcome.slice(0, 500), was = c.Epic_Health_Comments__c || '', next = withOutcome(was, o), wasD = c.Description__c || '', nextD = withOutcomeDesc(wasD, o).slice(0, 30000), f = {};
+          if (next !== was) f.Epic_Health_Comments__c = next;
+          if (cur.get(it.id) && nextD !== wasD) f.Description__c = nextD;
+          if (Object.keys(f).length) up.push({ it, f });
+        }
+        const seen = new Set(), first = up.filter(u => !seen.has(u.it.id) && seen.add(u.it.id)), later = up.filter(u => !first.includes(u));
+        for (const grp of [first, later]) for (let i = 0; i < grp.length; i += 200) {
+          const part = grp.slice(i, i + 200), res = await updateMany(sf, 'ADM_Epic__c', part.map(u => ({ id: u.it.id, f: u.f })));
+          part.forEach((u, k) => { if (!good(res[k])) u.it.err = 'Outcome not written to the epic: ' + (plain(errText(res[k])) || 'GUS rejected the update.'); });
+        }
+      } catch (e) { outs.forEach(it => { it.err = 'Outcome not written to the epic: ' + plain(String(e && e.message || e)); }); }
     }
   }
   refsCache.delete(teamId);

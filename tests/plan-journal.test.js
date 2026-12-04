@@ -112,3 +112,10 @@ test('Save to GUS refuses to use a plan read without the journal',async()=>{
   await assert.rejects(()=>getPlan(store,T,null,true),/could not be read/);
   assert.ok((await getPlan(store,T)).plan);
 });
+test('an open planner\'s poll that hits the row limit does not move its cursor past edits it did not get',async()=>{
+  const store=mkStore(),ctx=ctxOf(store);await handleRequest(ctx({action:'plan-save',teamId:T,plan:draft(),revision:null}));
+  const realQ=store.sf.query;store.sf.query=async q=>{const r=await realQ(q);const recs=[...r.records];while(recs.length<2000)recs.push({Title:'x',Description:'junk',CreatedDate:new Date().toISOString()});return {records:recs,done:true};};
+  try{const pe=(await handleRequest(ctx({action:'plan-edits',teamId:T,after:12345,cid:'x'}))).payload;assert.ok(pe.cur<=12345||pe.cur===0,String(pe.cur));}
+  finally{store.sf.query=realQ;}
+  const pe=(await handleRequest(ctx({action:'plan-edits',teamId:T,after:0,cid:'x'}))).payload;assert.ok(pe.cur>Date.now()-60000);
+});
