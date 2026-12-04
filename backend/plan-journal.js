@@ -49,10 +49,12 @@ async function append(store, teamId, edit, by) {
 }
 
 /** Complete edits stamped after `afterMs`, oldest first (server time, then id). Rows are matched by CreatedDate with a wide margin for clock drift. */
-async function read(store, teamId, afterMs) {
+// oldest: rows oldest first (fold and full reads); otherwise newest first (an open planner's poll). When the row limit is hit, `safe` is the
+// latest edit time that is certainly complete in what was read: callers never move the cursor past it, so no edit is skipped.
+async function read(store, teamId, afterMs, oldest) {
   const title = store.title('settings', jid(teamId)), after = Number(afterMs) || 0;
   const where = `Title = '${title}'` + (after > 0 ? ` AND CreatedDate >= ${soqlTime(after - 10 * 60000)}` : '');
-  const res = await store.sf.query(`SELECT Id, ContentDocumentId, Description, CreatedDate FROM ContentVersion WHERE ${where} ORDER BY CreatedDate DESC, Id DESC LIMIT 2000`);
+  const res = await store.sf.query(`SELECT Id, ContentDocumentId, Description, CreatedDate FROM ContentVersion WHERE ${where} ORDER BY CreatedDate ${oldest ? 'ASC, Id ASC' : 'DESC, Id DESC'} LIMIT 2000`);
   const rows = (res && res.records) || [], sets = new Map();
   for (const r of rows) {
     const m = String(r.Description || '').match(/^cfse1:([a-z0-9]{8,32})\.([a-z0-9]{1,12}):(\d+):(\d+):(.+)$/s); if (!m) continue;
@@ -68,17 +70,20 @@ async function read(store, teamId, afterMs) {
     if (prev) { prev.docs.push(...e.docs); if (e.at < prev.at) { e.docs = prev.docs; byId.set(e.id, e); } } else byId.set(e.id, e); // a retried request: the first copy counts
   }
   const edits = [...byId.values()].filter(e => e.at > after).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
-  return { edits, full: rows.length >= 2000 };
+  const full = rows.length >= 2000;
+  let safe = Infinity;
+  if (full) { const last = Date.parse(rows[rows.length - 1].CreatedDate) || 0; safe = oldest ? last - SETTLE_MS - 60000 : 0; } // newest first: nothing older is certain
+  return { edits: full ? edits.filter(e => e.at <= safe) : edits, full, safe };
 }
 
 /** The plan with every unfolded edit applied, for getPlan. */
 async function replay(store, teamId, plan) {
   const cur = Number(plan && plan.editCur) || 0, t = Date.now();
-  let j = { edits: [] };
-  try { j = await read(store, teamId, cur); } catch (_) { /* the full copy still loads */ }
+  let j = { edits: [], safe: Infinity }, failed = false;
+  try { j = await read(store, teamId, cur, true); } catch (_) { failed = true; /* the full copy still loads; server writers refuse to save it (see getPlan strict) */ }
   const out = applyOps(JSON.parse(JSON.stringify(plan || {})), j.edits.flatMap(e => e.ops));
   const recent = j.edits.filter(e => e.at > t - 120000).map(e => e.id);
-  return { plan: out, edits: j.edits.length, recent, oldest: j.edits.length ? j.edits[0].at : 0, readAt: t };
+  return { plan: out, edits: j.edits.length, recent, oldest: j.edits.length ? j.edits[0].at : 0, readAt: t, safe: j.safe, failed };
 }
 
 /** Delete the rows of folded edits (best effort, about 6 s). */

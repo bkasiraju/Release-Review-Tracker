@@ -2054,7 +2054,7 @@ function descTipHtml(e,st){
 function showTip(host){
   if(host.dataset.tipDesc){const e=findE(host.dataset.tipDesc);if(!e)return;P.descC=P.descC||new Map();const key=tipKey(host),hit=P.descC.get(e.gusId||e.id);
     hideTip();ttEl=document.createElement('div');ttEl.className='pl-tt pl-tt-goal pl-tt-desc';ttEl.dataset.for=key;ttEl.setAttribute('role','tooltip');
-    ttEl.innerHTML=descTipHtml(e,hit&&Date.now()-hit.t<120000?hit.html:(e.gusId?'loading':e.description||''));H.popHost().appendChild(ttEl);
+    ttEl.innerHTML=descTipHtml(e,hit&&Date.now()-hit.t<120000?hit.html:(e.gusId?'loading':e.description?esc(String(e.description)):''));H.popHost().appendChild(ttEl);
     const place=()=>{if(!ttEl||ttEl.dataset.for!==key)return;const r=host.getBoundingClientRect(),w=ttEl.offsetWidth,h=ttEl.offsetHeight;let top=r.bottom+8;if(top+h>innerHeight-8)top=Math.max(8,r.top-h-8);ttEl.style.left=Math.min(Math.max(8,r.left-12),innerWidth-w-8)+'px';ttEl.style.top=top+'px';};place();
     if(e.gusId&&!(hit&&Date.now()-hit.t<120000))call('plan-epic-desc',{teamId:H.team.Id,id:e.gusId}).then(r=>{const html=r&&r.html||'';P.descC.set(e.gusId,{html,t:Date.now()});if(ttEl&&ttEl.dataset.for===key){ttEl.innerHTML=descTipHtml(e,html);place();}}).catch(()=>{if(ttEl&&ttEl.dataset.for===key){ttEl.innerHTML=descTipHtml(e,'error');place();}});
     return;}

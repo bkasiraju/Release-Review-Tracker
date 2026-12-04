@@ -77,3 +77,38 @@ test('plan edits are refused when malformed',async()=>{
   for(const ops of [[],[{o:'zz'}],[{o:'ef',e:'__proto__',k:'x',v:1}]]){const r=await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit(ops)}));assert.equal(r.ok,false);}
   assert.equal((await handleRequest(ctx({action:'plan-edit',teamId:T,edit:{id:'bad id',ops:[{o:'rk',k:'x',v:1}]}}))).ok,false);
 });
+test('edit values are cleaned like a full save before teammates receive them (no markup, unknown fields or bad links)',async()=>{
+  const store=mkStore(),ctx=ctxOf(store);await handleRequest(ctx({action:'plan-save',teamId:T,plan:draft(),revision:null}));
+  const bad='<img src=x onerror=alert(1)>';
+  const r=await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit([{o:'ef',e:'e1',k:'description',v:bad},{o:'ef',e:'e1',k:'doc',v:'javascript:alert(1)'},{o:'ef',e:'e2',k:'name',v:'x'.repeat(400)},
+    {o:'ea',e:'e8',v:{id:'e8',projectId:'p1',name:'Evil',description:bad,onclick:bad,workstreams:[{id:'w8',name:'W',evil:bad}]}},{o:'rk',k:'evilKey',v:bad}],'tabX')}));
+  assert.equal(r.ok,true,JSON.stringify(r));
+  const pe=(await handleRequest(ctx({action:'plan-edits',teamId:T,after:0,cid:'other'}))).payload,ops=pe.edits[0].ops,s=JSON.stringify(ops);
+  assert.ok(!s.includes('onerror')&&!s.includes('javascript:')&&!s.includes('evilKey'),s);
+  assert.equal(ops.find(o=>o.o==='ef'&&o.e==='e2').v.length,255);
+  const p=(await handleRequest(ctx({action:'plan-get',teamId:T}))).payload.plan;assert.ok(!JSON.stringify(p).includes('onerror'));assert.ok(p.epics.find(e=>e.id==='e8'));
+});
+test('the journal cursor cannot be pushed ahead through any save path',async()=>{
+  const store=mkStore(),ctx=ctxOf(store);await handleRequest(ctx({action:'plan-save',teamId:T,plan:{...draft(),editCur:9e15},revision:null}));
+  assert.ok(!(store.mem['plan-'+T].plan.editCur>Date.now()));
+  const rev=store.mem['plan-'+T].revision;
+  await handleRequest(ctx({action:'plan-save',teamId:T,change:{rest:{editCur:{before:0,after:9e15}}},revision:rev}));
+  assert.ok(!(store.mem['plan-'+T].plan.editCur>Date.now()));
+  await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit([{o:'ef',e:'e1',k:'name',v:'Still here'}])}));
+  assert.equal((await handleRequest(ctx({action:'plan-get',teamId:T}))).payload.plan.epics[0].name,'Still here');
+});
+test('a journal read that hits the row limit never moves the cursor past edits it did not see',async()=>{
+  const store=mkStore(),ctx=ctxOf(store);await handleRequest(ctx({action:'plan-save',teamId:T,plan:draft(),revision:null}));
+  await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit([{o:'ef',e:'e1',k:'name',v:'Seen'}])}));
+  const realQ=store.sf.query;store.sf.query=async q=>{const r=await realQ(q);const recs=[...r.records];while(recs.length<2000)recs.push({Title:'x',Description:'junk',CreatedDate:new Date().toISOString()});return {records:recs,done:true};};
+  const realNow=Date.now;Date.now=()=>realNow()+60000;
+  try{const r=await handleRequest(ctx({action:'plan-compact',teamId:T}));assert.equal(r.payload.folded,0);
+    const g=(await handleRequest(ctx({action:'plan-get',teamId:T}))).payload;assert.ok(!(g.plan.editCur>0),String(g.plan.editCur));}
+  finally{Date.now=realNow;store.sf.query=realQ;}
+});
+test('Save to GUS refuses to use a plan read without the journal',async()=>{
+  const store=mkStore();store.sf.query=async()=>{throw Error('down');};
+  const {getPlan}=require('../backend/plan');
+  await assert.rejects(()=>getPlan(store,T,null,true),/could not be read/);
+  assert.ok((await getPlan(store,T)).plan);
+});
