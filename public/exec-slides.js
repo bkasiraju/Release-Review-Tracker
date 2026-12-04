@@ -38,10 +38,10 @@ function draftNoAi(src){
   const plans=src.planEpics.filter(e=>e.line==='ATL').concat(src.planEpics.filter(e=>e.line!=='ATL')).slice(0,4).map(e=>({lead:clip(strip(e.name),70),text:clip(e.smartGoal||e.outcome||'',140)}));
   const deps=[],risks=[];
   for(const e of src.winsEpics.concat([])){
-    for(const s of sentencesWith(e.update+' '+e.pathToGreen,/\bdepend|\bblocked on|\bwaiting (?:on|for)|\bneeds? (?:from|support)|\bpartner team|\bupstream/i))if(deps.length<3&&!deps.some(d=>d.text===s))deps.push({lead:clip(strip(e.name),50),text:clip(s,130)});
-    if(/watch|blocked|at risk|red|yellow/i.test(e.health)&&risks.length<3)risks.push({lead:clip(strip(e.name),50)+' ('+e.health+')',text:clip(e.pathToGreen||firstSentence(e.update),130)});
+    for(const s of sentencesWith(e.update+' '+e.pathToGreen,/\bdepend|\bblocked on|\bwaiting (?:on|for)|\bneeds? (?:from|support)|\bpartner team|\bupstream/i))if(deps.length<2&&!deps.some(d=>d.text===s))deps.push({lead:clip(strip(e.name),50),text:clip(s,115)});
+    if(/watch|blocked|at risk|red|yellow/i.test(e.health)&&risks.length<2)risks.push({lead:clip(strip(e.name),50)+' ('+e.health+')',text:clip(e.pathToGreen||firstSentence(e.update),115)});
   }
-  for(const e of src.winsEpics)if(risks.length<3)for(const s of sentencesWith(e.update,/\brisk|\bdelay|\bslip|\bregression|\bconcern/i))if(risks.length<3&&!risks.some(r=>r.text===s))risks.push({lead:clip(strip(e.name),50),text:clip(s,130)});
+  for(const e of src.winsEpics)if(risks.length<2)for(const s of sentencesWith(e.update,/\brisk|\bdelay|\bslip|\bregression|\bconcern/i))if(risks.length<2&&!risks.some(r=>r.text===s))risks.push({lead:clip(strip(e.name),50),text:clip(s,115)});
   return {wins,plans,deps,risks};
 }
 const SYSTEM='You write one slide of an executive release readout for engineering leadership. Use ONLY the supplied evidence; never invent work, numbers, dates, teams or people. '+
@@ -49,8 +49,9 @@ const SYSTEM='You write one slide of an executive release readout for engineerin
  '"lead" is a 2-6 word bold phrase naming the item; "text" is one crisp sentence (at most 22 words) with the concrete outcome or metric from the evidence. '+
  'wins: 3-5 most significant delivered or near-delivered results of the wins release (prefer Completed / On Track epics and the AI summarised accomplishments). '+
  'plans: 3-4 items from the plans list, keeping the given order (ATL items first as listed), stated as the goal. '+
- 'dependencies: 0-3 items only where the evidence names a dependency on another team, service or decision; empty array otherwise. '+
- 'risks: 0-3 items only where the evidence shows Watch/Blocked health, a slip, a regression or an open concern; empty array otherwise. No markdown.';
+ 'dependencies: 0-2 items only where the evidence names a dependency on another team, service or decision; empty array otherwise. '+
+ 'risks: 0-2 items only where the evidence shows Watch/Blocked health, a slip, a regression or an open concern; empty array otherwise. '+
+ 'For dependencies and risks the panel is small and must stay as readable as the wins and plans panels: "lead" at most 4 words and "text" ONE short sentence of at most 14 words (the blocker and what it affects, no background). No markdown.';
 function evidence(team,src){
   const w=src.winsEpics.slice(0,24).map(e=>`- ${strip(e.name)} | health: ${e.health||'n/a'}${e.ai&&e.ai.headline?` | AI headline: ${clip(e.ai.headline,240)}`:''}${e.ai&&e.ai.accomplishments.length?` | AI accomplishments: ${e.ai.accomplishments.map(x=>clip(x,200)).join(' ; ')}`:''}${e.update?` | latest update: ${clip(e.update,420)}`:''}${e.pathToGreen?` | path to green: ${clip(e.pathToGreen,220)}`:''}`).join('\n');
   const p=src.planEpics.slice(0,30).map(e=>`${e.rank}. [${e.line}${e.priority!==''?' P'+e.priority:''}] ${strip(e.name)}${e.smartGoal?` | goal: ${clip(e.smartGoal,260)}`:''}${e.outcome?` | outcome: ${clip(e.outcome,160)}`:''}`).join('\n');
@@ -59,7 +60,7 @@ function evidence(team,src){
 function parseAi(out){
   const t=String(out&&(out.text||out.content||out.message)||out||''),m=t.match(/\{[\s\S]*\}/);if(!m)throw Error('no JSON');const j=JSON.parse(m[0]);
   const L=(a,n)=>(Array.isArray(a)?a:[]).map(x=>({lead:clip(x&&x.lead,80),text:clip(x&&x.text,260)})).filter(x=>x.lead||x.text).slice(0,n);
-  const r={wins:L(j.wins,6),plans:L(j.plans,6),deps:L(j.dependencies||j.deps,4),risks:L(j.risks,4)};if(!r.wins.length&&!r.plans.length)throw Error('empty');return r;
+  const short=a=>a.map(x=>({lead:clip(x.lead,50),text:clip(x.text,115)})),r={wins:L(j.wins,6),plans:L(j.plans,6),deps:short(L(j.dependencies||j.deps,2)),risks:short(L(j.risks,2))};if(!r.wins.length&&!r.plans.length)throw Error('empty');return r;
 }
 async function draftTeam(t,useAi,note){
   note(`${LABEL(t)}: reading GUS and the planner…`);
@@ -69,7 +70,7 @@ async function draftTeam(t,useAi,note){
   if(!d)d=draftNoAi(src);if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);
   const stats=`${src.winsEpics.length} epics in ${src.winReleases.join(', ')||'no '+S.wins+' release'} · ${src.planEpics.length} planned in ${src.planReleases.join(', ')||S.plans}`;
   return {kind:'team',teamId:t.Id,title:LABEL(t),subtitle:stats,winsTitle:`${S.wins} Wins 🏆`,plansTitle:`${S.plans} Plans 🚀`,riskTitle:'Dependencies and Risks',
-    wins:li(d.wins),plans:li(d.plans),deps:li(d.deps.slice(0,2),'None reported in the GUS updates.'),risks:li(d.risks.slice(0,3),'None reported in the GUS updates.'),_how:how};
+    wins:li(d.wins),plans:li(d.plans),deps:li(d.deps.slice(0,2),'None reported in the GUS updates.'),risks:li(d.risks.slice(0,2),'None reported in the GUS updates.'),_how:how};
 }
 
 /* ---------- rendering ---------- */

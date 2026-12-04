@@ -78,6 +78,15 @@ with tempfile.TemporaryDirectory() as tmp:
             k = float(page.evaluate("document.querySelector('.xs-slide[data-xi=\"1\"] [data-p=\"wins\"]').dataset.k"))
             fits = page.evaluate("(()=>{const n=document.querySelector('.xs-slide[data-xi=\"1\"] [data-p=\"wins\"]');return n.scrollHeight<=n.clientHeight+1&&!n.classList.contains('xs-over');})()")
             check(k < 1.4 and fits, 'long panel text shrinks to fit (14pt start, now %.0fpt) and is not cut off' % (k * 10))
+            def risk_k(items, words):
+                t = ' '.join('word' for _ in range(words))
+                page.evaluate("""([n,t])=>{const li=(k)=>'<ul>'+Array.from({length:n},(_,i)=>'<li><b>Item '+i+'</b>: '+t+'</li>').join('')+'</ul>';
+                  const d=document.querySelector('.xs-slide[data-xi="1"] [data-xf="deps"]'),r=document.querySelector('.xs-slide[data-xi="1"] [data-xf="risks"]');
+                  d.innerHTML=li();r.innerHTML=li();d.dispatchEvent(new Event('input',{bubbles:true}));}""", [items, t])
+                page.wait_for_timeout(400)
+                return float(page.evaluate("document.querySelector('.xs-slide[data-xi=\"1\"] [data-p=\"risk\"]').dataset.k"))
+            k_short, k_long = risk_k(2, 14), risk_k(3, 32)
+            check(k_short >= 1.2 and k_short > k_long, 'Dependencies and Risks: 2+2 short items stay at %.0fpt (long 3+3 items shrink to %.0fpt)' % (k_short * 10, k_long * 10))
             page.evaluate("""(()=>{const n=document.querySelector('.xs-slide[data-xi="1"] [data-xf="wins"]');n.innerHTML='<ul><li><b>Edited lead</b>: EDITED-TEXT &amp; more</li></ul>';n.dispatchEvent(new Event('input',{bubbles:true}));})()""")
             page.click('#xs-save'); page.wait_for_function('!RI_XS.busy && !RI_XS.dirty', timeout=15000)
             page.evaluate("Hub.go('home')"); page.wait_for_timeout(300); page.evaluate("RI_XS.deck=null"); page.evaluate("Hub.go('xslides')"); page.wait_for_function('!RI_XS.busy && RI_XS.deck', timeout=15000)

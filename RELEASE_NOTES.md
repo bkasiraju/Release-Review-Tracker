@@ -12,6 +12,11 @@
 - Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
 
 
+### 2.0.0-LIVE r100 (folded)
+- V1 **Dependencies and Risks** slide: the text was too small because up to 2 dependencies and 3 risks of two lines each had to fit the small panel. New drafts now have at most 2 dependencies and 2 risks, each a short sentence (the AI is asked for at most 14 words, a lead of at most 4 words, and the text is clipped to 115 characters; the no-AI draft is clipped the same way). With that content the panel text stays at about 12 pt (3+3 long items shrink to 8 pt). Existing saved decks are not changed: Regenerate to get the shorter text, or edit the panel.
+- Tests: `tests/browser_exec_slides.py` checks the panel size for short against long content.
+- Verification: fixture only (layout measured with synthetic text; the real AI wording was not exercised). Production check after deploy: see below.
+
 ### 2.0.0-LIVE r99 (folded)
 - From the r98 re-review (static-only, ApproveWithCaveats, no blockers):
   - **Busy lock:** if a save failed, or you typed while it ran, after the page had been re-rendered mid-save, the slides and the Generate, format, release and team controls stayed disabled until you left the page. They are now unlocked on the page you see.
