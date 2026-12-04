@@ -326,7 +326,7 @@ test('Quality Lead: kept by cleanPlan, written on create and sync (clear only wh
   assert.deepEqual(c.epics[0].roles,{qa:{id:QA,name:'Q Lead'}});assert.equal('roles' in c.epics[1],false); // unknown epics stay "not read from GUS yet"
   const l=[];await plan.createEpic(sfMock(l),T,{name:'With QA',leadId:ENG,priority:0,releaseId:REL,roles:{qa:QA},project:{gusId:'a1PEE00000PRJ0001A'}});
   assert.equal(l.find(x=>x[0]==='c'&&x[1]==='ADM_Epic__c')[2].Quality_Lead__c,QA);
-  const log=[],base=sfMock(log),sf={...base,async query(q){if(/FROM ADM_Epic__c/.test(q)&&/WHERE Id =/.test(q))return {records:[{Id:'a0XEE00000EPC0001A'}]};return base.query(q);}};
+  const log=[],base=sfMock(log),sf={...base,async query(q){if(/FROM ADM_Epic__c/.test(q)&&/WHERE Id (=|IN)/.test(q))return {records:[{Id:'a0XEE00000EPC0001A'}]};return base.query(q);}};
   await plan.syncEpics(sf,T,[{gusId:'a0XEE00000EPC0001A',roles:{qa:QA,design:''}},{gusId:'a0XEE00000EPC0001A',name:'Only name'}]);
   const ups=log.filter(x=>x[0]==='u'&&x[1]==='ADM_Epic__c');
   assert.equal(ups[0][3].Quality_Lead__c,QA);assert.equal(ups[0][3].Design_Lead__c,null);
@@ -418,4 +418,25 @@ test('Plain-text header: a bare "<" (as in "<250 ms") is text, not a tag: no tru
   assert.equal(d, 'SMART Goal: Reduce p95 to <250 ms by Q4\n\nOutcome: <1% errors\n\nProject: P');
   assert.equal(withSmartGoal(d, 'p99 <300 ms'), 'SMART Goal: p99 <300 ms\n\nOutcome: <1% errors\n\nProject: P');
   assert.equal(descHead('Outcome: <5 min restores\n\nBody').outcome, '<5 min restores');
+});
+
+test('syncEpics and syncWorkstreams cost a fixed number of GUS calls per batch: one check each and one composite update',async()=>{
+  const E=['a0XEE00000EPC0001A','a0XEE00000EPC0002A','a0XEE00000EPC0003A'],W=['a07EE00000WRK0001A','a07EE00000WRK0002A'],qs=[],reqs=[],ups=[];
+  const sf={async query(q){qs.push(q);if(/FROM ADM_Planned_Release__c/.test(q))return {records:[]};if(/FROM ADM_Epic__c/.test(q))return {records:E.slice(0,2).map(Id=>({Id}))};
+      if(/FROM ADM_Work__c/.test(q))return {records:W.map(Id=>({Id,Subject__c:'WS: Old',Details__c:'Work (planned 2 days)'}))};return {records:[]};},
+    async request(o){reqs.push(o);const b=JSON.parse(o.body);return b.records.map(r=>r.OwnerId==='005EE00000BAD001AA'?{id:r.Id,success:false,errors:[{message:'inactive owner'}]}:{id:r.Id,success:true,errors:[]});},
+    async update(o,id,f){ups.push([id,f]);return {success:true};}};
+  const r=await plan.syncEpics(sf,T,[{gusId:E[0],name:'A'},{gusId:E[1],name:'B',leadId:'005EE00000BAD001AA'},{gusId:E[2],name:'C'}]);
+  assert.deepEqual(r.results.map(x=>x.ok),[true,true,false]);assert.match(r.results[2].err,/does not belong/);
+  assert.equal(qs.filter(q=>/FROM ADM_Epic__c/.test(q)).length,1);
+  // one call for both epics; GUS refused the owner of B, so B alone is sent again without it
+  assert.equal(reqs.length,1);assert.equal(reqs[0].method,'PATCH');assert.match(reqs[0].url,/composite\/sobjects$/);assert.equal(JSON.parse(reqs[0].body).records.length,2);
+  assert.equal(JSON.parse(reqs[0].body).allOrNone,false);assert.deepEqual(ups.map(([id,f])=>[id,f.Name,'OwnerId' in f]),[[E[1],'B',false]]);
+  qs.length=0;reqs.length=0;
+  const w=await plan.syncWorkstreams(sf,T,[{gusId:W[0],name:'New',days:3,epicName:'E'},{gusId:W[1],assigneeId:ENG}]);
+  assert.deepEqual(w.results.map(x=>x.ok),[true,true]);assert.equal(qs.length,1);assert.equal(reqs.length,1);
+  assert.deepEqual(JSON.parse(reqs[0].body).records.map(x=>x.attributes.type),['ADM_Work__c','ADM_Work__c']);assert.equal(JSON.parse(reqs[0].body).records[0].Subject__c,'WS: New');
+  // an unreadable composite answer: written again one by one (an update is safe to repeat)
+  const sf2={...sf,async request(){return {status:500};}};ups.length=0;
+  const r2=await plan.syncEpics(sf2,T,[{gusId:E[0],name:'A'},{gusId:E[1],name:'B'}]);assert.deepEqual(r2.results.map(x=>x.ok),[true,true]);assert.equal(ups.length,2);
 });

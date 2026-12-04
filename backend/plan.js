@@ -822,14 +822,17 @@ async function createWorkstream(sf, teamId, input) {
 /** Write edits made on the dashboard through to workstream stories that already exist in GUS (name, assignee, planned days). Only this team's stories (owned by the team, or under one of its epics) are touched, whether the dashboard or GUS created them. */
 async function syncWorkstreams(sf, teamId, items) {
   planKey(teamId);
-  const out = [];
-  for (const x of (Array.isArray(items) ? items : []).slice(0, 100)) {
-    const id = gid(x && x.gusId);
-    if (!id) { out.push({ gusId: '', ok: false, err: 'Not a GUS workstream' }); continue; }
+  const list = (Array.isArray(items) ? items : []).slice(0, 100).map(x => ({ x, id: gid(x && x.gusId), f: {}, err: '' }));
+  list.forEach(it => { if (!it.id) it.err = 'Not a GUS workstream'; });
+  const ids = [...new Set(list.filter(it => !it.err).map(it => it.id))];
+  // One read for the whole batch: only this team's stories (owned by the team, or under one of its epics).
+  const rows = ids.length ? byId((await sf.query(`SELECT Id, Subject__c, Details__c FROM ADM_Work__c WHERE Id IN (${inList(ids)}) AND RecordType.Name = 'User Story' AND (Scrum_Team__c = '${teamId}' OR Epic__r.Team__c = '${teamId}')`)).records) : byId([]);
+  for (const it of list) {
+    if (it.err) continue;
+    const { x, f } = it;
     try {
-      const w = ((await sf.query(`SELECT Id, Subject__c, Details__c FROM ADM_Work__c WHERE Id = '${id}' AND RecordType.Name = 'User Story' AND (Scrum_Team__c = '${teamId}' OR Epic__r.Team__c = '${teamId}') LIMIT 1`)).records || [])[0];
+      const w = rows.get(it.id);
       if (!w) throw new Error('This story is owned by another team and is not under one of this team\'s epics, so the dashboard does not change it.');
-      const f = {};
       if (x.name != null) { const n = text(x.name, 200); if (!n) throw new Error('Workstream name cannot be empty.'); const cur = String(w.Subject__c || ''), pre = cur.startsWith(WS_PREFIX) ? WS_PREFIX : ''; if (cur !== pre + n) f.Subject__c = pre + n; } // a story made in GUS keeps its subject as is (no "WS: " added)
       const a = gid(x.assigneeId); if (a) f.Assignee__c = a;
       if (x.days != null && Number(x.days) > 0) {
@@ -838,13 +841,15 @@ async function syncWorkstreams(sf, teamId, items) {
         // Only a dashboard-made story ("WS: " title) gets the template; a story written in GUS keeps its own details (its days are read from its story points).
         else if (x.name != null && x.epicName && String(w.Subject__c || '').startsWith(WS_PREFIX)) f.Details__c = wsDetails(text(x.epicName, 255), text(x.name, 200), d);
       }
-      if (!Object.keys(f).length) { out.push({ gusId: id, ok: true }); continue; }
-      const r = await sf.update('ADM_Work__c', id, f);
-      if (r && !ok(r)) throw new Error(plain(errText(r)) || 'GUS rejected the update.');
-      out.push({ gusId: id, ok: true });
-    } catch (e) { out.push({ gusId: id, ok: false, err: String(e && e.message || e) }); }
+    } catch (e) { it.err = String(e && e.message || e); }
   }
-  return { results: out };
+  const send = list.filter(it => !it.err && Object.keys(it.f).length), rounds = [];
+  for (const it of send) { let k = rounds.findIndex(r => !r.some(y => y.id === it.id)); if (k < 0) { rounds.push([]); k = rounds.length - 1; } rounds[k].push(it); }
+  for (const round of rounds) for (let i = 0; i < round.length; i += 200) {
+    const part = round.slice(i, i + 200), res = await updateMany(sf, 'ADM_Work__c', part.map(it => ({ id: it.id, f: it.f })));
+    part.forEach((it, k) => { if (!good(res[k])) it.err = plain(errText(res[k])) || 'GUS rejected the update.'; });
+  }
+  return { results: list.map(it => it.err ? { gusId: it.id, ok: false, err: it.err } : { gusId: it.id, ok: true }) };
 }
 
 /** Re-parent a workstream story under another epic of this team, so a move on the dashboard is a move in GUS too (not a copy). */
@@ -909,49 +914,74 @@ async function findEpics(sf, teamId, query) {
   return { epics: rows.map(r => ownProject(epicRow(r))), note };
 }
 
-// Write edits made in the plan grid through to epics that already exist in GUS (name, development lead = owner, planned release, effort).
+/** Update many records in one GUS call (composite sObject collection, up to 200, each record on its own), or one by one where that API is not available. Returns one result per record, in order. */
+async function updateMany(sf, type, recs) {
+  if (!recs.length) return [];
+  if (recs.length > 1 && typeof sf.request === 'function') {
+    let r = null;
+    try { r = await sf.request({ method: 'PATCH', url: '/services/data/v62.0/composite/sobjects', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ allOrNone: false, records: recs.map(x => ({ attributes: { type }, Id: x.id, ...x.f })) }) }); } catch (e) { r = null; }
+    if (r && !Array.isArray(r) && typeof r.body === 'string') { try { r = JSON.parse(r.body); } catch (_) { r = null; } }
+    else if (r && !Array.isArray(r) && Array.isArray(r.body)) r = r.body;
+    if (Array.isArray(r) && r.length === recs.length) return r;
+  } // an unreadable answer: the same values are written again one by one (an update is safe to repeat)
+  const out = [];
+  for (const x of recs) { try { out.push(await sf.update(type, x.id, x.f)); } catch (e) { out.push({ success: false, errors: [{ message: String(e && e.message || e) }] }); } }
+  return out;
+}
+const inList = ids => ids.map(i => `'${i}'`).join(',');
+const good = r => !r || ok(r); // sf.update may answer nothing on success
+// Records found by Id, whether the caller sent the 15- or the 18-character form.
+const byId = rows => { const m = new Map(); for (const r of rows || []) { const id = String(r.Id || ''); m.set(id, r); if (!m.has(id.slice(0, 15))) m.set(id.slice(0, 15), r); } return { get: id => m.get(id) }; };
+
+// Write edits made in the plan grid through to epics that already exist in GUS (name, development lead = owner, planned release, effort, project, outcome).
+// The whole batch costs a fixed number of GUS calls: one project check, one team check (which also reads what the outcome edit rewrites) and one update for all epics.
 async function syncEpics(sf, teamId, epics) {
   planKey(teamId);
-  const out = [];
-  let scope;
-  for (const x of (Array.isArray(epics) ? epics : []).slice(0, 100)) {
-    const id = gid(x && x.gusId), f = {};
-    if (!id) { out.push({ gusId: '', ok: false, err: 'Not a GUS epic' }); continue; }
+  const items = (Array.isArray(epics) ? epics : []).slice(0, 100).map(x => ({ x, id: gid(x && x.gusId), f: {}, err: '' }));
+  for (const it of items) {
+    const { x, f } = it;
+    if (!it.id) { it.err = 'Not a GUS epic'; continue; }
     try {
       if (x.name != null) { const n = text(x.name, 255); if (!n) throw new Error('Epic name cannot be empty.'); if (n.length > EPIC_NAME_MAX) throw new Error(`Epic name is ${n.length} characters; GUS allows at most ${EPIC_NAME_MAX}.`); f.Name = n; }
       if (x.leadId !== undefined) { const l = gid(x.leadId); if (l) { f.Development_Lead__c = l; f.OwnerId = l; } }
       if (x.roles && typeof x.roles === 'object') for (const [k, [fld]] of Object.entries(ROLE_FIELDS)) if (x.roles[k] !== undefined) f[fld] = gid(x.roles[k]) || null; // '' clears it; absent leaves GUS as it is
       if (x.releaseId !== undefined) f.Planned_Release__c = gid(x.releaseId) || null;
       if (x.effort !== undefined) f.Planned_Story_Points__c = days(x.effort);
-      if (x.projectId) {
-        const pj = gid(x.projectId);
-        if (!pj) throw new Error('Not a GUS project.');
-        const okp = ((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Id = '${pj}' LIMIT 1`)).records || [])[0];
-        if (!okp) throw new Error('That project does not exist in GUS.');
-        f.Project__c = pj;
+      if (x.projectId) { const pj = gid(x.projectId); if (!pj) throw new Error('Not a GUS project.'); f.Project__c = pj; }
+    } catch (e) { it.err = String(e && e.message || e); }
+  }
+  const live = items.filter(it => !it.err);
+  const pjs = [...new Set(live.map(it => it.f.Project__c).filter(Boolean))];
+  if (pjs.length) {
+    const have = byId((await sf.query(`SELECT Id FROM PPM_Project__c WHERE Id IN (${inList(pjs)})`)).records);
+    for (const it of live) if (it.f.Project__c && !have.get(it.f.Project__c)) it.err = 'That project does not exist in GUS.';
+  }
+  const todo = items.filter(it => !it.err), ids = [...new Set(todo.map(it => it.id))];
+  if (ids.length) {
+    const scope = await epicScope(sf, teamId), withOut = todo.some(it => typeof it.x.outcome === 'string');
+    const rows = byId((await sf.query(`SELECT Id${withOut ? ', Epic_Health_Comments__c, Description__c' : ''} FROM ADM_Epic__c WHERE Id IN (${inList(ids)}) AND ${scope.where}`)).records);
+    for (const it of todo) {
+      const cur = rows.get(it.id);
+      if (!cur) { it.err = 'Epic does not belong to this team or its planned releases.'; continue; }
+      if (typeof it.x.outcome === 'string') { // Outcome → first line of Epic Health Comments and below the SMART goal in the Description, written with the other fields
+        const o = it.x.outcome.slice(0, 500), was = cur.Epic_Health_Comments__c || '', next = withOutcome(was, o), wasD = cur.Description__c || '', nextD = withOutcomeDesc(wasD, o).slice(0, 30000);
+        if (next !== was) it.f.Epic_Health_Comments__c = next;
+        if (nextD !== wasD) it.f.Description__c = nextD;
       }
-      const mine = ((await sf.query(`SELECT Id FROM ADM_Epic__c WHERE Id = '${id}' AND ${(scope = scope || await epicScope(sf, teamId)).where} LIMIT 1`)).records || [])[0];
-      if (!mine) throw new Error('Epic does not belong to this team or its planned releases.');
-      if (Object.keys(f).length) {
-        let r = await sf.update('ADM_Epic__c', id, f);
-        if (r && !ok(r) && f.OwnerId) { delete f.OwnerId; r = await sf.update('ADM_Epic__c', id, f); }
-        if (r && !ok(r)) throw new Error(plain(errText(r)) || 'GUS rejected the update.');
-      }
-      const res = { gusId: id, ok: true };
-      if (typeof x.outcome === 'string') { // Outcome → first line of Epic Health Comments and below the SMART goal in the Description, written at once when it is edited on the dashboard
-        const cur = ((await sf.query(`SELECT Id, Epic_Health_Comments__c, Description__c FROM ADM_Epic__c WHERE Id = '${id}'`)).records || [])[0];
-        const o = x.outcome.slice(0, 500), up = {};
-        const was = cur ? cur.Epic_Health_Comments__c || '' : '', next = withOutcome(was, o);
-        if (next !== was) up.Epic_Health_Comments__c = next;
-        const wasD = cur ? cur.Description__c || '' : '', nextD = withOutcomeDesc(wasD, o).slice(0, 30000);
-        if (cur && nextD !== wasD) up.Description__c = nextD;
-        if (Object.keys(up).length) { const u = await sf.update('ADM_Epic__c', id, up); if (u && !ok(u)) throw new Error('Outcome not written to the epic: ' + plain(errText(u))); }
-      }
-      out.push(res);
-    } catch (e) { out.push({ gusId: id, ok: false, err: String(e && e.message || e) }); }
+    }
+    // The same epic twice in one batch is written in order, one after the other.
+    const send = todo.filter(it => !it.err && Object.keys(it.f).length), rounds = [];
+    for (const it of send) { let k = rounds.findIndex(r => !r.some(y => y.id === it.id)); if (k < 0) { rounds.push([]); k = rounds.length - 1; } rounds[k].push(it); }
+    for (const round of rounds) for (let i = 0; i < round.length; i += 200) {
+      const part = round.slice(i, i + 200), res = await updateMany(sf, 'ADM_Epic__c', part.map(it => ({ id: it.id, f: it.f })));
+      const again = part.filter((it, k) => !good(res[k]) && it.f.OwnerId); // GUS can refuse the owner (an inactive user, a queue): keep the rest of the edit
+      again.forEach(it => { delete it.f.OwnerId; });
+      const res2 = again.length ? await updateMany(sf, 'ADM_Epic__c', again.map(it => ({ id: it.id, f: it.f }))) : [];
+      part.forEach((it, k) => { const j = again.indexOf(it), r = j >= 0 ? res2[j] : res[k]; if (!good(r)) it.err = plain(errText(r)) || 'GUS rejected the update.'; });
+    }
   }
   refsCache.delete(teamId);
-  return { results: out };
+  return { results: items.map(it => it.err ? { gusId: it.id, ok: false, err: it.err } : { gusId: it.id, ok: true }) };
 }
 
 /** Current GUS project, name and planned release for epics already on the dashboard (this team's epics only), so the dashboard can show what changed in GUS. */
