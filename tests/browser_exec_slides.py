@@ -8,6 +8,7 @@ Fixture server only (never production); the GUS evidence (xs-source) is syntheti
   5. leaving the page while presenting ends the presentation (Present works again)
   6. V2 executive review: Generate asks for the format, V2 drafts title / accomplishments / recent issue (from the typed notes) / priorities
      with a flagship, saves, edits persist, Download HTML is a standalone read-only deck, and the V1 deck is kept separately
+  7. a save that fails after the page re-rendered mid-save does not leave the slides and controls locked
 Exits non-zero on the first failure."""
 import io, json, os, re, socket, subprocess, tempfile, threading, zipfile, posixpath
 from pathlib import Path
@@ -43,10 +44,13 @@ with tempfile.TemporaryDirectory() as tmp:
             page.on('pageerror', lambda e: errors.append(str(e)))
             def route(r):
                 d = json.loads(r.request.post_data or '{}')
-                if d.get('action') == 'xs-source':
+                if d.get('action') == 'xs-save' and fail_save:
+                    fail_save.pop(); page.wait_for_timeout(800); r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': False, 'error': 'This record changed. Reload and try again.'}))
+                elif d.get('action') == 'xs-source':
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': src(d['teamId'])}))
                 else:
                     r.continue_()
+            fail_save = []
             page.route('**/*handler*', route)
             page.goto(f'http://127.0.0.1:{port}/'); page.wait_for_function('window.Hub && Hub.teams && Hub.teams.length', timeout=20000)
             bar = "(()=>{const e=document.getElementById('gus-links');return !!e&&!e.hidden&&e.offsetParent!==null;})()"
@@ -153,8 +157,8 @@ with tempfile.TemporaryDirectory() as tmp:
               try{const r=await RI_XS_V2().draft(Hub.teams.slice(0,1),notes,true,()=>{});return r;}finally{window.AppletAI=keep;}}""", notes)
             sl = ai['slides']; cards = lambda k: [c for x in sl if x['kind'] == 'x2cards' and k in x['title'] for c in x['cards']]
             pc, wc, ii = cards('Priorities'), cards('Accomplishments'), next(x for x in sl if x['kind'] == 'x2issue')
-            check([c['title'] for c in pc] == ['First', 'Second', 'Third'] and pc[0]['tone'] == 'flag' and not pc[0]['statV'] and all('rank' not in c for c in pc + wc),
-                  'AI priorities are put back in plan order, unknown ranks dropped, rank 1 is the flagship, ungrounded stat dropped %s' % [c['title'] for c in pc])
+            check([c['title'] for c in pc] == ['Plan epic 1', 'Plan epic 2', 'Plan epic 3'] and 'y' in pc[0]['body'] and pc[0]['tone'] == 'flag' and not pc[0]['statV'] and all('rank' not in c for c in pc + wc),
+                  'AI priorities are put back in plan order with the plan epic names, unknown ranks dropped, rank 1 is the flagship, ungrounded stat dropped %s' % [c['title'] for c in pc])
             check(wc[0]['statV'] == '6' and wc[1]['statV'] == '', 'AI stats are kept only when the GUS evidence has them (6 regions kept, 2026 launches dropped)')
             check(ii['kicker'] == '' and [x['p'] for x in ii['steps'] if x['p']] == ['Retries piled duplicates on the queue.'] and '2 weeks' not in ii['next'] and 'Capacity reserved' in ii['fix'],
                   'AI issue text is checked against the notes: unnamed customer, 40%% / 5 minutes / 2 weeks dropped %s' % ii['steps'])
@@ -167,6 +171,12 @@ with tempfile.TemporaryDirectory() as tmp:
             page.evaluate("Hub.go('xslides')"); page.wait_for_function('!RI_XS.busy && RI_XS.deck', timeout=15000)
             page.click('[data-xv="v1"]'); page.wait_for_function("!RI_XS.busy && RI_XS.ver==='v1' && RI_XS.deck", timeout=15000)
             check(page.evaluate("RI_XS.deck.format") == 'v1' and 'EDITED-TEXT' in page.inner_text('#xs-deck') and page.is_visible('#xs-ppt'), 'V1 deck is kept separately; switching back shows it with Download PowerPoint')
+            # a save that fails after the page was re-rendered while saving must not leave the controls locked
+            page.evaluate("(()=>{const n=document.querySelector('#xs-deck [data-xf]');n.textContent='LOCK-TEST';n.dispatchEvent(new Event('input',{bubbles:true}));})()")
+            fail_save.append(1); page.evaluate("document.getElementById('xs-save').click()"); page.wait_for_timeout(100)
+            page.evaluate("Hub.go('home')"); page.evaluate("Hub.go('xslides')"); page.wait_for_function('!RI_XS.busy', timeout=15000); page.wait_for_timeout(300)
+            check(page.evaluate("!document.getElementById('xs-deck').inert && !document.getElementById('xs-gen').disabled && !document.getElementById('xs-save').disabled && ![...document.querySelectorAll('[data-xv],.xs-rel')].some(n=>n.disabled)"),
+                  'a save that fails after a re-render leaves the slides and controls usable')
             check(not errors, 'no page errors ' + '; '.join(errors[:3]))
             Path(tmp, 'out.pptx').write_bytes(blob)
             if os.environ.get('XS_KEEP_PPTX'):

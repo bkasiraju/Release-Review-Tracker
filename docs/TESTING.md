@@ -16,7 +16,10 @@ Executive Slides changes: run `python3 tests/browser_exec_slides.py` (fixture, s
 - card fit;
 - edit persistence;
 - the standalone HTML download;
-- the V1/V2 decks kept apart.
+- the AI path with a mocked AI (priorities back in plan order with the plan epic names, ungrounded stats and issue text dropped);
+- shrink-to-fit in the exported HTML;
+- the V1/V2 decks kept apart;
+- a save that fails after a re-render leaves the page usable (busy lock released).
 
 `XS_KEEP_PPTX=<path>` keeps the generated file. `XS_KEEP_SHOTS=<dir>` saves V2 slide screenshots, and `XS_KEEP_HTML=<path>` saves the V2 HTML export.
 

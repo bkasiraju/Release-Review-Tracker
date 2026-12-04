@@ -12,6 +12,17 @@
 - Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
 
 
+### 2.0.0-LIVE r99 (folded)
+- From the r98 re-review (static-only, ApproveWithCaveats, no blockers):
+  - **Busy lock:** if a save failed, or you typed while it ran, after the page had been re-rendered mid-save, the slides and the Generate, format, release and team controls stayed disabled until you left the page. They are now unlocked on the page you see.
+  - **AI priorities:** each card's title is now the name of the plan epic at its rank, so a misranked AI card can no longer show up as the flagship under another epic's name.
+  - **Notes:** clicking Generate before the saved V2 notes had loaded into an untouched box no longer wipes them.
+  - **Remaining (accepted):**
+    - AI issue text is checked for numbers only, and the kicker check skips words under 4 letters, so a name with no digits can still get through: review it before sharing.
+    - On Regenerate the kept title slide is not refreshed when the teams change.
+- Tests: `tests/browser_exec_slides.py` gains a check that a save failing after a re-render leaves the page usable (it fails on the r98 code). MUST unit 138/138.
+- Verification: fixture only (same as r98). Production check after deploy: see below.
+
 ### 2.0.0-LIVE r98 (folded)
 - Executive Slides: **Generate asks which format to use**. V1 is the readout template (r97: PowerPoint, title, one slide per team, Thank you). **V2 is the executive review**, based on the layout of the user's executive review HTML deck. It has:
   - a dark title slide with an agenda;
@@ -40,7 +51,7 @@
 - Tests:
   - MUST unit test: the V2 deck keeps only its typed fields and is cleaned like V1;
   - `tests/browser_exec_slides.py` gains 17 V2 checks, including the AI path with a mocked AI that returns out-of-order, ungrounded output, and shrink-to-fit in the exported file.
-- Verification: fixture only (local fixture server, synthetic GUS evidence and synthetic issue notes, GUS and AI mocked, so the AI path was not exercised). The exported HTML was checked for structure, not opened by hand. Production check after deploy: see below.
+- Verification: fixture only (local fixture server, synthetic GUS evidence and synthetic issue notes, GUS and AI mocked: the AI path ran against a mocked AI, the real GUS Apps AI was not called). The exported HTML was checked for structure, not opened by hand. Production check after deploy: see below.
 
 ### 2.0.0-LIVE r97 (folded)
 - Executive Slides use the CFS readout template (GCP App Teams 266 Release Readout) on widescreen 16:9 slides (13.333 x 7.5 in): the same title, team and Thank-you layouts, pictures, orange panel headers ("266 Wins", "268 Plans", "Dependencies - Risks") and fonts. Panel text starts at 14 pt and shrinks to fit down to 7 pt; a panel that still does not fit is marked red.

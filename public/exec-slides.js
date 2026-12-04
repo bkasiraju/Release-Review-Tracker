@@ -213,6 +213,8 @@ function readBack(){
   if(!S.deck||!S.el)return;
   S.el.querySelectorAll('.xs-slide[data-xi]').forEach(sec=>{const s=S.deck.slides[+sec.dataset.xi];if(!s)return;sec.querySelectorAll('[data-xf]').forEach(n=>setF(s,n.dataset.xf,edVal(n)));});
 }
+/* Ends the busy lock on the page now shown without repainting (a repaint would drop text typed during a save; the page may also have been re-rendered while busy). */
+function unlock(){const el=S.el;if(!el)return;const d=el.querySelector('#xs-deck');if(d){d.removeAttribute('inert');d.removeAttribute('aria-busy');}el.querySelectorAll('[data-xv],.xs-rel,[data-xt],#xs-gen').forEach(n=>{n.disabled=false;});paintKeep();}
 function paintKeep(){const b=S.el&&S.el.querySelector('#xs-save');if(b){b.textContent='Save';b.disabled=!S.dirty;}}
 function markDirty(){if(!S.dirty){S.dirty=true;const b=S.el.querySelector('#xs-save');if(b&&!S.busy)b.disabled=false;}const n=S.el.querySelector('#xs-saved');if(n)n.textContent=savedLine();}
 
@@ -226,7 +228,7 @@ async function generate(){if(S.busy)return;
   if(!pick.length){status('Pick at least one team.',true);return;}
   const ch=await pickFormat();if(!ch)return;
   if(ch.ver!==S.ver){if(S.dirty&&!(await H.confirm({title:'Unsaved changes',message:'Switching to '+VERS[ch.ver]+' drops the edits you have not saved on this deck. Continue?',ok:'Switch',cancel:'Stay',danger:true})))return;S.ver=ch.ver;await load();}
-  S.notes=ch.notes;
+  if(ch.typed||ch.notes||S.ver!=='v2')S.notes=ch.notes;   // an untouched, still-empty box (notes fetch not back yet) keeps the notes loaded with the V2 deck
   if(S.ver==='v2')return generateV2(pick);
   if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces the text on every slide with a new draft. The new draft is saved at once and replaces the saved deck for everyone.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
   readBack();const title=S.deck&&S.deck.slides.find(s=>s.kind==='title');
@@ -260,7 +262,7 @@ function pickFormat(){
         <p class="xs-hint">GUS has no record of these, so they come only from what you type here. Leave empty for no recent issue slides.</p></div>
       <div class="hub-confirm-b"><button type="button" class="button" data-pk="0">Cancel</button><button type="button" class="button primary" data-pk="1">Generate</button></div></div>`;
     const val=()=>(ov.querySelector('input[name=xs-v]:checked')||{}).value||S.ver;
-    const done=ok=>{document.removeEventListener('keydown',key,true);const r=ok?{ver:val(),notes:String(ov.querySelector('#xs-pk-n').value||'').slice(0,4000)}:null;ov.remove();try{prev&&prev.focus&&prev.focus();}catch(_){}res(r);};
+    const done=ok=>{document.removeEventListener('keydown',key,true);const r=ok?{ver:val(),notes:String(ov.querySelector('#xs-pk-n').value||'').slice(0,4000),typed}:null;ov.remove();try{prev&&prev.focus&&prev.focus();}catch(_){}res(r);};
     const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false);}};
     /* Picking V2 from a V1 session fills the box with the notes saved on the V2 deck (unless the user already typed some), so they are not lost on Regenerate */
     const ta=ov.querySelector('#xs-pk-n');let typed=false,asked=false;ta.addEventListener('input',()=>{typed=true;});
@@ -281,10 +283,10 @@ async function save(pre){pre=typeof pre==='string'?pre:'';
   if(!S.deck||S.busy)return;readBack();S.busy=true;const b=S.el.querySelector('#xs-save');if(b){b.disabled=true;b.textContent='Saving…';}
   const e0=S.edits;
   try{const r=await call('xs-save',{deckId:deckId(),deck:S.deck,revision:S.revision});S.revision=r.revision;S.savedAt=r.updatedAt;S.busy=false;
-    if(S.edits!==e0){S.dirty=false;markDirty();paintKeep();status(pre+'Saved. You typed more while saving: Save again to keep that too.');return;}S.dirty=false;
+    if(S.edits!==e0){S.dirty=false;markDirty();unlock();status(pre+'Saved. You typed more while saving: Save again to keep that too.');return;}S.dirty=false;
     const g=await call('xs-get',{deckId:deckId()}).catch(()=>null);if(g&&g.deck&&S.edits===e0){S.deck=g.deck;S.revision=g.revision;S.savedBy=g.savedBy||'';}
     paint();status(pre+'Saved. Everyone opening '+S.wins+' / '+S.plans+' ('+VERS[S.ver]+') sees this deck; edit any text and Save again.');window.toast?.('Executive slides saved',false);}
-  catch(e){S.busy=false;if(b){b.disabled=false;b.textContent='Save';}status(pre+'Not saved: '+e.message+' Your slides are still here: Save to try again.',true);}
+  catch(e){S.busy=false;unlock();status(pre+'Not saved: '+e.message+' Your slides are still here: Save to try again.',true);}
 }
 function present(){
   if(S.present>=0)return;readBack();const deck=S.el.querySelector('#xs-deck');if(!deck)return;S.present=0;deck.classList.add('xs-show');

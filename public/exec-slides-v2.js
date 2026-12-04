@@ -182,7 +182,7 @@ window.XS_V2_INIT=function(ctx){
     const cs=(Array.isArray(list)?list:[]).slice(0,2).flatMap(w=>{themes.push(clip(w&&w.theme,80));return aiCards(w&&w.cards,h,()=>'blue');})
       .map(c=>({c,j:ranks.indexOf(String(c.rank).replace(/\D/g,''))})).filter(x=>x.j>=0&&!seen.has(x.j)&&seen.add(x.j)).sort((a,b)=>a.j-b.j);
     if(!cs.length||cs[0].j!==0)return null;
-    const out=cs.map(({c},k)=>{const {rank,...rest}=c;return {...rest,tone:k===0?'flag':TONES[(k-1)%3]};});
+    const out=cs.map(({c,j},k)=>{const {rank,...rest}=c;return {...rest,title:clip(strip(src.planEpics[j].name),80)||rest.title,tone:k===0?'flag':TONES[(k-1)%3]};});   // the title is the ranked plan epic's own name, so the AI cannot put another epic's card in its place
     return [{theme:themes[0]||'',cards:out.slice(0,5)}].concat(out.length>5?[{theme:themes[1]||'',cards:out.slice(5,11)}]:[]);
   }
   const chunk=(a,n)=>{const out=[];for(let j=0;j<a.length;j+=n)out.push(a.slice(j,j+n));return out;};
