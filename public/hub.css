@@ -4768,3 +4768,6 @@ html body .pl-sbar:has(.pl-cad-mid,>.pl-run) .pl-cad-r.push{margin-left:0}
 html body .pl-tabs>button[role=tab]{font-weight:700!important}
 /* Narrow screens: keep the sync bar on one line. Section names and last-sync times stay readable to screen readers; the 3D icons and tooltips carry them visually. */
 @media (max-width:1280px){html body .pl-sbar .pl-cad-r>em,html body .pl-sbar .pl-cad-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}html body .pl-sbar>.pl-run progress{width:40px}}
+
+/* r93: the planner table scroll hands over to the page at its ends, so rows below a short window can always be reached */
+html body:not(#_) .pl-grid-wrap{overscroll-behavior-y:auto}

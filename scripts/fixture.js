@@ -15,6 +15,11 @@ class FileStore{
   async get(type,id){return structuredClone(this.data.docs[type+':'+id]||null);}
   async list(type){return Object.entries(this.data.docs).filter(([k])=>k.startsWith(type+':')).map(([,v])=>structuredClone(v));}
   async put(type,id,value,expected){const old=await this.get(type,id);if(expected!==undefined&&(old?.revision??null)!==expected)throw Error('This record changed. Reload and try again.');const doc={...structuredClone(value),revision:randomUUID()};this.data.docs[type+':'+id]=doc;this.save();return structuredClone(doc);}
+  // A small ContentVersion table for the plan edit journal (Title match, newest first), so two fixture tabs use the same journal path as GUS Apps.
+  title(type,id){return 'CFSMonthlyReview_v1_'+type+'_'+id;}
+  async createVersion(v){const cv=this.data.cv||(this.data.cv=[]),n=cv.length+1,id='068'+String(n).padStart(15,'0');cv.push({...v,VersionData:undefined,Id:id,ContentDocumentId:'069'+String(n).padStart(15,'0'),CreatedDate:new Date().toISOString(),n});this.save();return {id};}
+  get sf(){const self=this;return {async query(q){const m=q.match(/Title = '([^']+)'/);return {records:(self.data.cv||[]).filter(r=>m&&r.Title===m[1]).sort((a,b)=>b.n-a.n),done:true};},
+    async delete(o,id){self.data.cv=(self.data.cv||[]).filter(r=>r.ContentDocumentId!==id);self.save();return {success:true};}};}
   save(){if(this.file){fs.mkdirSync(path.dirname(this.file),{recursive:true});fs.writeFileSync(this.file,JSON.stringify(this.data,null,2));}}
 }
 function context({demo=false}={}){

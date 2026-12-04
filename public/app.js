@@ -70,7 +70,7 @@ function banner(text,type='',options={}){const el=$('global-banner');clearTimeou
 // Host handlers have a 25 s limit. These actions persist partial progress (snapshot/work caches), so a retry resumes cheaply.
 const RETRY_ACTIONS=new Set(['executive-plan','executive-blurb','measure-summary-cache','executive-cache-save']);
 // Read-only actions (and revision-checked plan saves / idempotent epic syncs) are safe to send again after a host cut-off, so they retry quietly before any error reaches the page.
-const SAFE_RETRY=new Set('connection state list-catalog inspect-list team-releases review-defaults teams-config team-leaders team-lookup epic-status-options epic-summary-get epic-summary-get-many sprint-teams sprint-initial sprint-sprints sprint-data sprint-history hub-people post-users slack-channels runtime-capabilities epic-chat-read epic-chat-counts epic-chat-users hub-teams sal-list hub-members hub-home hub-bugs hub-bug-trend hub-bug-trend-items hub-sla hub-pd-alerts hub-pd-thread hub-champion audit-log pref-get plan-get plan-refs plan-program-projects plan-gsrun-get v2mom-measures hrp-measures plan-refresh-epics plan-gus-epics plan-find-epics plan-epic-desc plan-epic-stories plan-epic-workstreams plan-epic-leads plan-backlog hub-tds hub-picklists hub-rotation work-items plan-save plan-sync-epics'.split(' '));
+const SAFE_RETRY=new Set('connection state list-catalog inspect-list team-releases review-defaults teams-config team-leaders team-lookup epic-status-options epic-summary-get epic-summary-get-many sprint-teams sprint-initial sprint-sprints sprint-data sprint-history hub-people post-users slack-channels runtime-capabilities epic-chat-read epic-chat-counts epic-chat-users hub-teams sal-list hub-members hub-home hub-bugs hub-bug-trend hub-bug-trend-items hub-sla hub-pd-alerts hub-pd-thread hub-champion audit-log pref-get plan-get plan-refs plan-program-projects plan-gsrun-get v2mom-measures hrp-measures plan-refresh-epics plan-gus-epics plan-find-epics plan-epic-desc plan-epic-stories plan-epic-workstreams plan-epic-leads plan-backlog hub-tds hub-picklists hub-rotation work-items plan-save plan-edit'.split(' ')); // plan-edit is recognised by its id, so a resent edit counts once; plan-sync-epics is not resent (it already retries per epic)
 // GUS was slow (host cut-off) N times recently: shown quietly in the Sync panel instead of as error pop-ups.
 window.RI_SLOW={n:0,at:0,last:''};
 const isHostTimeout=error=>error?.name!=='TimeoutError'&&/timed out|took too long|25 seconds|HTTP 50[234]/i.test(error?.message||'');
@@ -78,11 +78,13 @@ const isHostTimeout=error=>error?.name!=='TimeoutError'&&/timed out|took too lon
 const NET={max:4,active:0,q:[],gate:0};
 function netSlot(){return new Promise(res=>{const go=()=>{const w=NET.gate-Date.now();if(w>0){setTimeout(go,w+Math.random()*400);return;}if(NET.active<NET.max){NET.active++;res();}else NET.q.push(go);};go();});}
 function netFree(){NET.active=Math.max(0,NET.active-1);const n=NET.q.shift();if(n)n();}
-window.apiRateLimited=()=>Date.now()<NET.gate||!!(state.rateLimitedUntil&&Date.now()<state.rateLimitedUntil);
+// After a host cut-off (504) background polls pause 15 s, doubling to 2 min while it continues; any answered request clears it. User actions are not held.
+const SLOW={until:0,ms:0};
+window.apiRateLimited=()=>Date.now()<NET.gate||Date.now()<SLOW.until||!!(state.rateLimitedUntil&&Date.now()<state.rateLimitedUntil);
 async function api(action,data={},metric=null){
   const attempts=RETRY_ACTIONS.has(action)?4:SAFE_RETRY.has(action)?3:1;
   let waits=0;
-  for(let attempt=1;;attempt++){try{return await apiOnce(action,data,metric);}catch(error){if(error&&error.status===429){if(waits>=3)throw error;const ms=Math.min(30000,(error.retryAfter||[3,8,15][waits]||15)*1000);waits++;attempt--;NET.gate=Math.max(NET.gate,Date.now()+ms);continue;} // rate limited: the request was not processed, so wait and send it again
+  for(let attempt=1;;attempt++){try{const r=await apiOnce(action,data,metric);SLOW.ms=0;SLOW.until=0;return r;}catch(error){if(isHostTimeout(error)){SLOW.ms=Math.min(120000,SLOW.ms?SLOW.ms*2:15000);SLOW.until=Date.now()+SLOW.ms;}if(error&&error.status===429){if(waits>=3)throw error;const ms=Math.min(30000,(error.retryAfter||[3,8,15][waits]||15)*1000);waits++;attempt--;NET.gate=Math.max(NET.gate,Date.now()+ms);continue;} // rate limited: the request was not processed, so wait and send it again
    if(!isHostTimeout(error))throw error;RI_SLOW.n++;RI_SLOW.at=Date.now();RI_SLOW.last=action;if(attempt>=attempts){error.retried=attempts>1;if(attempts>1)error.message+=` (tried ${attempts} times)`;throw error;}await new Promise(r=>setTimeout(r,(attempt===1?1500:4000)+Math.random()*800));}}
 }
 async function apiOnce(action,data={},metric=null){

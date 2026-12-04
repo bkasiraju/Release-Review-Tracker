@@ -39,6 +39,8 @@ const newId = r => (r && (r.id || r.Id)) || '';
 const { SEED_VERSION, SEED_PROJECTS } = require('./seed-projects');
 const crypto = require('crypto');
 const { merge3 } = require('./plan-merge');
+const { applyOps } = require('./plan-ops');
+const journal = require('./plan-journal');
 const hash = o => crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex').slice(0, 24);
 const wsEngNames = w => (w.engNames && w.engNames.length ? w.engNames : [w.engName].filter(Boolean)).join(', ');
 /** Fingerprint of one workstream as written to GUS (inside the epic description and effort). */
@@ -160,10 +162,13 @@ function cleanPlan(input) {
   // Team-wide GUS sync schedule (minutes; 0 = manual / off) and the epics with edits still waiting for the next save to GUS (epic id -> when the edit was made), so a closed tab's edits are picked up by any open planner.
   const PUSH_M = [0, 1, 5, 15, 30], PULL_M = [0, 5, 10, 15];
   const sy = p.sync && typeof p.sync === 'object' ? p.sync : null;
-  const sync = sy ? { push: PUSH_M.includes(Number(sy.push)) ? Number(sy.push) : 5, pull: PULL_M.includes(Number(sy.pull)) ? Number(sy.pull) : 5 } : undefined;
+  // Pull from GUS is off unless the team chose an interval after r93 (v: 2); earlier plans had 5 min by default and are reset to off once.
+  const sync = sy ? { push: PUSH_M.includes(Number(sy.push)) ? Number(sy.push) : 5, pull: sy.v === 2 && PULL_M.includes(Number(sy.pull)) ? Number(sy.pull) : 0, v: 2 } : undefined;
   const gqIn = p.gq && typeof p.gq === 'object' ? p.gq : null, ids = new Set(epics.map(e => e.id));
   const gq = gqIn ? Object.fromEntries(Object.entries(gqIn).filter(([k, v]) => LOCAL.test(k) && ids.has(k) && Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) < Date.now() + 86400000).slice(0, 500).map(([k, v]) => [k, Math.round(Number(v))])) : undefined;
-  return { window: { start: ISO.test(w.start) ? w.start : '', end: ISO.test(w.end) ? w.end : '', releaseId: gid(w.releaseId) }, people, projects, epics: dead.size ? epics.filter(e => !(e.gusId && dead.has(e.gusId.slice(0, 15)))) : epics, ...(deleted.length ? { deleted } : {}), hiddenProjects, hiddenEng, extraEng, lastCommit: last, ...(savedBy ? { savedBy } : {}), ...(syncFields ? { syncFields } : {}), ...(deck ? { deck } : {}), ...(sync ? { sync } : {}), ...(gq && Object.keys(gq).length ? { gq } : {}) };
+  // How far the edit journal is folded into this copy (server ms); edits after it are replayed on read.
+  const editCur = Number.isFinite(Number(p.editCur)) && Number(p.editCur) > 0 ? Math.round(Number(p.editCur)) : 0;
+  return { window: { start: ISO.test(w.start) ? w.start : '', end: ISO.test(w.end) ? w.end : '', releaseId: gid(w.releaseId) }, ...(editCur ? { editCur } : {}), people, projects, epics: dead.size ? epics.filter(e => !(e.gusId && dead.has(e.gusId.slice(0, 15)))) : epics, ...(deleted.length ? { deleted } : {}), hiddenProjects, hiddenEng, extraEng, lastCommit: last, ...(savedBy ? { savedBy } : {}), ...(syncFields ? { syncFields } : {}), ...(deck ? { deck } : {}), ...(sync ? { sync } : {}), ...(gq && Object.keys(gq).length ? { gq } : {}) };
 }
 
 // Programs are per team and release, named "<Team> - <release>" in GUS
@@ -209,9 +214,50 @@ function mergeCatalog(plan, catalog, leaked) {
 // startEmpty (optional async fn) is asked only when the team has no saved plan yet; true hides every shared catalog project for this team.
 async function getPlan(store, teamId, startEmpty) {
   const [doc, cat] = await Promise.all([store.get('settings', planKey(teamId)), readCatalog(store).catch(() => ({ projects: [], leaked: new Set() }))]), catalog = cat.projects;
-  const base = cleanPlan(doc && doc.plan);
-  if (!doc && startEmpty && await startEmpty().catch(() => false)) base.hiddenProjects = catalog.map(c => c.id).filter(id => LOCAL.test(id)).slice(0, MAX.projects);
-  return { plan: mergeCatalog(base, catalog, cat.leaked), revision: (doc && doc.revision) || null, updatedAt: (doc && doc.updatedAt) || null };
+  const stored = cleanPlan(doc && doc.plan);
+  if (!doc && startEmpty && await startEmpty().catch(() => false)) stored.hiddenProjects = catalog.map(c => c.id).filter(id => LOCAL.test(id)).slice(0, MAX.projects);
+  // Teammates' saves since the last fold are replayed on top (the later edit of a field wins).
+  const j = hasJournal(store) ? await journal.replay(store, teamId, stored) : { plan: stored, edits: 0, recent: [], oldest: 0, readAt: Date.now() };
+  const base = cleanPlan(j.plan), gone = new Set((stored.deleted || []).map(d => d.gusId.slice(0, 15)));
+  for (const d of (base.deleted || [])) gone.delete(d.gusId.slice(0, 15));
+  // Every edit stamped before this is in the plan just read: a server writer that saves this plan folds them (see savePlan).
+  base.editCur = Math.max(stored.editCur || 0, j.edits ? j.readAt - journal.SETTLE_MS : 0) || undefined;
+  if (gone.size) base._undelete = [...gone];
+  return { plan: mergeCatalog(base, catalog, cat.leaked), revision: (doc && doc.revision) || null, updatedAt: (doc && doc.updatedAt) || null, edits: { n: j.edits, recent: j.recent, oldest: j.oldest, at: j.readAt } };
+}
+/** Save one person's edit to the team's journal: no revision check, so it never conflicts with a teammate's save. */
+// The journal needs the GUS Apps ContentVersion store. A local preview store (one process, no teammates) applies the edit to the plan directly instead.
+const hasJournal = store => !!(store && store.sf && typeof store.sf.query === 'function' && typeof store.createVersion === 'function');
+async function editPlan(store, teamId, edit, by) {
+  const key = planKey(teamId); if (hasJournal(store)) return journal.append(store, teamId, edit, by);
+  if (!edit || !/^[a-z0-9]{8,32}$/.test(String(edit.id || ''))) throw new Error('Invalid plan edit.'); journal.checkOps(edit.ops);
+  for (let i = 0; ; i++) {
+    const doc = await store.get('settings', key), plan = applyOps(cleanPlan(doc && doc.plan), edit.ops);
+    try { await savePlan(store, teamId, plan, doc ? doc.revision : null, edit.ops.filter(o => o.o === 'dl').flatMap(o => o.rem || []), '', doc); return { id: edit.id, at: Date.now() }; }
+    catch (e) { if (i >= 2 || !/changed/i.test(e && e.message || '')) throw e; }
+  }
+}
+/** Teammates' edits after `after` (server ms) for an open planner; `cur` is where to ask from next time (overlapping, ids are deduplicated). */
+async function planEdits(store, teamId, after, cid) {
+  planKey(teamId); const t = Date.now(); if (!hasJournal(store)) return { edits: [], own: [], cur: t - journal.SETTLE_MS, n: 0, oldest: 0 };
+  const j = await journal.read(store, teamId, Math.max(Number(after) || 0, t - 15 * 60000));
+  return { edits: j.edits.filter(e => !cid || e.cid !== cid).map(({ docs, ...e }) => e), own: j.edits.filter(e => cid && e.cid === cid).map(e => ({ id: e.id, at: e.at })), cur: t - journal.SETTLE_MS, n: j.edits.length, oldest: j.edits.length ? j.edits[0].at : 0 };
+}
+/** Fold settled journal edits into the full copy of the plan and delete their rows. Safe to run from several browsers: the revision check lets one win. */
+async function compactPlan(store, teamId) {
+  const key = planKey(teamId); if (!hasJournal(store)) return { folded: 0 };
+  const t = Date.now(), doc = await store.get('settings', key), stored = cleanPlan(doc && doc.plan);
+  const j = await journal.read(store, teamId, stored.editCur || 0), cut = t - journal.SETTLE_MS, fold = j.edits.filter(e => e.at <= cut);
+  if (!fold.length) return { folded: 0 };
+  const plan = applyOps(JSON.parse(JSON.stringify(stored)), fold.flatMap(e => e.ops));
+  const undo = fold.flatMap(e => e.ops.filter(o => o.o === 'dl').flatMap(o => o.rem || [])), keep = new Set((plan.deleted || []).map(d => String(d.gusId).slice(0, 15)));
+  plan.editCur = cut;
+  let r; try { r = await savePlan(store, teamId, plan, doc ? doc.revision : null, undo.filter(g => !keep.has(String(g).slice(0, 15))), '', doc); }
+  catch (e) { if (/changed|verified/i.test(e && e.message || '')) return { folded: 0, busy: true }; throw e; }
+  const removed = await journal.remove(store, fold.flatMap(e => e.docs || [])).catch(() => 0);
+  // Audit: who changed what, from the folded edits (one event per person).
+  const lines = new Map(); for (const e of fold) { const who = (e.by && e.by.name) || 'Someone', l = lines.get(who) || { by: e.by, n: 0, at: e.at }; l.n += 1; l.at = e.at; lines.set(who, l); }
+  return { folded: fold.length, removed, revision: r.revision, people: [...lines.values()], auditChanges: r.auditChanges };
 }
 // Human-readable list of what a plan save changed (for the audit log): added / removed / edited projects, epics and workstreams with old → new values.
 const PRI = v => (v == null || v === '' ? 'none' : 'P' + v);
@@ -290,7 +336,10 @@ async function savePlan(store, teamId, plan, expected, undelete, by, readDoc) {
   const prevDoc = readDoc !== undefined ? readDoc : await store.get('settings', key), prevPlan = cleanPlan(prevDoc && prevDoc.plan), prev = new Map(prevPlan.projects.map(p => [p.id, p]));
   // Deleted-epic markers only grow, so a stale copy of the plan can never bring a deleted epic back; `undelete` lists GUS ids the user deliberately re-added.
   const back = new Set((Array.isArray(undelete) ? undelete : []).map(v => gid(v).slice(0, 15)).filter(Boolean));
+  for (const g of (plan && Array.isArray(plan._undelete) ? plan._undelete : [])) if (gid(g)) back.add(gid(g).slice(0, 15)); // undone in the journal since the stored copy
   const next = cleanPlan({ ...(plan || {}), ...(by ? { savedBy: { name: by } } : {}), deleted: [...(prevPlan.deleted || []), ...((plan && plan.deleted) || [])].filter(d => !back.has(String(d.gusId).slice(0, 15))) });
+  // The journal cursor only moves forward: a save from a stale copy never brings back edits that were already folded.
+  { const c = Math.max(prevPlan.editCur || 0, next.editCur || 0); if (c) next.editCur = c; else delete next.editCur; }
   if (back.size) { const keep = cleanPlan({ ...(plan || {}), deleted: [] }); next.epics = keep.epics; }
   // An otherwise unchanged save keeps the previous saver, so it stays a no-op write (no new revision for teammates to merge).
   { const strip = x => JSON.stringify({ ...x, savedBy: undefined }); if (strip(next) === strip(prevPlan)) { if (prevPlan.savedBy) next.savedBy = prevPlan.savedBy; else delete next.savedBy; } }
@@ -1418,4 +1467,4 @@ async function assignBacklog(sf, teamId, input) {
   return { results: out };
 }
 
-module.exports = { applyPatch, mergeChange, savePlanChange, __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, withOutcomeDesc, descHead, epicDescription, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };
+module.exports = { editPlan, planEdits, compactPlan, applyPatch, mergeChange, savePlanChange, __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, withOutcomeDesc, descHead, epicDescription, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };

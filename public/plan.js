@@ -1067,7 +1067,7 @@ const TYPING_SAVE_MS=1500;
 function queueSave(ms){setState('dirty');clearTimeout(P.timer);P.timer=setTimeout(()=>{if(P.plan&&P.el&&P.el.isConnected)flush(true);},typeof ms==='number'?ms:AUTOSAVE_MS);}
 document.addEventListener('focusout',e=>{if(!P.plan||!P.el||!P.el.isConnected||P.state!=='dirty')return;const t=e.target;if(t&&t.closest&&(t.closest('.pl-grid,#pl-mb,.pl-card,[data-f],.pl-modal,.pl-acp,.pl-sgp,[role=dialog]')||t.matches('input,select,textarea,[contenteditable]')))queueSave(0);},true); // leaving any field (also in dialogs and pop-ups) saves at once; syncGus then pushes the saved epics, workstreams and projects to GUS
 setInterval(()=>{if(P.plan&&P.el&&P.el.isConnected&&(P.state==='dirty'||P.state==='error'))flush(true);},HEARTBEAT_MS);
-setInterval(()=>{if(!P.plan||!P.el||!P.el.isConnected||P.state!=='conflict'||document.hidden||(window.apiRateLimited&&window.apiRateLimited()))return;P.clashTicks=(P.clashTicks||0)+1;if(P.clashTicks<=6)flush(true);else setState('conflict');},10000); // a crossed save merges again by itself; no reload needed
+setInterval(()=>{if(!P.plan||!P.el||!P.el.isConnected||!/^(error|conflict)$/.test(P.state)||document.hidden||(window.apiRateLimited&&window.apiRateLimited()))return;if(Date.now()-(P.errAt||0)>=10000)flush(true);},5000); // a save that failed (GUS Apps slow or offline) is sent again by itself every 10 s; the edit stays in this browser meanwhile
 /** Keep the dashboard current with GUS: a quiet two-way sync every minute while the planner is open and nothing is unsaved, and whenever the tab comes back into view. */
 const AUTO_PULL_MS=300000; // background Pull from GUS at most every 5 minutes (it reads every epic; once a minute kept GUS Apps busy and rate limited)
 const gusPoll=()=>{if(P.plan&&P.el&&P.el.isConnected&&P.state==='saved'&&!P.autoBusy&&!document.hidden&&!(window.apiRateLimited&&window.apiRateLimited())&&cadPullDue()&&!document.querySelector('.pl-modal,.nd-overlay')){P.autoBusy=true;P.autoPullAt=Date.now();P.cadPull=nextPullAt(Date.now()+1000);Promise.resolve(refreshFromGus(null,true)).catch(()=>{}).finally(()=>{P.autoBusy=false;});}};
@@ -1682,7 +1682,8 @@ function gsPush(){
 // Edits save to ReleaseIQ at once (that is what lets many people edit together); the write to GUS runs on a team-wide schedule, every 5 minutes by default,
 // on clock boundaries so every open copy shows the same countdown. Pull from GUS runs on its own schedule, half a period later, and when the tab is shown again.
 const CAD_PUSH=[[1,'1 min'],[5,'5 min'],[15,'15 min'],[30,'30 min'],[0,'Manual']],CAD_PULL=[[5,'5 min'],[10,'10 min'],[15,'15 min'],[0,'Off']];
-function cadOf(){const s=(P.plan&&P.plan.sync)||{},ok=(L,v)=>L.some(x=>x[0]===v);return {push:ok(CAD_PUSH,s.push)?s.push:5,pull:ok(CAD_PULL,s.pull)?s.pull:5};}
+// Team-wide (stored in the shared plan): To GUS every 5 min by default; Pull from GUS is Off by default and run by hand (a plan from before r93 is reset to Off once, v: 2).
+function cadOf(){const s=(P.plan&&P.plan.sync)||{},ok=(L,v)=>L.some(x=>x[0]===v);return {push:ok(CAD_PUSH,s.push)?s.push:5,pull:s.v===2&&ok(CAD_PULL,s.pull)?s.pull:0,v:2};}
 const nextPushAt=now=>{const m=cadOf().push;if(!m)return 0;const p=m*60000;return Math.floor(now/p)*p+p;};
 const nextPullAt=now=>{const m=cadOf().pull;if(!m)return 0;const p=m*60000,o=Math.round(cadOf().push===m||!cadOf().push?p/2:0);return Math.floor((now-o)/p)*p+p+o;};
 // Each browser fires a few seconds after the shared boundary (its own random 0-20 s), so a whole team does not call GUS in the same second.
@@ -1746,7 +1747,7 @@ function cadPaint(){const el=P.el&&P.el.querySelector('#pl-cad');if(!el||!P.plan
   const pill=(k,t,tip)=>`<b class="pl-cad-st ${k}"${tip?` title="${tip}"`:''}><i aria-hidden="true"></i>${t}</b>`,
     tm=(k,on,off)=>on?`<span class="pl-cad-tm" title="${k==='push'?'Next save to GUS in':'Next pull from GUS in'}">${CAD_CLK}<time data-cad-t="${k}"></time></span>`:`<span class="pl-cad-tm off">${off}</span>`;
   const up=(busy?pill('run','Saving'):P.noGusSync?pill('wait','Via teammate','Your edits go to GUS through a teammate who can write to GUS'):pend?pill('wait',`${pend} waiting`):pill('ok','In sync'))+tm('push',c.push&&!busy,busy?'':'manual');
-  const dn=(pulling?pill('run','Pulling'):pill('ok','Up to date'))+tm('pull',c.pull&&!pulling,pulling?'':'off');
+  const dn=(pulling?pill('run','Pulling'):pill('ok','Up to date'))+(c.pull&&!pulling?tm('pull',true,''):'');
   // From GUS on the left, To GUS on the right; the middle shows a running sync (the Save to GUS run shows its own bar there instead).
   const runOn=P.run&&P.run.state==='running',mids=[];
   if(busy&&!runOn)mids.push(`Saving to GUS · ${gs.step==='workstreams'?'workstreams':`${gs.total||''} epic${gs.total===1?'':'s'}`.trim()}`);
@@ -1900,17 +1901,54 @@ const modalOpen=()=>[...document.querySelectorAll('[role=dialog],.pl-modal')].so
 const editing=()=>{const a=document.activeElement;return !!(a&&P.el&&P.el.contains(a)&&a.matches('input,select,textarea,[contenteditable]'));};
 function softDraw(){if(editing()||modalOpen())P.pendDraw=true;else{P.pendDraw=false;drawKeep();}}
 setInterval(()=>{if(P.pendDraw&&P.el&&P.el.isConnected&&!editing()&&!modalOpen()){P.pendDraw=false;drawKeep();}},1500);
-// Live updates: every 30 s an idle, visible planner picks up what teammates saved (one read), so ten people editing see each other's changes without reloading.
+// Full refresh every 90 s for changes made outside the journal (GUS ids after Save to GUS, deletes): taken as-is when nothing is waiting to save, otherwise merged silently.
 let livePoll=0;setInterval(async()=>{if(livePoll||!P.plan||!P.el||!P.el.isConnected||document.hidden||P.state!=='saved'||(window.apiRateLimited&&window.apiRateLimited())||!H.team)return;
-  livePoll=1;const seq=P.seq,base=P.base;try{const g=await call('plan-get',{teamId:H.team.Id});if(seq!==P.seq||base!==P.base||P.state!=='saved'||!g||!g.plan||g.revision===P.rev)return;
-    const saved=g.plan.window&&g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window},sj=JSON.stringify(saved);P.rev=g.revision;if(sj===P.base)return;
+  livePoll=1;const seq=P.seq,base=P.base;try{const g=await call('plan-get',{teamId:H.team.Id});if(seq!==P.seq||base!==P.base||P.state!=='saved'||!g||!g.plan)return;
+    const saved=g.plan.window&&g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window},sj=JSON.stringify(saved);P.rev=g.revision;for(const id of ((g.edits&&g.edits.recent)||[]))P.ej.ids.add(id);
+    if(g.edits)maybeCompact(g.edits.n,g.edits.oldest,g.edits.at);if(sj===P.base)return;
     const mine=JSON.stringify(P.plan)!==P.base;adoptGs(JSON.parse(P.base),P.plan,saved);P.plan=mine&&window.PlanMerge?window.PlanMerge.merge3(JSON.parse(P.base),P.plan,saved).plan:JSON.parse(sj);P.base=sj;P.plan.epics.forEach(deriveLine);if(mine)queueSave();softDraw();}
-  catch(_){/* quiet: the next poll or save catches up */}finally{livePoll=0;}},30000);
+  catch(_){/* quiet: the next poll or save catches up */}finally{livePoll=0;}},90000);
 // After a GUS sync: every row that was saved is now either in GUS (tick) or refused (red); a slow GUS keeps it spinning until the retry.
 function rsAfterSync(slowIds){const F=P.gsFail||new Map(),by=new Map((P.plan?P.plan.epics:[]).map(e=>[e.id,e]));const ok=[],bad=[];
   for(const [id,v] of RS){if(v.s!=='saved')continue;if(id.startsWith('w:')){ok.push(id);continue;}const e=by.get(id.slice(2));if(!e){RS.delete(id);continue;}if(slowIds&&slowIds.has(e.id))continue;(e.gusId&&F.has(e.gusId)?bad:ok).push(id);}
   rsSet(ok,'gus');rsSet(bad,'err');}
+// ── Edit journal (the VegaCache delta model) ──
+// Each save sends only the fields this person changed as a small edit; the server appends it without any revision check, so saves never clash.
+// Teammates' edits arrive every few seconds and are applied wherever this browser has no unsaved change of the same field; the later edit of a field wins.
+P.cid=P.cid||('t'+Math.random().toString(36).slice(2,12));P.ej=P.ej||{cur:0,ids:new Set()};P.seenAt=P.seenAt||new Map();
+const editId=()=>(Date.now().toString(36)+Math.random().toString(36).slice(2,10)).slice(0,24);
+function ejSeed(g){const e=(g&&g.edits)||{};P.ej={cur:Math.max(0,(Number(e.at)||Date.now())-30000),ids:new Set(Array.isArray(e.recent)?e.recent:[])};P.seenAt=new Map();}
+function applyTeam(edits){const O=window.PlanOps;if(!O||!P.plan||!edits||!edits.length)return 0;let base;try{base=JSON.parse(P.base||'null');}catch(_){base=null;}if(!base)return 0;
+  const oldBase=JSON.parse(P.base),mine=JSON.parse(JSON.stringify(P.plan)),dirty=new Set(O.diffOps(oldBase,P.plan).map(O.opKey));let n=0;
+  for(const e of edits){if(!e||!e.id||P.ej.ids.has(e.id)||!Array.isArray(e.ops))continue;P.ej.ids.add(e.id);
+    const ops=e.ops.filter(op=>{const k=O.opKey(op);if((P.seenAt.get(k)||0)>e.at)return false;P.seenAt.set(k,e.at);return true;});if(!ops.length)continue;
+    O.applyOps(base,ops);O.applyOps(P.plan,ops,op=>!dirty.has(O.opKey(op)));n++;}
+  if(!n)return 0;P.base=JSON.stringify(base);adoptGs(oldBase,mine,base);P.plan.epics.forEach(deriveLine);softDraw();cadPaint();return n;}
+// Folding the journal into the full copy runs in the background from any open planner (one wins; nobody waits for it).
+function maybeCompact(n,oldest,now){if(!n||!H.team||Date.now()-(P.compactAt||0)<60000)return;if(n<15&&!(oldest&&now-oldest>90000))return;P.compactAt=Date.now();
+  const tid=H.team.Id;setTimeout(()=>{if(!(window.apiRateLimited&&window.apiRateLimited()))call('plan-compact',{teamId:tid}).catch(()=>{});},Math.random()*20000);}
+setInterval(async()=>{if(P.ejBusy||!P.plan||!P.base||!P.el||!P.el.isConnected||document.hidden||!H.team||!window.PlanOps||(window.apiRateLimited&&window.apiRateLimited()))return;
+  P.ejBusy=1;const seq=P.seq;try{const r=await call('plan-edits',{teamId:H.team.Id,after:P.ej.cur,cid:P.cid});if(seq!==P.seq||!r)return;applyTeam(r.edits||[]);P.ej.cur=Math.max(P.ej.cur,Number(r.cur)||0);maybeCompact(r.n,r.oldest,(Number(r.cur)||0)+30000);}
+  catch(_){/* quiet: the next poll catches up */}finally{P.ejBusy=0;}},6000);
 async function flush(quiet){
+  clearTimeout(P.timer);if(P.inflight)await P.inflight;if(P.state!=='dirty'&&P.state!=='error'&&P.state!=='conflict')return P.inflight;
+  const O=window.PlanOps;if(!O||!P.base)return flushWhole(quiet);
+  const my=P.seq;setState('saving');
+  if(dedupeWs(P.plan))draw();
+  let rsIds=[];try{const b=JSON.parse(P.base||'null');if(b)rsIds=rsDiff(b,P.plan);}catch(_){}
+  cadMark(rsIds);
+  const sent=JSON.stringify(P.plan),ops=O.diffOps(JSON.parse(P.base),P.plan);
+  if(rsIds.length<=60)rsSet(rsIds,'saving');else rsIds=[];
+  // About 18 KB per request, so no request is near the GUS Apps size limit.
+  const chunks=[];{let cur=[],n=0;for(const op of ops){const l=JSON.stringify(op).length;if(cur.length&&(n+l>18000||cur.length>=400)){chunks.push(cur);cur=[];n=0;}cur.push(op);n+=l;}if(cur.length)chunks.push(cur);}
+  P.inflight=(async()=>{for(const c of chunks){const r=await call('plan-edit',{teamId:H.team.Id,edit:{id:editId(),cid:P.cid,ops:c}});if(my!==P.seq)return;
+      const b=JSON.parse(P.base);O.applyOps(b,c);P.base=JSON.stringify(b);for(const op of c)P.seenAt.set(O.opKey(op),Number(r&&r.at)||Date.now());P.myEditAt=Date.now();}})().then(()=>{if(my!==P.seq)return;
+    rsSet(rsIds.filter(id=>(RS.get(id)||{}).s==='saving'),'saved');if(P.state==='saving'){const left=O.diffOps(JSON.parse(P.base),P.plan).length;setState(left?'dirty':'saved');if(left)queueSave(400);if(JSON.stringify(P.plan)===sent)P.userEdit=false;}rsLocal();cadPaint();},
+    e=>{if(my!==P.seq)return;setState('error');P.errAt=Date.now();if(!quiet)window.toast?.(e.message,true);});
+  return P.inflight;
+}
+/** Fallback when the edit journal script is missing (old cached page): the earlier whole-plan save. */
+async function flushWhole(quiet){
   clearTimeout(P.timer);if(P.inflight)await P.inflight;if(P.state!=='dirty'&&P.state!=='error'&&P.state!=='conflict')return P.inflight;
   const my=P.seq;setState('saving');
   if(dedupeWs(P.plan))draw(); // duplicate workstreams bloat the save past the GUS Apps request limit (HTTP 413): fold them first
@@ -2384,7 +2422,10 @@ function drawPdiff(){const box=P.el&&P.el.querySelector('#pl-tools');if(!box)ret
   box.querySelector('[data-pfix-all]').onclick=()=>{let n=0;live.forEach(id=>{if(fixProject(id))n++;});if(n){queueSave();draw();window.toast?.(`Moved ${n} epic${n===1?'':'s'} to the project GUS has them in.`,false);}};}
 // Fit all columns: when the grid is wider than its frame at 100% browser zoom, shrink it (never below 60%) so every column is visible without sideways scrolling. On by default; View > "Fit all columns" turns it off.
 const fitOut=()=>!!(P.view&&P.view.group==='outcome'),FITKEY='ri-fit-cols-v2',fitOn=()=>{try{return localStorage.getItem(FITKEY)==='1';}catch(_){return false;}};
-function fitGrid(){const g=P.el&&P.el.querySelector('.pl-grid'),w=g&&g.closest('.pl-grid-wrap');if(!g||!w)return;w.style.setProperty('--wrapw',w.clientWidth+'px');{const c=g.querySelector('tr[data-e]>td.c-ws');w.style.setProperty('--wsw',(c?Math.round(c.getBoundingClientRect().width/(Number(g.style.zoom)||1)):0)+'px');}
+// The table's scroll area ends at the bottom of the window (it starts below the header, tabs, sync bar and project strip, so a fixed "window height minus 150 px" left the last rows below the screen).
+function fitGridHeight(w){if(!w||!w.isConnected)return;const top=w.getBoundingClientRect().top+window.scrollY,h=Math.max(320,Math.floor(window.innerHeight-top-24));if(w.style.maxHeight!==h+'px')w.style.setProperty('max-height',h+'px','important');}
+window.addEventListener('resize',()=>{clearTimeout(P.fitHT);P.fitHT=setTimeout(()=>fitGridHeight(P.el&&P.el.querySelector('.pl-grid-wrap')),120);});
+function fitGrid(){const g=P.el&&P.el.querySelector('.pl-grid'),w=g&&g.closest('.pl-grid-wrap');if(!g||!w)return;fitGridHeight(w);w.style.setProperty('--wrapw',w.clientWidth+'px');{const c=g.querySelector('tr[data-e]>td.c-ws');w.style.setProperty('--wsw',(c?Math.round(c.getBoundingClientRect().width/(Number(g.style.zoom)||1)):0)+'px');}
   if(!fitOn()){if(g.style.zoom)g.style.zoom='';return;}
   // scrollWidth is the unzoomed natural width, so the zoom is computed without resetting it first (no flash); a tiny change keeps the current zoom so expanding or collapsing rows never makes the grid twitch
   const avail=w.clientWidth,need=g.scrollWidth,cur=Number(g.style.zoom)||1;if(avail<=40)return;
@@ -2885,7 +2926,7 @@ async function load(el){
     const refsP=call('plan-refs',{teamId:id}).catch(e=>({...noRefs,warnings:[e.message]})),memP=H.members().catch(()=>[]);
     const g=await call('plan-get',{teamId:id});
     if(my!==P.seq)return;
-    P.noGusSync=false;P.plan=g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window};setTimeout(snapGus,0);P.rev=g.revision;setBase();P.plan.epics.forEach(deriveLine);if(dedupeWs(P.plan))setTimeout(()=>{if(P.plan)queueSave();},2000);P.refs=noRefs;P.members=[];
+    P.noGusSync=false;P.plan=g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window};setTimeout(snapGus,0);P.rev=g.revision;setBase();ejSeed(g);if(g.edits)maybeCompact(g.edits.n,g.edits.oldest,g.edits.at);P.plan.epics.forEach(deriveLine);if(dedupeWs(P.plan))setTimeout(()=>{if(P.plan)queueSave();},2000);P.refs=noRefs;P.members=[];
     {const n=document.getElementById('ri-lastgus');if(n){const lc=P.plan.lastCommit,t=lc&&lc.at?new Date(lc.at):null;n.textContent=t?'GUS saved '+t.toLocaleDateString([],{month:'short',day:'numeric'})+', '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';n.title=t?`Last saved to GUS ${t.toLocaleString()} (${lc.created} created, ${lc.updated} updated)`:'';}}
     fillRel();syncCommitBtn();draw();setState('idle');showSaved(g.updatedAt,false);el.classList.remove('pl-loading');
     el.querySelector('#pl-warn').innerHTML='<p class="note pl-warn">Loading GUS lists…</p>';

@@ -91,4 +91,22 @@ async function read(store,b){
   return {events:events.slice(0,MAX_EVENTS),days,retentionDays:RETENTION_DAYS,areas:AREAS,truncated:events.length>MAX_EVENTS};
 }
 
-module.exports={failure,record,read,describe,audited,actor,AREAS,RETENTION_DAYS,__test:{prune,RULES}};
+/** Plan edits are saved to the journal without an audit write each (that write was the slowest part of a save); when they are folded,
+ * one event per person is added here, with what changed. Never throws. */
+async function recordFold(store,teamId,people,changes){
+  try{
+    if(!store||!SF_ID.test(String(teamId||''))||!Array.isArray(people)||!people.length)return null;
+    const now=Date.now(),detail=(Array.isArray(changes)?changes:[]).map(x=>text(x,220)).slice(0,80);
+    for(let attempt=0;attempt<3;attempt++){
+      if(attempt)await new Promise(r=>setTimeout(r,50+Math.random()*250));
+      const cur=await store.get('audit',teamId)||{events:[]},events=prune(Array.isArray(cur.events)?cur.events.map(e=>({...e})):[],now);
+      for(const p of people.slice(0,20)){const ts=new Date(Math.min(now,Number(p.at)||now)).toISOString(),actor={id:text(p.by&&p.by.id,18),name:text(p.by&&p.by.name||'Unknown user',80),username:''};
+        events.push({id:randomUUID(),ts,actor,teamId,area:'Release plan',action:'plan-edit',summary:detail.length===1&&people.length===1?detail[0]:`Edited the release plan: ${p.n} save${p.n===1?'':'s'}`,detail:people.length===1?detail:[],release:'',count:p.n});}
+      events.sort((a,b)=>Date.parse(a.ts)-Date.parse(b.ts));
+      try{await put(store,teamId,events.slice(-MAX_EVENTS),cur.revision??null);sweep(store);return true;}catch(e){lastError=text(e&&e.message||e,200);if(attempt===2||!/changed|verified/i.test(e.message))return false;}
+    }
+  }catch(e){lastError=text(e&&e.message||e,200);}
+  return false;
+}
+
+module.exports={recordFold,failure,record,read,describe,audited,actor,AREAS,RETENTION_DAYS,__test:{prune,RULES}};
