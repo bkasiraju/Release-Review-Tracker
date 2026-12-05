@@ -4628,10 +4628,9 @@ html body .pl-epv-act .pl-epv-go:hover,html body .pl-epv-act .pl-epv-go:focus-vi
 
 /* Save to GUS: count of changes that need the button (new ABL epics, epics GUS did not accept) */
 html body #pl-commit .pl-cnt{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;margin-left:7px;padding:0 5px;border-radius:9px;background:#d9363e;color:#fff!important;font-size:11px;font-weight:700;line-height:1;box-sizing:border-box}
-/* Grid: room below the last row so it scrolls fully into view (clear of the floating AI button and the GUS Apps frame edge); height follows the visible viewport */
-html body:not(#_) .pl-grid-wrap{max-height:calc(100dvh - 150px)!important;scroll-padding-bottom:72px}
+/* Grid: height follows the visible viewport; no empty space after the last row (r105: the old 72px spacer made the end look like it never stopped) */
+html body:not(#_) .pl-grid-wrap{max-height:calc(100dvh - 150px)!important}
 html body.pl-fs-on:not(#_) .pl-grid-wrap,html body:not(#_) .pl-fs-on .pl-grid-wrap{max-height:calc(100dvh - 100px)!important}
-html body .pl-grid-wrap::after{content:"";display:block;height:72px;pointer-events:none}
 
 /* Per-row save status in the planner grid: spinner while saving / syncing, green tick once in GUS, red mark if GUS refused it */
 html body .pl-grid .pl-rst{position:static;flex:none;margin:0 6px;vertical-align:middle;width:16px;height:16px;border-radius:50%;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;pointer-events:auto;z-index:2}

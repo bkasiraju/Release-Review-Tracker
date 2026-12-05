@@ -12,7 +12,9 @@
 - Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
 
 
-### 2.2.2-LIVE r104 (GOLDEN-LIVE BUILD, designated by the user 2026-12-04)
+### 2.2.2-LIVE r105 (GOLDEN-LIVE BUILD, designated by the user 2026-12-04; r105 folded in 2026-12-05)
+
+- Planner grid: removed the 72px empty space after the last row (a `::after` spacer and scroll padding), so expanded-all and full screen end at the last row. The MUST browser test checks it.
 
 - SMART goal save: the dialog closes at once and the GUS write runs in the background, sent again up to 4 times when the host answers 502/503/504 (same text, so a repeat is safe). A final failure shows a red toast that the plan has it but GUS does not.
 - V2 slide `brief()` never cuts text (a cut can drop a caveat); it only tidies and ends with a full stop.

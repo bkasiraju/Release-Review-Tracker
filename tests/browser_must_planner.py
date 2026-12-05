@@ -51,6 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
             page.goto(base + '/#/plan'); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')")
             page.wait_for_selector('.pl-grid', timeout=15000)
             check(not errors, 'Hub and planner load with no page errors')
+            check(page.evaluate("(()=>{const w=document.querySelector('.pl-grid-wrap');return !w||(parseFloat(getComputedStyle(w,'::after').height)||0)<2&&(parseFloat(getComputedStyle(w).paddingBottom)||0)<2})()"), 'no empty space after the last grid row')
 
             page.evaluate("""async()=>{const t=Hub.team.Id,g=await Hub.call('plan-get',{teamId:t}),pl=g.plan;if(!pl.projects.length)pl.projects=[{id:'p1',name:'M1: Baseline'}];const pid=pl.projects[0].id;
               pl.epics=[1,2,3].map(i=>({id:'ex'+i,gusId:'a3QEE00000EPX00'+i+'AA',projectId:pid,name:'Epic '+i,line:'ABL',outcome:i<3?'Outcome A':'Outcome B',
