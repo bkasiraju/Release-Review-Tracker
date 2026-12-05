@@ -12,7 +12,14 @@
 - Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
 
 
-### 2.0.0-LIVE r103 (folded)
+### 2.2.2-LIVE r104 (GOLDEN-LIVE BUILD, designated by the user 2026-12-04)
+
+- SMART goal save: the dialog closes at once and the GUS write runs in the background, sent again up to 4 times when the host answers 502/503/504 (same text, so a repeat is safe). A final failure shows a red toast that the plan has it but GUS does not.
+- V2 slide `brief()` never cuts text (a cut can drop a caveat); it only tidies and ends with a full stop.
+- 2.2.2-LIVE is the golden-live, best-working build and the revert target (`git checkout GOLDEN-LIVE-BUILD-2.2.2`); it contains everything of 2.0.0-LIVE r103 (frozen) below.
+- V2 slides: bullets are always complete statements. Text is never cut or ended with "…" (a cut can drop a caveat); the AI prompt asks for at most 20 words per bullet and card shrink-to-fit handles long text, and the AI prompt asks for short, crisp, fact-only sentences from the evidence.
+
+### 2.0.0-LIVE r103 (folded, frozen)
 - Pull from GUS dialog: "Sending to GUS" no longer waits on one big request. Rows go in slices of 2 stories, several at once, and each row shows its result the moment its slice returns; a slice that times out is split and retried. - Epic saves to GUS are faster: the project check, team-scope check and outcome read now run side by side, and the outcome is written in the same update as the name, owner, release and roles (was a second read-and-write after them). If GUS refuses a record because of the outcome or owner, that record is written again without it and reports the outcome as not written, as before.
 - Verification: MUST tests on fixtures only; the live speed was not measured.
 

@@ -1229,6 +1229,7 @@ function outcomePop(id,opener){
     else if(b.matches('[data-ocp-clear]'))put('');
     else if(b.matches('[data-ocp-save]'))put(ta.value.replace(/\s+/g,' ').trim());});
 }
+const SGTOK=new Map(); /* newest SMART goal save per epic: an older retry never overwrites it */
 function smartGoalPop(id,opener,edit){
   const e=findE(id);if(!e)return;document.querySelector('.pl-sgp')?.remove();
   const pop=document.createElement('div');pop.className='pl-sgp';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','SMART goal');
@@ -1265,9 +1266,12 @@ function smartGoalPop(id,opener,edit){
     else if(b.matches('[data-sgp-ed]'))editable();
     else if(b.matches('[data-sgp-save]')){
       const g=ta.value.replace(/\r/g,'').split('\n').map(l=>l.replace(/[ \t]+/g,' ').trim()).filter(Boolean).join('\n');if(!g){note.textContent='Write or draft a goal first.';return;}
-      sv.disabled=true;sv.textContent='Saving…';e.smartGoal=g;queueSave();
-      if(e.gusId){try{await call('plan-smart-goal-save',{teamId:H.team.Id,gusId:e.gusId,goal:g});window.toast?.('SMART goal saved to the plan and the GUS epic description.',false);}
-        catch(err){window.toast?.('Saved in the plan, but GUS was not updated: '+err.message,true);}}
+      sv.disabled=true;e.smartGoal=g;queueSave();
+      /* The dialog closes at once; the GUS write runs in the background and is sent again (it is the same text, so a repeat is harmless) when the host cuts it off with 502/503/504. */
+      if(e.gusId){const gid0=e.gusId,tok=(SGTOK.get(gid0)||0)+1;SGTOK.set(gid0,tok);SYNC.save++;syncBadge();
+        (async()=>{let err;for(let n=0;n<4;n++){if(SGTOK.get(gid0)!==tok){err=null;break;}try{await call('plan-smart-goal-save',{teamId:H.team.Id,gusId:gid0,goal:g});err=null;break;}catch(x){err=x;if(!isSlow(x))break;await wait(600*(n+1));}}
+          SYNC.save--;syncBadge();
+          window.toast?.(err?'Saved in the plan, but GUS was not updated: '+err.message:'SMART goal saved to the plan and the GUS epic description.',!!err);})();}
       else window.toast?.('SMART goal saved to the plan; it is written to the GUS epic description when the epic is committed.',false);
       close();drawKeep();}});
   if(e.smartGoal){ta.value=e.smartGoal;if(edit)editable();}else draft();
