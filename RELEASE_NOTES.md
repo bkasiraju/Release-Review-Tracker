@@ -12,7 +12,9 @@
 - Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
 
 
-### 2.2.2-LIVE r106 (GOLDEN-LIVE BUILD, designated by the user 2026-12-04; r105, r106 folded in)
+### 2.2.2-LIVE r107 (GOLDEN-LIVE BUILD, designated by the user 2026-12-04; r105, r106, r107 folded in)
+- r107: Pull from GUS, GUS → Dashboard rows: a row now says "Saving to dashboard…" and turns to "✓ Saved to dashboard" only after the plan save has gone through and matches what the dashboard holds (up to 3 tries). If the save is not confirmed it says so in red instead of showing "Dashboard updated". Not reproduced on a live plan: why applied rows came back in the next Pull is unconfirmed.
+- r107: scrolling a big expanded grid no longer fires repeated team-roster (hub-people) calls. Each new row drew avatars, and when the roster call had failed, each avatar started its own 3-try retry loop (more 504s). Now there is one retry loop at a time and a 60 s pause after it fails. Checked on a fixture with the roster call forced to 504 (3 calls, was 7). This is the one scroll-triggered server call I could find; I could not reproduce the live 504 itself.
 
 - Page never scrolls forever: the grid height now leaves room for everything under it (measured), and the grid is the frame of the marks placed inside its rows (`position:relative`), so rows scrolled out of sight no longer stretch the page; the page is never taller than the window. Cause: the page was about 130 px taller than the window, and GUS Apps sizes its frame to the page, so every resize added that surplus again.
 - Epic rows have a mint tint and a bold name; workstream rows keep the warm white, so the two read apart.

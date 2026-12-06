@@ -285,7 +285,10 @@ H.avatarHtml=(id,name,size)=>{const pr=H.personAvatar(id,name),ini=String(name||
 /** When a roster arrives, add photos to avatars already on screen (no page re-render needed). */
 document.addEventListener('hub-people',()=>{document.querySelectorAll('.hub-pa:not(:has(img))').forEach(el=>{const pr=H.personAvatar(el.dataset.pid||null,el.dataset.pn);if(pr&&pr.avatar){const i=new Image();i.alt='';i.decoding='async';i.src=pr.avatar;if(pr.alt&&pr.alt!==pr.avatar)i.dataset.alt=pr.alt;i.onerror=()=>{const a=i.dataset.alt;if(a){delete i.dataset.alt;i.src=a;}else i.remove();};el.appendChild(i);}});});
 /** Resolves once this team's roster is loaded; retries a failed load twice so a transient error does not leave the page without avatars. */
-H.peopleReady=async()=>{const g=groupKey(H.team);if(!g)return null;for(let i=0;i<3;i++){try{return await loadPeople(g);}catch(_){await new Promise(r=>setTimeout(r,1500*(i+1)));}}return null;};
+const peopleFail=new Map(),peopleRun=new Map(); // last failed load per group, and the retry loop in flight: every avatar drawn while the roster is missing calls peopleReady, so scrolling a big grid must not start one slow (504) roster call loop per row
+H.peopleReady=()=>{const g=groupKey(H.team);if(!g)return Promise.resolve(null);if(Date.now()-(peopleFail.get(g)||0)<60000)return Promise.resolve(null);
+  if(!peopleRun.has(g))peopleRun.set(g,(async()=>{try{for(let i=0;i<3;i++){try{const d=await loadPeople(g);peopleFail.delete(g);return d;}catch(_){await new Promise(r=>setTimeout(r,1500*(i+1)));}}peopleFail.set(g,Date.now());return null;}finally{peopleRun.delete(g);}})());
+  return peopleRun.get(g);};
 /** Shared table column sizing. Every table gets a <colgroup>: short columns (status, priority, ids, numbers) take just the width their
  *  header and values need; long-text columns (subject, summary, notes) share the remaining width in proportion to their text length. */
 const FIT_CH=7.8,FIT_PAD=26,FIT_SHORT=34,FIT_MIN_TEXT=150;

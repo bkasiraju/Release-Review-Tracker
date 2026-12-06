@@ -1,7 +1,7 @@
 {
   "version": "9.0.0-GA",
   "label": "GOLDEN BUILD",
-  "revision": "20261206-9.0.0-r106",
+  "revision": "20261206-9.0.0-r107",
   "manifest": "releases/9.0.0-GA/build.json",
   "preferredRollbackTag": "GOLDEN-LIVE-BUILD-2.2.2",
   "immutable": false,

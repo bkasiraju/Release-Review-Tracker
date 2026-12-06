@@ -1649,10 +1649,16 @@ async function refreshFromGusRun0(btn,auto,dry){
       epP.forEach(i=>{const c=ch[i];let sentOk=false;try{sentOk=!P.noGusSync&&!pend.has(c.e.id)&&P.gsnap.get(c.e.gusId)===JSON.stringify(gusSnap(c.e));}catch(_){}   /* saved only when GUS now holds the dashboard state: a refused or skipped update is not a save */
         if(sentOk){sentIdx.push(i);stat(i,'✓ Saved to GUS',true);}else{fails.push(`“${c.who}” (${c.label}) was not confirmed by GUS (refused, or still queued)`);stat(i,'✗ Not confirmed by GUS; the difference stays until it is saved',false);}});}
     // GUS → Dashboard.
-    const n=applyIdx(on);on.forEach(i=>stat(i,'✓ Dashboard updated',true));
+    const n=applyIdx(on);on.forEach(i=>stat(i,'Saving to dashboard…',true));
     rebase(new Set([...on,...movedIdx,...sentIdx]));
     if(n||sentIdx.length||movedIdx.length){draw();queueSave();}
-    const sent=sentIdx.length;window.toast?.((`${sent?`Saved ${sent} dashboard value${sent>1?'s':''} to GUS. `:''}${n?`Updated ${n} item${n>1?'s':''} on the dashboard from GUS.`:''}${fails.length?' '+fails.length+' not done (see Result).':''}`).trim()||'Nothing to do.',!!fails.length);
+    // A row is only marked done once the dashboard itself holds the value: the plan is saved now and checked against the saved copy, so a pulled value cannot come back in the next Pull.
+    if(on.size){let saved=false;for(let t=0;t<3&&!saved;t++){try{await flush(true);}catch(_){}
+        try{saved=P.state==='saved'&&!!P.base&&!(window.PlanOps&&PlanOps.diffOps(JSON.parse(P.base),P.plan).length);}catch(_){}
+        if(!saved&&t<2)await new Promise(r=>setTimeout(r,800*(t+1)));}
+      on.forEach(i=>stat(i,saved?'✓ Saved to dashboard':'✗ Applied here but not saved yet; it will retry (keep this page open)',saved));
+      if(!saved)fails.push('The dashboard has not confirmed the save yet');}
+    const sent=sentIdx.length;window.toast?.((`${sent?`Saved ${sent} dashboard value${sent>1?'s':''} to GUS. `:''}${n?`${fails.some(f=>/dashboard has not/.test(f))?'Applied':'Saved'} ${n} item${n>1?'s':''} to the dashboard from GUS.`:''}${fails.length?' '+fails.length+' not done (see Result).':''}`).trim()||'Nothing to do.',!!fails.length);
     busy=false;ap.disabled=false;ap.dataset.done='1';ap.textContent=fails.length?'Close (some rows not saved)':'Done';};
 }
 
