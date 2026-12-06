@@ -1,5 +1,10 @@
 ## 3.3.3-LIVE (GOLDEN-LIVE BUILD, designated by the user 2026-12-06; 9.0.0-GA r109)
 - Marked as 3.3.3-LIVE. It includes everything in 2.2.2-LIVE r108 (below). 2.2.2-LIVE (r108, commit 0f14fca) is kept unchanged as the previous build.
+- r110 (Release Planning):
+  - A BTL (below the line) epic row is now subtle amber; ABL keeps the subtle green. The tint follows the ABL/BTL switch at once, both ways.
+  - Every grouped planner view (Outcome, Priority, Theme and the others, plus the project rows inside a group) now starts collapsed the first time it is shown, like the Project view. After that, what the user opens stays open across redraws.
+  - Planned Release Summary, P0/P1/... epic list popup: the table has fixed column widths (P, Epic, Project, Release, ATL/BTL, Engineers, Days). Epic names, projects and engineer chips no longer break mid-word.
+  - Fixture verification: the MUST browser flow has two new checks (BTL amber / ABL green following the switch; Group by Outcome starts collapsed), and the popup table was rendered with the app CSS and measured. Not verified on production data.
 - r109: the footer shows v3.3.3-LIVE (it still said v2.0.0-LIVE).
 - r109: Release Review toolbar: Expand all / Full screen were taller and wider than the Updates / Notify / View pills with their text sitting at the top (a rule gave the inner label its own 28px box). They now match the menu pills (26px, same padding and border, text centred). Fixture check: all five buttons 26px high on the same row, label centred (light and dark). `tests/browser_ga_controls.py` (good-to-have) already failed before this change: it finds no epic rows at the root URL.
 - Verification: fixture-backend MUST unit tests (140) and the MUST Playwright flow (22 checks) with GUS calls mocked. Not verified against live GUS.

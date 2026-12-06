@@ -60,6 +60,20 @@ with tempfile.TemporaryDirectory() as tmp:
               await Hub.call('plan-save',{teamId:t,plan:pl,revision:g.revision});}""")
             page.reload(); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')"); page.wait_for_selector('.pl-grid'); page.wait_for_timeout(1500)
             page.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
+            # ABL epic rows are mint, BTL epic rows amber; switching the line recolours the row at once (r110)
+            def line_bg(v):
+                page.locator(f'tr[data-e="ex3"]:not([data-wr]) [data-line="{v}"]').first.click(); page.wait_for_timeout(400); page.mouse.move(2, 2); page.wait_for_timeout(150)
+                return page.evaluate("getComputedStyle(document.querySelector('tr[data-e=\"ex3\"]:not([data-wr]) td.c-name')).backgroundColor")
+            was = 'BTL' if 'btl' in page.evaluate("document.querySelector('tr[data-e=\"ex3\"]:not([data-wr])').className") else 'ABL'
+            b1, a1 = line_bg('BTL'), line_bg('ABL'); b2 = line_bg('BTL')
+            if was == 'ABL': line_bg('ABL')
+            check(b1 == b2 == 'rgb(253, 243, 225)' and a1 == 'rgb(227, 244, 238)', f'BTL epic row is amber, ABL is green, and it follows the switch ({b1} / {a1} / {b2})')
+            # Every grouped view starts collapsed the first time it is shown (r110)
+            page.evaluate("""()=>{const s=document.querySelector('select[data-v="group"]');s.value='outcome';s.dispatchEvent(new Event('change',{bubbles:true}));}"""); page.wait_for_timeout(500)
+            gr = page.evaluate("[document.querySelectorAll('.pl-grid tr.pl-g-pri').length, document.querySelectorAll('.pl-grid tbody tr[data-e]').length]")
+            check(gr[0] >= 2 and gr[1] == 0, f'Group by Outcome starts collapsed ({gr[0]} groups, {gr[1]} epic rows shown)')
+            page.evaluate("""()=>{const s=document.querySelector('select[data-v="group"]');s.value='project';s.dispatchEvent(new Event('change',{bubbles:true}));}"""); page.wait_for_timeout(400)
+            page.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
 
             sent.clear(); t0 = time.time()
             page.evaluate("""()=>{const i=document.querySelector('tr[data-e="ex1"] [data-f="name"]');i.focus();i.value='Renamed by MUST test';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")

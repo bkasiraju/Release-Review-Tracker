@@ -4881,3 +4881,19 @@ html body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill>span{display:inline!im
 html[data-theme="dark"] body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill:not(:hover){border-color:rgba(255,255,255,.22)!important}
 html body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill:hover:not(:disabled){border-color:#8fb3d9!important}
 html body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill:focus-visible{outline:2px solid var(--td-green,#00b873)!important;outline-offset:2px}
+
+/* r110: a BTL (below the line) epic row is subtle amber; ABL keeps the subtle green. The row class follows the ABL/BTL switch, so the tint changes as soon as the line changes. */
+html body[data-hub=plan]:not(#_) .pl-grid tr.btl[data-e]:not([data-wr]) td[class]:not(.pl-g-act){background-color:#fdf3e1!important}
+html body[data-hub=plan]:not(#_) .pl-grid tr.btl[data-e]:not([data-wr]):hover td[class]:not(.pl-g-act){background-color:#fae8c8!important}
+html body[data-hub=plan]:not(#_) .pl-grid tr.btl[data-e]:not([data-wr]) td.c-name,html body[data-hub=plan]:not(#_) .pl-grid tr.btl[data-e]:not([data-wr]) td.c-name input,html body[data-hub=plan]:not(#_) .pl-grid tr.btl[data-e]:not([data-wr]) td.c-name a:not(.pl-open-gus),html body[data-hub=plan]:not(#_) .pl-grid tr.btl[data-e]:not([data-wr]) td.c-name .pl-goalin{color:#5a3b06!important}
+
+/* r110: the P0/P1/... epic list popup (Planned Release Summary): fixed column widths so the epic name, project and engineers read cleanly; values never break mid-word. */
+html body:not(#_) table.pl-ls{table-layout:fixed!important;width:100%!important;min-width:980px}
+html body:not(#_) table.pl-ls col.c-p{width:66px}html body:not(#_) table.pl-ls col.c-e{width:34%}html body:not(#_) table.pl-ls col.c-pj{width:24%}
+html body:not(#_) table.pl-ls col.c-rel{width:130px}html body:not(#_) table.pl-ls col.c-ln{width:84px}html body:not(#_) table.pl-ls col.c-en{width:22%}html body:not(#_) table.pl-ls col.c-d{width:96px}
+html body:not(#_) table.pl-ls :is(th,td){min-width:0!important;max-width:none!important;width:auto!important;word-break:normal!important;overflow-wrap:break-word;hyphens:none;vertical-align:middle}
+html body:not(#_) table.pl-ls td.pl-ls-e b{white-space:normal}
+html body:not(#_) table.pl-ls td.pl-ls-en{min-width:0}
+html body:not(#_) table.pl-ls .pl-ls-eng{white-space:nowrap;max-width:100%;text-overflow:ellipsis}
+html body:not(#_) table.pl-ls .pl-ls-rel,html body:not(#_) table.pl-ls .pl-ls-code{white-space:nowrap}
+html body:not(#_) table.pl-ls :is(input,select){width:100%!important;min-width:0!important;box-sizing:border-box}
