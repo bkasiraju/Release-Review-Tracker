@@ -4879,3 +4879,5 @@ html body:not(#_) .pl-grid-tools [data-tbm-b]:hover,html body:not(#_) .pl-grid-t
 html body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;height:26px!important;min-height:0!important;padding:0 8px!important;margin:0 0 0 8px!important;border:1px solid #cfd6df!important;border-radius:999px!important;line-height:1!important;vertical-align:middle;box-shadow:none!important}
 html body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill>span{display:inline!important;height:auto!important;min-height:0!important;padding:0!important;margin:0!important;line-height:1!important;font-size:12px!important;font-weight:600!important}
 html[data-theme="dark"] body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill:not(:hover){border-color:rgba(255,255,255,.22)!important}
+html body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill:hover:not(:disabled){border-color:#8fb3d9!important}
+html body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill:focus-visible{outline:2px solid var(--td-green,#00b873)!important;outline-offset:2px}
