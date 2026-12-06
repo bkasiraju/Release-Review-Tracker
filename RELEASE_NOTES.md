@@ -1,6 +1,7 @@
 ## 3.3.3-LIVE (GOLDEN-LIVE BUILD, designated by the user 2026-12-06; 9.0.0-GA r109)
 - Marked as 3.3.3-LIVE. It includes everything in 2.2.2-LIVE r108 (below). 2.2.2-LIVE (r108, commit 0f14fca) is kept unchanged as the previous build.
-- r109: the footer shows v3.3.3-LIVE (it still said v2.0.0-LIVE). No other app change.
+- r109: the footer shows v3.3.3-LIVE (it still said v2.0.0-LIVE).
+- r109: Release Review toolbar: Expand all / Full screen were taller and wider than the Updates / Notify / View pills with their text sitting at the top (a rule gave the inner label its own 28px box). They now match the menu pills (26px, same padding and border, text centred). Fixture check: all five buttons 26px high on the same row, label centred (light and dark). `tests/browser_ga_controls.py` (good-to-have) already failed before this change: it finds no epic rows at the root URL.
 - Verification: fixture-backend MUST unit tests (140) and the MUST Playwright flow (22 checks) with GUS calls mocked. Not verified against live GUS.
 
 ## 2.0.0-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r95)

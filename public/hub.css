@@ -4293,7 +4293,7 @@ html body[data-settled] #hub-boot{display:none!important;backdrop-filter:none!im
 html body .epic-toolbar .tbm-pill{width:auto!important;min-width:0!important;max-width:none!important;flex:none!important}
 html body .epic-toolbar .tbm-pill:not(#_){background:#fff!important;border:1px solid #c9c9c9!important;color:#16324a!important;margin:0 0 0 8px!important;font-size:13px!important;line-height:1!important}
 html body .epic-toolbar .tbm-pill:not(#_):hover{background:#eef4fb!important;border-color:#8fb3d9!important}
-html body .epic-toolbar .tbm-pill:not(#_),html body .epic-toolbar .tbm-pill:not(#_) span{font-size:12px!important;font-weight:600!important;height:28px!important;padding:0 11px!important}
+html body .epic-toolbar .tbm-pill:not(#_),html body .epic-toolbar .tbm-pill:not(#_) span{font-size:12px!important;font-weight:600!important}
 
 /* plan r37: row actions shown directly (no ··· menu), ws grip on the left like the epic grip, columns fit one page */
 html body .pl-acts{display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;position:static}
@@ -4874,3 +4874,8 @@ html body:not(#_) .pl-grid-tools [data-tbm-b],html body:not(#_) .pl-grid-tools [
 html body:not(#_) .pl-grid-tools [data-tbm-b]:hover,html body:not(#_) .pl-grid-tools [data-fold-all]:hover,html body:not(#_) #pl-fs-btn:hover,html body:not(#_) .pl-grid-tools [data-tbm-b][aria-expanded=true]{animation:none;border-color:#0f7a69!important;box-shadow:0 0 0 3px rgba(20,150,130,.22)}
 @media (prefers-reduced-motion:reduce){html body:not(#_) .pl-grid-tools [data-tbm-b],html body:not(#_) .pl-grid-tools [data-fold-all],html body:not(#_) #pl-fs-btn{animation:none}}
 .pl-defv{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* r109: Expand all / Full screen pills match the Updates / Notify / View menu buttons (same height, padding, border, centred text); the label span carries no box of its own. */
+html body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;height:26px!important;min-height:0!important;padding:0 8px!important;margin:0 0 0 8px!important;border:1px solid #cfd6df!important;border-radius:999px!important;line-height:1!important;vertical-align:middle;box-shadow:none!important}
+html body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill>span{display:inline!important;height:auto!important;min-height:0!important;padding:0!important;margin:0!important;line-height:1!important;font-size:12px!important;font-weight:600!important}
+html[data-theme="dark"] body:not(#_):not(#_):not(#_) .epic-toolbar .tbm-pill:not(:hover){border-color:rgba(255,255,255,.22)!important}
