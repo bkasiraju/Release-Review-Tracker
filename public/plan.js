@@ -2428,7 +2428,7 @@ function drawPlanner(){
     P.gkeys=[];
     // A group seen for the first time starts collapsed, unless it holds the epic being edited (an edit that moves the epic into a new group keeps it in view).
     const hot=(()=>{const a=document.activeElement;return a&&P.el&&P.el.contains(a)?a.closest('tr[data-e]')?.dataset.e:null;})();
-    const seenOpen=(k,es)=>{const sn=P.colSeen||(P.colSeen=new Set());if(!sn.has(k)&&hot&&es.some(e=>e.id===hot)){sn.add(k);return true;}return !foldSeen(fold,k).has(k);};
+    const seenOpen=(k,es)=>{const sn=P.colSeen||(P.colSeen=new Set());if(!sn.has(k)&&hot&&es.some(e=>e.id===hot)){sn.add(k);fold.delete(k);return true;}return !foldSeen(fold,k).has(k);};
     if(GROUPS[V.group]){
       const by=new Map();shown.forEach(e=>{const [k,label,ord]=gOf(e);if(!by.has(k))by.set(k,{label,ord,k,es:[]});by.get(k).es.push(e);});
       // Grouped by outcome, groups (and the measures and epics inside them) still follow the HRP measure number: M1.1.1 < M1.2.4 < M1.2.10 < M2.2.1.
