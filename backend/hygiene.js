@@ -68,7 +68,7 @@ function hygiene(plan, gus, opts = {}) {
       }
     }
     const t = plan.gq && plan.gq[e.id];
-    if (t && now - Number(t) > stuckMs) add('gus-stuck', e, null, `“${e.name}” has an edit waiting for GUS since ${new Date(Number(t)).toISOString()}`, { dashboard: { waitingSince: new Date(Number(t)).toISOString(), minutes: Math.round((now - Number(t)) / 60000) } }, { action: 'Open the planner for this team so it resends, or use Save to GUS; check the red marks for a GUS refusal' });
+    if (t && now - Number(t) > stuckMs) add('gus-stuck', e, null, `“${e.name}” has an edit waiting for GUS since ${new Date(Number(t)).toISOString()}`, { dashboard: { waitingSince: new Date(Number(t)).toISOString() } }, { action: 'Open the planner for this team so it resends, or use Save to GUS; check the red marks for a GUS refusal' });
     if (!g.read) continue;
     if (e.gusId && !ge) { add('gus-missing', e, null, `“${e.name}” links to GUS epic ${e.gusId}, which could not be read`, { dashboard: { gusId: e.gusId }, gus: null }, { action: 'Check the epic in GUS; if it was deleted, remove or relink it in the planner' }); continue; }
     if (ge && e.line === 'BTL' && ge.Planned_Release__c) add('btl-in-release', e, null, `“${e.name}” is BTL on the dashboard but still in GUS release ${(ge.Planned_Release__r && ge.Planned_Release__r.Name) || ge.Planned_Release__c}`,

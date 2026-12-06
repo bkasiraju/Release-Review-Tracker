@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         srv.stdout.readline()
         threading.Thread(target=lambda: [None for _ in srv.stdout], daemon=True).start()   # keep draining so a chatty server never blocks
         with sync_playwright() as p:
-            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; grel = {}; hold = []; payloads = []
+            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; grel = {}; hold = []; payloads = []; commits = []
             page = browser.new_context(viewport={'width': 1500, 'height': 900}).new_page()
             page.on('pageerror', lambda e: errors.append(str(e)))
             def route(r):
@@ -42,6 +42,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 if a in ('plan-sync-epics', 'plan-sync-workstreams'):
                     items = d.get('epics') or d.get('items') or []; sent.append((time.time(), a, [x.get('gusId') for x in items])); payloads.extend((a, x) for x in items)
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'results': [({'gusId': x['gusId'], 'ok': False, 'err': 'FIELD_CUSTOM_VALIDATION_EXCEPTION: refused by MUST test'} if x['gusId'] in refuse else {'gusId': x['gusId'], 'ok': True}) for x in items]}}))
+                elif a == 'plan-commit' and d.get('confirm') is False and commits is not None:   # Save to GUS review: one BTL epic still in a GUS release (review r111)
+                    commits.append(d.get('only') or [])
+                    item = {'delta': ['Below the line (BTL): removed from planned release Team 268 in GUS'], 'epicId': 'ex2', 'name': 'Epic 2', 'project': 'M1: Baseline', 'release': '', 'priority': 0, 'effort': 0, 'action': 'update', 'untag': True, 'problems': [], 'warnings': [], 'line': 'BTL', 'status': '', 'theme': '', 'gusId': 'a3QEE00000EPX002AA'}
+                    r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'preview': {'items': [item] if 'ex2' in (d.get('only') or ['ex2']) else [], 'blockers': [], 'counts': {}}}}))
                 elif a == 'plan-gus-epics': r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': []}}))
                 elif a == 'plan-refresh-epics' and gus:
                     pulls.append(time.time())
@@ -231,11 +235,20 @@ with tempfile.TemporaryDirectory() as tmp:
             check(page.inner_text('#pl-mt') == 'Suggestions' and 'Nothing changes until you approve it' in t, 'the Suggestions inbox opens and says nothing changes until a person approves')
             n0 = page.locator('.pl-modal.pl-sg .pl-sg-l:not(.pl-sg-hid) .pl-sg-it').count()
             if n0:
+                dk = page.locator('.pl-modal.pl-sg [data-sg-do="dismiss"]').first.get_attribute('data-sg-key')
                 page.locator('.pl-modal.pl-sg [data-sg-do="dismiss"]').first.click(); page.wait_for_timeout(300)
                 page.wait_for_selector('.pl-modal.pl-sg .pl-sg-tools', timeout=15000); page.wait_for_timeout(500)
-                n1 = page.locator('.pl-modal.pl-sg .pl-sg-l:not(.pl-sg-hid) .pl-sg-it').count()
-                check(n1 == n0 - 1 and page.locator('.pl-modal.pl-sg [data-sg-do="hidden"]').count() == 1, f'Dismiss hides a suggestion and keeps it under dismissed ({n0} -> {n1})')
+                gone = page.evaluate("k=>![...document.querySelectorAll('.pl-modal.pl-sg .pl-sg-l:not(.pl-sg-hid) .pl-sg-it')].some(x=>x.dataset.sgItem===k)", dk)
+                check(gone and page.locator('.pl-modal.pl-sg [data-sg-do="hidden"]').count() == 1, f'Dismiss hides that suggestion and keeps it under dismissed ({n0} listed before)')
             page.click('.pl-modal [data-close]'); page.wait_for_timeout(200)
+            # Save to GUS review lists a BTL epic GUS still has in a release (untag item) without crashing; the preview asks for linked BTL epics too (review r111)
+            page.evaluate("document.querySelector('tr[data-e=\"ex2\"]:not([data-wr]) [data-line=\"BTL\"]').click()"); page.wait_for_timeout(600)
+            commits.clear(); page.click('#pl-commit')
+            page.wait_for_function("(()=>{const m=document.querySelector('.nd-modal.pl-cm');return m&&!m.querySelector('.hub-loading')})()", timeout=20000); page.wait_for_timeout(300)
+            t = page.evaluate("document.querySelector('.nd-modal.pl-cm').textContent")
+            check(any('ex2' in o for o in commits) and 'removed from planned release' in t and not errors, f'Save to GUS review shows the BTL untag item and asks for linked BTL epics ({commits[:1]}; errors {errors[:1]})')
+            page.click('.pl-modal [data-close]'); page.wait_for_timeout(200)
+            page.evaluate("document.querySelector('tr[data-e=\"ex2\"]:not([data-wr]) [data-line=\"ABL\"]').click()"); page.wait_for_timeout(400)
             check(not errors, 'no page errors during the flow' + ('' if not errors else ': ' + errors[0][:200]))
             browser.close()
     finally:

@@ -1310,7 +1310,7 @@ function review(plan, releaseIds, program, includeBtl, liveSame) {
   const untag = (liveSame && liveSame.untag) || new Set();
   for (const e of plan.epics.filter(x => !includeBtl && x.line === 'BTL' && untag.has(x.id))) {
     const project = byProject.get(e.projectId), live = liveSame.rows && liveSame.rows.get(String(e.gusId).slice(0, 15));
-    items.push({ delta: ['Below the line (BTL): removed from planned release ' + ((live && live.Planned_Release__r && live.Planned_Release__r.Name) || (live && live.Planned_Release__c) || '') + ' in GUS'], epicId: e.id, name: e.name, project: project ? project.name : '', release: e.releaseName, priority: e.priority, effort: effortOf(e, false), action: 'update', untag: true, problems: [], warnings: [], line: e.line, status: e.status, theme: e.theme, gusId: e.gusId });
+    items.push({ delta: ['Below the line (BTL): removed from planned release ' + ((live && live.Planned_Release__r && live.Planned_Release__r.Name) || (live && live.Planned_Release__c) || '') + ' in GUS'], epicId: e.id, name: e.name, project: project ? project.name : '', release: e.releaseName, priority: e.priority, effort: 0, action: 'update', untag: true, workstreams: [], problems: [], warnings: [], line: e.line, status: e.status, theme: e.theme, gusId: e.gusId });
   }
   return { counts: { create: items.filter(i => i.action === 'create').length, update: items.filter(i => i.action === 'update').length, unchanged: items.filter(i => i.action === 'unchanged').length }, items, blockers, skipped: includeBtl ? 0 : plan.epics.filter(x => x.line !== 'ABL' && !untag.has(x.id)).length };
 }

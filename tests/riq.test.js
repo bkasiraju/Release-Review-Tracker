@@ -82,7 +82,7 @@ test('hygiene: gaps, duplicates and stuck GUS saves, without GUS', () => {
   assert.deepEqual(rules(r), ['epic-no-owner', 'epic-no-project', 'gus-stuck', 'ws-duplicate', 'ws-no-days', 'ws-no-engineer', 'ws-no-engineer'].sort());
   assert.deepEqual(r.skipped, ['drift-epic', 'drift-ws', 'gus-missing', 'health-stale']);
   const stuck = r.findings.find(f => f.rule === 'gus-stuck');
-  assert.equal(stuck.epic.id, 'e2'); assert.equal(stuck.evidence.dashboard.minutes, 30);
+  assert.equal(stuck.epic.id, 'e2'); assert.equal(stuck.evidence.dashboard.waitingSince, new Date(NOW - 30 * 60000).toISOString()); assert.equal(stuck.evidence.dashboard.minutes, undefined, 'no ticking value in the evidence, so a dismissal sticks');
   assert.equal(r.findings[0].severity, 'high', 'sorted most severe first');
 });
 

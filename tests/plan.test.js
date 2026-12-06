@@ -53,7 +53,7 @@ test('Save to GUS without BTL epics still removes a BTL epic from its GUS planne
   const store=mkStore();await plan.savePlan(store,T,draft(),null);await plan.commitPlan(sfMock([]),store,T,true,true,true);
   const cur=await plan.getPlan(store,T),pl=cur.plan;pl.epics[0].line='BTL';pl.epics[0].workstreams.forEach(w=>{w.line='BTL';});await plan.savePlan(store,T,pl,cur.revision);
   const live=rel=>{const m=sfMock([]),q=m.query;m.query=async s=>/Planned_Release__r.Name, Planned_Story_Points__c[^]*FROM ADM_Epic__c WHERE Id IN/.test(s)?{records:[{Id:'a0XEE00000EPC0001A',Planned_Release__c:rel,Planned_Release__r:rel?{Name:'MQ 268'}:null}]}:q(s);return m;};
-  const pre=await plan.commitPlan(live(REL),store,T,false,false);const it=pre.preview.items.find(i=>i.untag);
+  const pre=await plan.commitPlan(live(REL),store,T,false,false);const it=pre.preview.items.find(i=>i.untag);assert.deepEqual(it.workstreams,[],'the review dialog lists workstreams for every item');
   assert.ok(it&&/removed from planned release MQ 268/.test(it.delta[0]),JSON.stringify(pre.preview.items));
   const m=live(REL),log=[];m.update=async(o,id,f)=>{log.push([o,id,f]);return {success:true};};
   const r=await plan.commitPlan(m,store,T,true,false,true);assert.equal(r.failed,0);

@@ -26,7 +26,7 @@ async function splitRun(list,fn){
 async function previewChunked(btl){
   SYNC.save++;syncBadge();
   try{
-    const ids=P.plan.epics.filter(e=>btl||e.line==='ABL').map(e=>e.id),sl=[];for(let i=0;i<ids.length;i+=10)sl.push(ids.slice(i,i+10));if(!sl.length)sl.push([]);
+    const ids=P.plan.epics.filter(e=>btl||e.line==='ABL'||(e.gusId&&!e.foreign)).map(e=>e.id),   /* linked BTL epics too: the backend returns an untag item only when GUS still has them in a release */sl=[];for(let i=0;i<ids.length;i+=10)sl.push(ids.slice(i,i+10));if(!sl.length)sl.push([]);
     const one=only=>retry1(()=>call('plan-commit',{teamId:H.team.Id,confirm:false,includeBtl:!!btl,...(only.length?{only}:{})}));
     const parts=(await pool(sl,3,only=>only.length?splitRun(only,one):one(only).then(r=>[r]))).flat();
     const items=parts.flatMap(r=>r.preview.items),blockers=parts.flatMap(r=>r.preview.blockers),c=a=>items.filter(i=>i.action===a).length;
@@ -2830,7 +2830,7 @@ async function openInbox(opener){
       if(act==='push'){closeModal();cadPush(true);window.toast?.('Resending waiting edits to GUS.',false);return;}
       if(act==='untag'){const e=findE(f.epic.id);if(!e||e.line!=='BTL'||!e.gusId)throw Error('The epic is not BTL any more. Refresh.');
         if(!P.gsnap)snapGus();const sn=gusSnap(e);P.gsnap.set(e.gusId,JSON.stringify({...sn,releaseId:'gus'}));   // GUS still has a release: only the release differs, so only it is sent
-        cadMark(['e:'+e.id]);queueSave(0);await flush(true);gsPush();await done(k,'approved: removed from the GUS planned release');window.toast?.('Removing it from the planned release in GUS. It is tagged again if you set it back to ABL.',false);return;}
+        cadMark(['e:'+e.id]);queueSave(0);await flush(true);gsPush();window.toast?.('Removing it from the planned release in GUS. The suggestion clears once GUS confirms; it is tagged again if you set it back to ABL.',false);return;}
       if(act==='owner'){const e=findE(f.epic.id);if(!e)throw Error('The epic is no longer in the plan.');if((e.owners||[]).length)throw Error('The epic has an owner now. Refresh.');
         const m=P.members.find(u=>String(u.id).slice(0,15)===String(f.proposal.ownerId).slice(0,15)),id=m?m.id:f.proposal.ownerId;
         e.owners=[id];e.ownerNames=[m?m.name:f.proposal.value];drawSummary();drawKeep();queueSave();await done(k,'approved: owner set to the GUS Development Lead');window.toast?.('Owner set. The plan saves as usual.',false);return;}
@@ -3112,7 +3112,7 @@ async function openCommit(btl){
     let gdiff=0;const dq=refreshFromGusRun0(null,true,true).then(n=>{gdiff=+n||0;},()=>{});
     const {preview}=await previewChunked(btl);await dq;const it=preview.items.filter(x=>x.action!=='unchanged'),bl=preview.blockers.length,inSync=preview.items.length-it.length;
     const rels=[...new Set(it.map(x=>x.release).filter(Boolean))],tot=it.reduce((a,x)=>a+(Number(x.effort)||0),0),nc=it.filter(x=>x.action==='create').length,nu=it.filter(x=>x.action==='update').length,nn=inSync,np=new Set(it.filter(x=>x.projectAction==='create-or-link').map(x=>x.project)).size;
-    const wsRows=x=>x.workstreams.length?`<table class="pl-rv-ws"><thead><tr><th>Workstream</th><th>Engineer(s)</th><th>Days</th><th>Status</th></tr></thead><tbody>${x.workstreams.map(w=>`<tr><td>${esc(w.name||'(unnamed)')}</td><td>${esc(w.eng||'Unassigned')}</td><td>${fmt(w.days)}</td><td>${esc(w.status||'—')}</td></tr>`).join('')}</tbody></table>`:'<p class="note">No workstreams.</p>';
+    const wsRows=x=>(x.workstreams||[]).length?`<table class="pl-rv-ws"><thead><tr><th>Workstream</th><th>Engineer(s)</th><th>Days</th><th>Status</th></tr></thead><tbody>${x.workstreams.map(w=>`<tr><td>${esc(w.name||'(unnamed)')}</td><td>${esc(w.eng||'Unassigned')}</td><td>${fmt(w.days)}</td><td>${esc(w.status||'—')}</td></tr>`).join('')}</tbody></table>`:'<p class="note">No workstreams.</p>';
     const kv=(k,v)=>v?`<span><i>${k}</i>${esc(v)}</span>`:'';
     const stat=(n,l)=>`<div><b>${n}</b><span>${l}</span></div>`;
     const cmFix=h=>gdiff>0?`<div class="cm-diff" role="alert"><b>${gdiff} workstream or epic field${gdiff===1?'':'s'} still differ${gdiff===1?'s':''} between the dashboard and GUS</b><span>The epic save below does not cover these. Review them, pick which side wins for each (Dashboard → GUS or GUS → Dashboard) and save; every row shows its result.</span><button type="button" class="button primary" data-cmp>Review ${gdiff} difference${gdiff===1?'':'s'}</button></div>`+h.replace('Everything is already saved to GUS','Epics are saved to GUS').replace(/so there is nothing to update/,'so no epic needs saving'):h;
