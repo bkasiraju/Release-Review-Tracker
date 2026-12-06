@@ -21,9 +21,12 @@
       "audit.test.js",
       "queue.test.js",
       "teams.config.test.js",
-      "exec-slides.test.js"
+      "exec-slides.test.js",
+      "riq.test.js"
     ],
-    "browser": ["browser_must_planner.py"]
+    "browser": [
+      "browser_must_planner.py"
+    ]
   },
   "goodToHave": {
     "why": "Feature behaviour (AI text, decks, Slack, monthly review, layout and styling flows). Also run automatically for MUST when the changed file is one they test (see 'affected' in scripts/test.js).",

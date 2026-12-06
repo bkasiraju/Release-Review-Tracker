@@ -1,5 +1,6 @@
 ## 3.3.3-LIVE (GOLDEN-LIVE BUILD, designated by the user 2026-12-06; 9.0.0-GA r109)
 - Marked as 3.3.3-LIVE. It includes everything in 2.2.2-LIVE r108 (below). 2.2.2-LIVE (r108, commit 0f14fca) is kept unchanged as the previous build.
+- Phase 1 agent tools (not in the applet; no deploy): `node scripts/riq.js` gives people and agents read-only access to ReleaseIQ plans and GUS (`teams`, `plan <team>`, `hygiene <team>|--all`), with GUS links on every record. Two skills use it: `releaseiq-ask` (Q&A) and `releaseiq-hygiene` (proposed fixes only, never applied). Verified: `tests/riq.test.js` (MUST, 12 tests) and a read-only run on production over all 10 plan teams (about 45 s). Two rule refinements came from that run: health is checked only on started epics (104 of 109 first findings were Not Started epics), and effort is not drift when GUS matches the total including BTL workstreams.
 - r110 (Release Planning):
   - A BTL (below the line) epic row is now subtle amber; ABL keeps the subtle green. The tint follows the ABL/BTL switch at once, both ways.
   - Every grouped planner view (Outcome, Priority, Theme and the others, plus the project rows inside a group) now starts collapsed the first time it is shown, like the Project view. After that, what the user opens stays open across redraws.

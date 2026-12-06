@@ -15,34 +15,7 @@ const fs = require('fs'), path = require('path'), { execFileSync } = require('ch
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '.local', 'order-baseline');
 const planner = require('../backend/plan');
 const { ContentStore } = require('../backend/store');
-const API = '/services/data/v62.0';
-
-const ORG = process.env.GUS_ORG || 'GusProduction', SFENV = { ...process.env, SF_DISABLE_LOG_FILE: 'true' };
-function session() {
-  // A cheap query first makes sf refresh an expired access token (org display alone can return a stale one).
-  try { execFileSync('sf', ['data', 'query', '-q', 'SELECT Id FROM Organization LIMIT 1', '--target-org', ORG, '--json'], { encoding: 'utf8', env: SFENV, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) {}
-  const raw = execFileSync('sf', ['org', 'display', '--target-org', ORG, '--json'], { encoding: 'utf8', env: SFENV, stdio: ['ignore', 'pipe', 'ignore'] });
-  const r = JSON.parse(raw).result || {};
-  if (!r.accessToken || !r.instanceUrl) throw Error('No GUS session. Run: sf org login web --instance-url https://gus.my.salesforce.com --alias GusProduction');
-  return r;
-}
-function readOnlySf({ accessToken, instanceUrl }) {
-  const get = async url => {
-    if (/^https?:/i.test(url) && !url.startsWith(instanceUrl + '/')) throw Error('read-only: refusing to send the session to ' + url.slice(0, 80));
-    const res = await fetch(url.startsWith('http') ? url : instanceUrl + url, { headers: { Authorization: 'Bearer ' + accessToken } });
-    if (!res.ok) throw Error('GUS HTTP ' + res.status + ': ' + (await res.text()).slice(0, 200));
-    const t = res.headers.get('content-type') || '';
-    return t.includes('json') ? res.json() : Buffer.from(await res.arrayBuffer());
-  };
-  const refuse = what => async () => { throw Error('read-only: ' + what + ' refused'); };
-  return {
-    query: q => get(API + '/query?q=' + encodeURIComponent(q)),
-    queryMore: url => get(url),
-    request: arg => { if (typeof arg === 'string') return get(arg); if (arg && (!arg.method || arg.method === 'GET') && arg.url) return get(arg.url); return refuse('request ' + (arg && arg.method))(); },
-    create: refuse('create'), update: refuse('update'), delete: refuse('delete'), upsert: refuse('upsert'), sobject: () => ({ create: refuse('create'), update: refuse('update'), destroy: refuse('delete') }),
-  };
-}
-async function allRows(sf, q) { let p = await sf.query(q); const rows = [...(p.records || [])]; while (p.done === false && p.nextRecordsUrl) { p = await sf.queryMore(p.nextRecordsUrl); rows.push(...(p.records || [])); } return rows; }
+const { session, readOnlySf, allRows, planTeams } = require('./lib/gus-readonly');   // read-only: queries and GETs only, any write throws
 
 function orderOf(plan) {
   const proj = new Map((plan.projects || []).map(p => [p.id, p]));
@@ -54,10 +27,7 @@ function orderOf(plan) {
 }
 async function capture() {
   const sf = readOnlySf(session()), store = new ContentStore(sf, { shared: true });
-  const titles = await allRows(sf, "SELECT Title FROM ContentVersion WHERE Title LIKE 'CFSMonthlyReview_v1_settings_plan-%' AND IsLatest = true");
-  const ids = [...new Set(titles.map(r => r.Title.slice('CFSMonthlyReview_v1_settings_plan-'.length)))].filter(id => /^[a-zA-Z0-9]{15,18}$/.test(id));
-  const names = new Map();
-  if (ids.length) for (const r of await allRows(sf, `SELECT Id, Name FROM ADM_Scrum_Team__c WHERE Id IN (${ids.map(i => `'${i}'`).join(',')})`)) { names.set(r.Id, r.Name); names.set(r.Id.slice(0, 15), r.Name); }
+  const planTeamList = await planTeams(sf), ids = planTeamList.map(t => t.teamId), names = new Map(planTeamList.map(t => [t.teamId, t.team]));
   const teams = [];
   for (const id of ids) {
     try {

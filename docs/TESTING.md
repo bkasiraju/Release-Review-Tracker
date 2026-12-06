@@ -43,6 +43,10 @@ The hooks live in `.githooks/` (enable once per clone: `git config core.hooksPat
 - Every test runs on fixtures: passing tests are **fixture verification**, not production verification.
 - `known-failures.txt` lists good-to-have tests that are stale (they test UI or text that has since changed on purpose) or need a product decision. Shrink it whenever you touch those features.
 
+## Agent tool layer (production, read-only)
+
+`node scripts/riq.js teams | plan <team> | hygiene <team>|--all` is the read-only tool layer behind the `releaseiq-ask` and `releaseiq-hygiene` skills. It reads production GUS through your `sf` session with the same read-only adapter (`scripts/lib/gus-readonly.js`). Hygiene findings carry evidence (dashboard and GUS values), GUS links and a proposal; nothing is applied. `tests/riq.test.js` (MUST) checks that every write path throws without sending anything, that the session never goes to another host, that ids are validated before SOQL, and the hygiene rules on a fixture. This is production observation, not a test tier: output has names and stays in the terminal or `.local/riq/`.
+
 ## Order baseline (production, read-only)
 
 `node scripts/order-baseline.js capture` saves every team's epic/workstream order to `.local/order-baseline/` (private). `node scripts/order-baseline.js compare` reports what moved since then. It uses your `sf` CLI session (org `GusProduction` or `$GUS_ORG`). Only queries and GETs are allowed, and any write throws. This is production observation, not a test tier.
