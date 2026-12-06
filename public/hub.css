@@ -4889,8 +4889,8 @@ html body[data-hub=plan]:not(#_) .pl-grid tr.btl[data-e]:not([data-wr]) td.c-nam
 
 /* r110: the P0/P1/... epic list popup (Planned Release Summary): fixed column widths so the epic name, project and engineers read cleanly; values never break mid-word. */
 html body:not(#_) table.pl-ls{table-layout:fixed!important;width:100%!important;min-width:980px}
-html body:not(#_) table.pl-ls col.c-p{width:66px}html body:not(#_) table.pl-ls col.c-e{width:34%}html body:not(#_) table.pl-ls col.c-pj{width:24%}
-html body:not(#_) table.pl-ls col.c-rel{width:130px}html body:not(#_) table.pl-ls col.c-ln{width:84px}html body:not(#_) table.pl-ls col.c-en{width:22%}html body:not(#_) table.pl-ls col.c-d{width:96px}
+html body:not(#_) table.pl-ls col.c-p{width:66px}html body:not(#_) table.pl-ls col.c-e{width:auto}html body:not(#_) table.pl-ls col.c-pj{width:22%}
+html body:not(#_) table.pl-ls col.c-rel{width:130px}html body:not(#_) table.pl-ls col.c-ln{width:84px}html body:not(#_) table.pl-ls col.c-en{width:18%}html body:not(#_) table.pl-ls col.c-d{width:96px}
 html body:not(#_) table.pl-ls :is(th,td){min-width:0!important;max-width:none!important;width:auto!important;word-break:normal!important;overflow-wrap:break-word;hyphens:none;vertical-align:middle}
 html body:not(#_) table.pl-ls td.pl-ls-e b{white-space:normal}
 html body:not(#_) table.pl-ls td.pl-ls-en{min-width:0}

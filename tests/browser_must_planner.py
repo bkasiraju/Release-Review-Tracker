@@ -72,9 +72,16 @@ with tempfile.TemporaryDirectory() as tmp:
             page.evaluate("""()=>{const s=document.querySelector('select[data-v="group"]');s.value='outcome';s.dispatchEvent(new Event('change',{bubbles:true}));}"""); page.wait_for_timeout(500)
             gr = page.evaluate("[document.querySelectorAll('.pl-grid tr.pl-g-pri').length, document.querySelectorAll('.pl-grid tbody tr[data-e]').length]")
             check(gr[0] >= 2 and gr[1] == 0, f'Group by Outcome starts collapsed ({gr[0]} groups, {gr[1]} epic rows shown)')
+            # Collapse all folds every group again after the user opened them (review r110)
+            page.evaluate("document.querySelectorAll('.pl-grid .pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
+            opened = page.evaluate("document.querySelectorAll('.pl-grid tbody tr[data-e]').length")
+            page.evaluate("document.querySelector('[data-fold-all=\"1\"]').click()"); page.wait_for_timeout(400)
+            after = page.evaluate("document.querySelectorAll('.pl-grid tbody tr[data-e]').length")
+            check(opened > 0 and after == 0, f'Collapse all folds the outcome groups again ({opened} -> {after} epic rows)')
             page.evaluate("""()=>{const s=document.querySelector('select[data-v="group"]');s.value='project';s.dispatchEvent(new Event('change',{bubbles:true}));}"""); page.wait_for_timeout(400)
             page.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
 
+            page.wait_for_timeout(1200)  # let the line-switch saves settle
             sent.clear(); t0 = time.time()
             page.evaluate("""()=>{const i=document.querySelector('tr[data-e="ex1"] [data-f="name"]');i.focus();i.value='Renamed by MUST test';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")
             for _ in range(20):
