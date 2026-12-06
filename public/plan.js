@@ -1820,9 +1820,10 @@ P.gqSt=P.gqSt||new Map();P.gqWs=P.gqWs||new Set();P.gqMerged=P.gqMerged||new Set
 const gqKey=()=>H.team&&H.team.Id?'cfs.plan.gqMine.'+H.team.Id:null;
 function gqStamp(id,t){P.plan.gq=P.plan.gq||{};P.plan.gq[id]=t;P.gqMine.add(id);P.gqSt.set(id,[...(P.gqSt.get(id)||[]),t].slice(-3));}
 function gqKeep(){try{const k=gqKey(),pl=P.plan;if(!k||!pl)return;const o={},w=[];if(pl.gq)for(const id of P.gqMine||[])if(pl.gq[id]!=null&&P.gqSt.has(id))o[id]=P.gqSt.get(id);
-  if(Object.keys(o).length){pl.epics.forEach(e=>{if(o[e.id])e.workstreams.forEach(x=>{if(P.wsMine.has(x.id))w.push(x.id);});});sessionStorage.setItem(k,JSON.stringify({e:o,w:w.slice(0,2000)}));}else sessionStorage.removeItem(k);}catch(_){}}
-// The page is going away (reload, close, navigation; also inside the GUS Apps frame): mark the record so the next page in this tab may take it back.
-window.addEventListener('pagehide',()=>{try{const k=gqKey(),o=k&&JSON.parse(sessionStorage.getItem(k)||'null');if(o&&o.e){o.gone=1;sessionStorage.setItem(k,JSON.stringify(o));}}catch(_){}});
+  if(Object.keys(o).length){pl.epics.forEach(e=>{if(o[e.id])e.workstreams.forEach(x=>{if(P.wsMine.has(x.id))w.push(x.id);});});sessionStorage.setItem(k,JSON.stringify({e:o,w:w.slice(0,2000),...(P.gqGone?{gone:1}:{})}));}else sessionStorage.removeItem(k);}catch(_){}}
+// The page is going away (reload, close, navigation; also inside the GUS Apps frame): mark the record so the next page in this tab may take it back. Requests cut off by the unload finish after this and may rewrite the record: P.gqGone keeps the mark.
+window.addEventListener('pagehide',()=>{P.gqGone=1;try{const k=gqKey(),o=k&&JSON.parse(sessionStorage.getItem(k)||'null');if(o&&o.e){o.gone=1;sessionStorage.setItem(k,JSON.stringify(o));}}catch(_){}});
+window.addEventListener('pageshow',e=>{if(e.persisted){P.gqGone=0;gqKeep();}}); // restored from the back/forward cache: this page is alive again, drop the gone mark
 /** On every planner load: this page's unsent saves to GUS stay pending (a load rebuilds the "already in GUS" snapshot from the dashboard, which would hide them),
  *  and after this tab reloads (the record is marked gone; a duplicated tab whose original is still open is not) the previous page's ones are taken back at once.
  *  Only entries nobody else has taken over (the stamp still matches) are taken, re-stamped and saved like an adopt so no other planner also takes them;
@@ -1836,7 +1837,8 @@ function gqReclaim(){try{const k=gqKey(),pl=P.plan;if(!k||!pl||P.noGusSync)retur
   if(n){gqKeep();queueSave();gusSoon(1500);}return n;}catch(_){return 0;}}
 // After a save to GUS: clear this browser's entries in the shared "waiting for GUS" list once they are in GUS.
 function cadClear(t0){const pl=P.plan;if(!pl||!pl.gq||P.noGusSync)return;const pend=cadPending();let d=false;
-  for(const id of [...P.gqMine]){if(pend.has(id))continue;if(pl.gq[id]!=null&&pl.gq[id]<=t0){delete pl.gq[id];d=true;}P.gqMine.delete(id);P.gqSt.delete(id);}
+  const here=new Set(pl.epics.map(e=>e.id));for(const id of [...P.gqMine]){if(pend.has(id)||!here.has(id))continue; // another team's entry (team switch) stays this page's
+  if(pl.gq[id]!=null&&pl.gq[id]<=t0){delete pl.gq[id];d=true;}P.gqMine.delete(id);P.gqSt.delete(id);}
   if(d){if(!Object.keys(pl.gq).length)delete pl.gq;queueSave();}gqKeep();}
 // An edit whose browser closed before its save to GUS: after 2 minutes any open planner takes it over (after a random pause and a fresh read, so two planners rarely both take it).
 async function cadAdopt(){const pl=P.plan;if(!pl||!pl.gq||P.cadAdopting||P.noGusSync)return false;const late=Date.now()-120000;
