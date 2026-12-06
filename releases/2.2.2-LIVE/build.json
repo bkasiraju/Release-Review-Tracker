@@ -1,11 +1,11 @@
 {
   "version": "2.2.2-LIVE",
-  "label": "GOLDEN-LIVE BUILD",
+  "label": "GOLDEN-LIVE BUILD (previous)",
   "product": "ReleaseIQ",
   "artifact": "cfs-release-review-tracker.zip",
   "sha256": "b7431a3c7d8344201f93034904674078192b100ca6152c2da0bbdaa88dcfffaa",
   "sourceBuild": "9.0.0-GA r108",
-  "sourceCommit": "(this commit)",
+  "sourceCommit": "0f14fca",
   "gitTags": [
     "v2.2.2-LIVE",
     "GOLDEN-LIVE-BUILD-2.2.2"
@@ -13,7 +13,7 @@
   "productionUrl": "https://gus-apps.internal.salesforce.com/applets/cfs-release-review-tracker/",
   "designatedBy": "User",
   "designatedAt": "2026-12-04",
-  "status": "Best working build; the revert target for any future issue",
+  "status": "Previous golden-live build (frozen at 9.0.0-GA r108); superseded by 3.3.3-LIVE",
   "rollback": "git checkout GOLDEN-LIVE-BUILD-2.2.2 (or redeploy releases/2.2.2-LIVE/cfs-release-review-tracker.zip with scripts/deploy.py), then verify SHA256SUMS",
   "previousBaselineTag": "GOLDEN-LIVE-BUILD-2.0.0",
   "verification": "Fixture-backend MUST unit tests (138) and MUST Playwright flow with GUS calls mocked; Executive Slides browser test; not verified against live GUS"

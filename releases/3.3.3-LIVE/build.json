@@ -1,0 +1,20 @@
+{
+  "version": "3.3.3-LIVE",
+  "label": "GOLDEN-LIVE BUILD",
+  "product": "ReleaseIQ",
+  "artifact": "cfs-release-review-tracker.zip",
+  "sha256": "(set at release)",
+  "sourceBuild": "9.0.0-GA r109",
+  "sourceCommit": "(this commit)",
+  "gitTags": [
+    "v3.3.3-LIVE",
+    "GOLDEN-LIVE-BUILD-3.3.3"
+  ],
+  "productionUrl": "https://gus-apps.internal.salesforce.com/applets/cfs-release-review-tracker/",
+  "designatedBy": "User",
+  "designatedAt": "2026-12-06",
+  "status": "Best working build; the revert target for any future issue",
+  "rollback": "git checkout GOLDEN-LIVE-BUILD-3.3.3 (or redeploy releases/3.3.3-LIVE/cfs-release-review-tracker.zip with scripts/deploy.py), then verify SHA256SUMS",
+  "previousBaselineTag": "GOLDEN-LIVE-BUILD-2.2.2",
+  "verification": "Fixture-backend MUST unit tests (140) and MUST Playwright flow (22 checks) with GUS calls mocked; not verified against live GUS"
+}
