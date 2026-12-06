@@ -134,7 +134,7 @@ async function handleRequest(ctx){
       case 'hub-champion-save':payload=await hub.saveChampion(store,b.teamId,b.champion,b.revision);break;
       case 'audit-log':payload=await audit.read(store,b);break;
       case 'pref-get':payload=await pref.getPref(sf,store);break;
-      case 'pref-set':payload=await pref.setPref(sf,store,b.defaultTeam||null);break;
+      case 'pref-set':payload='planView' in b?await pref.setPref(sf,store,null,b.planView||null):await pref.setPref(sf,store,b.defaultTeam||null);break;
       case 'plan-get':payload=await planner.getPlan(store,b.teamId,async()=>{const e=require('./teams.config').entryFor(await planner.teamName(sf,b.teamId));return !!(e&&e.noSharedProjects);});break;
       case 'plan-edit':{const a=await audit.actor(sf).catch(()=>null);payload=await planner.editPlan(store,b.teamId,b.edit,a&&a.name!=='Unknown user'?a:null);break;}
       case 'plan-edits':payload=await planner.planEdits(store,b.teamId,b.after,typeof b.cid==='string'?b.cid.slice(0,40):'');break;

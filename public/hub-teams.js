@@ -89,14 +89,14 @@ function addButton(){const top=document.querySelector('.topbar-right');if(!top)r
 window.addEventListener('hub:team',addButton);window.addEventListener('hashchange',()=>setTimeout(addButton,50));document.addEventListener('DOMContentLoaded',()=>{setTimeout(addButton,300);const bar=document.getElementById('dashboard-controls');const tb=document.querySelector('.topbar-right');if(tb)new MutationObserver(()=>{if(tmBtn&&tmBtn.parentNode!==tb)addButton();}).observe(tb,{childList:true});new MutationObserver(()=>{if(tmBtn)addButton();}).observe(document.body,{attributes:true,attributeFilter:['class']});});
 })();
 
-/* Light / dark theme: light by default (the system setting is ignored); dark only after the toggle is used; the choice is kept in this browser when it allows it. */
+/* Light / dark theme: ReleaseIQ always opens light (the system and browser settings are ignored); dark only for this visit after the toggle is used. */
 (function(){
  const root=document.documentElement;let saved='';
- try{saved=localStorage.getItem('ri.theme')||'';}catch(_){/* blocked: stays for this session */}
+ try{localStorage.removeItem('ri.theme');}catch(_){/* blocked */} // every page opens light: an earlier saved dark choice is dropped; the toggle below only lasts for this visit
  const cur=()=>saved==='dark'?'dark':'light';
  const SUN='<svg class="flat-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>',MOON='<svg class="flat-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>';
  let btn=null;
  const apply=()=>{const t=cur();root.dataset.theme=t;if(btn){btn.innerHTML=t==='dark'?SUN:MOON;const l=t==='dark'?'Switch to light theme':'Switch to dark theme';btn.title=l;btn.setAttribute('aria-label',l);}};
  apply();
- document.addEventListener('DOMContentLoaded',()=>{const host=document.querySelector('.topbar-right');if(!host)return;btn=document.createElement('button');btn.type='button';btn.className='theme-toggle';btn.onclick=()=>{saved=cur()==='dark'?'light':'dark';try{localStorage.setItem('ri.theme',saved);}catch(_){/* session only */}apply();};host.appendChild(btn);apply();});
+ document.addEventListener('DOMContentLoaded',()=>{const host=document.querySelector('.topbar-right');if(!host)return;btn=document.createElement('button');btn.type='button';btn.className='theme-toggle';btn.onclick=()=>{saved=cur()==='dark'?'light':'dark';apply();};host.appendChild(btn);apply();});
 })();

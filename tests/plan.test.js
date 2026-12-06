@@ -57,6 +57,15 @@ test('default team preference is kept per user in the settings journal',async()=
   assert.equal((await call({action:'pref-set',defaultTeam:null})).ok,true);
   assert.equal((await call({action:'pref-get'})).payload.defaultTeam,null);
   assert.equal((await call({action:'pref-set',defaultTeam:"x' OR 1"})).ok,false);
+  // default planner view: saved on its own, never wipes the default team (and the team never wipes the view)
+  assert.equal((await call({action:'pref-set',defaultTeam:T})).ok,true);
+  assert.equal((await call({action:'pref-set',planView:{group:'outcome',ogrp:'projects',elabel:'theme'}})).ok,true);
+  let p=(await call({action:'pref-get'})).payload;assert.equal(p.defaultTeam,T);assert.deepEqual(p.planView,{group:'outcome',ogrp:'projects',elabel:'theme'});
+  assert.equal((await call({action:'pref-set',defaultTeam:null})).ok,true);
+  assert.deepEqual((await call({action:'pref-get'})).payload.planView,{group:'outcome',ogrp:'projects',elabel:'theme'});
+  assert.equal((await call({action:'pref-set',planView:{group:'theme<script>'}})).ok,false);
+  assert.equal((await call({action:'pref-set',planView:null})).ok,true);
+  p=(await call({action:'pref-get'})).payload;assert.equal(p.planView,null);
 });
 
 test('cleanPlan keeps workstream priority', () => {

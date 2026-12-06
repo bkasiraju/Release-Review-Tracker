@@ -10,17 +10,32 @@ async function userKey(sf) {
   return 'pref-' + id;
 }
 
+// Per-user default planner view (Group by and its Outcome options). Only known values are kept.
+const VIEW_OK = { group: /^(project|outcome|priority|line|theme|wsowner|eowner|method)$/, ogrp: /^(epics|projects)$/, elabel: /^(goal|theme|name)$/ };
+function cleanView(v) {
+  if (!v || typeof v !== 'object') return null;
+  const o = {};
+  for (const k of Object.keys(VIEW_OK)) if (v[k] != null && v[k] !== '') { if (!VIEW_OK[k].test(String(v[k]))) throw new Error('Unknown view setting'); o[k] = String(v[k]); }
+  return o.group ? o : null;
+}
+
 async function getPref(sf, store) {
   const doc = await store.get('settings', await userKey(sf));
   const t = doc && doc.defaultTeam;
-  return { defaultTeam: t === 'all' || SF_ID.test(String(t || '')) ? t : null };
+  let planView = null; try { planView = cleanView(doc && doc.planView); } catch (_) { /* a bad saved value is ignored */ }
+  return { defaultTeam: t === 'all' || SF_ID.test(String(t || '')) ? t : null, planView };
 }
 
-async function setPref(sf, store, defaultTeam) {
-  if (defaultTeam !== null && defaultTeam !== 'all' && !SF_ID.test(String(defaultTeam))) throw new Error('Unknown team');
+/** Saves the default team, or (when `planView` is given, an object or null) only the default planner view; the other setting is kept. */
+async function setPref(sf, store, defaultTeam, planView) {
+  const viewOnly = planView !== undefined;
+  if (!viewOnly && defaultTeam !== null && defaultTeam !== 'all' && !SF_ID.test(String(defaultTeam))) throw new Error('Unknown team');
+  const view = viewOnly ? cleanView(planView) : undefined;
   const key = await userKey(sf), cur = await store.get('settings', key);
-  await store.put('settings', key, { defaultTeam: defaultTeam || '' }, cur ? cur.revision : null);
-  return { defaultTeam: defaultTeam || null };
+  const next = { defaultTeam: cur && cur.defaultTeam || '', planView: cur && cur.planView || null };
+  if (viewOnly) next.planView = view; else next.defaultTeam = defaultTeam || '';
+  await store.put('settings', key, next, cur ? cur.revision : null);
+  return { defaultTeam: next.defaultTeam || null, planView: next.planView || null };
 }
 
 module.exports = { getPref, setPref };

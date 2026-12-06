@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon=(n,t)=>window.ReviewIcons?window.ReviewIcons.icon(n,t):'';
 const call=(a,d)=>window.api(a,d);
-// The default team is the only user-level preference kept in this browser (localStorage); nothing else is stored locally.
+// User-level preferences kept in this browser (localStorage) with a backend copy: the default team and the default planner view.
 const LS='cfs.hub.defaultTeam';
 try{localStorage.removeItem('cfs.hub.team');}catch{/* private mode */} // retired: last-selected team was remembered implicitly
 const ALL={Id:'all',Name:'All CFS teams',short:'All teams'};
@@ -41,6 +41,18 @@ H.setDefaultTeam=id=>{
   if(storageOk){try{memDefault?localStorage.setItem(LS,memDefault):localStorage.removeItem(LS);}catch{storageOk=false;}}
   call('pref-set',{defaultTeam:memDefault}).catch(e=>window.toast?.('Could not save the default team: '+e.message,true));
 };
+// Default planner view (Group by + Outcome options), per user: this browser first, the backend copy when storage is blocked or cleared.
+const LSV='cfs.hub.planView';let memView;
+const okView=v=>v&&typeof v==='object'&&/^(project|outcome|priority|line|theme|wsowner|eowner|method)$/.test(v.group)?{group:v.group,...(/^(epics|projects)$/.test(v.ogrp)?{ogrp:v.ogrp}:{}),...(/^(goal|theme|name)$/.test(v.elabel)?{elabel:v.elabel}:{})}:null;
+H.loadPlanView=async()=>{if(memView!==undefined)return memView;let v=null;
+  if(storageOk){try{v=okView(JSON.parse(localStorage.getItem(LSV)||'null'));}catch{/* bad or blocked */}}
+  if(!v){try{v=okView((await call('pref-get',{})).planView);}catch{/* optional */}}
+  return memView=v;};
+H.planView=()=>memView||null;
+/** Save (or clear with null) this user's default planner view. Resolves true once the backend copy is saved. */
+H.setPlanView=async v=>{memView=okView(v);
+  if(storageOk){try{memView?localStorage.setItem(LSV,JSON.stringify(memView)):localStorage.removeItem(LSV);}catch{storageOk=false;}}
+  for(let i=0;i<3;i++){try{await call('pref-set',{planView:memView});return true;}catch(e){if(i===2){if(!storageOk)window.toast?.('Could not save your default view: '+e.message,true);return false;}await new Promise(r=>setTimeout(r,700*(i+1)));}}};
 H.hasTeam=()=>H.team.Id!=='all';
 H.onTeam=fn=>{listeners.add(fn);return()=>listeners.delete(fn);};
 /** The team in the URL (`#/plan?full&team=<Id>`, or `team=all`), so every page link is team-specific and shareable. */

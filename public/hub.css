@@ -3866,11 +3866,11 @@ html body svg.flat-i{width:16px!important;height:16px!important;flex:none;fill:n
 html body .dashboard-bar .review-picker>svg.flat-i{color:#16324a}
 
 /* Theme: dark is the light UI inverted (hue kept), with pictures and colour icons turned back so they look normal */
-html{color-scheme:light}
-html[data-theme=dark]{color-scheme:dark;background:#fff;filter:invert(.93) hue-rotate(180deg)}
-html[data-theme=dark] :is(img,video,canvas,.cfs-icon,.avatar,[class*=avatar],[class*=-av],.ri-hlogo,.rail-button svg,.pl-cad-ico){filter:invert(1) hue-rotate(180deg)}
+html{color-scheme:only light} /* "only light" also opts out of the browser's automatic dark mode (Chrome Auto Dark), which inverts photos into x-ray images */
+html[data-theme=dark]{color-scheme:only light;background:#fff;filter:invert(.93) hue-rotate(180deg)}
+html[data-theme=dark] :is(img,picture,video,canvas,iframe,svg image,[style*="background-image"],.cfs-icon,.avatar,[class*=avatar],[class*=-av],.ri-hlogo,.rail-button svg,.pl-cad-ico){filter:invert(1) hue-rotate(180deg)}
 /* an image inside an already re-inverted avatar must not be flipped a second time */
-html[data-theme=dark] :is(.avatar,[class*=avatar],[class*=-av]) :is(img,video,canvas){filter:none}
+html[data-theme=dark] :is(.avatar,[class*=avatar],[class*=-av],[style*="background-image"],picture) :is(img,video,canvas){filter:none}
 html body .topbar-right .theme-toggle{height:28px;width:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#fff;border:1px solid #d6d6d6;border-radius:7px;color:#16324a;cursor:pointer;flex:none}
 html body .topbar-right .theme-toggle:hover{background:#f3f6f9;border-color:#b9cfe0}
 html body .topbar-right .theme-toggle:focus-visible{outline:3px solid #95caef;outline-offset:2px}
@@ -4867,3 +4867,10 @@ html body[data-hub=plan]:not(#_) .pl-grid tr[data-e]:not([data-wr]) td.c-name,ht
 html body[data-hub=plan]:not(#_) .pl-grid tr[data-wr] td[class]:not(.pl-g-act){background-color:#fffdf8!important}
 /* The grid is the frame of the absolutely placed marks inside its rows (left colour bars, drag grips): they were placed against the page, so rows scrolled out of sight inside the grid still stretched the page (r106). position:relative, unlike contain, leaves the fixed dropdowns on the window. */
 html body:not(#_) .pl-grid-wrap{position:relative}
+
+/* r107: planner toolbar controls (Edit, Data, View, Expand all, Full screen) get a teal border with a slow, subtle glow so they are easy to find; no motion when the user asks for reduced motion. */
+@keyframes pl-tb-glow{0%,100%{box-shadow:0 0 0 0 rgba(20,150,130,0);border-color:#7cc9bb}50%{box-shadow:0 0 0 3px rgba(20,150,130,.18);border-color:#16917e}}
+html body:not(#_) .pl-grid-tools [data-tbm-b],html body:not(#_) .pl-grid-tools [data-fold-all],html body:not(#_) #pl-fs-btn{border:1.5px solid #7cc9bb!important;animation:pl-tb-glow 2.8s ease-in-out infinite}
+html body:not(#_) .pl-grid-tools [data-tbm-b]:hover,html body:not(#_) .pl-grid-tools [data-fold-all]:hover,html body:not(#_) #pl-fs-btn:hover,html body:not(#_) .pl-grid-tools [data-tbm-b][aria-expanded=true]{animation:none;border-color:#0f7a69!important;box-shadow:0 0 0 3px rgba(20,150,130,.22)}
+@media (prefers-reduced-motion:reduce){html body:not(#_) .pl-grid-tools [data-tbm-b],html body:not(#_) .pl-grid-tools [data-fold-all],html body:not(#_) #pl-fs-btn{animation:none}}
+.pl-defv{display:flex;gap:10px;align-items:center;flex-wrap:wrap}

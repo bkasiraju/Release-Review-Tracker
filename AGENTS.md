@@ -99,3 +99,5 @@ The "Open in GUS" / V2MOM bar (`#gus-links`) is shown only on Planner (`plan`) a
 Palette: blue-slate accents on light surfaces; no purple or dark-navy fills, and chart SVG elements must set `stroke:none` (global `svg{stroke:currentColor}` otherwise outlines them in black). Overrides sit at the end of `public/hub.css`.
 
 Only user-level preference: default team (`cfs.hub.defaultTeam`, localStorage; falls back to the backend `pref-<userId>` settings key only when browser storage is blocked). Do not add other browser-stored preferences without being asked.
+
+- Default planner view (r107): `H.loadPlanView`/`H.setPlanView` in public/hub.js keep `{group, ogrp, elabel}` in localStorage `cfs.hub.planView` with a backend copy (`pref-set {planView}` in backend/pref.js, saved without touching defaultTeam). Applied once per visit in plan.js `load()`.
