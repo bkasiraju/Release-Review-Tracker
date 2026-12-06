@@ -4856,3 +4856,14 @@ html body .pgf-tg input:checked+span{background:#2f6fb3;color:#fff!important}htm
 html body .pgf-t tr[data-dir=push] td.pgf-d,html body .pgf-t tr[data-dir=pull] td.pgf-g{background:#e6f2e6!important;box-shadow:inset 3px 0 0 #3b8f3b}html body .pgf-t tr[data-dir=push] td.pgf-g,html body .pgf-t tr[data-dir=pull] td.pgf-d{color:#7a8a99!important}
 html body .pgf-r{font-size:12px}html body .pgf-r.ok{color:#1d6b2a!important}html body .pgf-r.bad{color:#a02020!important}
 html body .cm-diff{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:8px 0 12px;padding:12px 14px;border:1px solid #e0b34d;background:#fff7e0;border-radius:8px}html body .cm-diff b{flex:1 1 100%}html body .cm-diff span{flex:1 1 60%}
+
+/* r106: the page is exactly as tall as its content. A min-height tied to the window (100vh) makes the page taller than the window by the top bar, and when GUS Apps sizes its frame to the page every resize adds that difference again, so the page scrolled forever. */
+html body[data-hub=plan]:not(#_) main,html body[data-hub=plan]:not(#_):not(.view-focused) main,html body[data-hub=plan]:not(#_) .workspace{min-height:0!important}
+
+/* r106: an epic row is clearly different from its workstream rows: mint tint and bold name; workstream rows keep the warm white */
+html body[data-hub=plan]:not(#_) .pl-grid tr[data-e]:not([data-wr]) td[class]:not(.pl-g-act){background-color:#e3f4ee!important}
+html body[data-hub=plan]:not(#_) .pl-grid tr[data-e]:not([data-wr]):hover td[class]:not(.pl-g-act){background-color:#d3ece3!important}
+html body[data-hub=plan]:not(#_) .pl-grid tr[data-e]:not([data-wr]) td.c-name,html body[data-hub=plan]:not(#_) .pl-grid tr[data-e]:not([data-wr]) td.c-name input,html body[data-hub=plan]:not(#_) .pl-grid tr[data-e]:not([data-wr]) td.c-name a:not(.pl-open-gus),html body[data-hub=plan]:not(#_) .pl-grid tr[data-e]:not([data-wr]) td.c-name .pl-goalin{font-weight:700!important;color:#0b3d2e!important}
+html body[data-hub=plan]:not(#_) .pl-grid tr[data-wr] td[class]:not(.pl-g-act){background-color:#fffdf8!important}
+/* The grid is the frame of the absolutely placed marks inside its rows (left colour bars, drag grips): they were placed against the page, so rows scrolled out of sight inside the grid still stretched the page (r106). position:relative, unlike contain, leaves the fixed dropdowns on the window. */
+html body:not(#_) .pl-grid-wrap{position:relative}

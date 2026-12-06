@@ -2540,7 +2540,12 @@ function drawPdiff(){const box=P.el&&P.el.querySelector('#pl-tools');if(!box)ret
 // Fit all columns: when the grid is wider than its frame at 100% browser zoom, shrink it (never below 60%) so every column is visible without sideways scrolling. On by default; View > "Fit all columns" turns it off.
 const fitOut=()=>!!(P.view&&P.view.group==='outcome'),FITKEY='ri-fit-cols-v2',fitOn=()=>{try{return localStorage.getItem(FITKEY)==='1';}catch(_){return false;}};
 // The table's scroll area ends at the bottom of the window (it starts below the header, tabs, sync bar and project strip, so a fixed "window height minus 150 px" left the last rows below the screen).
-function fitGridHeight(w){if(!w||!w.isConnected)return;const top=w.getBoundingClientRect().top+window.scrollY,h=Math.max(320,Math.floor(window.innerHeight-top-24));if(w.style.maxHeight!==h+'px')w.style.setProperty('max-height',h+'px','important');}
+function fitGridHeight(w){if(!w||!w.isConnected)return;const r=w.getBoundingClientRect(),top=r.top+window.scrollY;
+  /* Room that must stay below the grid (panel padding, footer): measured, so the page is never taller than the window. When GUS Apps sizes its frame to the page, any surplus grows the page again on every resize and it scrolls forever. */
+  const full=!!w.closest('.pl-fs-on'),below=full?24:Math.max(24,Math.ceil(document.body.getBoundingClientRect().bottom+window.scrollY-(r.bottom+window.scrollY)));
+  let h=Math.max(320,Math.floor(window.innerHeight-top-below));if(w.style.maxHeight!==h+'px')w.style.setProperty('max-height',h+'px','important');
+  /* anything the measure missed (a margin that collapses out of the body): take the surplus off once, so the page is never taller than the window */
+  if(!full){const over=document.documentElement.scrollHeight-window.innerHeight;if(over>1&&h>320){h=Math.max(320,h-over);w.style.setProperty('max-height',h+'px','important');}}}
 window.addEventListener('resize',()=>{clearTimeout(P.fitHT);P.fitHT=setTimeout(()=>fitGridHeight(P.el&&P.el.querySelector('.pl-grid-wrap')),120);});
 function fitGrid(){const g=P.el&&P.el.querySelector('.pl-grid'),w=g&&g.closest('.pl-grid-wrap');if(!g||!w)return;fitGridHeight(w);w.style.setProperty('--wrapw',w.clientWidth+'px');{const c=g.querySelector('tr[data-e]>td.c-ws');w.style.setProperty('--wsw',(c?Math.round(c.getBoundingClientRect().width/(Number(g.style.zoom)||1)):0)+'px');}
   if(!fitOn()){if(g.style.zoom)g.style.zoom='';return;}

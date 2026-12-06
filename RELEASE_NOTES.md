@@ -12,7 +12,10 @@
 - Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
 
 
-### 2.2.2-LIVE r105 (GOLDEN-LIVE BUILD, designated by the user 2026-12-04; r105 folded in 2026-12-05)
+### 2.2.2-LIVE r106 (GOLDEN-LIVE BUILD, designated by the user 2026-12-04; r105, r106 folded in)
+
+- Page never scrolls forever: the grid height now leaves room for everything under it (measured), and the grid is the frame of the marks placed inside its rows (`position:relative`), so rows scrolled out of sight no longer stretch the page; the page is never taller than the window. Cause: the page was about 130 px taller than the window, and GUS Apps sizes its frame to the page, so every resize added that surplus again.
+- Epic rows have a mint tint and a bold name; workstream rows keep the warm white, so the two read apart.
 
 - Planner grid: removed the 72px empty space after the last row (a `::after` spacer and scroll padding), so expanded-all and full screen end at the last row. The MUST browser test checks it.
 
