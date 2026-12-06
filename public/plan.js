@@ -1804,7 +1804,7 @@ function cadMark(ids){if(!P.plan)return;const by=new Map(P.plan.epics.map(e=>[e.
   try{const b=JSON.parse(P.base||'null');if(b){const bw=new Map();(b.epics||[]).forEach(e=>(e.workstreams||[]).forEach(w=>bw.set(w.id,JSON.stringify(w))));P.plan.epics.forEach(e=>e.workstreams.forEach(w=>{if(bw.get(w.id)!==JSON.stringify(w))P.wsMine.add(w.id);}));}}catch(_){}
   const now=Date.now(),eids=new Set();
   for(const id of ids){if(id.startsWith('w:')){const e=wsE.get(id.slice(2));P.wsMine.add(id.slice(2));if(e)eids.add(e.id);}else eids.add(id.slice(2));}
-  for(const id of eids){const e=by.get(id);if(!e||!e.gusId||e.foreign)continue;P.plan.gq=P.plan.gq||{};P.plan.gq[id]=now;P.gqMine.add(id);}}
+  for(const id of eids){const e=by.get(id);if(!e||!e.gusId||e.foreign)continue;P.plan.gq=P.plan.gq||{};P.plan.gq[id]=now;P.gqMine.add(id);}gqKeep();}
 // What is waiting for GUS in this browser: epics whose GUS fields changed, and its own new or edited workstreams.
 const wsPend=w=>wsMineOk(w)&&(w.gusId?!!(w.gb&&!sameJson(w.gb,wsVals(w))):!!(w.name&&w.name.trim()&&!w.storyId&&w.name!=='Planned in GUS'));
 function cadPending(){const out=new Set();if(!P.plan||P.noGusSync)return out;if(!P.gsnap)snapGus();const F=P.gsFail||new Map(),WF=P.wsFail||(P.wsFail=new Map());
@@ -1814,17 +1814,26 @@ function cadPending(){const out=new Set();if(!P.plan||P.noGusSync)return out;if(
 // Rows that cannot go to GUS (no GUS epic yet) get their tick as soon as they are saved.
 function rsLocal(){const by=new Map((P.plan?P.plan.epics:[]).map(e=>[e.id,e])),ws=new Map();(P.plan?P.plan.epics:[]).forEach(e=>e.workstreams.forEach(w=>ws.set(w.id,e)));const loc=[];
   for(const [id,v] of RS){if(v.s!=='saved')continue;const e=id.startsWith('w:')?ws.get(id.slice(2)):by.get(id.slice(2));if(!e||!e.gusId||e.foreign)loc.push(id);}if(loc.length)rsSet(loc,'local');}
+// This tab's own "waiting for GUS" entries, kept in sessionStorage (survives a reload of this tab, not shared with other tabs).
+const gqKey=()=>H.team&&H.team.Id?'cfs.plan.gqMine.'+H.team.Id:null;
+function gqKeep(){try{const k=gqKey(),pl=P.plan;if(!k||!pl)return;const o={};if(pl.gq)for(const id of P.gqMine||[])if(pl.gq[id]!=null)o[id]=pl.gq[id];
+  if(Object.keys(o).length)sessionStorage.setItem(k,JSON.stringify(o));else sessionStorage.removeItem(k);}catch(_){}}
+/** After a reload: take back this tab's unsent saves to GUS at once (only entries nobody else has taken over: the time stamp still matches) instead of waiting 2 minutes for the adopt path. */
+function gqReclaim(){try{const k=gqKey(),pl=P.plan;if(!k||!pl||P.noGusSync)return 0;const o=JSON.parse(sessionStorage.getItem(k)||'null');if(!o||typeof o!=='object')return 0;
+  if(!P.gsnap)snapGus();let n=0;for(const [id,t] of Object.entries(o)){if(!pl.gq||pl.gq[id]!==t)continue;const e=pl.epics.find(x=>x.id===id);if(!e||!e.gusId||e.foreign)continue;
+    P.gsnap.delete(e.gusId);e.workstreams.forEach(w=>P.wsMine.add(w.id));P.gqMine.add(id);n++;}
+  gqKeep();if(n)gusSoon(1500);return n;}catch(_){return 0;}}
 // After a save to GUS: clear this browser's entries in the shared "waiting for GUS" list once they are in GUS.
 function cadClear(t0){const pl=P.plan;if(!pl||!pl.gq||P.noGusSync)return;const pend=cadPending();let d=false;
   for(const id of [...P.gqMine]){if(pend.has(id))continue;if(pl.gq[id]!=null&&pl.gq[id]<=t0){delete pl.gq[id];d=true;}P.gqMine.delete(id);}
-  if(d){if(!Object.keys(pl.gq).length)delete pl.gq;queueSave();}}
+  if(d){if(!Object.keys(pl.gq).length)delete pl.gq;queueSave();}gqKeep();}
 // An edit whose browser closed before its save to GUS: after 2 minutes any open planner takes it over (after a random pause and a fresh read, so two planners rarely both take it).
 async function cadAdopt(){const pl=P.plan;if(!pl||!pl.gq||P.cadAdopting||P.noGusSync)return false;const late=Date.now()-120000;
   const ids=Object.entries(pl.gq).filter(([id,t])=>t<late&&!P.gqMine.has(id)).map(x=>x[0]);if(!ids.length)return false;
   P.cadAdopting=true;try{await wait(Math.random()*45000);const g=await call('plan-get',{teamId:H.team.Id});const gq=(g&&g.plan&&g.plan.gq)||{};
     const take=ids.filter(id=>gq[id]!=null&&gq[id]===pl.gq[id]);if(!take.length||!P.plan||P.plan!==pl)return false;
     if(!P.gsnap)snapGus();const now=Date.now();for(const id of take){const e=pl.epics.find(x=>x.id===id);if(!e)continue;if(e.gusId)P.gsnap.delete(e.gusId);e.workstreams.forEach(w=>P.wsMine.add(w.id));pl.gq[id]=now;P.gqMine.add(id);}
-    queueSave();return true;}catch(_){return false;}finally{P.cadAdopting=false;}}
+    gqKeep();queueSave();return true;}catch(_){return false;}finally{P.cadAdopting=false;}}
 let cadRunning=false;
 /** A saved workstream edit (dashboard differs from GUS baseline) that no open browser is sending (its editor closed before the push, and nothing is queued for its epic) is taken over at once. */
 function adoptOrphanWs(){const pl=P.plan;if(!pl||P.noGusSync)return 0;let n=0;pl.epics.forEach(e=>{if(!e.gusId||e.foreign)return;e.workstreams.forEach(w=>{if(!P.wsMine.has(w.id)&&w.gusId&&w.gb&&!sameJson(w.gb,wsVals(w))&&!(pl.gq&&pl.gq[e.id]!=null&&!P.gqMine.has(e.id))){P.wsMine.add(w.id);n++;}});});return n;}
@@ -3086,7 +3095,7 @@ async function load(el){
     const g=await call('plan-get',{teamId:id});
     if(vP&&!P.viewDef){P.viewDef=1;const v=await vP;if(v)Object.assign(P.view,v);} // this user's saved default view (Group by), applied once per visit; later changes in the menu are kept for the session
     if(my!==P.seq)return;
-    P.noGusSync=false;P.plan=g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window};setTimeout(snapGus,0);P.rev=g.revision;setBase();ejSeed(g);if(g.edits)maybeCompact(g.edits.n,g.edits.oldest,g.edits.at);P.plan.epics.forEach(deriveLine);if(dedupeWs(P.plan))setTimeout(()=>{if(P.plan)queueSave();},2000);P.refs=noRefs;P.members=[];
+    P.noGusSync=false;P.plan=g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window};setTimeout(()=>{snapGus();gqReclaim();},0);P.rev=g.revision;setBase();ejSeed(g);if(g.edits)maybeCompact(g.edits.n,g.edits.oldest,g.edits.at);P.plan.epics.forEach(deriveLine);if(dedupeWs(P.plan))setTimeout(()=>{if(P.plan)queueSave();},2000);P.refs=noRefs;P.members=[];
     {const n=document.getElementById('ri-lastgus');if(n){const lc=P.plan.lastCommit,t=lc&&lc.at?new Date(lc.at):null;n.textContent=t?'GUS saved '+t.toLocaleDateString([],{month:'short',day:'numeric'})+', '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';n.title=t?`Last saved to GUS ${t.toLocaleString()} (${lc.created} created, ${lc.updated} updated)`:'';}}
     fillRel();syncCommitBtn();draw();setState('idle');showSaved(g.updatedAt,false);el.classList.remove('pl-loading');
     el.querySelector('#pl-warn').innerHTML='<p class="note pl-warn">Loading GUS lists…</p>';

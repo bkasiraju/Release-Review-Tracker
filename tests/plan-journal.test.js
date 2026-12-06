@@ -72,6 +72,12 @@ test('pull from GUS is off by default and for plans saved before the setting was
   await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit([{o:'rk',k:'sync',v:{push:15,pull:10,v:2}}])}));
   assert.deepEqual((await handleRequest(ctx({action:'plan-get',teamId:T}))).payload.plan.sync,{push:15,pull:10,v:2});
 });
+test('the first epic waiting for GUS is kept (whole gq list in one edit), and entries for unknown epics are dropped',async()=>{
+  const store=mkStore(),ctx=ctxOf(store);await handleRequest(ctx({action:'plan-save',teamId:T,plan:draft(),revision:null}));
+  const id=(await handleRequest(ctx({action:'plan-get',teamId:T}))).payload.plan.epics[0].id,t=Date.now()-1000;
+  const r=await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit([{o:'rk',k:'gq',v:{[id]:t,nosuch:t}}])}));assert.equal(r.ok,true,JSON.stringify(r.error));
+  assert.deepEqual((await handleRequest(ctx({action:'plan-get',teamId:T}))).payload.plan.gq,{[id]:t});
+});
 test('plan edits are refused when malformed',async()=>{
   const store=mkStore(),ctx=ctxOf(store);
   for(const ops of [[],[{o:'zz'}],[{o:'ef',e:'__proto__',k:'x',v:1}]]){const r=await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit(ops)}));assert.equal(r.ok,false);}

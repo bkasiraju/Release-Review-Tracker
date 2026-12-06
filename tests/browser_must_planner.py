@@ -32,11 +32,12 @@ with tempfile.TemporaryDirectory() as tmp:
         srv.stdout.readline()
         threading.Thread(target=lambda: [None for _ in srv.stdout], daemon=True).start()   # keep draining so a chatty server never blocks
         with sync_playwright() as p:
-            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}
+            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; hold = []
             page = browser.new_context(viewport={'width': 1500, 'height': 900}).new_page()
             page.on('pageerror', lambda e: errors.append(str(e)))
             def route(r):
                 d = json.loads(r.request.post_data or '{}'); a = d.get('action')
+                if a in ('plan-sync-epics', 'plan-sync-workstreams') and hold: r.abort(); return   # GUS unreachable
                 if a in ('plan-sync-epics', 'plan-sync-workstreams'):
                     items = d.get('epics') or d.get('items') or []; sent.append((time.time(), a, [x.get('gusId') for x in items]))
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'results': [({'gusId': x['gusId'], 'ok': False, 'err': 'FIELD_CUSTOM_VALIDATION_EXCEPTION: refused by MUST test'} if x['gusId'] in refuse else {'gusId': x['gusId'], 'ok': True}) for x in items]}}))
@@ -69,6 +70,20 @@ with tempfile.TemporaryDirectory() as tmp:
             check(bool(hit) and hit[0] - t0 <= 2.0, f'epic edit sent to GUS within 2 s ({round(hit[0]-t0,2) if hit else "never"} s)')
             saved = page.evaluate("async()=>(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan.epics.find(e=>e.id==='ex1').name")
             check(saved == 'Renamed by MUST test', 'epic edit saved in ReleaseIQ')
+
+            # A save to GUS that never went out (GUS unreachable, then the tab reloads) is sent right after the reload, not lost or left for minutes.
+            hold.append(1)
+            page.evaluate("""()=>{const i=document.querySelector('tr[data-e="ex2"] [data-f="name"]');i.focus();i.value='Held then reloaded';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")
+            for _ in range(40):
+                page.wait_for_timeout(100)
+                if page.evaluate("async()=>(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan.epics.find(e=>e.id==='ex2').name") == 'Held then reloaded': break
+            page.reload(); hold.clear(); sent.clear(); t0 = time.time(); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')"); page.wait_for_selector('.pl-grid')
+            for _ in range(80):
+                page.wait_for_timeout(100)
+                if any(a == 'plan-sync-epics' and 'a3QEE00000EPX002AA' in ids for _, a, ids in sent): break
+            hit = [t for t, a, ids in sent if a == 'plan-sync-epics' and 'a3QEE00000EPX002AA' in ids]
+            check(bool(hit) and hit[0] - t0 <= 10.0, f'an unsent GUS save is sent after the tab reloads ({round(hit[0]-t0,2) if hit else "never"} s)')
+            page.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
 
             refuse.add('a3QEE00000EPX002AA')
             page.evaluate("""()=>{const i=document.querySelector('tr[data-e="ex2"] [data-f="name"]');i.focus();i.value='Refused once';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")

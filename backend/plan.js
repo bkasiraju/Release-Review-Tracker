@@ -248,7 +248,9 @@ function cleanOps(ops) {
         const e = one({ epics: [{ id: op.e, workstreams: [{ id: op.w, [op.k]: op.v }] }] }).epics[0], w = e && e.workstreams[0]; if (!w || w.id !== op.w || !Object.prototype.hasOwnProperty.call(w, op.k)) continue; q.v = w[op.k]; break; }
       case 'wo': case 'eo': case 'ro': { if (!Array.isArray(op.ids)) continue; q.ids = op.ids.filter(str80).slice(0, 2000); if (o === 'ro') { if (!str80(op.k)) continue; q.k = op.k; } break; }
       case 'dl': { const g = a => (Array.isArray(a) ? a : []).map(gid).filter(Boolean).slice(0, 1000); q.add = g(op.add); q.rem = g(op.rem); break; }
-      case 'rk': { if (!str80(op.k) || op.k === 'epics') continue; q.k = op.k; if (op.d) { q.d = 1; break; } const c = one({ [op.k]: op.v }); if (!Object.prototype.hasOwnProperty.call(c, op.k)) continue; q.v = c[op.k]; break; }
+      case 'rk': { if (!str80(op.k) || op.k === 'epics') continue; q.k = op.k; if (op.d) { q.d = 1; break; }
+        // a whole gq list (the first epic waiting for GUS) is checked against its own epic ids, as in 'rs'; without them every entry was dropped
+        const c = one({ ...(op.k === 'gq' && op.v && typeof op.v === 'object' && !Array.isArray(op.v) ? { epics: Object.keys(op.v).slice(0, 500).map(id => ({ id })) } : {}), [op.k]: op.v }); if (!Object.prototype.hasOwnProperty.call(c, op.k)) continue; q.v = c[op.k]; break; }
       case 'rs': { if (!str80(op.k) || !str80(op.s) || op.k === 'epics') continue; q.k = op.k; q.s = op.s; if (op.d) { q.d = 1; break; }
         // sync carries its version marker; gq entries need the epic to exist
         const c = one({ epics: [{ id: op.s }], [op.k]: op.k === 'sync' ? { v: 2, [op.s]: op.v } : { [op.s]: op.v } })[op.k];
