@@ -41,6 +41,25 @@ test('commit creates project then epic for ABL only, saves effort, and stores GU
   const saved=(await plan.getPlan(store,T)).plan;assert.equal(saved.epics[0].gusId,'a0XEE00000EPC0001A');assert.equal(saved.epics[1].gusId,'');assert.equal(saved.projects[0].gusId,'a1PEE00000PRJ0001A');
   const log2=[];await plan.commitPlan(sfMock(log2),store,T,true);assert.equal(log2.filter(x=>x[0]==='c').length,0);assert.equal(log2.filter(x=>x[0]==='u').length,0);
 });
+test('BTL epics are untagged from their GUS planned release and tagged again when ABL (dashboard keeps the release)',async()=>{
+  const store=mkStore();await plan.savePlan(store,T,draft(),null);await plan.commitPlan(sfMock([]),store,T,true,true,true);
+  const flip=async line=>{const cur=await plan.getPlan(store,T),pl=cur.plan;pl.epics[0].line=line;pl.epics[0].workstreams.forEach(w=>{w.line=line;});await plan.savePlan(store,T,pl,cur.revision);
+    const log=[];await plan.commitPlan(sfMock(log),store,T,true,true,true);return log.filter(x=>x[0]==='u'&&x[1]==='ADM_Epic__c'&&x[2]==='a0XEE00000EPC0001A').map(x=>x[3]);};
+  const off=await flip('BTL');assert.ok(off.length&&off.every(f=>'Planned_Release__c' in f?f.Planned_Release__c===null:true)&&off.some(f=>f.Planned_Release__c===null),JSON.stringify(off));
+  assert.equal((await plan.getPlan(store,T)).plan.epics[0].releaseId,REL,'the dashboard keeps the release');
+  const on=await flip('ABL');assert.ok(on.some(f=>f.Planned_Release__c===REL),JSON.stringify(on));
+});
+test('Save to GUS without BTL epics still removes a BTL epic from its GUS planned release, and only when GUS still has it',async()=>{
+  const store=mkStore();await plan.savePlan(store,T,draft(),null);await plan.commitPlan(sfMock([]),store,T,true,true,true);
+  const cur=await plan.getPlan(store,T),pl=cur.plan;pl.epics[0].line='BTL';pl.epics[0].workstreams.forEach(w=>{w.line='BTL';});await plan.savePlan(store,T,pl,cur.revision);
+  const live=rel=>{const m=sfMock([]),q=m.query;m.query=async s=>/Planned_Release__r.Name, Planned_Story_Points__c[^]*FROM ADM_Epic__c WHERE Id IN/.test(s)?{records:[{Id:'a0XEE00000EPC0001A',Planned_Release__c:rel,Planned_Release__r:rel?{Name:'MQ 268'}:null}]}:q(s);return m;};
+  const pre=await plan.commitPlan(live(REL),store,T,false,false);const it=pre.preview.items.find(i=>i.untag);
+  assert.ok(it&&/removed from planned release MQ 268/.test(it.delta[0]),JSON.stringify(pre.preview.items));
+  const m=live(REL),log=[];m.update=async(o,id,f)=>{log.push([o,id,f]);return {success:true};};
+  const r=await plan.commitPlan(m,store,T,true,false,true);assert.equal(r.failed,0);
+  assert.ok(log.length&&log.every(x=>x[0]==='ADM_Epic__c'&&JSON.stringify(x[2])==='{"Planned_Release__c":null}'),'only the release is cleared; nothing else of a BTL epic is written: '+JSON.stringify(log));
+  assert.ok(!(await plan.commitPlan(live(null),store,T,false,false)).preview.items.some(i=>i.untag),'already out of the release: nothing to do');
+});
 test('commit refuses blocked plans and a failed epic leaves no id so it can be retried',async()=>{
   const store=mkStore(),bad=draft();bad.epics[0].name='';await plan.savePlan(store,T,bad,null);
   await assert.rejects(()=>plan.commitPlan(sfMock([]),store,T,true),/Fix 1 epic/);

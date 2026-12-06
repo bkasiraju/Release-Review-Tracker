@@ -8,6 +8,7 @@ Starts its own fixture server (never production) with GUS writes mocked, then ch
   5. epics and workstreams the user reorders keep that order after saving, a reload, a teammate's edit, and in Epic review
   6. expanded groups and epics in Epic review stay open when a teammate's edit arrives
   7. Prev/Next in the full screen epic view walks the epics of an outcome, then shows the next outcome before its epics
+  8. Outcome rows show the count of priority epics (no BTL pill); BTL untags an epic from its GUS planned release and ABL tags it again; the Suggestions inbox opens, and Dismiss hides an item
 Exits non-zero on the first failure."""
 import json, os, socket, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -32,19 +33,19 @@ with tempfile.TemporaryDirectory() as tmp:
         srv.stdout.readline()
         threading.Thread(target=lambda: [None for _ in srv.stdout], daemon=True).start()   # keep draining so a chatty server never blocks
         with sync_playwright() as p:
-            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; hold = []
+            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; grel = {}; hold = []; payloads = []
             page = browser.new_context(viewport={'width': 1500, 'height': 900}).new_page()
             page.on('pageerror', lambda e: errors.append(str(e)))
             def route(r):
                 d = json.loads(r.request.post_data or '{}'); a = d.get('action')
                 if a in ('plan-sync-epics', 'plan-sync-workstreams') and hold: r.abort(); return   # GUS unreachable
                 if a in ('plan-sync-epics', 'plan-sync-workstreams'):
-                    items = d.get('epics') or d.get('items') or []; sent.append((time.time(), a, [x.get('gusId') for x in items]))
+                    items = d.get('epics') or d.get('items') or []; sent.append((time.time(), a, [x.get('gusId') for x in items])); payloads.extend((a, x) for x in items)
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'results': [({'gusId': x['gusId'], 'ok': False, 'err': 'FIELD_CUSTOM_VALIDATION_EXCEPTION: refused by MUST test'} if x['gusId'] in refuse else {'gusId': x['gusId'], 'ok': True}) for x in items]}}))
                 elif a == 'plan-gus-epics': r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': []}}))
                 elif a == 'plan-refresh-epics' and gus:
                     pulls.append(time.time())
-                    eps = [{'id': i, 'name': n, 'projectId': '', 'releaseId': '', 'leadId': '', 'roles': groles.get(i, {}), 'priority': None, 'smartGoal': '', 'descriptionHtml': '', 'gf': {}} for i, n in gus.items() if i in (d.get('ids') or [])]
+                    eps = [{'id': i, 'name': n, 'projectId': '', 'releaseId': grel.get(i, ''), 'releaseName': 'Team 268' if grel.get(i) else '', 'leadId': '', 'roles': groles.get(i, {}), 'priority': None, 'smartGoal': '', 'descriptionHtml': '', 'gf': {}} for i, n in gus.items() if i in (d.get('ids') or [])]
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': eps, 'projects': [], 'projectsError': '', 'foreignProjects': [], 'workstreams': {}, 'stories': {}, 'wsOk': False, 'storiesOk': False}}))
                 else: r.continue_()
             page.route('**/*handler*', route)
@@ -55,7 +56,7 @@ with tempfile.TemporaryDirectory() as tmp:
             check(page.evaluate("(()=>{const w=document.querySelector('.pl-grid-wrap');return !w||(parseFloat(getComputedStyle(w,'::after').height)||0)<2&&(parseFloat(getComputedStyle(w).paddingBottom)||0)<2})()"), 'no empty space after the last grid row')
 
             page.evaluate("""async()=>{const t=Hub.team.Id,g=await Hub.call('plan-get',{teamId:t}),pl=g.plan;if(!pl.projects.length)pl.projects=[{id:'p1',name:'M1: Baseline'}];const pid=pl.projects[0].id;
-              pl.epics=[1,2,3].map(i=>({id:'ex'+i,gusId:'a3QEE00000EPX00'+i+'AA',projectId:pid,name:'Epic '+i,line:'ABL',outcome:i<3?'Outcome A':'Outcome B',
+              pl.epics=[1,2,3].map(i=>({id:'ex'+i,gusId:'a3QEE00000EPX00'+i+'AA',projectId:pid,name:'Epic '+i,line:'ABL',...(i===3?{releaseId:'a2REE00000REL268AA',releaseName:'Team 268'}:{}),outcome:i<3?'Outcome A':'Outcome B',
                 workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[])}));
               await Hub.call('plan-save',{teamId:t,plan:pl,revision:g.revision});}""")
             page.reload(); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')"); page.wait_for_selector('.pl-grid'); page.wait_for_timeout(1500)
@@ -68,10 +69,31 @@ with tempfile.TemporaryDirectory() as tmp:
             b1, a1 = line_bg('BTL'), line_bg('ABL'); b2 = line_bg('BTL')
             if was == 'ABL': line_bg('ABL')
             check(b1 == b2 == 'rgb(253, 243, 225)' and a1 == 'rgb(227, 244, 238)', f'BTL epic row is amber, ABL is green, and it follows the switch ({b1} / {a1} / {b2})')
+            # BTL takes the epic out of its planned release in GUS; ABL again puts it back (the dashboard keeps the release) (r111)
+            def settle():   # the colour checks above toggle quickly; let their GUS sync finish so the snapshot matches the row
+                last = -1
+                for _ in range(60):
+                    page.wait_for_timeout(250)
+                    if len(payloads) == last and page.evaluate("!document.querySelector('#pl-commit[aria-busy]')"): return
+                    last = len(payloads)
+            def rel_sent(v):
+                n = len(payloads); page.locator(f'tr[data-e="ex3"]:not([data-wr]) [data-line="{v}"]').first.click()
+                for _ in range(40):
+                    page.wait_for_timeout(150)
+                    got = [x for a, x in payloads[n:] if a == 'plan-sync-epics' and x.get('gusId') == 'a3QEE00000EPX003AA' and 'releaseId' in x]
+                    if got: return got[-1]['releaseId']
+                return None
+            settle()
+            if 'btl' in page.evaluate("document.querySelector('tr[data-e=\"ex3\"]:not([data-wr])').className"): rel_sent('ABL'); settle()
+            r_btl = rel_sent('BTL'); settle(); r_abl = rel_sent('ABL'); settle()
+            check(r_btl == '' and r_abl == 'a2REE00000REL268AA', f'BTL untags the epic from its GUS planned release and ABL tags it again ({r_btl!r} / {r_abl!r})')
             # Every grouped view starts collapsed the first time it is shown (r110)
             page.evaluate("""()=>{const s=document.querySelector('select[data-v="group"]');s.value='outcome';s.dispatchEvent(new Event('change',{bubbles:true}));}"""); page.wait_for_timeout(500)
             gr = page.evaluate("[document.querySelectorAll('.pl-grid tr.pl-g-pri').length, document.querySelectorAll('.pl-grid tbody tr[data-e]').length]")
             check(gr[0] >= 2 and gr[1] == 0, f'Group by Outcome starts collapsed ({gr[0]} groups, {gr[1]} epic rows shown)')
+            # Outcome rows: no BTL days pill; the count of priority (ABL) epics instead (r111)
+            pills = page.evaluate("[...document.querySelectorAll('.pl-grid tr.pl-g-out .pl-gsum')].map(g=>[g.querySelectorAll('i.btl').length,(g.querySelector('i.pri')||{}).textContent||''])")
+            check(pills and all(b == 0 and t.endswith(' priority') for b, t in pills), f'outcome rows show the priority epic count and no BTL pill ({pills[:3]})')
             # Collapse all folds every group again after the user opened them (review r110)
             page.evaluate("document.querySelectorAll('.pl-grid .pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
             opened = page.evaluate("document.querySelectorAll('.pl-grid tbody tr[data-e]').length")
@@ -143,6 +165,15 @@ with tempfile.TemporaryDirectory() as tmp:
             page.click('[data-rapply]'); page.wait_for_timeout(2500)
             saved3 = page.evaluate("async()=>(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan.epics.find(e=>e.id==='ex3').name")
             check(saved3 == 'Renamed in GUS', f'applied GUS edit is saved to ReleaseIQ ({saved3})')
+            # Pull from GUS: a BTL epic GUS still has in a planned release is offered, and by default it is taken out of the release (r111)
+            page.evaluate("document.querySelectorAll('.nd-overlay [data-close]').forEach(b=>b.click())"); page.wait_for_timeout(400)
+            page.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
+            page.locator('tr[data-e="ex2"]:not([data-wr]) [data-line="BTL"]').first.click(); page.wait_for_timeout(1500)
+            gus.update({'a3QEE00000EPX003AA': 'Renamed in GUS'}); grel['a3QEE00000EPX002AA'] = 'a2REE00000REL268AA'
+            t = pull(); row = page.locator('.pl-modal-wide tbody tr', has_text='BTL epic still in it in GUS')
+            check(row.count() == 1 and row.locator('[data-rd][value="push"]').is_checked(), 'Pull from GUS offers a BTL epic still in a GUS release, set to remove it from the release by default')
+            page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300); grel.clear()
+            page.locator('tr[data-e="ex2"]:not([data-wr]) [data-line="ABL"]').first.click(); page.wait_for_timeout(1500)
             gus.clear()
 
             # Reorder: drag Epic 2 above Epic 1 (same project) and WS 1b above WS 1, as a user would with the grips.
@@ -193,6 +224,17 @@ with tempfile.TemporaryDirectory() as tmp:
             check('Renamed in GUS' in titles and any(t.startswith('Outcome: Outcome B') for t in titles) and titles.index(next(t for t in titles if t.startswith('Outcome: Outcome B'))) < titles.index('Renamed in GUS'), f'Next walks epics in the outcome, then shows the next outcome before its epics ({titles})')
             page.keyboard.press('ArrowLeft'); page.wait_for_timeout(250)
             check(page.inner_text('#pl-mt').startswith('Outcome: Outcome B'), 'ArrowLeft goes back to the previous view')
+            page.click('.pl-modal [data-close]'); page.wait_for_timeout(200)
+            # Suggestions inbox opens with its evidence-first list (or the empty state) and closes cleanly (r111)
+            page.click('#pl-inbox'); page.wait_for_selector('.pl-modal.pl-modal.pl-sg .pl-sg-it, .pl-modal.pl-sg .pl-sg-empty', timeout=15000)
+            t = page.inner_text('.pl-modal.pl-sg')
+            check(page.inner_text('#pl-mt') == 'Suggestions' and 'Nothing changes until you approve it' in t, 'the Suggestions inbox opens and says nothing changes until a person approves')
+            n0 = page.locator('.pl-modal.pl-sg .pl-sg-l:not(.pl-sg-hid) .pl-sg-it').count()
+            if n0:
+                page.locator('.pl-modal.pl-sg [data-sg-do="dismiss"]').first.click(); page.wait_for_timeout(300)
+                page.wait_for_selector('.pl-modal.pl-sg .pl-sg-tools', timeout=15000); page.wait_for_timeout(500)
+                n1 = page.locator('.pl-modal.pl-sg .pl-sg-l:not(.pl-sg-hid) .pl-sg-it').count()
+                check(n1 == n0 - 1 and page.locator('.pl-modal.pl-sg [data-sg-do="hidden"]').count() == 1, f'Dismiss hides a suggestion and keeps it under dismissed ({n0} -> {n1})')
             page.click('.pl-modal [data-close]'); page.wait_for_timeout(200)
             check(not errors, 'no page errors during the flow' + ('' if not errors else ': ' + errors[0][:200]))
             browser.close()

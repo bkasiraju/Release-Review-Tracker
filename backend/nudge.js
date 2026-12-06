@@ -14,4 +14,4 @@ async function prepareNudge(gus,slack,data,saved={}){const rows=(await readRows(
  const references=epics.map(e=>`• <https://gus.lightning.force.com/lightning/r/ADM_Epic__c/${e.id}/view|${escape(String(e.name||'Epic').replace(/[\r\n|]/g,' '))}>${e.hasUpdate?' — refresh latest status':' — update needed'}`).join('\n'),text=`🔔 *Monthly health update · ${label}*\n\nHi ${mention}, could you please update the *${label}* Epic Health Comments for ${epics.length===1?'this epic':'these epics'}?\n\n${references}\n\nFor each epic, please share a brief update on:\n• *Progress:* outcomes delivered or currently in progress\n• *Risks / blockers:* dependencies and path to green, if applicable\n• *Next steps:* planned deliverables and timing, where known\n\nThanks! _ReleaseIQ_`;
  if(text.length>38000)throw Error('These epic references exceed Slack’s message limit. Select a smaller group; no references were omitted.');
  return {epicId:epics.length===1?epics[0].id:null,epics,month,lead:lead.Name,hasUpdate:epics.every(e=>e.hasUpdate),text,...resolved};}
-module.exports={prepareNudge,nudgePlan,nudgeIds};
+module.exports={prepareNudge,nudgePlan,nudgeIds,hasMonth};

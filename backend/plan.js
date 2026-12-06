@@ -47,7 +47,7 @@ const wsEngNames = w => (w.engNames && w.engNames.length ? w.engNames : [w.engNa
 const wsHash = (e, w) => hash([w.name, wsEngNames(w), w.days, w.status || '', wsLine(e, w)]);
 /** Everything written to the GUS epic; an unchanged fingerprint means GUS already has exactly this, so nothing is sent. */
 const epicPayload = (e, project, includeBtl, projectId) => {
-  const fields = { Project__c: projectId || (project && project.gusId) || '', Planned_Release__c: e.releaseId, Planned_Story_Points__c: effortOf(e, includeBtl) };
+  const fields = { Project__c: projectId || (project && project.gusId) || '', Planned_Release__c: e.line === 'BTL' ? null : e.releaseId, Planned_Story_Points__c: effortOf(e, includeBtl) };   // a BTL epic is not in the planned release in GUS
   if (e.priority != null) fields.Priority__c = e.priority;
   const extra = { Description__c: epicDescription(e, project, includeBtl) };
   if (e.owners && e.owners[0]) { extra.Development_Lead__c = e.owners[0]; extra.OwnerId = e.owners[0]; } // the epic owner is the development lead
@@ -89,9 +89,11 @@ const plainText = t => String(t || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/
 async function liveInSync(sf, plan, includeBtl) {
   const same = new Set(), byProject = new Map(plan.projects.map(p => [p.id, p]));
   const list = plan.epics.filter(e => e.gusId && !e.foreign && (includeBtl || e.line === 'ABL'));
+  // BTL epics left out of this save are read too: one still tagged to a planned release in GUS is untagged by the save.
+  const read = plan.epics.filter(e => e.gusId && !e.foreign);
   const rows = new Map();
-  for (let i = 0; i < list.length; i += 100) {
-    try { for (const r of (await sf.query(`SELECT Id, Name, Project__c, Planned_Release__c, Planned_Story_Points__c, Priority__c, Development_Lead__c, ${ROLE_SEL}, Description__c FROM ADM_Epic__c WHERE Id IN (${list.slice(i, i + 100).map(x => `'${gid(x.gusId)}'`).join(',')})`)).records || []) rows.set(String(r.Id).slice(0, 15), r); } catch (_) { /* no live data: fall back to the saved fingerprint */ }
+  for (let i = 0; i < read.length; i += 100) {
+    try { for (const r of (await sf.query(`SELECT Id, Name, Project__c, Planned_Release__c, Planned_Release__r.Name, Planned_Story_Points__c, Priority__c, Development_Lead__c, ${ROLE_SEL}, Description__c FROM ADM_Epic__c WHERE Id IN (${read.slice(i, i + 100).map(x => `'${gid(x.gusId)}'`).join(',')})`)).records || []) rows.set(String(r.Id).slice(0, 15), r); } catch (_) { /* no live data: fall back to the saved fingerprint */ }
   }
   const id15 = v => String(v || '').slice(0, 15);
   for (const e of list) {
@@ -110,6 +112,7 @@ async function liveInSync(sf, plan, includeBtl) {
     same.add(e.id);
   }
   same.rows = rows; // the live GUS values, so a save sends only the fields that differ
+  same.untag = new Set(includeBtl ? [] : read.filter(e => e.line === 'BTL' && (rows.get(id15(e.gusId)) || {}).Planned_Release__c).map(e => e.id));
   return same;
 }
 
@@ -1303,7 +1306,13 @@ function review(plan, releaseIds, program, includeBtl, liveSame) {
     items.push(item);
     if (problems.length) blockers.push({ epicId: e.id, name: e.name || '(unnamed epic)', problems });
   }
-  return { counts: { create: items.filter(i => i.action === 'create').length, update: items.filter(i => i.action === 'update').length, unchanged: items.filter(i => i.action === 'unchanged').length }, items, blockers, skipped: includeBtl ? 0 : plan.epics.filter(x => x.line !== 'ABL').length };
+  // BTL epics are not saved, but one still tagged to a planned release in GUS is taken out of it (ABL again tags it back).
+  const untag = (liveSame && liveSame.untag) || new Set();
+  for (const e of plan.epics.filter(x => !includeBtl && x.line === 'BTL' && untag.has(x.id))) {
+    const project = byProject.get(e.projectId), live = liveSame.rows && liveSame.rows.get(String(e.gusId).slice(0, 15));
+    items.push({ delta: ['Below the line (BTL): removed from planned release ' + ((live && live.Planned_Release__r && live.Planned_Release__r.Name) || (live && live.Planned_Release__c) || '') + ' in GUS'], epicId: e.id, name: e.name, project: project ? project.name : '', release: e.releaseName, priority: e.priority, effort: effortOf(e, false), action: 'update', untag: true, problems: [], warnings: [], line: e.line, status: e.status, theme: e.theme, gusId: e.gusId });
+  }
+  return { counts: { create: items.filter(i => i.action === 'create').length, update: items.filter(i => i.action === 'update').length, unchanged: items.filter(i => i.action === 'unchanged').length }, items, blockers, skipped: includeBtl ? 0 : plan.epics.filter(x => x.line !== 'ABL' && !untag.has(x.id)).length };
 }
 
 const inFlight = new Set();
@@ -1353,9 +1362,14 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
   refsCache.delete(teamId);
   const done = { projects: new Map(), epics: new Map(), synced: new Map() }, results = [];
   const byProject = new Map(plan.projects.map(p => [p.id, p]));
-  for (const e of plan.epics.filter(x => (includeBtl === true || x.line === 'ABL') && (!onlySet || onlySet.has(String(x.id))))) {
+  for (const e of plan.epics.filter(x => (includeBtl === true || x.line === 'ABL' || (actionOf.get(x.id) || {}).untag) && (!onlySet || onlySet.has(String(x.id))))) {
     const project = byProject.get(e.projectId), r = { epicId: e.id, name: e.name };
     const pv = actionOf.get(e.id);
+    if (pv && pv.untag) {   // BTL epic left out of the save: only its planned release is cleared in GUS
+      try { const x = await sf.update('ADM_Epic__c', e.gusId, { Planned_Release__c: null }); if (x && !ok(x)) throw new Error(plain(errText(x))); r.ok = true; r.action = 'removed from the planned release in GUS (BTL)'; r.gusId = e.gusId; }
+      catch (err) { r.ok = false; r.error = 'GUS did not remove it from the planned release: ' + String(err && err.message || err).slice(0, 300); }
+      results.push(r); continue;
+    }
     if (pv && pv.action === 'unchanged') { r.ok = true; r.action = 'unchanged (already in GUS, nothing sent)'; r.skipped = true; r.gusId = e.gusId; results.push(r); continue; }
     try {
       let projectId = project.gusId || done.projects.get(project.id);
@@ -1373,7 +1387,7 @@ async function commitRun(sf, store, teamId, confirm, includeBtl, acknowledged, o
       }
       const effort = effortOf(e, includeBtl === true);
       const fields = { Project__c: projectId, Planned_Story_Points__c: effort || 0 };
-      if (e.releaseId) fields.Planned_Release__c = e.releaseId;
+      if (e.line === 'BTL') { if (e.gusId) fields.Planned_Release__c = null; } else if (e.releaseId) fields.Planned_Release__c = e.releaseId;   // BTL: untagged from the planned release in GUS (the dashboard keeps it for ABL again)
       if (e.priority != null) fields.Priority__c = e.priority;
       // Richer details (description, development lead); if the org rejects them the epic is still saved with the core fields.
       const extra = { Description__c: epicDescription(e, project, includeBtl === true) };

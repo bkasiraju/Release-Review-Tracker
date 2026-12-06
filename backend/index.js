@@ -18,7 +18,7 @@ function connection(ctx){
 }
 // Background jobs: GUS Apps cuts any single request off at 25 s, so long GUS syncs run as a job. job-start answers at once with an id and the work
 // carries on; the page polls job-status (each poll is instant) and is told when it finishes. Results are held in memory for 15 minutes.
-const JOBS=new Map(),JOB_ACTIONS=new Set(['plan-commit','plan-refresh-epics','plan-gus-epics','plan-sync-epics','plan-sync-workstreams','plan-epic-workstreams','plan-epic-stories','plan-find-epics','plan-epic-leads','plan-refs']),JOB_TTL=15*60*1000;
+const JOBS=new Map(),JOB_ACTIONS=new Set(['plan-commit','plan-refresh-epics','plan-gus-epics','plan-sync-epics','plan-sync-workstreams','plan-epic-workstreams','plan-epic-stories','plan-find-epics','plan-epic-leads','plan-refs','suggest-list']),JOB_TTL=15*60*1000;
 function sweepJobs(){const now=Date.now();for(const [id,j] of JOBS)if(j.finishedAt&&now-j.finishedAt>JOB_TTL||now-j.startedAt>60*60*1000)JOBS.delete(id);while(JOBS.size>200)JOBS.delete(JOBS.keys().next().value);}
 function jobStart(ctx,b){
   const inner=b.job;if(!inner||typeof inner!=='object'||Array.isArray(inner)||!JOB_ACTIONS.has(inner.action))throw Error('This action cannot run in the background.');
@@ -115,6 +115,9 @@ async function handleRequest(ctx){
       case 'epic-chat-users':payload=await require('./epic-chat').users(sf,b);break;
       case 'post-chatter':payload=await post.postChatter(sf,b);break;
       case 'hub-teams':payload=await hub.getTeams(sf);break;
+      case 'suggest-list':payload=await require('./suggest').list({sf,store,planner},b);break;
+      case 'suggest-import':case 'suggest-dismiss':case 'suggest-resolve':case 'suggest-approve-draft':{if(service.readOnly)throw Error('Sample preview is read-only.');const sg=require('./suggest'),a=await audit.actor(sf).catch(()=>null),by=a&&a.name!=='Unknown user'?a.name:'';
+        payload=action==='suggest-import'?await sg.importProposals({store,planner},b,by):action==='suggest-dismiss'?await sg.dismiss(store,b,by):action==='suggest-resolve'?await sg.resolve(store,b,by):await sg.approveDraft({store,planner,service},b,by);break;}
       case 'sal-list':payload=await require('./actions').list(store,b.teamId);break;
       case 'sal-save':payload=await require('./actions').save(store,sf,b.teamId,b);break;
       case 'sal-resolve':payload=await require('./actions').resolve(store,b.teamId,b);break;

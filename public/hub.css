@@ -4897,3 +4897,27 @@ html body:not(#_) table.pl-ls td.pl-ls-en{min-width:0}
 html body:not(#_) table.pl-ls .pl-ls-eng{white-space:nowrap;max-width:100%;text-overflow:ellipsis}
 html body:not(#_) table.pl-ls .pl-ls-rel,html body:not(#_) table.pl-ls .pl-ls-code{white-space:nowrap}
 html body:not(#_) table.pl-ls :is(input,select){width:100%!important;min-width:0!important;box-sizing:border-box}
+/* Suggestions inbox (r111) */
+#pl-inbox .pl-ib-n{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#c23934;color:#fff;font-size:11px;line-height:18px;text-align:center}
+#pl-inbox .pl-ib-n[hidden]{display:none}
+.pl-sg .pl-sg-intro{margin:0 0 8px;color:#444}
+.pl-sg .pl-sg-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.pl-sg .pl-sg-g{font-size:13px;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em;color:#555}
+.pl-sg .pl-sg-g span{font-weight:400;color:#888}
+.pl-sg .pl-sg-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pl-sg .pl-sg-it{border:1px solid #dde1e8;border-left:4px solid #9aa5b5;border-radius:8px;padding:8px 10px;background:#fff}
+.pl-sg .pl-sg-high{border-left-color:#c23934}.pl-sg .pl-sg-medium{border-left-color:#dd7a01}.pl-sg .pl-sg-low{border-left-color:#7a8796}
+.pl-sg .pl-sg-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.pl-sg .pl-sg-chip{font:11px/1.6 ui-monospace,Menlo,monospace;background:#eef1f6;border-radius:4px;padding:0 5px;color:#3e4a5b}
+.pl-sg .pl-sg-about{font-size:12px;color:#666;margin:2px 0 4px}
+.pl-sg .pl-sg-diff{border-collapse:collapse;font-size:12px;margin:4px 0;width:100%}
+.pl-sg .pl-sg-diff th,.pl-sg .pl-sg-diff td{border:1px solid #e3e6ec;padding:3px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.pl-sg .pl-sg-diff th{background:#f6f7f9}
+.pl-sg .pl-sg-ev{margin:4px 0;padding-left:18px;font-size:12px}
+.pl-sg .pl-sg-lbl{display:block;font-size:12px;margin-top:6px}
+.pl-sg .pl-sg-lbl textarea{margin-top:4px}
+.pl-sg .pl-sg-prop,.pl-sg .pl-sg-links{font-size:12px;margin:4px 0}
+.pl-sg .pl-sg-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pl-sg .pl-sg-empty{color:#2e844a}
+/* Outcome rows: count of priority (ABL) epics in place of the BTL days pill (r111) */
+html body .pl-g-proj .pl-gsum i.pri{color:#5a3e9b;border-color:#d6c9ef;background:#f7f3fd}

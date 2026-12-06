@@ -122,6 +122,13 @@ test('hygiene: GUS points that match the total with BTL workstreams are not drif
   assert.equal(de.evidence.plannedEffort, undefined);
 });
 
+test('hygiene: a BTL epic still tagged to a GUS planned release is flagged with both values', () => {
+  const p = plan(); p.epics[0].line = 'BTL';
+  const f = hygiene(p, gusRows(), { now: NOW, hasMonth }).findings.find(x => x.rule === 'btl-in-release');
+  assert.equal(f.epic.id, 'e1'); assert.equal(f.evidence.gus.plannedRelease, 'a2REE0000REL268'); assert.equal(f.evidence.dashboard.line, 'BTL');
+  assert.ok(!hygiene(plan(), gusRows(), { now: NOW, hasMonth }).findings.some(x => x.rule === 'btl-in-release'), 'ABL epics in a release are fine');
+});
+
 test('hygiene does not change the plan it reads', () => {
   const p = plan(), before = JSON.stringify(p);
   hygiene(p, gusRows(), { now: NOW, hasMonth });
