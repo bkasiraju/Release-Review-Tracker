@@ -1804,7 +1804,7 @@ function cadMark(ids){if(!P.plan)return;const by=new Map(P.plan.epics.map(e=>[e.
   try{const b=JSON.parse(P.base||'null');if(b){const bw=new Map();(b.epics||[]).forEach(e=>(e.workstreams||[]).forEach(w=>bw.set(w.id,JSON.stringify(w))));P.plan.epics.forEach(e=>e.workstreams.forEach(w=>{if(bw.get(w.id)!==JSON.stringify(w))P.wsMine.add(w.id);}));}}catch(_){}
   const now=Date.now(),eids=new Set();
   for(const id of ids){if(id.startsWith('w:')){const e=wsE.get(id.slice(2));P.wsMine.add(id.slice(2));if(e)eids.add(e.id);}else eids.add(id.slice(2));}
-  for(const id of eids){const e=by.get(id);if(!e||!e.gusId||e.foreign)continue;P.plan.gq=P.plan.gq||{};P.plan.gq[id]=now;P.gqMine.add(id);}gqKeep();}
+  for(const id of eids){const e=by.get(id);if(!e||!e.gusId||e.foreign)continue;gqStamp(id,now);}gqKeep();}
 // What is waiting for GUS in this browser: epics whose GUS fields changed, and its own new or edited workstreams.
 const wsPend=w=>wsMineOk(w)&&(w.gusId?!!(w.gb&&!sameJson(w.gb,wsVals(w))):!!(w.name&&w.name.trim()&&!w.storyId&&w.name!=='Planned in GUS'));
 function cadPending(){const out=new Set();if(!P.plan||P.noGusSync)return out;if(!P.gsnap)snapGus();const F=P.gsFail||new Map(),WF=P.wsFail||(P.wsFail=new Map());
@@ -1814,27 +1814,36 @@ function cadPending(){const out=new Set();if(!P.plan||P.noGusSync)return out;if(
 // Rows that cannot go to GUS (no GUS epic yet) get their tick as soon as they are saved.
 function rsLocal(){const by=new Map((P.plan?P.plan.epics:[]).map(e=>[e.id,e])),ws=new Map();(P.plan?P.plan.epics:[]).forEach(e=>e.workstreams.forEach(w=>ws.set(w.id,e)));const loc=[];
   for(const [id,v] of RS){if(v.s!=='saved')continue;const e=id.startsWith('w:')?ws.get(id.slice(2)):by.get(id.slice(2));if(!e||!e.gusId||e.foreign)loc.push(id);}if(loc.length)rsSet(loc,'local');}
-// This tab's own "waiting for GUS" entries, kept in sessionStorage (survives a reload of this tab, not shared with other tabs): {e:{epicId:time}, w:[its own workstream ids]}.
+// This page's own "waiting for GUS" entries: P.gqSt (epic id -> the stamps this page wrote), also kept in sessionStorage so they survive a reload of this tab
+// (not shared with other tabs): {e:{epicId:[stamps]}, w:[own workstream ids], gone:1 once the page was unloaded}.
+P.gqSt=P.gqSt||new Map();P.gqWs=P.gqWs||new Set();P.gqMerged=P.gqMerged||new Set();
 const gqKey=()=>H.team&&H.team.Id?'cfs.plan.gqMine.'+H.team.Id:null;
-function gqKeep(){try{const k=gqKey(),pl=P.plan;if(!k||!pl)return;const o={},w=[];if(pl.gq)for(const id of P.gqMine||[])if(pl.gq[id]!=null)o[id]=pl.gq[id];
-  if(Object.keys(o).length){pl.epics.forEach(e=>{if(o[e.id]!=null)e.workstreams.forEach(x=>{if(P.wsMine.has(x.id))w.push(x.id);});});sessionStorage.setItem(k,JSON.stringify({e:o,w:w.slice(0,2000)}));}else sessionStorage.removeItem(k);}catch(_){}}
-/** After a reload of this tab (not a duplicated or new tab): take back its unsent saves to GUS at once, only entries nobody else has taken over (the time stamp still matches),
- *  re-stamped and saved like an adopt so no other planner also takes them. Only this tab's own workstreams are marked, so a teammate's new workstream is never created twice. */
-function gqReclaim(){try{const k=gqKey(),pl=P.plan;if(!k||!pl||P.noGusSync)return 0;let nav='';try{nav=(performance.getEntriesByType('navigation')[0]||{}).type||'';}catch(_){}
-  const o=JSON.parse(sessionStorage.getItem(k)||'null');if(nav!=='reload'){sessionStorage.removeItem(k);return 0;}if(!o||!o.e||typeof o.e!=='object')return 0;const ws=new Set(Array.isArray(o.w)?o.w:[]);
-  if(!P.gsnap)snapGus();const now=Date.now();let n=0;for(const [id,t] of Object.entries(o.e)){if(!pl.gq||pl.gq[id]!==t)continue;const e=pl.epics.find(x=>x.id===id);if(!e||!e.gusId||e.foreign)continue;
-    P.gsnap.delete(e.gusId);e.workstreams.forEach(w=>{if(ws.has(w.id))P.wsMine.add(w.id);});pl.gq[id]=now;P.gqMine.add(id);n++;}
-  gqKeep();if(n){queueSave();gusSoon(1500);}return n;}catch(_){return 0;}}
+function gqStamp(id,t){P.plan.gq=P.plan.gq||{};P.plan.gq[id]=t;P.gqMine.add(id);P.gqSt.set(id,[...(P.gqSt.get(id)||[]),t].slice(-3));}
+function gqKeep(){try{const k=gqKey(),pl=P.plan;if(!k||!pl)return;const o={},w=[];if(pl.gq)for(const id of P.gqMine||[])if(pl.gq[id]!=null&&P.gqSt.has(id))o[id]=P.gqSt.get(id);
+  if(Object.keys(o).length){pl.epics.forEach(e=>{if(o[e.id])e.workstreams.forEach(x=>{if(P.wsMine.has(x.id))w.push(x.id);});});sessionStorage.setItem(k,JSON.stringify({e:o,w:w.slice(0,2000)}));}else sessionStorage.removeItem(k);}catch(_){}}
+// The page is going away (reload, close, navigation; also inside the GUS Apps frame): mark the record so the next page in this tab may take it back.
+window.addEventListener('pagehide',()=>{try{const k=gqKey(),o=k&&JSON.parse(sessionStorage.getItem(k)||'null');if(o&&o.e){o.gone=1;sessionStorage.setItem(k,JSON.stringify(o));}}catch(_){}});
+/** On every planner load: this page's unsent saves to GUS stay pending (a load rebuilds the "already in GUS" snapshot from the dashboard, which would hide them),
+ *  and after this tab reloads (the record is marked gone; a duplicated tab whose original is still open is not) the previous page's ones are taken back at once.
+ *  Only entries nobody else has taken over (the stamp still matches) are taken, re-stamped and saved like an adopt so no other planner also takes them;
+ *  only this tab's own workstreams are marked, so a teammate's new workstream is never created twice. */
+function gqReclaim(){try{const k=gqKey(),pl=P.plan;if(!k||!pl||P.noGusSync)return 0;
+  if(!P.gqMerged.has(k)){P.gqMerged.add(k);const o=JSON.parse(sessionStorage.getItem(k)||'null');
+    if(o&&o.gone&&o.e&&typeof o.e==='object'){for(const [id,a] of Object.entries(o.e))if(Array.isArray(a))P.gqSt.set(id,[...(P.gqSt.get(id)||[]),...a.filter(Number.isFinite)].slice(-3));(Array.isArray(o.w)?o.w:[]).forEach(x=>P.gqWs.add(x));}}
+  if(!P.gqSt.size||!pl.gq)return 0;if(!P.gsnap)snapGus();const now=Date.now();let n=0;
+  for(const [id,a] of [...P.gqSt]){if(pl.gq[id]==null||!a.includes(pl.gq[id]))continue;const e=pl.epics.find(x=>x.id===id);if(!e||!e.gusId||e.foreign)continue;
+    P.gsnap.delete(e.gusId);e.workstreams.forEach(w=>{if(P.gqWs.has(w.id))P.wsMine.add(w.id);});gqStamp(id,now);n++;}
+  if(n){gqKeep();queueSave();gusSoon(1500);}return n;}catch(_){return 0;}}
 // After a save to GUS: clear this browser's entries in the shared "waiting for GUS" list once they are in GUS.
 function cadClear(t0){const pl=P.plan;if(!pl||!pl.gq||P.noGusSync)return;const pend=cadPending();let d=false;
-  for(const id of [...P.gqMine]){if(pend.has(id))continue;if(pl.gq[id]!=null&&pl.gq[id]<=t0){delete pl.gq[id];d=true;}P.gqMine.delete(id);}
+  for(const id of [...P.gqMine]){if(pend.has(id))continue;if(pl.gq[id]!=null&&pl.gq[id]<=t0){delete pl.gq[id];d=true;}P.gqMine.delete(id);P.gqSt.delete(id);}
   if(d){if(!Object.keys(pl.gq).length)delete pl.gq;queueSave();}gqKeep();}
 // An edit whose browser closed before its save to GUS: after 2 minutes any open planner takes it over (after a random pause and a fresh read, so two planners rarely both take it).
 async function cadAdopt(){const pl=P.plan;if(!pl||!pl.gq||P.cadAdopting||P.noGusSync)return false;const late=Date.now()-120000;
   const ids=Object.entries(pl.gq).filter(([id,t])=>t<late&&!P.gqMine.has(id)).map(x=>x[0]);if(!ids.length)return false;
   P.cadAdopting=true;try{await wait(Math.random()*45000);const g=await call('plan-get',{teamId:H.team.Id});const gq=(g&&g.plan&&g.plan.gq)||{};
     const take=ids.filter(id=>gq[id]!=null&&gq[id]===pl.gq[id]);if(!take.length||!P.plan||P.plan!==pl)return false;
-    if(!P.gsnap)snapGus();const now=Date.now();for(const id of take){const e=pl.epics.find(x=>x.id===id);if(!e)continue;if(e.gusId)P.gsnap.delete(e.gusId);e.workstreams.forEach(w=>P.wsMine.add(w.id));pl.gq[id]=now;P.gqMine.add(id);}
+    if(!P.gsnap)snapGus();const now=Date.now();for(const id of take){const e=pl.epics.find(x=>x.id===id);if(!e)continue;if(e.gusId)P.gsnap.delete(e.gusId);e.workstreams.forEach(w=>P.wsMine.add(w.id));gqStamp(id,now);}
     gqKeep();queueSave();return true;}catch(_){return false;}finally{P.cadAdopting=false;}}
 let cadRunning=false;
 /** A saved workstream edit (dashboard differs from GUS baseline) that no open browser is sending (its editor closed before the push, and nothing is queued for its epic) is taken over at once. */
