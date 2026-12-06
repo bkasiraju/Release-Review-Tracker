@@ -1,3 +1,8 @@
+## 3.3.3-LIVE (GOLDEN-LIVE BUILD, designated by the user 2026-12-06; 9.0.0-GA r109)
+- Marked as 3.3.3-LIVE. It includes everything in 2.2.2-LIVE r108 (below). 2.2.2-LIVE (r108, commit 0f14fca) is kept unchanged as the previous build.
+- r109: the footer shows v3.3.3-LIVE (it still said v2.0.0-LIVE). No other app change.
+- Verification: fixture-backend MUST unit tests (140) and the MUST Playwright flow (22 checks) with GUS calls mocked. Not verified against live GUS.
+
 ## 2.0.0-LIVE (GOLDEN-LIVE BUILD, 9.0.0-GA r95)
 - Marked as 2.0.0-LIVE. It includes everything in 1.1.2-LIVE r93 and the changes below. 1.1.2-LIVE (r93, commit bcd084e) is kept unchanged as the previous build.
 - Pull from GUS: a GUS edit that you cancel or untick in the review is offered again on the next Pull. Before, it was treated as seen and dropped silently. A GUS edit to an epic that has never been pulled before is also shown (unticked) instead of hidden. Applied changes are saved to ReleaseIQ at once.
@@ -11,11 +16,6 @@
 - Tests: MUST vs good-to-have tiers (docs/TESTING.md). MUST unit tests (18 files, ~2 s) run on every commit through the git pre-commit hook. The MUST browser flow (~25 s) runs before every deploy. It checks instant GUS save, Retry, the Pull from GUS round trip (including automatic pull after Cancel), that epic and workstream order is kept (save, reload, teammate edit, Epic review), and that expanded rows stay open. Unit tests no longer hang about 20 s on uncleared timers (backend/timebox.js).
 - Verification: fixture-backend unit tests and Playwright checks only, with GUS calls mocked. Not verified against live GUS. Of the 50 good-to-have browser flows run, 2 pass; the rest are stale against the current UI and listed for triage, and none of them is a MUST flow.
 
-
-## 3.3.3-LIVE (GOLDEN-LIVE BUILD, designated by the user 2026-12-06; 9.0.0-GA r109)
-- Marked as 3.3.3-LIVE. It includes everything in 2.2.2-LIVE r108 (below). 2.2.2-LIVE (r108, commit 0f14fca) is kept unchanged as the previous build.
-- r109: the footer shows v3.3.3-LIVE (it still said v2.0.0-LIVE). No other app change.
-- Verification: fixture-backend MUST unit tests (140) and the MUST Playwright flow (22 checks) with GUS calls mocked. Not verified against live GUS.
 
 ### 2.2.2-LIVE r108 (GOLDEN-LIVE BUILD, designated by the user 2026-12-04; r105, r106, r107, r108 folded in)
 - r108 (fix, data loss): a planner save to GUS that had not gone out when its tab closed was meant to be listed in the team's shared "waiting for GUS" list (`plan.gq`) so any open planner takes it over after 2 minutes. The first entry of that list was dropped by the server (edit journal `rk` op checked the list without its epics), so in the common case nothing was listed and the edit stayed unsent in GUS. Fixed in backend/plan.js; unit test in tests/plan-journal.test.js (fails without the fix).
@@ -33,7 +33,7 @@
 
 - SMART goal save: the dialog closes at once and the GUS write runs in the background, sent again up to 4 times when the host answers 502/503/504 (same text, so a repeat is safe). A final failure shows a red toast that the plan has it but GUS does not.
 - V2 slide `brief()` never cuts text (a cut can drop a caveat); it only tidies and ends with a full stop.
-- 2.2.2-LIVE is the golden-live, best-working build and the revert target (`git checkout GOLDEN-LIVE-BUILD-2.2.2`); it contains everything of 2.0.0-LIVE r103 (frozen) below.
+- 2.2.2-LIVE was the golden-live, best-working build and the revert target until 3.3.3-LIVE (2026-12-06) (`git checkout GOLDEN-LIVE-BUILD-2.2.2`); it contains everything of 2.0.0-LIVE r103 (frozen) below.
 - V2 slides: bullets are always complete statements. Text is never cut or ended with "…" (a cut can drop a caveat); the AI prompt asks for at most 20 words per bullet and card shrink-to-fit handles long text, and the AI prompt asks for short, crisp, fact-only sentences from the evidence.
 
 ### 2.0.0-LIVE r103 (folded, frozen)
