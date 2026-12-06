@@ -78,6 +78,17 @@ test('the first epic waiting for GUS is kept (whole gq list in one edit), and en
   const r=await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit([{o:'rk',k:'gq',v:{[id]:t,nosuch:t}}])}));assert.equal(r.ok,true,JSON.stringify(r.error));
   assert.deepEqual((await handleRequest(ctx({action:'plan-get',teamId:T}))).payload.plan.gq,{[id]:t});
 });
+test('two planners adding or clearing epics waiting for GUS never wipe each other (gq goes entry by entry)',async()=>{
+  assert.deepEqual(diffOps({epics:[]},{epics:[],gq:{e1:5}}),[{o:'rs',k:'gq',s:'e1',v:5}]);
+  assert.deepEqual(diffOps({epics:[],gq:{e1:5}},{epics:[]}),[{o:'rs',k:'gq',s:'e1',d:1}]);
+  const store=mkStore(),ctx=ctxOf(store);await handleRequest(ctx({action:'plan-save',teamId:T,plan:draft(),revision:null}));
+  const g=(await handleRequest(ctx({action:'plan-get',teamId:T}))).payload.plan,[a,b]=g.epics.map(e=>e.id),t=Date.now()-1000;assert.ok(a&&b);
+  const {gq:_,...base}=g;await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit(diffOps(base,{...base,gq:{[a]:t}}))}));
+  await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit(diffOps(base,{...base,gq:{[b]:t+1}}))}));
+  assert.deepEqual((await handleRequest(ctx({action:'plan-get',teamId:T}))).payload.plan.gq,{[a]:t,[b]:t+1});
+  await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit(diffOps({...base,gq:{[a]:t}},base))}));
+  assert.deepEqual((await handleRequest(ctx({action:'plan-get',teamId:T}))).payload.plan.gq,{[b]:t+1});
+});
 test('plan edits are refused when malformed',async()=>{
   const store=mkStore(),ctx=ctxOf(store);
   for(const ops of [[],[{o:'zz'}],[{o:'ef',e:'__proto__',k:'x',v:1}]]){const r=await handleRequest(ctx({action:'plan-edit',teamId:T,edit:edit(ops)}));assert.equal(r.ok,false);}

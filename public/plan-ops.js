@@ -35,8 +35,10 @@ function diffOps(base,plan){
   for(const b of be)if(!pm.has(b.id))ops.push({o:'ed',e:b.id});
   {const bi=be.map(e=>e.id),pi=pe.map(e=>e.id);if(J(expectOrder(bi,pi))!==J(pi))ops.push({o:'eo',ids:pi});}
   for(const k of new Set([...Object.keys(base),...Object.keys(plan)])){
-    if(SERVER.has(k)||!okKey(k))continue;const a=base[k],b=plan[k];if(J(a)===J(b))continue;
+    if(SERVER.has(k)||!okKey(k))continue;let a=base[k],b=plan[k];if(J(a)===J(b))continue;
     if(k==='deleted'){const g=x=>(Array.isArray(x)?x:[]).map(d=>d&&d.gusId).filter(Boolean),ga=g(a),gb=g(b);ops.push({o:'dl',add:gb.filter(x=>!ga.includes(x)),rem:ga.filter(x=>!gb.includes(x))});continue;}
+    // gq (epics waiting for GUS) always goes entry by entry, so two planners adding or clearing entries never wipe each other's.
+    if(k==='gq'&&(a==null||isO(a))&&(b==null||isO(b))){a=a||{};b=b||{};}
     if(isO(a)&&isO(b)){for(const s of new Set([...Object.keys(a),...Object.keys(b)])){if(!okKey(s))continue;if(J(a[s])!==J(b[s]))ops.push(b[s]===undefined?{o:'rs',k,s,d:1}:{o:'rs',k,s,v:clone(b[s])});}continue;}
     if(Array.isArray(a)&&Array.isArray(b)&&idArr(a)&&idArr(b)&&(a.length||b.length)){
       const am=new Map(a.map(x=>[x.id,x])),bmm=new Map(b.map(x=>[x.id,x]));
