@@ -2312,7 +2312,7 @@ function keepMenuScroll(fn){
 
 // ---- Row windowing: a big plan keeps only the rows near the viewport in the DOM (each row carries native selects/inputs, and thousands of them leave Chrome painting blank tiles). Spacer rows keep the scroll height.
 const WIN_MIN=120,WIN_BUF=45;
-const rowEst=h=>{if(/class="pl-g-proj|class="pl-g-grp|pl-g-sep/.test(h.slice(0,200)))return 34;if(/data-wr=/.test(h.slice(0,120)))return 30;const m=/class="pl-goalin[^>]*>([^<]*)</.exec(h);return /pl-brk/.test(h)?62:m?33+18*Math.max(0,Math.ceil(m[1].length/55)-1):33;}; // a wrapped SMART goal adds lines
+const rowEst=h=>{if(/class="pl-g-proj|class="pl-g-grp|pl-g-sep/.test(h.slice(0,200)))return 34;if(/data-wr=/.test(h.slice(0,120)))return 30;const m=/class="pl-goalin[^>]*>([^<]*)</.exec(h);return /pl-brk/.test(h)?62+(m?20*Math.max(0,Math.ceil(m[1].length/45)-1):0):m?33+18*Math.max(0,Math.ceil(m[1].length/55)-1):33;}; // a wrapped SMART goal adds lines
 function winHtml(rows,span){
   P.win=null;if(rows.length<WIN_MIN)return rows.join('');
   const hs=rows.map(rowEst);const hk=h=>rowEst(h),pre=[0];hs.forEach((h,i)=>pre.push(pre[i]+h));
@@ -2904,7 +2904,7 @@ function sgBulkSync(el){const fs=(SG.last&&SG.last.findings)||[],live=new Set(fs
   const boxes=[...el.querySelectorAll('.pl-sg-l:not(.pl-sg-hid) .pl-sg-pick')],all=q('[data-sg-all]');if(all){all.checked=!!boxes.length&&boxes.every(x=>x.checked);all.indeterminate=!all.checked&&boxes.some(x=>x.checked);all.disabled=!boxes.length;}}
 function sgPaint(el,r,keep){const mb=el&&el.querySelector('#pl-mb');if(!mb)return;const sc=[mb,mb.parentNode],top=keep||sc.map(n=>n.scrollTop);mb.innerHTML=sgBody(r);sc.forEach((n,i)=>{n.scrollTop=top[i];});sgBulkSync(el);sgHit(el,!!(r&&Array.isArray(r.findings)));return top;} // the inbox list scrolls inside #pl-mb: keep its position across repaints
 async function openInbox(opener){
-  const el=openModal('Suggestions',sgBody(SG.team===H.team.Id?SG.last:null),opener,true);el.querySelector('.pl-modal').classList.add('pl-inbx');setTimeout(()=>sgHit(el),0);if(H.team&&H.team.Name)el.querySelector('#pl-mt').insertAdjacentHTML('afterend',`<small class="pl-sg-sub">${esc(H.team.Name)}</small>`);
+  const el=openModal('Suggestions',sgBody(SG.team===H.team.Id?SG.last:null),opener,true);el.querySelector('.pl-modal').classList.add('pl-inbx');setTimeout(()=>sgHit(el,!!SG.last),0);if(H.team&&H.team.Name)el.querySelector('#pl-mt').insertAdjacentHTML('afterend',`<small class="pl-sg-sub">${esc(H.team.Name)}</small>`);
   const find=k=>((SG.last&&SG.last.findings)||[]).find(f=>f.key===k);
   // Every suggest-* write rewrites the team's whole suggestion record (revision check, no lock), so they run one at a time: parallel writes could drop each other's marks.
   const write=(a,d)=>{const p=SG.q.then(()=>call(a,d));SG.q=p.catch(()=>{});return p;};   // SG.q is module level: a reopened inbox waits for the earlier run
