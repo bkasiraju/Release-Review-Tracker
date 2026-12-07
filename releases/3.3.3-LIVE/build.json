@@ -3,20 +3,22 @@
   "label": "GOLDEN-LIVE BUILD",
   "product": "ReleaseIQ",
   "artifact": "cfs-release-review-tracker.zip",
-  "sha256": "c97e8cb87eae16e9a611ab43f30ce84d8093f6117e16473d9614f21946ae891c",
-  "sourceBuild": "9.0.0-GA r115.6",
-  "sourceCommit": "a678d9f",
+  "sha256": "766ddf30d8d37788b88e57311781e53d236455422dbb8d85704cf82237295d67",
+  "sourceBuild": "9.0.0-GA r115.7",
+  "sourceCommit": "af5d489",
   "gitTags": [
     "v3.3.3-LIVE",
     "GOLDEN-LIVE-BUILD-3.3.3",
-    "GOLDEN-LIVE-BUILD-3.3.3-r113"
+    "GOLDEN-LIVE-BUILD-3.3.3-r113",
+    "GOLDEN-LIVE-BUILD-3.3.3-r115.7"
   ],
   "productionUrl": "https://gus-apps.internal.salesforce.com/applets/cfs-release-review-tracker/",
   "designatedBy": "User",
   "designatedAt": "2026-12-06",
-  "status": "GOLDEN-LIVE BUILD: best working state and the rollback / reset target for the applet (r113 marked by the user 2026-12-07)",
-  "rollback": "See ROLLBACK.md. Fastest: git checkout GOLDEN-LIVE-BUILD-3.3.3-r113 (fixed) or GOLDEN-LIVE-BUILD-3.3.3 (latest fold), verify releases/3.3.3-LIVE/SHA256SUMS, then run the gate and python3 scripts/deploy.py",
+  "status": "GOLDEN-LIVE BUILD: best working state and the rollback / reset target for the applet (r115.7 marked by the user 2026-12-07; r113 is the previous fixed golden)",
+  "rollback": "See ROLLBACK.md. Fastest: git checkout GOLDEN-LIVE-BUILD-3.3.3-r115.7 (fixed) or GOLDEN-LIVE-BUILD-3.3.3 (latest fold), verify releases/3.3.3-LIVE/SHA256SUMS, then run the gate and python3 scripts/deploy.py",
   "previousBaselineTag": "GOLDEN-LIVE-BUILD-2.2.2",
   "verification": "Fixture-backend MUST unit tests and MUST Playwright flows (planner flow incl. Suggestions inbox swipe removal and Go to row) with GUS calls mocked; independent code review; not verified against live GUS",
-  "fixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r113"
+  "fixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r115.7",
+  "previousFixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r113"
 }

@@ -1,7 +1,7 @@
 {
   "version": "9.0.0-GA",
   "label": "GOLDEN BUILD",
-  "revision": "20261207-9.0.0-r115.6",
+  "revision": "20261207-9.0.0-r115.7",
   "manifest": "releases/9.0.0-GA/build.json",
   "preferredRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3",
   "immutable": false,
@@ -13,5 +13,6 @@
   "liveLabel": "GOLDEN-LIVE BUILD",
   "liveManifest": "releases/3.3.3-LIVE/build.json",
   "previousLiveTag": "GOLDEN-LIVE-BUILD-2.2.2",
-  "fixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r113"
+  "fixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r115.7",
+  "previousFixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r113"
 }
