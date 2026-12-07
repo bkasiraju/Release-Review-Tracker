@@ -37,10 +37,10 @@ else say "FAIL scripts/riq.js does not load (missing backend/ or scripts/lib/?)"
 
 # 4. Copy the skills, pointing them at this folder
 mkdir -p "$SKILLS_DIR"
-stamp="$(date +%Y%m%d-%H%M%S)"
+stamp="$(date +%Y%m%d-%H%M%S)"; BACKUP="${SKILLS_BACKUP_DIR:-$(dirname "$SKILLS_DIR")/skills-backup}/releaseiq-$stamp"   # outside the skills folder, so old copies never load as duplicate skills
 for d in "$HERE"/skills/releaseiq-*/; do
   name="$(basename "$d")"; dest="$SKILLS_DIR/$name"
-  if [ -e "$dest" ]; then mv "$dest" "$dest.bak-$stamp"; say "     kept your old $name as $name.bak-$stamp"; fi
+  if [ -e "$dest" ]; then mkdir -p "$BACKUP"; mv "$dest" "$BACKUP/$name"; say "     moved your old $name to $BACKUP/"; fi
   mkdir -p "$dest"
   ROOT="$ROOT" node -e '
     const fs = require("fs"), [src, dst] = process.argv.slice(1), root = process.env.ROOT;

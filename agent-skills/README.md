@@ -33,7 +33,7 @@ link it came from.
    cd ~/ReleaseIQ && ./agent-skills/install.sh
    ```
    The installer checks Node, `sf` and your GUS login, then copies the six skills into `~/.claude/skills`
-   (or `$SKILLS_DIR`), pointed at the folder you unzipped. An existing copy of a skill is never deleted: it is moved to `<skill>.bak-<date-time>`.
+   (or `$SKILLS_DIR`), pointed at the folder you unzipped. An existing copy of a skill is never deleted: it is moved to `~/.claude/skills-backup/releaseiq-<date-time>/`, outside the skills folder so it does not load twice.
    Run `./agent-skills/install.sh --check` at any time to recheck the prerequisites.
 5. **Use it:** start a new Claude Code session and ask "list teams in ReleaseIQ".
 
@@ -48,7 +48,7 @@ The package holds only the agent tool layer, not the ReleaseIQ web app:
 - `scripts/riq.js`: the read-only command line tool.
 - `scripts/riq-schedule.js`: the daily runner.
 - `scripts/lib/`: the read-only GUS adapter, hygiene rules and the onboarding, evidence, capacity, digest and readout logic.
-- `backend/`: only the shared plan, store and rule modules the tool loads (traced at build time). It has no npm dependencies. Team leader lists are blanked in this copy.
+- `backend/`: only the shared plan, store and rule modules the tool loads (traced at build time). It has no npm dependencies. Team leader names and ids are emptied in this copy.
 
 ## Safety
 

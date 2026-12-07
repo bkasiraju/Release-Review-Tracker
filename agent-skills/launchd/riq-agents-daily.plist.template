@@ -3,6 +3,7 @@
 <!-- Optional: run the read-only ReleaseIQ agents daily at 07:30 (catches up at login).
      Replace __NODE__ with the output of `command -v node` (launchd has no nvm PATH),
      __SF_DIR__ with the folder of `command -v sf`, and __RELEASEIQ_HOME__ with the unzipped folder.
+     Paths with & or < must be written as &amp; and &lt; (XML).
      Create the log folder first (launchd does not): mkdir -p __RELEASEIQ_HOME__/.local/riq
      Save as ~/Library/LaunchAgents/local.releaseiq.riq-agents-daily.plist, then:
        launchctl load ~/Library/LaunchAgents/local.releaseiq.riq-agents-daily.plist
