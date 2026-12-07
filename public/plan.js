@@ -2801,13 +2801,23 @@ async function sgLoad(){const tid=H.team.Id,r=await call('suggest-list',{teamId:
 /** Count for the badge: once per team every 10 minutes, after the plan has loaded (a few read-only GUS queries). */
 function sgSoon(){const tid=H.team.Id;let n=0;const t=setInterval(()=>{if(H.team.Id!==tid||++n>40){clearInterval(t);return;}if(!P.plan)return;clearInterval(t);if(SG.team===tid&&Date.now()-SG.at<600000){sgBadge();return;}sgLoad().catch(()=>{});},1500);}
 function sgVal(v){if(v==null||v==='')return '—';if(Array.isArray(v))return v.length?v.map(sgVal).join(', '):'—';if(typeof v==='object')return Object.entries(v).map(([k,x])=>k+': '+sgVal(x)).join('; ');return String(v);}
+// Evidence as one short line (r114, same layout as the Agents slide): "Dashboard: no days · GUS: planned release 268 · Open in GUS ↗".
+const SG_LBL={days:'days',engineers:'engineer',owners:'owner',developmentLead:'Development Lead',plannedRelease:'planned release',release:'release',releaseId:'release',projectId:'project',line:'',sameAs:'same name as',alsoIn:'also linked from',waitingSince:'waiting since',gusId:'GUS id',health:'health',month:'month',name:'Name',engineer:'Engineer',plannedEffort:'Planned effort',project:'Project'};
+const sgNone=v=>v==null||v===''||v===0||(Array.isArray(v)&&!v.length);
+function sgSide(side,o){
+  if(o===null)return side+': could not be read';
+  if(!o||typeof o!=='object')return '';
+  const ps=Object.entries(o).filter(([,v])=>v!==undefined).map(([k,v])=>{const l=k in SG_LBL?SG_LBL[k]:k;if(k==='waitingSince')v=String(v).slice(0,16).replace('T',' ');return sgNone(v)?'no '+(l||k):(l?l+' ':'')+sgVal(v);});
+  return ps.length?side+': '+ps.join(', '):'';
+}
 function sgEvidence(f){
   const ev=f.evidence||{};
-  if(f.rule==='monthly-draft')return `<ul class="pl-sg-ev">${(ev.evidence||[]).map(x=>`<li>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.label)}</a>`:esc(x.label)}</li>`).join('')}</ul>`;
-  const pairs=Object.entries(ev).filter(([,v])=>v&&typeof v==='object'&&!Array.isArray(v)&&('dashboard' in v||'gus' in v));
-  if(/^drift-/.test(f.rule)&&pairs.length)return `<table class="pl-sg-diff"><thead><tr><th>Field</th><th>Dashboard</th><th>GUS</th></tr></thead><tbody>${pairs.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(sgVal(v.dashboard))}${v.dashboardWithBtl!=null&&v.dashboardWithBtl!==v.dashboard?` <small>(${esc(sgVal(v.dashboardWithBtl))} with BTL)</small>`:''}</td><td>${esc(sgVal(v.gus))}</td></tr>`).join('')}</tbody></table>`;
-  const rows=Object.entries(ev).filter(([,v])=>v!==undefined).map(([k,v])=>`<tr><td>${esc(k==='dashboard'?'Dashboard':k==='gus'?'GUS':k)}</td><td>${esc(sgVal(v))}</td></tr>`).join('');
-  return rows?`<table class="pl-sg-diff"><tbody>${rows}</tbody></table>`:'';
+  if(f.rule==='monthly-draft'){const xs=ev.evidence||[];return xs.length?`<details class="pl-sg-evd"><summary>From ${xs.length} work item${xs.length===1?'':'s'} that moved in ${esc(ev.month||'')}</summary><ul>${xs.map(x=>`<li>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.label)} ↗</a>`:esc(x.label)}</li>`).join('')}</ul></details>`:'';}
+  if(/^drift-/.test(f.rule)){
+    const pairs=Object.entries(ev).filter(([,v])=>v&&typeof v==='object'&&!Array.isArray(v)&&('dashboard' in v||'gus' in v));
+    return pairs.map(([k,v])=>`<span class="pl-sg-kv"><b>${esc(SG_LBL[k]||k)}</b> Dashboard: ${esc(sgVal(v.dashboard))}${v.dashboardWithBtl!=null&&v.dashboardWithBtl!==v.dashboard?` (${esc(sgVal(v.dashboardWithBtl))} with BTL)`:''} · GUS: ${esc(sgVal(v.gus))}</span>`);
+  }
+  return [sgSide('Dashboard',ev.dashboard),sgSide('GUS',ev.gus)].filter(Boolean).map(esc);
 }
 function sgActions(f){
   const b=(a,l,p)=>`<button type="button" class="button small${p?' primary':''}" data-sg-do="${a}" data-sg-key="${esc(f.key)}">${l}</button>`,e=f.epic&&findE(f.epic.id),out=[];
@@ -2821,13 +2831,18 @@ function sgActions(f){
   return out.join('');
 }
 function sgItem(f){
-  const links=[f.epic&&f.epic.link?`<a href="${esc(f.epic.link)}" target="_blank" rel="noopener">Epic in GUS</a>`:'',f.workstream&&f.workstream.link?`<a href="${esc(f.workstream.link)}" target="_blank" rel="noopener">Story in GUS</a>`:''].filter(Boolean).join(' · ');
-  const draft=f.rule==='monthly-draft'?`<label class="pl-sg-lbl">Draft ${esc(f.evidence.month)} update (edit before approving)<textarea rows="5" maxlength="4000" data-sg-text="${esc(f.key)}">${esc(f.evidence.text||'')}</textarea></label><small>Approving saves it as the Release Review draft. It reaches GUS only when someone opens it in Release Review and selects Save update.${f.source?' Drafted by '+esc(f.source)+'.':''}</small>`:'';
-  return `<li class="pl-sg-it pl-sg-${esc(f.severity)}${SG.st.has(f.key)?' pl-sg-is-'+SG.st.get(f.key).s:''}" data-sg-item="${esc(f.key)}"><div class="pl-sg-h"><span class="pl-sg-chip">${esc(f.rule)}</span><b>${esc(f.what)}</b></div><div class="pl-sg-about">${esc(f.about)}</div>${sgEvidence(f)}${draft}${f.proposal&&f.rule!=='monthly-draft'?`<div class="pl-sg-prop"><b>Proposed:</b> ${esc(f.proposal.action)}${f.proposal.value&&f.rule!=='epic-no-owner'?' ('+esc(f.proposal.value)+')':''}</div>`:''}${links?`<div class="pl-sg-links">${links}</div>`:''}${sgStatus(f.key)}${(SG.st.get(f.key)||{}).s==='busy'||(SG.st.get(f.key)||{}).s==='ok'?'':`<div class="pl-sg-acts">${sgActions(f)}</div>`}</li>`;
+  const gl=(u,l)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener">${l} ↗</a>`:'';
+  const links=[gl(f.epic&&f.epic.link,f.workstream&&f.workstream.link?'Epic in GUS':'Open in GUS'),gl(f.workstream&&f.workstream.link,'Story in GUS')].filter(Boolean);
+  const ev=sgEvidence(f),line=Array.isArray(ev)?[...ev,...links]:links;
+  const draft=f.rule==='monthly-draft'?`${ev}<label class="pl-sg-lbl"><span>Draft ${esc(f.evidence.month)} update: edit before approving</span><textarea rows="4" maxlength="4000" data-sg-text="${esc(f.key)}">${esc(f.evidence.text||'')}</textarea></label><small class="pl-sg-note">Approving saves it as the Release Review draft. It reaches GUS only when someone opens it in Release Review and selects Save update.${f.source?' Drafted by '+esc(f.source)+'.':''}</small>`:'';
+  const st=(SG.st.get(f.key)||{}).s,acts=st==='busy'||st==='ok'?'':sgActions(f);
+  // With no Approve button, say what to fix; with one, the button says it.
+  const fix=f.proposal&&f.rule!=='monthly-draft'&&acts&&!/ primary"/.test(acts)?`<div class="pl-sg-fix">${esc(f.proposal.action)}</div>`:'';
+  return `<li class="pl-sg-it pl-sg-${esc(f.severity)}${st?' pl-sg-is-'+st:''}" data-sg-item="${esc(f.key)}"><div class="pl-sg-h"><span class="pl-sg-chip" title="${esc(f.about)}">${esc(f.rule)}</span><b>${esc(f.what)}</b></div>${line.length?`<div class="pl-sg-ev">${line.join('<i aria-hidden="true"> · </i>')}</div>`:''}${draft}${fix}${sgStatus(f.key)}${acts?`<div class="pl-sg-acts">${acts}</div>`:''}</li>`;
 }
 function sgBody(r){
   if(!r)return '<p role="status">Checking the plan against GUS…</p>';
-  const fs=r.findings||[],intro=`<p class="pl-sg-intro">Checks and agents propose; you decide. Nothing changes until you approve it here. Every suggestion shows its evidence. Review month: <b>${esc(r.month||'')}</b>.</p>`;
+  const fs=r.findings||[],intro=`<p class="pl-sg-intro">Checks and agents propose; you decide. Nothing changes until you approve it here. Every suggestion shows its evidence.${r.month?` <span class="pl-sg-mo">Review month ${esc(r.month)}</span>`:''}</p>`;
   const warn=r.gusError?`<div class="note warning">GUS could not be read (${esc(r.gusError)}). Only the checks that need no GUS ran.</div>`:(r.skipped&&r.skipped.length?`<div class="note">Skipped: ${esc(r.skipped.join(', '))}.</div>`:'');
   const tools=`<div class="pl-sg-tools"><button type="button" class="button small" data-sg-do="refresh">Refresh</button><button type="button" class="button small" data-sg-do="import">Import proposals file</button><input type="file" accept=".json,application/json" data-sg-file hidden>${r.hidden?`<button type="button" class="text-button" data-sg-do="hidden">${SG.hiddenOpen?'Hide':'Show'} dismissed and done (${r.hidden})</button>`:''}</div>`;
   const groups=SG_SEV.map(([k,l])=>{const xs=fs.filter(f=>f.severity===k);return xs.length?`<h3 class="pl-sg-g">${l} <span>${xs.length}</span></h3><ul class="pl-sg-l">${xs.map(sgItem).join('')}</ul>`:'';}).join('');
@@ -2836,7 +2851,7 @@ function sgBody(r){
 }
 function sgPaint(el,r,keep){const mb=el&&el.querySelector('#pl-mb');if(!mb)return;const sc=[mb,mb.parentNode],top=keep||sc.map(n=>n.scrollTop);mb.innerHTML=sgBody(r);sc.forEach((n,i)=>{n.scrollTop=top[i];});return top;} // the inbox list scrolls inside #pl-mb: keep its position across repaints
 async function openInbox(opener){
-  const el=openModal('Suggestions',sgBody(SG.team===H.team.Id?SG.last:null),opener,true);el.querySelector('.pl-modal').classList.add('pl-inbx');
+  const el=openModal('Suggestions',sgBody(SG.team===H.team.Id?SG.last:null),opener,true);el.querySelector('.pl-modal').classList.add('pl-inbx');if(H.team&&H.team.Name)el.querySelector('#pl-mt').insertAdjacentHTML('afterend',`<small class="pl-sg-sub">${esc(H.team.Name)}</small>`);
   const find=k=>((SG.last&&SG.last.findings)||[]).find(f=>f.key===k);
   const reload=async quiet=>{const top=quiet?null:sgPaint(el,null);try{sgPaint(el,await sgLoad(),top||undefined);}catch(e){el.querySelector('#pl-mb').innerHTML=`<div class="note warning">Could not load suggestions: ${esc(e.message||e)}</div>`;}};
   const done=async(k,how)=>{await call('suggest-resolve',{teamId:H.team.Id,key:k,how});await reload();};
