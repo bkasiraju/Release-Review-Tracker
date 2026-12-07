@@ -2808,11 +2808,11 @@ function sgBody(r){
   const hid=SG.hiddenOpen&&r.hiddenList&&r.hiddenList.length?`<h3 class="pl-sg-g">Dismissed and done</h3><ul class="pl-sg-l pl-sg-hid">${r.hiddenList.map(h=>`<li class="pl-sg-it"><div class="pl-sg-h"><span class="pl-sg-chip">${esc(h.rule)}</span>${esc(h.what)}</div><div class="pl-sg-about">${esc(h.mark.kind)}${h.mark.by?' by '+esc(h.mark.by):''} · ${esc(String(h.mark.at||'').slice(0,10))}${h.mark.note?' · '+esc(h.mark.note):''}</div><div class="pl-sg-acts"><button type="button" class="button small" data-sg-do="undo" data-sg-key="${esc(h.key)}">Restore</button></div></li>`).join('')}</ul>`:'';
   return intro+warn+tools+(fs.length?groups:'<p class="pl-sg-empty">Nothing to review. The plan matches GUS for every check that ran.</p>')+hid;
 }
-function sgPaint(el,r){const mb=el&&el.querySelector('#pl-mb');if(!mb)return;const top=mb.parentNode.scrollTop;mb.innerHTML=sgBody(r);mb.parentNode.scrollTop=top;}
+function sgPaint(el,r,keep){const mb=el&&el.querySelector('#pl-mb');if(!mb)return;const sc=[mb,mb.parentNode],top=keep||sc.map(n=>n.scrollTop);mb.innerHTML=sgBody(r);sc.forEach((n,i)=>{n.scrollTop=top[i];});return top;} // the inbox list scrolls inside #pl-mb: keep its position across repaints
 async function openInbox(opener){
   const el=openModal('Suggestions',sgBody(SG.team===H.team.Id?SG.last:null),opener,true);el.querySelector('.pl-modal').classList.add('pl-inbx');
   const find=k=>((SG.last&&SG.last.findings)||[]).find(f=>f.key===k);
-  const reload=async()=>{sgPaint(el,null);try{sgPaint(el,await sgLoad());}catch(e){el.querySelector('#pl-mb').innerHTML=`<div class="note warning">Could not load suggestions: ${esc(e.message||e)}</div>`;}};
+  const reload=async()=>{const top=sgPaint(el,null);try{sgPaint(el,await sgLoad(),top);}catch(e){el.querySelector('#pl-mb').innerHTML=`<div class="note warning">Could not load suggestions: ${esc(e.message||e)}</div>`;}};
   const done=async(k,how)=>{await call('suggest-resolve',{teamId:H.team.Id,key:k,how});await reload();};
   el.addEventListener('change',async ev=>{const inp=ev.target.closest('[data-sg-file]');if(!inp||!inp.files[0])return;try{const j=JSON.parse(await inp.files[0].text()),proposals=Array.isArray(j)?j:(j&&j.proposals);if(!Array.isArray(proposals))throw Error('The file has no "proposals" list.');const r=await call('suggest-import',{teamId:H.team.Id,proposals});window.toast?.(`${r.imported} proposal${r.imported===1?'':'s'} added to the inbox for review.`,false);await reload();}catch(e){window.toast?.('Import failed: '+(e.message||e),true);}finally{inp.value='';}});
   el.addEventListener('click',async ev=>{

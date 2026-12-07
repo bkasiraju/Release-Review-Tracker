@@ -4928,3 +4928,21 @@ html body .pl-inbx .pl-sg-intro{margin:14px 0 4px}
 html body .pl-inbx .pl-sg-tools{position:sticky;top:0;z-index:2;margin:0 -24px 6px;padding:8px 24px;background:#f8faff;border-bottom:1px solid #e5eaf6}
 html body .pl-inbx .pl-sg-acts{gap:8px;margin-top:8px}
 html body .pl-inbx .pl-sg-acts .button,html body .pl-inbx .pl-sg-acts button,html body .pl-inbx .pl-sg-tools button{min-height:30px;padding:4px 12px;font-size:12.5px;cursor:pointer}
+/* Audit details popup (r112): as wide as the window; the table scrolls inside the dialog; fixed column widths, Change takes the rest */
+.au-ov{padding:16px}
+.au-dlg{width:calc(100vw - 32px);max-width:none;height:calc(100vh - 32px);max-height:none;box-sizing:border-box}
+.au-dlg #au-res{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.au-dlg .au-scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+.au-dlg .au-table{table-layout:fixed}
+.au-dlg .au-table col.au-c-when{width:170px}.au-dlg .au-table col.au-c-who{width:220px}.au-dlg .au-table col.au-c-team{width:200px}.au-dlg .au-table col.au-c-area{width:170px}
+.au-dlg .au-table td{overflow-wrap:anywhere}
+.au-dlg .au-p{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.au-dlg .au-tag{white-space:nowrap}
+.au-dlg .au-table thead{position:sticky;top:0;z-index:2;background:#f6f9fb}.au-dlg .au-table thead th{position:static!important}
+/* Outcome view epic title cell (r112): the icons always sit on line 2. Before, the GUS link's negative right margin (as wide as the Workstream column) let the icons fit on line 1 over the title when that column was wide. The whole cell now reaches into the empty Workstream cell instead, so no item has a negative margin. Small, even gaps between the icons and between the lines. */
+html body .pl-grid .pl-nmw:has(>.pl-brk){width:calc(100% + var(--wsw,0px))!important;max-width:none!important;row-gap:2px!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-goalin,html body .pl-grid .pl-nmw:has(>.pl-brk)>input[data-f="name"],html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-og1{margin-right:0!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts>.pl-acts-pop.pl-acts-inl{gap:3px!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts .pl-sgw{gap:0!important;margin:0!important}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts .pl-sgw>.pl-sg-pen:not(:focus-visible){width:0;padding:0!important;overflow:hidden}
+html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts .pl-sgw:hover>.pl-sg-pen{width:auto}

@@ -5,6 +5,18 @@
   - The Suggestions dialog was drawn as a large oval because it shared its class with the round icon buttons. It is now a centred dialog like the other planner popups (980px wide at most).
   - The suggestion list scrolls inside the dialog down to the last item; Refresh and Import stay at the top while scrolling; Go to row, Dismiss and Approve buttons are larger.
   - Verification: fixture-backend MUST Playwright flow, with two new checks (normal dialog shape and width; the list scrolls to its last item). Not verified against live GUS.
+  - Approve and Dismiss keep the list where it was scrolled. Before, it jumped back to the top.
+- r112 (Audit, planner icons, epic deck, agent skills):
+  - Audit details window: as wide as the screen allows, with fixed column widths so long values wrap inside their own column.
+  - Planner grouped by Outcome (and any other group by): the epic's icons (suggestion, outcome, action log, comments, + WS) always sit on line 2, under the title, with small gaps. Before, they could overlap the Workstream column, even with a short title. The cause was a negative margin sized to the Workstream column, which let the icons fit on line 1 over the next column. The title cell now widens across that column instead.
+  - Epic deck outcome slide: each epic shows its SMART goal on one line, then a row with the epic, owner, days and health. Its workstreams (name, status, days, assignee) are in a full-width table under the epic that can be expanded or collapsed. Before, they were squeezed into the Epic column.
+  - Agent skills package: `agent-skills/` holds the six `releaseiq-*` skills, with the repo path set by `$RELEASEIQ_HOME`. It also has `install.sh` (checks Node 20+, `sf` and the GUS login, then installs into `~/.claude/skills`), a README and a launchd template. `agent-skills/build-zip.sh` builds `releases/releaseiq-skills/releaseiq-skills.zip` and `SHA256SUMS` from Git-tracked files only (`backend/`, `scripts/riq*.js`, `scripts/lib/`). It refuses to build if a personal path or private file is in the package.
+  - Verification:
+    - MUST unit tests, including a new package check.
+    - MUST browser flow, including a new check that the icons sit below the title with the Workstream column at 0 and 900px.
+    - A fixture screenshot of the deck outcome slide.
+    - The zip was unzipped into an empty folder and installed into a test skills folder; a read-only `riq.js teams` run from it read 10 teams from production GUS.
+    - The UI changes are fixture-verified only.
 - r111 (Release Planning, Suggestions, agent tools):
   - BTL epics and the GUS planned release: an epic set to BTL is removed from its GUS Planned Release, and setting it back to ABL tags it to the release again. The background GUS sync does this as you edit. **Save to GUS** also removes a BTL epic from its GUS planned release even when "include BTL" is off (it sends only the release change for that epic, and only if GUS still has it in the release). **Pull from GUS** lists a BTL epic that GUS still has in a release as its own row: the default is Dashboard → GUS (remove it from the release); choosing GUS → Dashboard makes the epic ABL in that release. The quiet automatic pull never decides this row.
   - Planner grouped by Outcome: the outcome row no longer shows a BTL pill (it was always 0 there); it shows the number of priority (ABL) epics under the outcome. Project rows keep both ABL and BTL.

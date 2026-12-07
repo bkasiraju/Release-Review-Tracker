@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Optional: run the read-only ReleaseIQ agents daily at 07:30 (catches up at login).
+     Replace __NODE__ with the output of `command -v node` (launchd has no nvm PATH),
+     __SF_DIR__ with the folder of `command -v sf`, and __RELEASEIQ_HOME__ with the unzipped folder.
+     Save as ~/Library/LaunchAgents/local.releaseiq.riq-agents-daily.plist, then:
+       launchctl load ~/Library/LaunchAgents/local.releaseiq.riq-agents-daily.plist
+     Output goes to __RELEASEIQ_HOME__/.local/riq/ only. Nothing is sent to Slack. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.releaseiq.riq-agents-daily</string>
+  <key>ProgramArguments</key>
+  <array><string>__NODE__</string><string>__RELEASEIQ_HOME__/scripts/riq-schedule.js</string></array>
+  <key>WorkingDirectory</key><string>__RELEASEIQ_HOME__</string>
+  <key>EnvironmentVariables</key>
+  <dict><key>PATH</key><string>__SF_DIR__:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string></dict>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>7</integer><key>Minute</key><integer>30</integer></dict>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>__RELEASEIQ_HOME__/.local/riq/schedule.log</string>
+  <key>StandardErrorPath</key><string>__RELEASEIQ_HOME__/.local/riq/schedule.log</string>
+</dict>
+</plist>

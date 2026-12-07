@@ -136,3 +136,19 @@ test('schedule: hygiene daily, digest on Mondays, evidence once in the first day
   assert.deepEqual(jobs('2026-12-05', { evidence: '2026-10' }), ['hygiene:2026-12-05', 'evidence:2026-11'], 'missed month catches up by the 5th');
   assert.deepEqual(jobs('2026-12-20', { evidence: '2026-10' }), ['hygiene:2026-12-20'], 'too late in the month: wait for the next one');
 });
+
+test('agent-skills package: six portable skills, no personal paths, installer and zip present', () => {
+  const fs = require('fs'), path = require('path'), A = path.join(__dirname, '..', 'agent-skills');
+  const skills = fs.readdirSync(path.join(A, 'skills')).filter(n => n.startsWith('releaseiq-')).sort();
+  assert.deepEqual(skills, ['releaseiq-ask', 'releaseiq-exec-readout', 'releaseiq-hygiene', 'releaseiq-monthly-review', 'releaseiq-onboard', 'releaseiq-plan']);
+  for (const s of skills) {
+    const t = fs.readFileSync(path.join(A, 'skills', s, 'SKILL.md'), 'utf8');
+    assert.match(t, new RegExp('^---\\nname: ' + s + '\\n'), s + ' has front matter');
+    assert.match(t, /cd "\$\{RELEASEIQ_HOME:-\$HOME\/ReleaseIQ\}"/, s + ' uses RELEASEIQ_HOME');
+    assert.doesNotMatch(t, /\/Users\/|Desktop|AI - TPM/, s + ' has no personal path');
+  }
+  for (const f of ['install.sh', 'build-zip.sh', 'README.md', 'launchd/riq-agents-daily.plist.template']) assert.ok(fs.existsSync(path.join(A, f)), f);
+  assert.ok(fs.statSync(path.join(A, 'install.sh')).mode & 0o100, 'installer is executable');
+  const z = path.join(__dirname, '..', 'releases', 'releaseiq-skills');
+  assert.ok(fs.existsSync(path.join(z, 'releaseiq-skills.zip')) && /^[0-9a-f]{64}  releaseiq-skills\.zip\n$/.test(fs.readFileSync(path.join(z, 'SHA256SUMS'), 'utf8')));
+});
