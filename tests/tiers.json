@@ -24,7 +24,8 @@
       "exec-slides.test.js",
       "riq.test.js",
       "riq-more.test.js",
-      "suggest.test.js"
+      "suggest.test.js",
+      "epic-brief.test.js"
     ],
     "browser": [
       "browser_must_planner.py",

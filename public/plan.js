@@ -2792,7 +2792,7 @@ function closeModal(){if(!modal)return false;document.removeEventListener('keydo
 /* Suggestions inbox (r111): the one place where agent work becomes real. Hygiene checks (backend/hygiene.js, live GUS reads) and imported agent
  * proposals (releaseiq-monthly-review) are listed with their evidence. A person approves, edits or dismisses each one; nothing changes before that.
  * Approve uses the planner's own edit paths (owner, Pull from GUS, Save to GUS), so GUS is written only the way it always is. */
-const SG={n:null,team:'',at:0,last:null,hiddenOpen:false,st:new Map()};   // st: suggestion key -> {s:'busy'|'ok'|'err', t:text} while an approved action runs (shown on its card)
+const SG={n:null,team:'',at:0,last:null,hiddenOpen:false,st:new Map(),type:'',sel:new Set()};   // type: the type filter ('' = all); sel: selected suggestion keys (bulk actions, r115)   // st: suggestion key -> {s:'busy'|'ok'|'err', t:text} while an approved action runs (shown on its card)
 const SG_ST_ICON={busy:'<span class="pl-sg-spin" aria-hidden="true"></span>',ok:'<span class="pl-sg-tick" aria-hidden="true">✓</span>',err:'<span class="pl-sg-bad" aria-hidden="true">!</span>'};
 const sgStatus=k=>{const x=SG.st.get(k);return x?`<div class="pl-sg-st pl-sg-st-${x.s}" role="status" aria-live="polite">${SG_ST_ICON[x.s]||''}<span>${esc(x.t)}</span></div>`:'';};
 const SG_SEV=[['high','High'],['medium','Medium'],['low','Low']];
@@ -2819,13 +2819,19 @@ function sgEvidence(f){
   }
   return [sgSide('Dashboard',ev.dashboard),sgSide('GUS',ev.gus)].filter(Boolean).map(esc);
 }
+// The card's primary action ('' when there is none). Bulk approve (r115) covers the ones a person can approve right here.
+function sgPrimary(f){const e=f.epic&&findE(f.epic.id);
+  if(f.rule==='monthly-draft')return 'draft';
+  if(f.rule==='epic-no-owner'&&f.proposal&&f.proposal.ownerId&&e)return 'owner';
+  if(/^drift-/.test(f.rule))return 'pull';
+  if(f.rule==='gus-stuck')return 'push';
+  if(f.rule==='btl-in-release'&&e&&e.gusId&&e.line==='BTL')return 'untag';
+  return '';}
+const SG_BULK={untag:'Remove selected from the GUS release',owner:'Set selected owners',draft:'Save selected drafts'};
+const sgFree=f=>{const s=(SG.st.get(f.key)||{}).s;return s!=='busy'&&s!=='ok';};   // not running and not done: can be selected
 function sgActions(f){
-  const b=(a,l,p)=>`<button type="button" class="button small${p?' primary':''}" data-sg-do="${a}" data-sg-key="${esc(f.key)}">${l}</button>`,e=f.epic&&findE(f.epic.id),out=[];
-  if(f.rule==='monthly-draft')out.push(b('draft','Approve draft',true));
-  else if(f.rule==='epic-no-owner'&&f.proposal&&f.proposal.ownerId&&e)out.push(b('owner','Approve: owner '+esc(f.proposal.value),true));
-  else if(/^drift-/.test(f.rule))out.push(b('pull','Open Pull from GUS',true));
-  else if(f.rule==='gus-stuck')out.push(b('push','Resend to GUS',true));
-  else if(f.rule==='btl-in-release'&&e&&e.gusId&&e.line==='BTL')out.push(b('untag','Approve: remove from the GUS release',true));
+  const b=(a,l,p)=>`<button type="button" class="button small${p?' primary':''}" data-sg-do="${a}" data-sg-key="${esc(f.key)}">${l}</button>`,e=f.epic&&findE(f.epic.id),out=[],a=sgPrimary(f);
+  if(a)out.push(b(a,{draft:'Approve draft',owner:'Approve: owner '+esc(f.proposal&&f.proposal.value||''),pull:'Open Pull from GUS',push:'Resend to GUS',untag:'Approve: remove from the GUS release'}[a],true));
   if(e)out.push(b('goto','Go to row'));
   out.push(b('dismiss','Dismiss'));
   return out.join('');
@@ -2833,23 +2839,39 @@ function sgActions(f){
 function sgItem(f){
   const gl=(u,l)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener">${l} ↗</a>`:'';
   const links=[gl(f.epic&&f.epic.link,f.workstream&&f.workstream.link?'Epic in GUS':'Open in GUS'),gl(f.workstream&&f.workstream.link,'Story in GUS')].filter(Boolean);
-  const ev=sgEvidence(f),line=Array.isArray(ev)?[...ev,...links]:links;
-  const draft=f.rule==='monthly-draft'?`${ev}<label class="pl-sg-lbl"><span>Draft ${esc(f.evidence.month)} update: edit before approving</span><textarea rows="4" maxlength="4000" data-sg-text="${esc(f.key)}">${esc(f.evidence.text||'')}</textarea></label><small class="pl-sg-note">Approving saves it as the Release Review draft. It reaches GUS only when someone opens it in Release Review and selects Save update.${f.source?' Drafted by '+esc(f.source)+'.':''}</small>`:'';
+  const ev=sgEvidence(f),parts=Array.isArray(ev)?ev:[];
+  const draft=f.rule==='monthly-draft'?`${ev}<label class="pl-sg-lbl"><span>Draft ${esc(f.evidence.month)} update: edit before approving</span><textarea rows="2" maxlength="4000" data-sg-text="${esc(f.key)}">${esc(f.evidence.text||'')}</textarea></label><small class="pl-sg-note">Approving saves it as the Release Review draft. It reaches GUS only when someone opens it in Release Review and selects Save update.${f.source?' Drafted by '+esc(f.source)+'.':''}</small>`:'';
   const st=(SG.st.get(f.key)||{}).s,acts=st==='busy'||st==='ok'?'':sgActions(f);
   // With no Approve button, say what to fix; with one, the button says it.
-  const fix=f.proposal&&f.rule!=='monthly-draft'&&acts&&!/ primary"/.test(acts)?`<div class="pl-sg-fix">${esc(f.proposal.action)}</div>`:'';
-  return `<li class="pl-sg-it pl-sg-${esc(f.severity)}${st?' pl-sg-is-'+st:''}" data-sg-item="${esc(f.key)}"><div class="pl-sg-h"><span class="pl-sg-chip"${f.about?` title="${esc(f.about)}" tabindex="0"`:''}>${esc(f.rule)}</span>${f.about?`<span class="pl-sg-sr">${esc(f.about)}</span>`:''}<b>${esc(f.what)}</b></div>${line.length?`<div class="pl-sg-ev">${line.join('<i aria-hidden="true"> · </i>')}</div>`:''}${draft}${fix}${sgStatus(f.key)}${acts?`<div class="pl-sg-acts">${acts}</div>`:''}</li>`;
+  const fix=f.proposal&&f.rule!=='monthly-draft'&&acts&&!sgPrimary(f)?`<span class="pl-sg-fix">${esc(f.proposal.action)}</span>`:'';
+  // Compact card (r115): line 1 is the chip and title, line 2 the evidence (cut to one line, full text in its tooltip) with the GUS links kept visible.
+  const sep='<i aria-hidden="true"> · </i>',evt=[...parts,fix].filter(Boolean).join(sep),tip=evt.replace(/<[^>]*>/g,'');
+  const line=evt||links.length?`<div class="pl-sg-ev">${evt?`<span class="pl-sg-evt" title="${tip}">${evt}</span>`:''}${links.length?`<span class="pl-sg-evl">${evt?sep:''}${links.join(sep)}</span>`:''}</div>`:'';
+  return `<li class="pl-sg-it pl-sg-${esc(f.severity)}${st?' pl-sg-is-'+st:''}" data-sg-item="${esc(f.key)}"><div class="pl-sg-h">${sgFree(f)?`<input type="checkbox" class="pl-sg-pick" data-sg-pick="${esc(f.key)}" aria-label="Select: ${esc(f.what)}"${SG.sel.has(f.key)?' checked':''}>`:''}<span class="pl-sg-chip"${f.about?` title="${esc(f.about)}" tabindex="0"`:''}>${esc(f.rule)}</span>${f.about?`<span class="pl-sg-sr">${esc(f.about)}</span>`:''}<b title="${esc(f.what)}">${esc(f.what)}</b></div>${line}${draft}${sgStatus(f.key)}${acts?`<div class="pl-sg-acts">${acts}</div>`:''}</li>`;
 }
 function sgBody(r){
   if(!r)return '<p role="status">Checking the plan against GUS…</p>';
   const fs=r.findings||[],intro=`<p class="pl-sg-intro">Checks and agents propose; you decide. Nothing changes until you approve it here. Every suggestion shows its evidence.${r.month?` <span class="pl-sg-mo">Review month ${esc(r.month)}</span>`:''}</p>`;
   const warn=r.gusError?`<div class="note warning">GUS could not be read (${esc(r.gusError)}). Only the checks that need no GUS ran.</div>`:(r.skipped&&r.skipped.length?`<div class="note">Skipped: ${esc(r.skipped.join(', '))}.</div>`:'');
   const tools=`<div class="pl-sg-tools"><button type="button" class="button small" data-sg-do="refresh">Refresh</button><button type="button" class="button small" data-sg-do="import">Import proposals file</button><input type="file" accept=".json,application/json" data-sg-file hidden>${r.hidden?`<button type="button" class="text-button" data-sg-do="hidden">${SG.hiddenOpen?'Hide':'Show'} dismissed and done (${r.hidden})</button>`:''}</div>`;
-  const groups=SG_SEV.map(([k,l])=>{const xs=fs.filter(f=>f.severity===k);return xs.length?`<h3 class="pl-sg-g">${l} <span>${xs.length}</span></h3><ul class="pl-sg-l">${xs.map(sgItem).join('')}</ul>`:'';}).join('');
+  if(SG.type&&!fs.some(f=>f.rule===SG.type))SG.type='';
+  const shown=SG.type?fs.filter(f=>f.rule===SG.type):fs;
+  const bulk=fs.length?`${sgFilters(fs)}<div class="pl-sg-bulk"><label class="pl-sg-all"><input type="checkbox" data-sg-all> Select all shown</label><span class="pl-sg-cnt" aria-live="polite"></span><button type="button" class="button small primary" data-sg-do="bulk-approve" disabled>Approve selected</button><button type="button" class="button small" data-sg-do="bulk-dismiss" disabled>Dismiss selected</button></div>`:'';
+  const groups=SG_SEV.map(([k,l])=>{const xs=shown.filter(f=>f.severity===k);return xs.length?`<h3 class="pl-sg-g">${l} <span>${xs.length}</span></h3><ul class="pl-sg-l">${xs.map(sgItem).join('')}</ul>`:'';}).join('');
   const hid=SG.hiddenOpen&&r.hiddenList&&r.hiddenList.length?`<h3 class="pl-sg-g">Dismissed and done</h3><ul class="pl-sg-l pl-sg-hid">${r.hiddenList.map(h=>`<li class="pl-sg-it"><div class="pl-sg-h"><span class="pl-sg-chip">${esc(h.rule)}</span>${esc(h.what)}</div><div class="pl-sg-about">${esc(h.mark.kind)}${h.mark.by?' by '+esc(h.mark.by):''} · ${esc(String(h.mark.at||'').slice(0,10))}${h.mark.note?' · '+esc(h.mark.note):''}</div><div class="pl-sg-acts"><button type="button" class="button small" data-sg-do="undo" data-sg-key="${esc(h.key)}">Restore</button></div></li>`).join('')}</ul>`:'';
-  return intro+warn+tools+(fs.length?groups:'<p class="pl-sg-empty">Nothing to review. The plan matches GUS for every check that ran.</p>')+hid;
+  return intro+warn+tools+bulk+(fs.length?groups:'<p class="pl-sg-empty">Nothing to review. The plan matches GUS for every check that ran.</p>')+hid;
 }
-function sgPaint(el,r,keep){const mb=el&&el.querySelector('#pl-mb');if(!mb)return;const sc=[mb,mb.parentNode],top=keep||sc.map(n=>n.scrollTop);mb.innerHTML=sgBody(r);sc.forEach((n,i)=>{n.scrollTop=top[i];});return top;} // the inbox list scrolls inside #pl-mb: keep its position across repaints
+// Type filter chips: one per rule with its count, "All" first.
+function sgFilters(fs){const m=new Map();fs.forEach(f=>m.set(f.rule,(m.get(f.rule)||0)+1));const c=(t,l,n)=>`<button type="button" class="pl-sg-ft${SG.type===t?' on':''}" data-sg-type="${esc(t)}" aria-pressed="${SG.type===t}">${l} <span>${n}</span></button>`;
+  return `<div class="pl-sg-flt" role="group" aria-label="Show one type of suggestion">${c('','All',fs.length)}${[...m].sort((a,b)=>b[1]-a[1]).map(([t,n])=>c(t,esc(t),n)).join('')}</div>`;}
+// Bulk bar state from the selection: counts, button labels, and the Select all shown box.
+function sgBulkSync(el){const fs=(SG.last&&SG.last.findings)||[],live=new Set(fs.map(f=>f.key));for(const k of SG.sel)if(!live.has(k))SG.sel.delete(k);
+  const q=s=>el.querySelector(s),c=q('.pl-sg-cnt');if(!c)return;const sel=fs.filter(f=>SG.sel.has(f.key)&&sgFree(f)),ap=sel.filter(f=>SG_BULK[sgPrimary(f)]),kinds=new Set(ap.map(sgPrimary));
+  c.textContent=sel.length?`${sel.length} selected`:'';const a=q('[data-sg-do="bulk-approve"]'),d=q('[data-sg-do="bulk-dismiss"]');
+  a.disabled=!ap.length;a.textContent=ap.length?`${kinds.size===1?SG_BULK[[...kinds][0]]:'Approve selected'} (${ap.length})`:'Approve selected';
+  d.disabled=!sel.length;d.textContent='Dismiss selected'+(sel.length?` (${sel.length})`:'');
+  const boxes=[...el.querySelectorAll('.pl-sg-l:not(.pl-sg-hid) .pl-sg-pick')],all=q('[data-sg-all]');if(all){all.checked=!!boxes.length&&boxes.every(x=>x.checked);all.indeterminate=!all.checked&&boxes.some(x=>x.checked);all.disabled=!boxes.length;}}
+function sgPaint(el,r,keep){const mb=el&&el.querySelector('#pl-mb');if(!mb)return;const sc=[mb,mb.parentNode],top=keep||sc.map(n=>n.scrollTop);mb.innerHTML=sgBody(r);sc.forEach((n,i)=>{n.scrollTop=top[i];});sgBulkSync(el);return top;} // the inbox list scrolls inside #pl-mb: keep its position across repaints
 async function openInbox(opener){
   const el=openModal('Suggestions',sgBody(SG.team===H.team.Id?SG.last:null),opener,true);el.querySelector('.pl-modal').classList.add('pl-inbx');if(H.team&&H.team.Name)el.querySelector('#pl-mt').insertAdjacentHTML('afterend',`<small class="pl-sg-sub">${esc(H.team.Name)}</small>`);
   const find=k=>((SG.last&&SG.last.findings)||[]).find(f=>f.key===k);
@@ -2870,39 +2892,65 @@ async function openInbox(opener){
       const tb=el.querySelector('[data-sg-do="hidden"]');if(tb)tb.textContent=`${SG.hiddenOpen?'Hide':'Show'} dismissed and done (${r.hidden})`;
       else if(r.hidden){const t=el.querySelector('.pl-sg-tools');t&&t.insertAdjacentHTML('beforeend',`<button type="button" class="text-button" data-sg-do="hidden">Show dismissed and done (${r.hidden})</button>`);}
       if(!r.findings.length&&!el.querySelector('.pl-sg-empty')){const t=el.querySelector('.pl-sg-tools');t&&t.insertAdjacentHTML('afterend','<p class="pl-sg-empty">Nothing to review. The plan matches GUS for every check that ran.</p>');}
-      SG.n=r.findings.length;sgBadge();if(SG.hiddenOpen)sgPaint(el,r);}};
+      SG.n=r.findings.length;sgBadge();SG.sel.delete(k);
+      if(SG.hiddenOpen||(SG.type&&!r.findings.some(x=>x.rule===SG.type))||!r.findings.length)sgPaint(el,r);   // the shown type ran out: back to All
+      else{const fl=el.querySelector('.pl-sg-flt');if(fl)fl.outerHTML=sgFilters(r.findings);sgBulkSync(el);}}};
+  const pool=async(xs,n,fn)=>{let i=0;await Promise.all(Array.from({length:Math.min(n,xs.length)},async()=>{while(i<xs.length)await fn(xs[i++]);}));};
+  const relOf=f=>(f.evidence&&f.evidence.gus&&f.evidence.gus.plannedRelease)||'the planned release';
+  // Remove BTL epics from their GUS planned release: one save and one GUS push for the whole list, then each card shows its own result.
+  const untagMany=async list=>{const ok=[];
+    for(const f of list){const e=findE(f.epic.id);if(!e||e.line!=='BTL'||!e.gusId){card(f.key,'err','The epic is not BTL any more. Refresh.');continue;}ok.push([f,e]);}
+    if(!ok.length)return;if(!P.gsnap)snapGus();
+    for(const [f,e] of ok){const sn=gusSnap(e);P.gsnap.set(e.gusId,JSON.stringify({...sn,releaseId:'gus'}));card(f.key,'busy',`Removing it from ${relOf(f)} in GUS…`);}   // GUS still has a release: only the release differs, so only it is sent
+    try{cadMark(ok.map(([,e])=>'e:'+e.id));queueSave(0);await flush(true);const held=!!(P.run&&P.run.mine&&P.run.state==='running');await gsPush();if(held){ok.forEach(([f])=>card(f.key,'err','A Save to GUS run is in progress. This change is sent when it ends; select Refresh then to confirm.'));return;}}
+    catch(x){ok.forEach(([f])=>card(f.key,'err','Could not send it to GUS: '+String(x&&x.message||x)+'. Try again.'));return;}
+    const F=P.gsFail||new Map(),pend=cadPending();
+    await pool(ok,8,async([f,e])=>{const fail=F.has(e.gusId);if(fail||pend.has(e.id)){card(f.key,'err',fail?'GUS did not accept the change for this epic. See the sync messages, then try again.':'It is not in GUS yet: it is still waiting to be sent. Try again in a moment.');return;}
+      await finish(f.key,'approved: removed from the GUS planned release',`Done: removed from ${relOf(f)} in GUS.`);});};
+  // Set owners to the GUS Development Lead: one plan save for the whole list.
+  const ownerMany=async list=>{const ok=[];
+    for(const f of list){const e=findE(f.epic.id);if(!e){card(f.key,'err','The epic is no longer in the plan. Refresh.');continue;}if((e.owners||[]).length){card(f.key,'err','The epic has an owner now. Refresh.');continue;}
+      const m=P.members.find(u=>String(u.id).slice(0,15)===String(f.proposal.ownerId).slice(0,15)),id=m?m.id:f.proposal.ownerId,nm=m?m.name:f.proposal.value;e.owners=[id];e.ownerNames=[nm];ok.push([f,nm]);}
+    if(!ok.length)return;drawSummary();drawKeep();ok.forEach(([f])=>card(f.key,'busy','Setting the owner…'));queueSave(0);await flush(true);
+    if(/^(error|conflict|dirty)$/.test(String(P.state||''))){ok.forEach(([f])=>card(f.key,'err','The plan did not save, so the owner is not set yet. Try again.'));return;}
+    await pool(ok,8,([f,nm])=>finish(f.key,'approved: owner set to the GUS Development Lead','Done: owner set to '+nm+'.'));};
+  // Save a monthly draft as the Release Review draft. In a bulk run an existing draft is never replaced without asking: that card says so instead.
+  const draftOne=async(f,ask)=>{const k=f.key,ta=el.querySelector(`[data-sg-text="${CSS.escape(k)}"]`),text=ta?ta.value:f.evidence.text;
+    let r=await call('suggest-approve-draft',{teamId:H.team.Id,key:k,text});
+    if(r&&r.conflict){if(!ask){card(k,'err',`A ${r.month} draft already exists for this epic. Approve this one on its own to choose which to keep.`);return;}
+      const ok=await H.confirm({title:'A draft already exists',message:`There is already a saved ${r.month} draft for this epic:\n\n${String(r.existing).slice(0,600)}\n\nReplace it with this one?`,ok:'Replace',cancel:'Keep existing',danger:true});if(!ok)return;r=await call('suggest-approve-draft',{teamId:H.team.Id,key:k,text,replace:true});}
+    if(f.evidence)f.evidence.text=text;card(k,'ok','Done: saved as the Release Review draft. Open it in Release Review and select Save update to send it to GUS.');await wait(2600);SG.st.delete(k);await drop(k,{kind:'resolved',note:'approved: saved as the Release Review draft'});};
+  el.addEventListener('change',ev=>{const p=ev.target.closest('[data-sg-pick]');if(p){if(p.checked)SG.sel.add(p.dataset.sgPick);else SG.sel.delete(p.dataset.sgPick);sgBulkSync(el);return;}
+    const a=ev.target.closest('[data-sg-all]');if(a){el.querySelectorAll('.pl-sg-l:not(.pl-sg-hid) .pl-sg-pick').forEach(x=>{x.checked=a.checked;if(a.checked)SG.sel.add(x.dataset.sgPick);else SG.sel.delete(x.dataset.sgPick);});sgBulkSync(el);}});
   el.addEventListener('change',async ev=>{const inp=ev.target.closest('[data-sg-file]');if(!inp||!inp.files[0])return;try{const j=JSON.parse(await inp.files[0].text()),proposals=Array.isArray(j)?j:(j&&j.proposals);if(!Array.isArray(proposals))throw Error('The file has no "proposals" list.');const r=await call('suggest-import',{teamId:H.team.Id,proposals});window.toast?.(`${r.imported} proposal${r.imported===1?'':'s'} added to the inbox for review.`,false);await reload();}catch(e){window.toast?.('Import failed: '+(e.message||e),true);}finally{inp.value='';}});
   el.addEventListener('click',async ev=>{
+    const ft=ev.target.closest('[data-sg-type]');if(ft){SG.type=ft.dataset.sgType;SG.sel.clear();sgPaint(el,SG.last,[0,0]);return;}
     const btn=ev.target.closest('[data-sg-do]');if(!btn||btn.disabled)return;const act=btn.dataset.sgDo,k=btn.dataset.sgKey,f=k&&find(k);
     if(act==='refresh'){reload();return;}
     if(act==='import'){el.querySelector('[data-sg-file]').click();return;}
     if(act==='hidden'){SG.hiddenOpen=!SG.hiddenOpen;sgPaint(el,SG.last);return;}
     btn.disabled=true;
     try{
+      if(act==='bulk-dismiss'){const ks=[...SG.sel].filter(k=>{const x=find(k);return x&&sgFree(x);});SG.sel.clear();let n=0;
+        await pool(ks,4,async k=>{try{await call('suggest-dismiss',{teamId:H.team.Id,key:k});n++;await drop(k,{kind:'dismissed'});}catch(x){card(k,'err','Could not dismiss: '+String(x&&x.message||x));}});
+        const bad=ks.length-n;window.toast?.(bad?`${n} dismissed; ${bad} could not be dismissed (see the card${bad===1?'':'s'}).`:`${n} dismissed. Each one comes back if its evidence changes; Restore is under Dismissed and done.`,!!bad);return;}
+      if(act==='bulk-approve'){const fs=[...SG.sel].map(find).filter(x=>x&&sgFree(x)&&SG_BULK[sgPrimary(x)]);if(!fs.length)return;
+        const by=a=>fs.filter(x=>sgPrimary(x)===a),u=by('untag'),o=by('owner'),d=by('draft'),pl=(n,w)=>n+' '+w+(n===1?'':'s'),rest=SG.sel.size-fs.length;
+        const msg=[u.length&&`Remove ${pl(u.length,'BTL epic')} from the GUS planned release. This writes to GUS.`,o.length&&`Set the owner of ${pl(o.length,'epic')} to the GUS Development Lead (saved in ReleaseIQ).`,d.length&&`Save ${pl(d.length,'monthly draft')} as Release Review drafts. Nothing is sent to GUS; a draft that would replace a saved one is skipped.`,rest>0&&`${pl(rest,'other selected suggestion')} ha${rest===1?'s':'ve'} no approve action here and stay${rest===1?'s':''} selected.`].filter(Boolean).join('\n\n');
+        if(!await H.confirm({title:`Approve ${pl(fs.length,'suggestion')}?`,message:msg,ok:'Approve',cancel:'Cancel'}))return;
+        fs.forEach(x=>SG.sel.delete(x.key));sgBulkSync(el);
+        await untagMany(u);await ownerMany(o);await pool(d,2,async x=>{try{await draftOne(x,false);}catch(e){card(x.key,'err','Could not save the draft: '+String(e&&e.message||e));}});return;}
       if(act==='undo'){await call('suggest-dismiss',{teamId:H.team.Id,key:k,undo:true});const li=btn.closest('.pl-sg-it');if(li){li.classList.add('pl-sg-out');await wait(260);}await reload(true);return;}
       if(!f)throw Error('This suggestion is no longer listed. Refresh.');
       if(act==='dismiss'){await call('suggest-dismiss',{teamId:H.team.Id,key:k});await drop(k,{kind:'dismissed'});window.toast?.('Dismissed. It comes back if the evidence changes.',false);return;}
       if(act==='goto'){gotoRow(f.epic.id,f.workstream&&f.workstream.id,f.rule);return;}
       if(act==='pull'){closeModal();document.getElementById('pl-refresh-gus')?.click();return;}
       if(act==='push'){closeModal();cadPush(true);window.toast?.('Resending waiting edits to GUS.',false);return;}
-      if(act==='untag'){const e=findE(f.epic.id);if(!e||e.line!=='BTL'||!e.gusId)throw Error('The epic is not BTL any more. Refresh.');
-        if(!P.gsnap)snapGus();const sn=gusSnap(e);P.gsnap.set(e.gusId,JSON.stringify({...sn,releaseId:'gus'}));   // GUS still has a release: only the release differs, so only it is sent
-        const rel=(f.evidence&&f.evidence.gus&&f.evidence.gus.plannedRelease)||'the planned release';
-        card(k,'busy',`Removing it from ${rel} in GUS…`);
-        try{cadMark(['e:'+e.id]);queueSave(0);await flush(true);const held=!!(P.run&&P.run.mine&&P.run.state==='running');await gsPush();if(held){card(k,'err','A Save to GUS run is in progress. This change is sent when it ends; select Refresh then to confirm.');return;}}
-        catch(x){card(k,'err','Could not send it to GUS: '+String(x&&x.message||x)+'. Try again.');return;}
-        const fail=(P.gsFail||new Map()).has(e.gusId);
-        if(fail||cadPending().has(e.id)){card(k,'err',fail?'GUS did not accept the change for this epic. See the sync messages, then try again.':'It is not in GUS yet: it is still waiting to be sent. Try again in a moment.');return;}
-        await finish(k,'approved: removed from the GUS planned release',`Done: removed from ${rel} in GUS.`);return;}
-      if(act==='owner'){const e=findE(f.epic.id);if(!e)throw Error('The epic is no longer in the plan.');if((e.owners||[]).length)throw Error('The epic has an owner now. Refresh.');
-        const m=P.members.find(u=>String(u.id).slice(0,15)===String(f.proposal.ownerId).slice(0,15)),id=m?m.id:f.proposal.ownerId;
-        e.owners=[id];e.ownerNames=[m?m.name:f.proposal.value];drawSummary();drawKeep();card(k,'busy','Setting the owner…');queueSave(0);await flush(true);if(/^(error|conflict|dirty)$/.test(String(P.state||''))){card(k,'err','The plan did not save, so the owner is not set yet. Try again.');return;}await finish(k,'approved: owner set to the GUS Development Lead','Done: owner set to '+(m?m.name:f.proposal.value)+'.');return;}
-      if(act==='draft'){const ta=el.querySelector(`[data-sg-text="${CSS.escape(k)}"]`),text=ta?ta.value:f.evidence.text;
-        let r=await call('suggest-approve-draft',{teamId:H.team.Id,key:k,text});
-        if(r&&r.conflict){const ok=await H.confirm({title:'A draft already exists',message:`There is already a saved ${r.month} draft for this epic:\n\n${String(r.existing).slice(0,600)}\n\nReplace it with this one?`,ok:'Replace',cancel:'Keep existing',danger:true});if(!ok)return;r=await call('suggest-approve-draft',{teamId:H.team.Id,key:k,text,replace:true});}
-        if(f.evidence)f.evidence.text=text;card(k,'ok','Done: saved as the Release Review draft. Open it in Release Review and select Save update to send it to GUS.');await wait(2600);SG.st.delete(k);await drop(k,{kind:'resolved',note:'approved: saved as the Release Review draft'});return;}
+      if(act==='untag'){await untagMany([f]);return;}
+      if(act==='owner'){await ownerMany([f]);return;}
+      if(act==='draft'){await draftOne(f,true);return;}
     }catch(e){window.toast?.(String(e.message||e),true);}
-    finally{btn.disabled=false;}
+    finally{btn.disabled=false;if(/^bulk-/.test(act))sgBulkSync(el);}
   });
   if(!(SG.team===H.team.Id&&SG.last&&Date.now()-SG.at<60000))reload();
 }

@@ -18,7 +18,7 @@
  function statusTone(status){const value=normalize(status).replace(/[-_]+/g,' ');return /cancelled|canceled/.test(value)?'yellow':/not started|not available/.test(value)?'grey':/blocked|off track|at risk|red/.test(value)?'red':/watch|risk|hold|amber/.test(value)?'amber':/complete|done|closed|released/.test(value)?'blue':/on ?track|green/.test(value)?'green':'grey';}
  function summaryColumnSizes(rows=[],width=1080,measure=text=>String(text).length*6.5){
   const widest=(key,extra,min,max)=>Math.max(min,Math.min(max,Math.max(0,...rows.map(e=>measure(String(e[key]||''))))+extra));
-  const weights=[widest('name',48,280,440),widest('lead',48,170,300),widest('qualityLead',48,150,260),widest('health',34,110,160),220,120],base=weights.reduce((a,b)=>a+b,0),usable=Math.max(base,Number(width)-40||0);
+  const weights=[widest('name',48,280,440),widest('lead',48,170,300),widest('qualityLead',48,150,260),widest('health',34,110,160),220,250],base=weights.reduce((a,b)=>a+b,0),usable=Math.max(base,Number(width)-40||0);
   return [28,...weights.map(w=>Math.round(w/base*usable))];
  }
  function columnSizes(columns,rows=[],label=key=>key,measure=text=>String(text).length*6.5){

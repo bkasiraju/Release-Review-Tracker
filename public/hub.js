@@ -124,11 +124,11 @@ const GUS_LINKS={
 };
 /** Keep the "Open in GUS" bar directly below the page heading (pages re-render their own markup). */
 let gusEl=null; // keep a handle: the planner re-renders its markup and would otherwise orphan the bar
-/** Top bar, after the theme toggle: TEAM, Onboard Team (hub-teams.js), then "Back to Team Hub" on the planner. In full screen the top bar is hidden, so they sit at the right end of the page bar. */
+/** Top bar, after the theme toggle: TEAM, Onboard Team (hub-teams.js), then "Back to Team Hub" on the planner (CSS order). Only when the top bar is hidden do they sit at the right end of the page bar. */
 function placeTeam(){
   const t=document.querySelector('label.hub-team'),bar=$('dashboard-controls');let back=document.getElementById('pl-back');
   if(back&&H.current!=='plan'){back.remove();back=null;} // Back to Team Hub belongs to the planner only
-  const top=!document.body.classList.contains('focus-mode')&&document.querySelector('.topbar-right');
+  const tb=document.querySelector('.topbar-right'),top=tb&&tb.getClientRects().length?tb:null; // the top bar also shows on the full-tab planner (r115): use it whenever it is visible
   if(back){const host=top||document.querySelector('.dashboard-bar');if(host&&back.parentNode!==host)host.append(back);}
   if(!t)return;
   if(top){if(t.parentNode!==top)top.append(t);return;}
