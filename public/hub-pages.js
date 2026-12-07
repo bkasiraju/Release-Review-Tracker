@@ -387,57 +387,34 @@ H.register({id:'rotations',label:'Trust Champion',icon:'rotation',tone:'violet',
 H.__parseRota=parseRota;
 })();
 
-/* About (r115.5): one-page gist of ReleaseIQ. Static text only: no GUS calls, no names, no links that hold a username (the repo is public). */
+/* About (r115.5): one-page gist of ReleaseIQ. Static text only, no GUS calls, no people's names. Six uniform sections; every card is icon + title + one short line.
+ * References link to the files in the ReleaseIQ Git repo (user request, 7 Dec 2026). */
 (function(){
 'use strict';
 const H=window.Hub;if(!H)return;
+const REPO='https://github.com/bkasiraju/Release-Review-Tracker/blob/main/';
 const T=n=>window.ReviewIcons&&window.ReviewIcons.tile?window.ReviewIcons.tile(n):H.icon(n);
-const tile=(ic,title,text,go)=>`<${go?`button type="button" data-go="${go}"`:'div'} class="ab-f">${T(ic)}<span><b>${title}</b><small>${text}</small></span></${go?'button':'div'}>`;
-const FEATURES=[
-  ['plan','Planning','Quarterly plan: projects, epics, workstreams, ABL/BTL, days vs capacity, drag to rank, Save to GUS.','plan'],
-  ['review','Review','Monthly release review: health, updates, Path to Green, AI drafts you approve, then publish.','epics'],
-  ['v2mom','V2MOM','HRP updates per measure × team group. Draft → Confirm → Export for HRP.','status'],
-  ['slides','Slides','Executive readout decks (V1 template, V2 review) with PowerPoint download.','xslides'],
-  ['sprint','Sprints','Sprint pulse, say/do and daily standup.','sprints'],
-  ['td','Dependencies','Incoming and outgoing team dependencies.','tds'],
-  ['bug','Bugs · Tests','SLA board, P0–P2 bugs and open test failures.','bugs'],
-  ['trust','Trust Champion','PD on-call and Trust Hero rota.','rotations']];
-const AGENTS=[
-  ['AI Summary','Per epic: accomplished, in progress, risks for the last 3 months. Unsupported lines become “Not stated”.'],
-  ['Monthly drafts','Drafted only from work items that moved that month, with links. Nothing reaches GUS until you publish.'],
-  ['Suggestions inbox','Hygiene, GUS drift, missing owners, estimates and drafts. Approve, dismiss or bulk-act.'],
-  ['Row hints','Each grid row shows its open suggestions; one click jumps to the card.'],
-  ['Agent skills','Ask · Hygiene · Onboard · Capacity · Monthly review · Exec readout: run them from Claude.'],
-  ['Daily agents','Hygiene every day, digest on Mondays, evidence on the 1st–5th; output stays private.']];
-const PLAN=['Grid with Project, Outcome, Theme and Engineer views','Plan order is the ranking: drag or Up/Down, saved at once','Capacity in days: leave, holidays and on-call removed','ABL writes to GUS; BTL stays out of the release','Pull from GUS / Save to GUS with a field-level diff'];
-const REVIEW=['All epics of the release with GUS health and status','Missing-update alerts for the review month','AI Summary and monthly AI drafts from GUS evidence','Review &amp; publish: append-only dated updates','Nudge owners; Completed epics need no update'];
-const ROLES=[
-  ['EM','Capacity vs plan, who is overloaded, team health at a glance, readout in minutes.'],
-  ['PO','Rank epics and workstreams, ABL/BTL, outcomes and SMART goals, kept in sync with GUS.'],
-  ['Engineer','Your workstreams, days and owners in one grid; monthly update drafted from your work.'],
-  ['TPM','Cross-team monthly review, V2MOM → HRP export, executive slides, hygiene and drift.']];
+const card=(ic,title,text,go)=>`<${go?`button type="button" data-go="${go}"`:'div'} class="ab-c">${T(ic)}<span><b>${title}</b><small>${text}</small></span></${go?'button':'div'}>`;
+const sec=(ic,title,body,cls='')=>`<section class="ab-s"><h3 class="ab-h">${T(ic)}${title}</h3><div class="ab-g ${cls}">${body}</div></section>`;
+const FEATURES=[['plan','Planning','Rank epics, ABL/BTL, capacity in days, Save to GUS.','plan'],['review','Review','Monthly health, updates and Path to Green per epic.','epics'],['v2mom','V2MOM','HRP updates per measure and team; confirm, export.','status'],['slides','Slides','Executive readout decks with PowerPoint download.','xslides'],
+  ['sprint','Sprints','Sprint pulse, say/do and daily standup.','sprints'],['td','Dependencies','Incoming and outgoing team dependencies.','tds'],['bug','Bugs · Tests','SLA board, P0–P2 bugs and test failures.','bugs'],['trust','Trust Champion','PD on-call and Trust Hero rota.','rotations']];
+const AGENTS=[['review','AI Summary','Done, in progress and risks for 3 months.'],['chron','Monthly drafts','Written from the work items that moved.'],['trust','Suggestions inbox','Hygiene and drift fixes: approve or dismiss.'],
+  ['plan','Row hints','Open suggestions on each planner row.'],['agent','Agent skills','Ask, hygiene, onboard, capacity, readout.'],['clock','Daily agents','Hygiene daily, digest weekly, evidence monthly.']];
+const PLAN=['Project, Outcome, Theme and Engineer views','Drag to rank; plan order is saved at once','Capacity in days after leave and on-call','Pull from / Save to GUS with a clear diff'];
+const REVIEW=['Every release epic with GUS health','Missing-update alerts for the month','AI drafts grounded in GUS evidence','Review, then publish dated updates'];
+const ROLES=[['EM','Capacity, overload and health at a glance.'],['PO','Rank, ABL/BTL and outcomes, synced to GUS.'],['Engineer','Your workstreams; updates drafted for you.'],['TPM','Cross-team review, HRP export, exec slides.']];
 const PRINCIPLES=[['src','GUS is the source of truth'],['agent','Agents propose, people approve'],['review','Every output shows its evidence']];
-function build(){const v=(String((document.querySelector('script[src*="hub.js?v="]')||{}).src||'').match(/[?&]v=([\w.\-]+)/)||[])[1]||'';
-  return `<section class="ab" aria-label="About ReleaseIQ">
-  <header class="ab-hero">${T('about')}<div><h2>ReleaseIQ</h2><p>Plan, review and report every release in one place, straight from GUS, with AI agents that do the legwork.</p></div>${v?`<span class="ab-ver" title="Build">${H.esc(v)}</span>`:''}</header>
-  <div class="ab-pr">${PRINCIPLES.map(([i,t])=>`<span>${T(i)}${t}</span>`).join('')}</div>
-  <h3 class="ab-h">${T('home')}What it does</h3>
-  <div class="ab-grid">${FEATURES.map(f=>tile(...f)).join('')}</div>
-  <div class="ab-two">
-    <section class="ab-card ab-agent"><h3 class="ab-h">${T('agent')}Agentic features</h3><ul class="ab-ag">${AGENTS.map(([t,x])=>`<li><b>${t}</b>${x}</li>`).join('')}</ul></section>
-    <section class="ab-card"><h3 class="ab-h">${T('plan')}Planner</h3><ul>${PLAN.map(x=>`<li>${x}</li>`).join('')}</ul><h3 class="ab-h">${T('review')}Review</h3><ul>${REVIEW.map(x=>`<li>${x}</li>`).join('')}</ul></section>
-  </div>
-  <h3 class="ab-h">${T('people')}Who it helps</h3>
-  <div class="ab-roles">${ROLES.map(([r,x])=>`<div class="ab-role"><b>${r}</b><small>${x}</small></div>`).join('')}</div>
-  <h3 class="ab-h">${T('book')}References</h3>
-  <div class="ab-ref">
-    <span><b>Release Notes</b> RELEASE_NOTES.md in the ReleaseIQ repo</span>
-    <span><b>Agent skills</b> agent-skills/README.md (install the six skills)</span>
-    <span><b>Testing</b> docs/TESTING.md (MUST and good-to-have tiers)</span>
-    <span><b>Rollback</b> ROLLBACK.md (golden live build)</span>
-    <a href="#/audit-log"><b>Audit log</b> every change made from ReleaseIQ</a>
-    <button type="button" data-ab="sources"><b>Sources</b> GUS connection and data sources</button>
-  </div></section>`;}
-H.register({id:'about',label:'About ReleaseIQ',icon:'stack',tone:'blue',desc:'What ReleaseIQ is, its features and who it helps',needsTeam:false,
-  render(el){el.innerHTML=build();el.onclick=e=>{if(e.target.closest('[data-ab="sources"]'))document.getElementById('rail-sources')?.click();};}});
+const REFS=[['Release Notes','What changed in each build','RELEASE_NOTES.md'],['README','Setup and how it works','README.md'],['Agent skills','Install the six ReleaseIQ skills','agent-skills/README.md'],
+  ['Testing','MUST and good-to-have tiers','docs/TESTING.md'],['Rollback','Golden live build restore','ROLLBACK.md'],['Engineering guide','Rules and design notes','AGENTS.md']];
+const list=(ic,title,xs)=>`<div class="ab-l">${T(ic)}<div><b>${title}</b><ul>${xs.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>`;
+function build(){return `<section class="ab" aria-label="About ReleaseIQ">
+  <header class="ab-hero">${T('about')}<div><h2>ReleaseIQ</h2><p>Plan, review and report every release in one place, straight from GUS, with AI agents that do the legwork.</p>
+    <div class="ab-pr">${PRINCIPLES.map(([i,t])=>`<span>${T(i)}${t}</span>`).join('')}</div></div></header>
+  ${sec('home','What it does',FEATURES.map(f=>card(...f)).join(''),'ab-4')}
+  ${sec('agent','Agentic features',AGENTS.map(f=>card(...f)).join(''),'ab-3')}
+  ${sec('plan','Planner and Review',list('plan','Planner',PLAN)+list('review','Review',REVIEW),'ab-2')}
+  ${sec('people','Who it helps',ROLES.map(([r,x])=>card('people',r,x)).join(''),'ab-4')}
+  ${sec('book','References',REFS.map(([t,x,f])=>`<a class="ab-c ab-ref" href="${REPO}${f}" target="_blank" rel="noopener noreferrer" title="Open ${f} in Git">${T('book')}<span><b>${t} <i aria-hidden="true">↗</i></b><small>${x}</small></span></a>`).join(''),'ab-3')}
+</section>`;}
+H.register({id:'about',label:'About ReleaseIQ',icon:'stack',tone:'blue',desc:'What ReleaseIQ is, its features and who it helps',needsTeam:false,render(el){el.innerHTML=build();}});
 })();

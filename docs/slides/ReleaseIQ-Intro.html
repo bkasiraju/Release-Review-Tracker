@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ReleaseIQ · What it is</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#050b16;overflow:hidden;font-family:"Salesforce Sans","Segoe UI",-apple-system,"Helvetica Neue",Arial,sans-serif;color:#e8f0fb}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden;background:radial-gradient(1200px 700px at 12% -10%,#12345f 0%,transparent 60%),radial-gradient(1000px 700px at 100% 110%,#2a1459 0%,transparent 60%),#07101f;display:flex;flex-direction:column;padding:50px 90px 150px}
+#stage:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(120,170,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(120,170,255,.06) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse at 50% 40%,#000 30%,transparent 75%)}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5;animation:drift 14s ease-in-out infinite alternate}
+.o1{width:560px;height:560px;background:#1b96ff;left:-140px;top:80px}.o2{width:520px;height:520px;background:#8a4dff;right:-120px;top:-140px;animation-delay:-5s}
+@keyframes drift{to{transform:translate(70px,-40px) scale(1.15)}}
+header,.lead,main,footer{position:relative;z-index:2}
+header{display:flex;align-items:center;gap:30px}
+.logo{width:104px;height:104px;filter:drop-shadow(0 10px 22px rgba(27,150,255,.5));animation:float 4s ease-in-out infinite}.logo img{width:100%;height:100%}
+@keyframes float{50%{transform:translateY(-7px) rotate(-2deg)}}
+h1{font-size:80px;font-weight:800;letter-spacing:-1.5px;line-height:1;background:linear-gradient(90deg,#fff 0%,#9fd0ff 55%,#c9a8ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 small{display:block;margin-top:12px;font-size:28px;font-weight:500;letter-spacing:0;-webkit-text-fill-color:#9db4d2}
+.lead{margin:34px 0 34px;max-width:1600px;font-size:38px;line-height:1.35;font-weight:500;color:#e8f0fb}
+.lead b{color:#7fd3ff;font-weight:700}
+main{flex:1;display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:28px}
+.col{border-radius:26px;padding:34px 36px;background:rgba(255,255,255,.05);border:1px solid rgba(160,190,255,.16);box-shadow:0 20px 50px rgba(0,0,0,.35);backdrop-filter:blur(6px);opacity:0;transform:translateY(24px);animation:in .7s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(.25s + var(--i)*.18s)}
+@keyframes in{to{opacity:1;transform:none}}
+.col h2{display:flex;align-items:center;gap:16px;font-size:30px;font-weight:800;margin-bottom:22px;color:#fff}
+.col h2 i{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-style:normal;font-size:28px;background:linear-gradient(160deg,var(--a),var(--b));box-shadow:0 8px 20px -4px var(--b),inset 0 2px 0 rgba(255,255,255,.4)}
+.col ul{list-style:none;display:flex;flex-direction:column;gap:16px}
+.col li{position:relative;padding-left:26px;font-size:25px;line-height:1.38;color:#c9d6ea}
+.col li:before{content:"";position:absolute;left:0;top:13px;width:10px;height:10px;border-radius:50%;background:var(--a)}
+.col li b{color:#fff;font-weight:700}
+.p{--a:#ff8d8d;--b:#d03545}.h{--a:#74e0a8;--b:#1f9d6a}.w{--a:#8fc4ff;--b:#3d7be0}
+footer{margin-left:auto;margin-top:40px;display:flex;flex-direction:column;align-items:flex-end;gap:10px;font-size:21px;color:#9db4d2}
+footer span{padding:8px 20px;border-radius:999px;border:1px solid rgba(160,190,255,.25);background:rgba(255,255,255,.05);font-weight:600}
+#theme{position:absolute;right:28px;top:22px;z-index:5;cursor:pointer;border:1px solid rgba(160,190,255,.3);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:15px;padding:6px 14px;border-radius:999px}
+[data-theme=light],html[data-theme=light] body{background:#eef3fb;color:#14233b}
+[data-theme=light] #stage{background:radial-gradient(1200px 700px at 12% -10%,#cfe3ff 0%,transparent 60%),radial-gradient(1000px 700px at 100% 110%,#e6dcff 0%,transparent 60%),#f5f8fd}
+[data-theme=light] #stage:before{background-image:linear-gradient(rgba(40,90,170,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(40,90,170,.07) 1px,transparent 1px)}
+[data-theme=light] .orb{opacity:.25}
+[data-theme=light] h1{background:linear-gradient(90deg,#0b2a55 0%,#1b6fd1 55%,#7a49dc 100%);-webkit-background-clip:text;background-clip:text}
+[data-theme=light] h1 small,[data-theme=light] footer{-webkit-text-fill-color:#4a5d7a;color:#4a5d7a}
+[data-theme=light] .lead{color:#14233b}[data-theme=light] .lead b{color:#1b6fd1}
+[data-theme=light] .col{background:#fff;border-color:#dbe5f3;box-shadow:0 18px 40px rgba(20,40,80,.08)}
+[data-theme=light] .col h2,[data-theme=light] .col li b{color:#0f1f38}[data-theme=light] .col li{color:#3b4c66}
+[data-theme=light] footer span{background:#fff;border-color:#dbe5f3}[data-theme=light] #theme{background:#fff;border-color:#cfd9e8}
+</style></head><body>
+<div id="stage"><div class="orb o1"></div><div class="orb o2"></div>
+<button id="theme" onclick="toggleTheme()">◐ dark</button>
+<header><div class="logo"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlJlbGVhc2VJUSI+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9ImJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmE2ZmIwIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjN2IzZmM0Ii8+PC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJnbG9zcyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZiIgc3RvcC1vcGFjaXR5PSIuNDUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZmYiIHN0b3Atb3BhY2l0eT0iMCIvPjwvbGluZWFyR3JhZGllbnQ+CjxsaW5lYXJHcmFkaWVudCBpZD0ibDEiIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM3ZmYwYzgiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMyZmI5OGEiLz48L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9ImwyIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOWJkY2ZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjM2I5N2UwIi8+PC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJsMyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZTQ5YSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2YwYTUyYSIvPjwvbGluZWFyR3JhZGllbnQ+CjwvZGVmcz4KPHJlY3QgeT0iNiIgd2lkdGg9IjEyOCIgaGVpZ2h0PSIxMjIiIHJ4PSIzMCIgZmlsbD0iIzJhMmY3OCIvPgo8cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyMiIgcng9IjMwIiBmaWxsPSJ1cmwoI2JnKSIvPgo8cGF0aCBkPSJNMTAgNDBDMTAgMTYgMzAgNCA2NCA0czU0IDEyIDU0IDM2Yy0xNi0xMi0zNC0xNi01NC0xNlMyNiAyOCAxMCA0MHoiIGZpbGw9InVybCgjZ2xvc3MpIi8+CjxwYXRoIGQ9Ik02NCA3MCAxMDAgODggNjQgMTA2IDI4IDg4eiIgZmlsbD0idXJsKCNsMSkiLz48cGF0aCBkPSJNMjggODh2NmwzNiAxOCAzNi0xOHYtNmwtMzYgMTh6IiBmaWxsPSIjMWM4YTY2Ii8+CjxwYXRoIGQ9Ik02NCA1MiAxMDAgNzAgNjQgODggMjggNzB6IiBmaWxsPSJ1cmwoI2wyKSIvPjxwYXRoIGQ9Ik0yOCA3MHY2bDM2IDE4IDM2LTE4di02TDY0IDk0eiIgZmlsbD0iIzJhNmZiMCIgb3BhY2l0eT0iLjkiLz4KPHBhdGggZD0iTTY0IDM0IDEwMCA1MiA2NCA3MCAyOCA1MnoiIGZpbGw9InVybCgjbDMpIi8+PHBhdGggZD0iTTI4IDUydjZsMzYgMTggMzYtMTh2LTZMNjQgNzZ6IiBmaWxsPSIjYzQ3ZDEyIiBvcGFjaXR5PSIuOSIvPgo8cGF0aCBkPSJNOTIgMTRsMy42MDAgOS40MDBMMTA1IDI3bC05LjQwMCAzLjYwMEw5MiA0MGwtMy42MDAtOS40MDBMNzkgMjdsOS40MDAtMy42MDB6IiBmaWxsPSIjZmZmIi8+CjxjaXJjbGUgY3g9IjY0IiBjeT0iNTIiIHI9IjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii45Ii8+Cjwvc3ZnPgo=" alt=""></div><h1>ReleaseIQ<small>Every release. Every team. One place.</small></h1><footer><span>GUS is the source of truth</span><span>Agents propose, people approve</span><span>Every output shows its evidence</span></footer></header>
+<p class="lead">ReleaseIQ is the release cockpit for engineering teams: <b>plan the quarter, review every epic each month and report to leadership</b>, straight from GUS, with AI agents that draft and people who approve.</p>
+<main>
+<section class="col p" style="--i:0"><h2><i>⚠</i>The problem</h2><ul>
+<li>Release plans are split across <b>sheets, GUS and slides</b>, and drift apart</li>
+<li>Monthly epic updates are <b>manual, late and uneven</b></li>
+<li>Capacity is guessed; <b>over-commitment</b> shows up late</li>
+<li>Exec readouts and V2MOM updates are <b>rebuilt by hand</b> every time</li></ul></section>
+<section class="col h" style="--i:1"><h2><i>✦</i>How ReleaseIQ solves it</h2><ul>
+<li><b>Plan:</b> rank epics and workstreams, ABL/BTL, capacity in days, Save to GUS</li>
+<li><b>Review:</b> AI drafts monthly updates from the work items that moved; you approve and publish</li>
+<li><b>Report:</b> V2MOM → HRP export and executive slides in minutes</li>
+<li><b>Agents:</b> hygiene, GUS drift and nudges land in a Suggestions inbox; nothing changes without a person</li></ul></section>
+<section class="col w" style="--i:2"><h2><i>☁</i>Where it is hosted</h2><ul>
+<li><b>GUS Apps</b> (internal Salesforce applet), signed in with your GUS session</li>
+<li><b>GUS is the source of truth:</b> epics, work items and updates are read from and written to GUS</li>
+<li>Shared plans and drafts in the <b>GUS Apps store</b></li>
+<li>Agent skills run in <b>Claude Code</b>; slides and docs on <b>GitHub Pages</b></li></ul></section>
+</main>
+</div>
+<script>if(parent!==window)addEventListener('keydown',e=>{if(['ArrowRight','ArrowLeft','PageDown','PageUp','Home','End'].includes(e.key)){e.preventDefault();parent.postMessage({riq:e.key},'*');}else if(e.key==='f'||e.key==='F'){e.stopImmediatePropagation();parent.postMessage({riq:'f'},'*');}},true);</script>
+<script>
+const st=document.getElementById('stage');
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);st.style.transform='translate(-50%,-50%) scale('+s+')';}
+addEventListener('resize',fit);fit();
+const root=document.documentElement,tb=document.getElementById('theme');
+function setTheme(t){root.dataset.theme=t;tb.textContent=t==='light'?'◐ dark':'◐ light';try{localStorage.setItem('riq-theme',t);}catch(_){}}
+function toggleTheme(){setTheme(root.dataset.theme==='light'?'dark':'light');}
+setTheme((()=>{try{return localStorage.getItem('riq-theme');}catch(_){return null;}})()||'light');
+addEventListener('keydown',e=>{if(e.key==='t'||e.key==='T')toggleTheme();});
+</script><script>if(parent!==window&&typeof setTheme==='function'){const _s=setTheme;window.setTheme=function(t){_s(t);parent.postMessage({riq:'theme',t},'*');};addEventListener('message',e=>{const t=e.data&&e.data.riqTheme;if(t&&document.documentElement.dataset.theme!==t)_s(t);});}</script>
+</body></html>

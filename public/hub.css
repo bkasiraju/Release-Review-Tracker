@@ -5178,25 +5178,21 @@ html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-og1{align-self:flex-start!important
 .v2-own-teams{display:flex;flex-wrap:wrap;gap:2px 10px}.v2-own-teams label{white-space:nowrap;font-size:12px}
 .v2-own-a{display:flex;align-items:center;gap:8px;margin-top:10px}.v2-own-err{flex:1;color:#b42318;font-size:12px}
 
-/* About (r115.5): one-page gist; glossy 3D tiles as in the side bar; fits in one or two screens. */
+/* About (r115.5): one-page gist. Six sections on one rhythm: same header, same card (icon + title + one line), equal heights per row. */
 body[data-hub=about] #overview-panel,body[data-hub=about] #table-card{display:none!important}
-.ab{max-width:1180px;margin:0 auto;padding:4px 4px 18px;color:#1d2939}
-.ab .cfs-r{width:30px;height:30px;flex:none;display:inline-block}.ab .cfs-r svg{width:100%;height:100%}
-.ab-hero{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:16px;background:linear-gradient(135deg,#eef4ff,#f4fbf8);border:1px solid #dbe5f3}
-.ab-hero .cfs-r{width:54px;height:54px}.ab-hero h2{margin:0;font-size:24px;letter-spacing:-.01em}.ab-hero p{margin:2px 0 0;font-size:14px;color:#475467}
-.ab-ver{margin-left:auto;font-size:11px;color:#475467;background:#fff;border:1px solid #d0d5dd;border-radius:999px;padding:3px 9px;white-space:nowrap}
-.ab-pr{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}.ab-pr>span{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;padding:4px 12px 4px 5px;border-radius:999px;background:#fff;border:1px solid #e4e7ec}.ab-pr .cfs-r{width:24px;height:24px}
-.ab-h{display:flex;align-items:center;gap:8px;margin:14px 0 8px;font-size:15px}.ab-h .cfs-r{width:26px;height:26px}
-.ab-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.ab-f{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:9px 10px;border-radius:12px;background:#fff;border:1px solid #e4e7ec;font:inherit;color:inherit;cursor:default}
-button.ab-f{cursor:pointer;transition:transform .12s,box-shadow .12s}button.ab-f:hover,button.ab-f:focus-visible{transform:translateY(-1px);box-shadow:0 4px 14px rgba(16,24,40,.08)}
-.ab-f .cfs-r{width:36px;height:36px}.ab-f span{display:flex;flex-direction:column;gap:2px}.ab-f b{font-size:13px}.ab-f small,.ab-role small{font-size:12px;line-height:1.35;color:#475467}
-.ab-two{display:grid;grid-template-columns:1.15fr 1fr;gap:10px;margin-top:4px}
-.ab-card{padding:2px 14px 10px;border-radius:14px;background:#fff;border:1px solid #e4e7ec}.ab-agent{background:linear-gradient(180deg,#f2fbf7,#fff)}
-.ab-card ul{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;color:#344054}
-.ab-ag{list-style:none;padding:0!important;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}.ab-ag li{display:flex;flex-direction:column;line-height:1.35!important}.ab-ag b{font-size:12.5px;color:#0f7560}
-.ab-roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ab-role{padding:9px 12px;border-radius:12px;background:#fff8f4;border:1px solid #f6dccd;display:flex;flex-direction:column;gap:3px}.ab-role b{font-size:14px;color:#a34a20}
-.ab-ref{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;font-size:12px;color:#475467}
-.ab-ref>*{display:flex;flex-direction:column;padding:7px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e4e7ec;text-align:left;font:inherit;font-size:12px;color:#475467;text-decoration:none}
-.ab-ref a,.ab-ref button{cursor:pointer}.ab-ref a:hover,.ab-ref button:hover{border-color:#9db4d6}.ab-ref b{color:#1d2939;font-size:12.5px}
-@media (max-width:900px){.ab-grid,.ab-roles{grid-template-columns:repeat(2,minmax(0,1fr))}.ab-two,.ab-ag{grid-template-columns:1fr}.ab-ref{grid-template-columns:1fr 1fr}}
+.ab{max-width:1160px;margin:0 auto;padding:2px 4px 20px;color:#1d2939;display:flex;flex-direction:column;gap:18px}
+.ab .cfs-r{width:34px;height:34px;flex:none;display:inline-block}.ab .cfs-r svg{width:100%;height:100%}
+.ab-hero{display:flex;align-items:center;gap:16px;padding:18px 22px;border-radius:16px;background:linear-gradient(135deg,#eef4ff,#f3faf7);border:1px solid #dbe5f3}
+.ab-hero>.cfs-r{width:60px;height:60px}.ab-hero h2{margin:0;font-size:24px;line-height:1.2}.ab-hero p{margin:3px 0 10px;font-size:14px;color:#475467}
+.ab-pr{display:flex;flex-wrap:wrap;gap:8px}.ab-pr>span{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;padding:3px 12px 3px 4px;border-radius:999px;background:#fff;border:1px solid #e4e7ec}.ab-pr .cfs-r{width:22px;height:22px}
+.ab-s{display:flex;flex-direction:column;gap:9px}
+.ab-h{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;font-weight:700}.ab-h .cfs-r{width:24px;height:24px}
+.ab-g{display:grid;gap:10px}.ab-4{grid-template-columns:repeat(4,minmax(0,1fr))}.ab-3{grid-template-columns:repeat(3,minmax(0,1fr))}.ab-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ab-c{display:flex;gap:11px;align-items:center;text-align:left;padding:11px 13px;min-height:62px;box-sizing:border-box;border-radius:12px;background:#fff;border:1px solid #e4e7ec;font:inherit;color:inherit;text-decoration:none}
+.ab-c span{display:flex;flex-direction:column;gap:2px;min-width:0}.ab-c b{font-size:13.5px;color:#1d2939}.ab-c small{font-size:12px;line-height:1.35;color:#5b6676}
+button.ab-c,a.ab-c{cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s}button.ab-c:hover,a.ab-c:hover,button.ab-c:focus-visible,a.ab-c:focus-visible{transform:translateY(-1px);border-color:#9db4d6;box-shadow:0 4px 14px rgba(16,24,40,.08)}
+.ab-ref i{font-style:normal;color:#3d7be0;font-size:12px}
+.ab-l{display:flex;gap:12px;padding:13px 16px;border-radius:12px;background:#fff;border:1px solid #e4e7ec}.ab-l b{font-size:13.5px}
+.ab-l ul{margin:5px 0 0;padding:0;list-style:none;display:grid;gap:5px}.ab-l li{position:relative;padding-left:16px;font-size:12.5px;line-height:1.35;color:#475467}
+.ab-l li::before{content:"";position:absolute;left:2px;top:6px;width:6px;height:6px;border-radius:50%;background:#3d7be0}
+@media (max-width:980px){.ab-4{grid-template-columns:repeat(2,minmax(0,1fr))}.ab-3,.ab-2{grid-template-columns:1fr}}

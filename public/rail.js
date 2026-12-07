@@ -16,7 +16,7 @@ rail.addEventListener('mousemove',e=>{magnify(e.clientY);});
 rail.addEventListener('focusin',show);
 rail.addEventListener('focusout',e=>{if(!rail.contains(e.relatedTarget))hide();});
 
-/* Daily Chronicle opens the selected team's chronicle page; teams without one show it disabled. Add a team's page here when it exists. */
+/* Daily Chronicle: removed from the side bar (user, 7 Dec 2026). This code only runs if the link is put back in index.html. */
 const CHRON={MQ:'https://git.soma.salesforce.com/pages/bkasiraju/mq-chronicle/index.html'};
 const chron=rail.querySelector('a[data-label="Daily Chronicle"]');
 if(chron){
