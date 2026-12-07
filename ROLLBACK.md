@@ -4,7 +4,8 @@
 
 | Tag | Moves? | Use it for |
 |-----|--------|-----------|
-| `GOLDEN-LIVE-BUILD-3.3.3-r113` | Never | The fixed best working state (9.0.0-GA r113, 7 December 2026) |
+| `GOLDEN-LIVE-BUILD-3.3.3-r115.7` | Never | The fixed best working state (9.0.0-GA r115.7, marked by the user 7 December 2026) |
+| `GOLDEN-LIVE-BUILD-3.3.3-r113` | Never | The previous fixed golden state (9.0.0-GA r113, 7 December 2026) |
 | `GOLDEN-LIVE-BUILD-3.3.3` / `v3.3.3-LIVE` | Moves to each new fold into 3.3.3-LIVE | The latest golden build |
 | `GOLDEN-LIVE-BUILD-2.2.2` (r108), `v2.0.0-LIVE` (r103), `v1.1.2-LIVE` (r93) | Never | Older frozen builds |
 
@@ -13,7 +14,7 @@
 1. Check out the build:
    ```bash
    git fetch --tags
-   git checkout GOLDEN-LIVE-BUILD-3.3.3-r113    # or GOLDEN-LIVE-BUILD-3.3.3
+   git checkout GOLDEN-LIVE-BUILD-3.3.3-r115.7    # or GOLDEN-LIVE-BUILD-3.3.3 (latest), GOLDEN-LIVE-BUILD-3.3.3-r113 (previous)
    ```
 2. Check the archived package:
    ```bash
