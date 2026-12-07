@@ -43,7 +43,7 @@ async function monthlyDraft(sf,{epic,health,work,month},options={}){
  if(!(work.items||[]).length)warnings.push('No work items are linked; this assessment uses the engineer update and epic goal only.');
  if(work.historyUnavailable)warnings.push('Status history is unavailable; completion timing is not inferred from modification dates.');
  const goals=Object.entries(epic.extra||{}).filter(([k,v])=>v&&/Description|Criteria|Goal/i.test(k)).map(([field,text])=>({field,text:clean(text).slice(0,2500)}));
- if(!goals.length)warnings.push('No Description or Success Criteria in GUS; this draft uses the engineer updates, work items and status only. Add the goal in GUS before publishing.');
+ if(!goals.length)warnings.push('No Description or Success Criteria in GUS; this draft uses the engineer updates, work items and status only. Adding the goal in GUS makes the draft sharper.');
  const scope=monthlyWork(work,month),items=scope.primary.length?scope.primary:scope.unscoped;
  const history=(health.updates||[]).filter(u=>u.month<month);
  const historical=month<snapshotDate.slice(0,7);

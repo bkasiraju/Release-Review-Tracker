@@ -87,7 +87,7 @@ let picks;H.picklists=()=>picks||(picks=call('hub-picklists',{}).catch(e=>{picks
 
 // ── Registry + router ───────────────────────────────────────────────────────
 H.register=page=>{H.pages.set(page.id,page);};
-const NAV=['home','sprints','tds','tests','rotations','bugs','hourglass','epics','plan','status','xslides'];
+const NAV=['home','sprints','tds','tests','rotations','bugs','hourglass','epics','plan','status','xslides','about'];
 /** Breadcrumb follows the team dropdown and the active page: <Team> / <Page>. */
 function setCrumb(){const c=document.querySelector('.page-heading .breadcrumb'),p=H.pages.get(H.current);if(!c||!p||!H.team)return;c.innerHTML=`${esc(H.team.short||H.team.Name)} <span aria-hidden="true">/</span> <strong>${esc(p.label)}</strong>`;const t=document.querySelector('#hub-nav .hub-tab-label');if(t)t.textContent=`${H.team.short||H.team.Name} - ${p.label}`;}
 /** Team-scoped GUS destination for the active tab: the team's related list in GUS (Sprints, Epics, Team Dependencies, Work...). */
@@ -99,7 +99,7 @@ H.gusTabUrl=id=>{if(id==='hourglass')return HOURGLASS_URL;const t=H.team;if(t&&t
 const tabTip=id=>id==='hourglass'?'Open Hourglass':`Open ${TEAM_LBL[id]||'team'} for ${H.team?(H.team.short||H.team.Name):'the team'} in GUS`;
 function renderNav(){setCrumb(); // only the active tab shows; the left rail switches pages
   $('hub-nav').innerHTML=NAV.filter(id=>H.pages.has(id)&&id===H.current) .map(id=>{const p=H.pages.get(id),on=id===H.current;
-    return `<button data-page="${id}" class="${on?'selected':''}" aria-pressed="${on}" ${on?'aria-current="page"':''}>${icon(p.icon,p.tone)} <span class="hub-tab-label">${esc(H.team?(H.team.short||H.team.Name)+' - ':'')}${esc(p.label)}</span></button>${on?`<a class="hub-tab-gus" href="${H.gusTabUrl(id)}" target="_blank" rel="noopener noreferrer" title="${tabTip(id)}" aria-label="${tabTip(id)} (opens a new tab)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4H4v12h12v-4M11 4h5v5M16 4l-7 7"/></svg></a>`:''}`;}).join('');
+    return `<button data-page="${id}" class="${on?'selected':''}" aria-pressed="${on}" ${on?'aria-current="page"':''}>${icon(p.icon,p.tone)} <span class="hub-tab-label">${esc(H.team?(H.team.short||H.team.Name)+' - ':'')}${esc(p.label)}</span></button>${on&&id!=='about'?`<a class="hub-tab-gus" href="${H.gusTabUrl(id)}" target="_blank" rel="noopener noreferrer" title="${tabTip(id)}" aria-label="${tabTip(id)} (opens a new tab)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4H4v12h12v-4M11 4h5v5M16 4l-7 7"/></svg></a>`:''}`;}).join('');
   document.querySelectorAll('.rail-button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===H.current));
 }
 function legacy(view){const b=document.querySelector(`[data-view="${view}"]`);if(b)b.click();}
@@ -496,7 +496,7 @@ function renderHome(el){
     const s=home&&home.sprint,pd=H.currentRota(rota&&rota.pd),th=H.currentRota(rota&&rota.trusthero)||(rota&&rota.champion)||null;
     const banner=s?`<section class="hub-banner" aria-label="Current sprint"><div><span class="hub-eyebrow">${s.current?'Current sprint':'Latest sprint'}</span><h2>${esc(s.name)}</h2><p>${fmtDate(s.start)} – ${fmtDate(s.end)}${s.current?` · ${daysLeft(s.end)} day${daysLeft(s.end)===1?'':'s'} left`:''}${s.goal?` · ${esc(s.goal.replace(/\s+/g,' ').slice(0,140))}`:''}</p></div><div class="hub-banner-stat"><b>${s.sayDo!=null?Math.round(s.sayDo)+'%':'—'}</b><small>say-do</small></div></section>`:`<section class="hub-banner muted"><div><span class="hub-eyebrow">Sprint</span><h2>${home?'No sprint found':'Loading sprint…'}</h2></div></section>`;
     const rot=`<section class="hub-rota" aria-label="On rotation now"><span>${icon('rotation','violet')}<b>PD on-call</b> ${pd?esc(pd.name):'<i>not set</i>'}</span><span>${icon('flag','amber')}<b>Trust Hero</b> ${th?esc(th.name):'<i>not set</i>'}</span><button class="text-button" data-go="rotations">Trust Champion ›</button></section>`;
-    const tiles=NAV.filter(id=>id!=='home'&&H.pages.has(id)).map(id=>{const p=H.pages.get(id);return tile(p,p.stat?p.stat(home,{rota,pd,th}):null);}).join('');
+    const tiles=NAV.filter(id=>id!=='home'&&id!=='about'&&H.pages.has(id)).map(id=>{const p=H.pages.get(id);return tile(p,p.stat?p.stat(home,{rota,pd,th}):null);}).join('');
     parkOverview();
     el.innerHTML=`<section id="hub-people" class="hub-people" hidden aria-label="Team"></section>${rot}<div class="hub-tiles">${tiles}</div>`;
     drawPeople(el);
