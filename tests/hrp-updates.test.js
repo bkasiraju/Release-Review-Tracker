@@ -12,7 +12,7 @@ function memStore() {
     async put(type, id, value, expected) {
       const cur = rows.get(type + ':' + id);
       if ((cur ? cur.revision : null) !== expected) throw Error('conflict');
-      const saved = { ...value, revision: String(++rev) }; rows.set(type + ':' + id, saved); return JSON.parse(JSON.stringify(saved));
+      const saved = { ...value, revision: require('crypto').randomUUID() }; rev++; rows.set(type + ':' + id, saved); return JSON.parse(JSON.stringify(saved));
     }
   };
 }

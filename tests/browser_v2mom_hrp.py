@@ -31,6 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
    u=j['updates'][0];assert u['hrpMeasureShort']=='HRP 1.2.4' and u['month']=='2026-11' and u['monthlyUpdate'].startswith('Static stability') and len(u['gusEpicIds'])>1
    with page.expect_download() as d:page.locator('#v2-export-csv').click()
    csv=Path(d.value.path()).read_text(encoding='utf-8-sig').splitlines();assert csv[0].startswith('month,hrpMeasureShort') and len(csv)==3
+   page.locator('#generate-method').click();expect(page.locator('#generate-method')).to_be_enabled(timeout=60000);expect(page.locator('.v2u .v2-ok')).to_have_count(2);c=page.locator('.v2u').first;c.locator('[data-v2=reopen]').click();expect(c.locator('.v2-dr')).to_be_visible();c.locator('[data-v2=confirm]').click();expect(c.locator('.v2-ok')).to_be_visible()
    page.locator('.v2u-src').first.locator('summary').click();expect(page.locator('.v2u-src .v2-oc-h').first).to_have_text(OUT[0])
    for g,n in [('measure-team',3),('team',1),('outcome',3),('epic',1)]:
     page.select_option('#v2-group',g);expect(page.locator('.v2-sec')).to_have_count(n)
