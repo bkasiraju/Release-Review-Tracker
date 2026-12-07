@@ -2810,7 +2810,7 @@ function sgBody(r){
 }
 function sgPaint(el,r){const mb=el&&el.querySelector('#pl-mb');if(!mb)return;const top=mb.parentNode.scrollTop;mb.innerHTML=sgBody(r);mb.parentNode.scrollTop=top;}
 async function openInbox(opener){
-  const el=openModal('Suggestions',sgBody(SG.team===H.team.Id?SG.last:null),opener,true);el.querySelector('.pl-modal').classList.add('pl-sg');
+  const el=openModal('Suggestions',sgBody(SG.team===H.team.Id?SG.last:null),opener,true);el.querySelector('.pl-modal').classList.add('pl-inbx');
   const find=k=>((SG.last&&SG.last.findings)||[]).find(f=>f.key===k);
   const reload=async()=>{sgPaint(el,null);try{sgPaint(el,await sgLoad());}catch(e){el.querySelector('#pl-mb').innerHTML=`<div class="note warning">Could not load suggestions: ${esc(e.message||e)}</div>`;}};
   const done=async(k,how)=>{await call('suggest-resolve',{teamId:H.team.Id,key:k,how});await reload();};

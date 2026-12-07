@@ -4900,24 +4900,31 @@ html body:not(#_) table.pl-ls :is(input,select){width:100%!important;min-width:0
 /* Suggestions inbox (r111) */
 #pl-inbox .pl-ib-n{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#c23934;color:#fff;font-size:11px;line-height:18px;text-align:center}
 #pl-inbox .pl-ib-n[hidden]{display:none}
-.pl-sg .pl-sg-intro{margin:0 0 8px;color:#444}
-.pl-sg .pl-sg-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
-.pl-sg .pl-sg-g{font-size:13px;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em;color:#555}
-.pl-sg .pl-sg-g span{font-weight:400;color:#888}
-.pl-sg .pl-sg-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.pl-sg .pl-sg-it{border:1px solid #dde1e8;border-left:4px solid #9aa5b5;border-radius:8px;padding:8px 10px;background:#fff}
-.pl-sg .pl-sg-high{border-left-color:#c23934}.pl-sg .pl-sg-medium{border-left-color:#dd7a01}.pl-sg .pl-sg-low{border-left-color:#7a8796}
-.pl-sg .pl-sg-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-.pl-sg .pl-sg-chip{font:11px/1.6 ui-monospace,Menlo,monospace;background:#eef1f6;border-radius:4px;padding:0 5px;color:#3e4a5b}
-.pl-sg .pl-sg-about{font-size:12px;color:#666;margin:2px 0 4px}
-.pl-sg .pl-sg-diff{border-collapse:collapse;font-size:12px;margin:4px 0;width:100%}
-.pl-sg .pl-sg-diff th,.pl-sg .pl-sg-diff td{border:1px solid #e3e6ec;padding:3px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-.pl-sg .pl-sg-diff th{background:#f6f7f9}
-.pl-sg .pl-sg-ev{margin:4px 0;padding-left:18px;font-size:12px}
-.pl-sg .pl-sg-lbl{display:block;font-size:12px;margin-top:6px}
-.pl-sg .pl-sg-lbl textarea{margin-top:4px}
-.pl-sg .pl-sg-prop,.pl-sg .pl-sg-links{font-size:12px;margin:4px 0}
-.pl-sg .pl-sg-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.pl-sg .pl-sg-empty{color:#2e844a}
+.pl-inbx .pl-sg-intro{margin:0 0 8px;color:#444}
+.pl-inbx .pl-sg-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.pl-inbx .pl-sg-g{font-size:13px;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em;color:#555}
+.pl-inbx .pl-sg-g span{font-weight:400;color:#888}
+.pl-inbx .pl-sg-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pl-inbx .pl-sg-it{border:1px solid #dde1e8;border-left:4px solid #9aa5b5;border-radius:8px;padding:8px 10px;background:#fff}
+.pl-inbx .pl-sg-high{border-left-color:#c23934}.pl-inbx .pl-sg-medium{border-left-color:#dd7a01}.pl-inbx .pl-sg-low{border-left-color:#7a8796}
+.pl-inbx .pl-sg-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.pl-inbx .pl-sg-chip{font:11px/1.6 ui-monospace,Menlo,monospace;background:#eef1f6;border-radius:4px;padding:0 5px;color:#3e4a5b}
+.pl-inbx .pl-sg-about{font-size:12px;color:#666;margin:2px 0 4px}
+.pl-inbx .pl-sg-diff{border-collapse:collapse;font-size:12px;margin:4px 0;width:100%}
+.pl-inbx .pl-sg-diff th,.pl-inbx .pl-sg-diff td{border:1px solid #e3e6ec;padding:3px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.pl-inbx .pl-sg-diff th{background:#f6f7f9}
+.pl-inbx .pl-sg-ev{margin:4px 0;padding-left:18px;font-size:12px}
+.pl-inbx .pl-sg-lbl{display:block;font-size:12px;margin-top:6px}
+.pl-inbx .pl-sg-lbl textarea{margin-top:4px}
+.pl-inbx .pl-sg-prop,.pl-inbx .pl-sg-links{font-size:12px;margin:4px 0}
+.pl-inbx .pl-sg-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pl-inbx .pl-sg-empty{color:#2e844a}
 /* Outcome rows: count of priority (ABL) epics in place of the BTL days pill (r111) */
 html body .pl-g-proj .pl-gsum i.pri{color:#5a3e9b;border-color:#d6c9ef;background:#f7f3fd}
+/* Suggestions inbox (r111): a centred dialog like the other planner popups; the list scrolls inside it and the tools stay on top */
+html body .nd-modal.pl-modal-wide.pl-inbx{width:min(980px,calc(100vw - 48px))!important;max-height:calc(100vh - 64px)!important}
+html body .pl-modal-wide.pl-inbx #pl-mb{flex:1 1 auto!important;min-height:0;overflow-y:auto!important;overscroll-behavior:contain;display:block;padding:0 24px 20px}
+html body .pl-inbx .pl-sg-intro{margin:14px 0 4px}
+html body .pl-inbx .pl-sg-tools{position:sticky;top:0;z-index:2;margin:0 -24px 6px;padding:8px 24px;background:#f8faff;border-bottom:1px solid #e5eaf6}
+html body .pl-inbx .pl-sg-acts{gap:8px;margin-top:8px}
+html body .pl-inbx .pl-sg-acts .button,html body .pl-inbx .pl-sg-acts button,html body .pl-inbx .pl-sg-tools button{min-height:30px;padding:4px 12px;font-size:12.5px;cursor:pointer}
