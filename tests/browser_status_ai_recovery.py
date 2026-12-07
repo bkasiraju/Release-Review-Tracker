@@ -8,7 +8,7 @@ with tempfile.TemporaryDirectory() as tmp:
  for group in [seed['remote'],{k[5:]:v for k,v in seed['docs'].items() if k.startswith('epic:')}]:
   for epic in group.values():epic['project']='';epic['extra'].pop('Project__r.V2MOM_Method__c',None)
  id='a0B000000000003'
- for rows in [seed['remote'],{k[5:]:v for k,v in seed['docs'].items() if k.startswith('epic:')}]:rows[id]['health']='Not Started';rows[id]['pathToGreen']='';rows[id]['name']='[MAPS 266] '+ ('Long epic deliverable '*10);rows[id]['lead']='Gowtham Swarup Reddy Chennuru';rows[id]['project']='';rows[id]['extra']={'Description__c':'Validate message ordering for release readiness.'};rows[id]['comments']='November 2026 Update:\nOrdering validation remains in progress.'
+ for rows in [seed['remote'],{k[5:]:v for k,v in seed['docs'].items() if k.startswith('epic:')}]:rows[id]['health']='Not Started';rows[id]['pathToGreen']='';rows[id]['name']='[MAPS 266] '+ ('Long epic deliverable '*10);rows[id]['lead']='Alexandra Maximiliana Rivera Castellano';rows[id]['project']='';rows[id]['extra']={'Description__c':'Validate message ordering for release readiness.'};rows[id]['comments']='November 2026 Update:\nOrdering validation remains in progress.'
  fixture=Path(tmp)/'data.json';fixture.write_text(json.dumps(seed));server=subprocess.Popen(['node','server.js','--fixture'],env={**os.environ,'PORT':'8398','CFS_FIXTURE_FILE':str(fixture)},stdout=subprocess.PIPE,text=True)
  try:
   assert 'Release Review:' in server.stdout.readline()
