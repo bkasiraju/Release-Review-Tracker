@@ -2792,7 +2792,7 @@ function closeModal(){if(!modal)return false;document.removeEventListener('keydo
 /* Suggestions inbox (r111): the one place where agent work becomes real. Hygiene checks (backend/hygiene.js, live GUS reads) and imported agent
  * proposals (releaseiq-monthly-review) are listed with their evidence. A person approves, edits or dismisses each one; nothing changes before that.
  * Approve uses the planner's own edit paths (owner, Pull from GUS, Save to GUS), so GUS is written only the way it always is. */
-const SG={n:null,team:'',at:0,last:null,hiddenOpen:false,st:new Map(),type:'',sel:new Set()};   // type: the type filter ('' = all); sel: selected suggestion keys (bulk actions, r115)   // st: suggestion key -> {s:'busy'|'ok'|'err', t:text} while an approved action runs (shown on its card)
+const SG={n:null,team:'',at:0,last:null,hiddenOpen:false,st:new Map(),type:'',sel:new Set(),run:false};   // type: the type filter ('' = all); sel: selected suggestion keys (bulk actions, r115)   // st: suggestion key -> {s:'busy'|'ok'|'err', t:text} while an approved action runs (shown on its card)
 const SG_ST_ICON={busy:'<span class="pl-sg-spin" aria-hidden="true"></span>',ok:'<span class="pl-sg-tick" aria-hidden="true">✓</span>',err:'<span class="pl-sg-bad" aria-hidden="true">!</span>'};
 const sgStatus=k=>{const x=SG.st.get(k);return x?`<div class="pl-sg-st pl-sg-st-${x.s}" role="status" aria-live="polite">${SG_ST_ICON[x.s]||''}<span>${esc(x.t)}</span></div>`:'';};
 const SG_SEV=[['high','High'],['medium','Medium'],['low','Low']];
@@ -2868,19 +2868,21 @@ function sgFilters(fs){const m=new Map();fs.forEach(f=>m.set(f.rule,(m.get(f.rul
 function sgBulkSync(el){const fs=(SG.last&&SG.last.findings)||[],live=new Set(fs.map(f=>f.key));for(const k of SG.sel)if(!live.has(k))SG.sel.delete(k);
   const q=s=>el.querySelector(s),c=q('.pl-sg-cnt');if(!c)return;const sel=fs.filter(f=>SG.sel.has(f.key)&&sgFree(f)),ap=sel.filter(f=>SG_BULK[sgPrimary(f)]),kinds=new Set(ap.map(sgPrimary));
   c.textContent=sel.length?`${sel.length} selected`:'';const a=q('[data-sg-do="bulk-approve"]'),d=q('[data-sg-do="bulk-dismiss"]');
-  a.disabled=!ap.length;a.textContent=ap.length?`${kinds.size===1?SG_BULK[[...kinds][0]]:'Approve selected'} (${ap.length})`:'Approve selected';
-  d.disabled=!sel.length;d.textContent='Dismiss selected'+(sel.length?` (${sel.length})`:'');
+  a.disabled=!!SG.run||!ap.length;a.textContent=ap.length?`${kinds.size===1?SG_BULK[[...kinds][0]]:'Approve selected'} (${ap.length})`:'Approve selected';
+  d.disabled=!!SG.run||!sel.length;d.textContent='Dismiss selected'+(sel.length?` (${sel.length})`:'');
   const boxes=[...el.querySelectorAll('.pl-sg-l:not(.pl-sg-hid) .pl-sg-pick')],all=q('[data-sg-all]');if(all){all.checked=!!boxes.length&&boxes.every(x=>x.checked);all.indeterminate=!all.checked&&boxes.some(x=>x.checked);all.disabled=!boxes.length;}}
 function sgPaint(el,r,keep){const mb=el&&el.querySelector('#pl-mb');if(!mb)return;const sc=[mb,mb.parentNode],top=keep||sc.map(n=>n.scrollTop);mb.innerHTML=sgBody(r);sc.forEach((n,i)=>{n.scrollTop=top[i];});sgBulkSync(el);return top;} // the inbox list scrolls inside #pl-mb: keep its position across repaints
 async function openInbox(opener){
   const el=openModal('Suggestions',sgBody(SG.team===H.team.Id?SG.last:null),opener,true);el.querySelector('.pl-modal').classList.add('pl-inbx');if(H.team&&H.team.Name)el.querySelector('#pl-mt').insertAdjacentHTML('afterend',`<small class="pl-sg-sub">${esc(H.team.Name)}</small>`);
   const find=k=>((SG.last&&SG.last.findings)||[]).find(f=>f.key===k);
+  // Every suggest-* write rewrites the team's whole suggestion record (revision check, no lock), so they run one at a time: parallel writes could drop each other's marks.
+  let chain=Promise.resolve();const write=(a,d)=>{const p=chain.then(()=>call(a,d));chain=p.catch(()=>{});return p;};
   const reload=async quiet=>{const top=quiet?null:sgPaint(el,null);try{sgPaint(el,await sgLoad(),top||undefined);}catch(e){el.querySelector('#pl-mb').innerHTML=`<div class="note warning">Could not load suggestions: ${esc(e.message||e)}</div>`;}};
-  const done=async(k,how)=>{await call('suggest-resolve',{teamId:H.team.Id,key:k,how});await reload();};
+  const done=async(k,how)=>{await write('suggest-resolve',{teamId:H.team.Id,key:k,how});await reload();};
   // Progress on the card itself: a spinner while the change runs, a tick when it is confirmed, then the card leaves the list (it stays under Dismissed and done).
   const card=(k,st,t)=>{if(st)SG.st.set(k,{s:st,t});else SG.st.delete(k);const li=el.querySelector(`[data-sg-item="${CSS.escape(k)}"]`),f=find(k);if(li&&f){const n=document.createElement('div');n.innerHTML=sgItem(f);li.replaceWith(n.firstElementChild);}};
   const finish=async(k,how,t)=>{card(k,'ok',t);
-    await Promise.all([wait(2200),call('suggest-resolve',{teamId:H.team.Id,key:k,how}).catch(()=>{/* GUS already has the change: the check clears on the next refresh anyway */})]);SG.st.delete(k);await drop(k,{kind:'resolved',note:how});};
+    await Promise.all([wait(2200),write('suggest-resolve',{teamId:H.team.Id,key:k,how}).catch(()=>{/* GUS already has the change: the check clears on the next refresh anyway */})]);SG.st.delete(k);await drop(k,{kind:'resolved',note:how});};
   // Take one card out of the open list in place (swipe right, then the gap closes): no refetch, no repaint, the dialog stays open and keeps its scroll.
   const drop=async(k,mark)=>{const li=el.querySelector(`.pl-sg-l:not(.pl-sg-hid) [data-sg-item="${CSS.escape(k)}"]`);
     if(li){const ul=li.parentNode,g=parseFloat(getComputedStyle(ul).rowGap)||0,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2915,10 +2917,10 @@ async function openInbox(opener){
     if(/^(error|conflict|dirty)$/.test(String(P.state||''))){ok.forEach(([f])=>card(f.key,'err','The plan did not save, so the owner is not set yet. Try again.'));return;}
     await pool(ok,8,([f,nm])=>finish(f.key,'approved: owner set to the GUS Development Lead','Done: owner set to '+nm+'.'));};
   // Save a monthly draft as the Release Review draft. In a bulk run an existing draft is never replaced without asking: that card says so instead.
-  const draftOne=async(f,ask)=>{const k=f.key,ta=el.querySelector(`[data-sg-text="${CSS.escape(k)}"]`),text=ta?ta.value:f.evidence.text;
-    let r=await call('suggest-approve-draft',{teamId:H.team.Id,key:k,text});
+  const draftOne=async(f,ask)=>{const k=f.key,ta=el.querySelector(`[data-sg-text="${CSS.escape(k)}"]`),text=ta?ta.value:f.evidence.text;if(f.evidence)f.evidence.text=text;   // a card redraw keeps the typed text
+    let r=await write('suggest-approve-draft',{teamId:H.team.Id,key:k,text});
     if(r&&r.conflict){if(!ask){card(k,'err',`A ${r.month} draft already exists for this epic. Approve this one on its own to choose which to keep.`);return;}
-      const ok=await H.confirm({title:'A draft already exists',message:`There is already a saved ${r.month} draft for this epic:\n\n${String(r.existing).slice(0,600)}\n\nReplace it with this one?`,ok:'Replace',cancel:'Keep existing',danger:true});if(!ok)return;r=await call('suggest-approve-draft',{teamId:H.team.Id,key:k,text,replace:true});}
+      const ok=await H.confirm({title:'A draft already exists',message:`There is already a saved ${r.month} draft for this epic:\n\n${String(r.existing).slice(0,600)}\n\nReplace it with this one?`,ok:'Replace',cancel:'Keep existing',danger:true});if(!ok)return;r=await write('suggest-approve-draft',{teamId:H.team.Id,key:k,text,replace:true});}
     if(f.evidence)f.evidence.text=text;card(k,'ok','Done: saved as the Release Review draft. Open it in Release Review and select Save update to send it to GUS.');await wait(2600);SG.st.delete(k);await drop(k,{kind:'resolved',note:'approved: saved as the Release Review draft'});};
   el.addEventListener('change',ev=>{const p=ev.target.closest('[data-sg-pick]');if(p){if(p.checked)SG.sel.add(p.dataset.sgPick);else SG.sel.delete(p.dataset.sgPick);sgBulkSync(el);return;}
     const a=ev.target.closest('[data-sg-all]');if(a){el.querySelectorAll('.pl-sg-l:not(.pl-sg-hid) .pl-sg-pick').forEach(x=>{x.checked=a.checked;if(a.checked)SG.sel.add(x.dataset.sgPick);else SG.sel.delete(x.dataset.sgPick);});sgBulkSync(el);}});
@@ -2929,20 +2931,23 @@ async function openInbox(opener){
     if(act==='refresh'){reload();return;}
     if(act==='import'){el.querySelector('[data-sg-file]').click();return;}
     if(act==='hidden'){SG.hiddenOpen=!SG.hiddenOpen;sgPaint(el,SG.last);return;}
+    if(/^bulk-/.test(act)&&SG.run)return;
     btn.disabled=true;
     try{
-      if(act==='bulk-dismiss'){const ks=[...SG.sel].filter(k=>{const x=find(k);return x&&sgFree(x);});SG.sel.clear();let n=0;
-        await pool(ks,4,async k=>{try{await call('suggest-dismiss',{teamId:H.team.Id,key:k});n++;await drop(k,{kind:'dismissed'});}catch(x){card(k,'err','Could not dismiss: '+String(x&&x.message||x));}});
+      if(act==='bulk-dismiss'){SG.run=true;sgBulkSync(el);const ks=[...SG.sel].filter(k=>{const x=find(k);return x&&sgFree(x);});SG.sel.clear();let n=0;
+        await pool(ks,4,async k=>{try{await write('suggest-dismiss',{teamId:H.team.Id,key:k});n++;await drop(k,{kind:'dismissed'});}catch(x){card(k,'err','Could not dismiss: '+String(x&&x.message||x));}});
         const bad=ks.length-n;window.toast?.(bad?`${n} dismissed; ${bad} could not be dismissed (see the card${bad===1?'':'s'}).`:`${n} dismissed. Each one comes back if its evidence changes; Restore is under Dismissed and done.`,!!bad);return;}
       if(act==='bulk-approve'){const fs=[...SG.sel].map(find).filter(x=>x&&sgFree(x)&&SG_BULK[sgPrimary(x)]);if(!fs.length)return;
         const by=a=>fs.filter(x=>sgPrimary(x)===a),u=by('untag'),o=by('owner'),d=by('draft'),pl=(n,w)=>n+' '+w+(n===1?'':'s'),rest=SG.sel.size-fs.length;
         const msg=[u.length&&`Remove ${pl(u.length,'BTL epic')} from the GUS planned release. This writes to GUS.`,o.length&&`Set the owner of ${pl(o.length,'epic')} to the GUS Development Lead (saved in ReleaseIQ).`,d.length&&`Save ${pl(d.length,'monthly draft')} as Release Review drafts. Nothing is sent to GUS; a draft that would replace a saved one is skipped.`,rest>0&&`${pl(rest,'other selected suggestion')} ha${rest===1?'s':'ve'} no approve action here and stay${rest===1?'s':''} selected.`].filter(Boolean).join('\n\n');
         if(!await H.confirm({title:`Approve ${pl(fs.length,'suggestion')}?`,message:msg,ok:'Approve',cancel:'Cancel'}))return;
-        fs.forEach(x=>SG.sel.delete(x.key));sgBulkSync(el);
+        // Keep typed draft text, then mark every confirmed card queued at once so nobody can start it twice.
+        for(const x of d){const ta=el.querySelector(`[data-sg-text="${CSS.escape(x.key)}"]`);if(ta&&x.evidence)x.evidence.text=ta.value;}
+        SG.run=true;fs.forEach(x=>{SG.sel.delete(x.key);card(x.key,'busy','Queued…');});sgBulkSync(el);
         await untagMany(u);await ownerMany(o);await pool(d,2,async x=>{try{await draftOne(x,false);}catch(e){card(x.key,'err','Could not save the draft: '+String(e&&e.message||e));}});return;}
-      if(act==='undo'){await call('suggest-dismiss',{teamId:H.team.Id,key:k,undo:true});const li=btn.closest('.pl-sg-it');if(li){li.classList.add('pl-sg-out');await wait(260);}await reload(true);return;}
+      if(act==='undo'){await write('suggest-dismiss',{teamId:H.team.Id,key:k,undo:true});const li=btn.closest('.pl-sg-it');if(li){li.classList.add('pl-sg-out');await wait(260);}await reload(true);return;}
       if(!f)throw Error('This suggestion is no longer listed. Refresh.');
-      if(act==='dismiss'){await call('suggest-dismiss',{teamId:H.team.Id,key:k});await drop(k,{kind:'dismissed'});window.toast?.('Dismissed. It comes back if the evidence changes.',false);return;}
+      if(act==='dismiss'){await write('suggest-dismiss',{teamId:H.team.Id,key:k});await drop(k,{kind:'dismissed'});window.toast?.('Dismissed. It comes back if the evidence changes.',false);return;}
       if(act==='goto'){gotoRow(f.epic.id,f.workstream&&f.workstream.id,f.rule);return;}
       if(act==='pull'){closeModal();document.getElementById('pl-refresh-gus')?.click();return;}
       if(act==='push'){closeModal();cadPush(true);window.toast?.('Resending waiting edits to GUS.',false);return;}
@@ -2950,7 +2955,7 @@ async function openInbox(opener){
       if(act==='owner'){await ownerMany([f]);return;}
       if(act==='draft'){await draftOne(f,true);return;}
     }catch(e){window.toast?.(String(e.message||e),true);}
-    finally{btn.disabled=false;if(/^bulk-/.test(act))sgBulkSync(el);}
+    finally{btn.disabled=false;if(/^bulk-/.test(act)){SG.run=false;sgBulkSync(el);}}
   });
   if(!(SG.team===H.team.Id&&SG.last&&Date.now()-SG.at<60000))reload();
 }

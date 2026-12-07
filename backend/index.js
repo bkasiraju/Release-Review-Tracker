@@ -42,7 +42,7 @@ async function handleRequest(ctx){
     if(b.action==='job-status')return {ok:true,payload:jobStatus(b)};
     const {sf,source}=connection(ctx),gus=ctx.gus||new Gus(sf),store=ctx.store||new ContentStore(sf,{shared:true}),service=new Service(store,gus,{shared:store.shared===true,readOnly:ctx.demo===true,googleSheets:ctx.googleSheets||ctx.google?.sheets});
     const action=b.action;
-    if(ctx.demo&&!['connection','state','work-items','preview','executive','executive-blurb','executive-plan','list-catalog'].includes(action))throw Error('Sample preview is read-only. Open the GUS Apps deployment to save changes.');
+    if(ctx.demo&&!['connection','state','work-items','preview','executive','executive-blurb','executive-plan','list-catalog','epic-brief'].includes(action))throw Error('Sample preview is read-only. Open the GUS Apps deployment to save changes.');
     try{await service.applyTeams();}catch{/* built-in teams still work */}
     let payload;
     switch(action){
