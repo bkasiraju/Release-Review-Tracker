@@ -21,7 +21,7 @@ function parse(rows) {
     const body = lines.slice(lines.findIndex(l => l.trim()) + 1);
     while (body.length && !body[0].trim()) body.shift();
     out[g + '.' + seen[g]] = {
-      code: g + '.' + seen[g], title, body: body.join('\n').trim().slice(0, 4000),
+      code: g + '.' + seen[g], id: r.Id || '', name: r.Name || '', title, body: body.join('\n').trim().slice(0, 4000),
       owners: String(r.Measure_Owners__c || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 12),
       status: r.Status__c || '', method: (r.Method__r && r.Method__r.Name) || ''
     };
@@ -31,7 +31,7 @@ function parse(rows) {
 
 async function getMeasures(sf, force) {
   if (!force && cache && Date.now() - cache.t < TTL) return cache.v;
-  const rows = ((await sf.query(`SELECT Name, MeasureName__c, MeasureGroupId__c, Measure_Owners__c, Status__c, Method__r.Name FROM V2G_Measure__c WHERE V2MOM__r.Name = '${V2MOM_NAME}' ORDER BY Name LIMIT 500`)).records) || [];
+  const rows = ((await sf.query(`SELECT Id, Name, MeasureName__c, MeasureGroupId__c, Measure_Owners__c, Status__c, Method__r.Name FROM V2G_Measure__c WHERE V2MOM__r.Name = '${V2MOM_NAME}' ORDER BY Name LIMIT 500`)).records) || [];
   const v = { measures: parse(rows), source: 'GUS ' + V2MOM_NAME, fetchedAt: new Date().toISOString() };
   cache = { t: Date.now(), v };
   return v;
