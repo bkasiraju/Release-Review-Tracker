@@ -2838,7 +2838,7 @@ function sgItem(f){
   const st=(SG.st.get(f.key)||{}).s,acts=st==='busy'||st==='ok'?'':sgActions(f);
   // With no Approve button, say what to fix; with one, the button says it.
   const fix=f.proposal&&f.rule!=='monthly-draft'&&acts&&!/ primary"/.test(acts)?`<div class="pl-sg-fix">${esc(f.proposal.action)}</div>`:'';
-  return `<li class="pl-sg-it pl-sg-${esc(f.severity)}${st?' pl-sg-is-'+st:''}" data-sg-item="${esc(f.key)}"><div class="pl-sg-h"><span class="pl-sg-chip" title="${esc(f.about)}">${esc(f.rule)}</span><b>${esc(f.what)}</b></div>${line.length?`<div class="pl-sg-ev">${line.join('<i aria-hidden="true"> · </i>')}</div>`:''}${draft}${fix}${sgStatus(f.key)}${acts?`<div class="pl-sg-acts">${acts}</div>`:''}</li>`;
+  return `<li class="pl-sg-it pl-sg-${esc(f.severity)}${st?' pl-sg-is-'+st:''}" data-sg-item="${esc(f.key)}"><div class="pl-sg-h"><span class="pl-sg-chip"${f.about?` title="${esc(f.about)}" tabindex="0"`:''}>${esc(f.rule)}</span>${f.about?`<span class="pl-sg-sr">${esc(f.about)}</span>`:''}<b>${esc(f.what)}</b></div>${line.length?`<div class="pl-sg-ev">${line.join('<i aria-hidden="true"> · </i>')}</div>`:''}${draft}${fix}${sgStatus(f.key)}${acts?`<div class="pl-sg-acts">${acts}</div>`:''}</li>`;
 }
 function sgBody(r){
   if(!r)return '<p role="status">Checking the plan against GUS…</p>';
