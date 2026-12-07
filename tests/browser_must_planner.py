@@ -246,12 +246,51 @@ with tempfile.TemporaryDirectory() as tmp:
             sc = page.evaluate("(()=>{const b=document.querySelector('.pl-modal.pl-inbx #pl-mb');const t0=b.scrollTop;b.scrollTop=b.scrollHeight;const last=[...b.querySelectorAll('.pl-sg-it')].pop();if(!last)return [false,false,false,'no items'];const r=last.getBoundingClientRect(),br=b.getBoundingClientRect();const out=[b.scrollHeight>b.clientHeight,b.scrollTop>t0,r.bottom<=br.bottom+1,getComputedStyle(b).overflowY];b.scrollTop=0;return out})()")
             check(sc[0] and sc[1] and sc[2] and sc[3] in ('auto', 'scroll'), f'the Suggestions list scrolls inside the dialog down to the last item ({sc})')
             n0 = page.locator('.pl-modal.pl-inbx .pl-sg-l:not(.pl-sg-hid) .pl-sg-it').count()
+            gt = page.evaluate("(()=>{for(const li of document.querySelectorAll('.pl-modal.pl-inbx .pl-sg-l:not(.pl-sg-hid) .pl-sg-it')){const b=li.querySelector('[data-sg-do=\"goto\"]'),c=li.querySelector('.pl-sg-chip');if(b&&c&&c.textContent==='ws-no-engineer')return b.dataset.sgKey;}return null})()")
+            check(bool(gt), 'the fixture lists a ws-no-engineer suggestion with Go to row (needed by the Go to row checks)')
             if n0:
-                dk = page.locator('.pl-modal.pl-inbx [data-sg-do="dismiss"]').first.get_attribute('data-sg-key')
-                page.locator('.pl-modal.pl-inbx [data-sg-do="dismiss"]').first.click(); page.wait_for_timeout(300)
-                page.wait_for_selector('.pl-modal.pl-inbx .pl-sg-tools', timeout=15000); page.wait_for_timeout(500)
-                gone = page.evaluate("k=>![...document.querySelectorAll('.pl-modal.pl-inbx .pl-sg-l:not(.pl-sg-hid) .pl-sg-it')].some(x=>x.dataset.sgItem===k)", dk)
-                check(gone and page.locator('.pl-modal.pl-inbx [data-sg-do="hidden"]').count() == 1, f'Dismiss hides that suggestion and keeps it under dismissed ({n0} listed before)')
+                dsel = '.pl-modal.pl-inbx .pl-sg-l:not(.pl-sg-hid) .pl-sg-it:not(:has([data-sg-do="owner"])):not(:has([data-sg-do="goto"])) [data-sg-do="dismiss"]'
+                if page.locator(dsel).count() == 0: dsel = f'.pl-modal.pl-inbx .pl-sg-l:not(.pl-sg-hid) .pl-sg-it:not(:has([data-sg-do="owner"])):not([data-sg-item="{gt}"]) [data-sg-do="dismiss"]'
+                dk = page.locator(dsel).first.get_attribute('data-sg-key')
+                # The dialog stays open and is not repainted: a marker in the body survives, the card swipes out, then leaves (r113)
+                page.evaluate("(()=>{const m=document.createElement('i');m.id='sg-keep';m.hidden=true;document.querySelector('.pl-modal.pl-inbx #pl-mb').appendChild(m);})()")
+                page.locator(dsel).first.click()
+                page.wait_for_selector(f'.pl-modal.pl-inbx [data-sg-item="{dk}"].pl-sg-out', timeout=10000)
+                swipe = page.evaluate("k=>{const li=document.querySelector(`.pl-modal.pl-inbx [data-sg-item=\"${k}\"]`);return li?getComputedStyle(li).transform:''}", dk)
+                page.wait_for_function("k=>!document.querySelector(`.pl-modal.pl-inbx .pl-sg-l:not(.pl-sg-hid) [data-sg-item=\"${k}\"]`)", arg=dk, timeout=10000); page.wait_for_timeout(200)
+                st = page.evaluate("(()=>{const m=document.querySelector('.pl-modal.pl-inbx');return [!!m,!!document.querySelector('#sg-keep'),!(m&&/Checking the plan/.test(m.textContent)),m?m.querySelectorAll('.pl-sg-l:not(.pl-sg-hid) .pl-sg-it').length:-1,(m&&m.querySelector('[data-sg-do=\"hidden\"]')||{}).textContent||'']})()")
+                check(swipe not in ('', 'none') and all(st[:3]) and st[3] == n0 - 1 and 'dismissed and done' in st[4], f'Dismiss swipes the card out and removes it in place: the dialog stays open, no reload or repaint ({swipe}; {st}; {n0} before)')
+            ow = page.locator('.pl-modal.pl-inbx [data-sg-do="owner"]')
+            if ow.count():
+                ok_ = ow.first.get_attribute('data-sg-key'); ow.first.click()
+                page.wait_for_selector(f'.pl-modal.pl-inbx [data-sg-item="{ok_}"] .pl-sg-st-ok', timeout=15000)
+                tick = page.evaluate("k=>{const li=document.querySelector(`.pl-modal.pl-inbx [data-sg-item=\"${k}\"]`);return [!!li.querySelector('.pl-sg-tick'),li.querySelector('.pl-sg-st').textContent,!li.querySelector('[data-sg-do=\"owner\"]')]}", ok_)
+                page.wait_for_function("k=>!document.querySelector(`.pl-modal.pl-inbx .pl-sg-l:not(.pl-sg-hid) [data-sg-item=\"${k}\"]`)", arg=ok_, timeout=15000)
+                check(tick[0] and tick[1].startswith('Done:') and tick[2] and page.locator('.pl-modal.pl-inbx').count() == 1, f'Approve shows a tick and Done on the card, hides its buttons, then the card leaves the list with the dialog still open ({tick})')
+            else:
+                print('  note: the fixture has no owner suggestion; approve flow not exercised here')
+            # Go to row: from a collapsed project, the row opens, is highlighted and the field the suggestion is about gets the cursor (r113)
+            if gt:
+                page.click('.pl-modal [data-close]'); page.wait_for_timeout(200)
+                for _ in range(40):
+                    if not page.evaluate("(()=>{const b=document.querySelector('[data-fold-row^=\"p:\"][aria-expanded=\"true\"]');if(b)b.click();return !!b})()"): break
+                    page.wait_for_timeout(120)
+                page.click('#pl-inbox'); page.wait_for_selector('.pl-modal.pl-inbx .pl-sg-it', timeout=15000)
+                page.click(f'.pl-modal.pl-inbx [data-sg-do="goto"][data-sg-key="{gt}"]'); page.wait_for_timeout(500)
+                g = page.evaluate("(()=>{const a=document.activeElement,tr=document.querySelector('tr.pl-goto');return [!document.querySelector('.pl-modal'),!!tr,!!(a&&a.closest&&a.closest('td.c-engs')),!!(tr&&a&&tr.contains(a)),!!document.querySelector('td.pl-goto-cell')]})()")
+                check(all(g), f'Go to row opens the collapsed project, highlights the workstream row and puts the cursor in its Engineers field ({g})')
+                # Grouped by outcome with every group collapsed: Go to row opens the outcome group (and its project) too
+                g0 = page.evaluate("""()=>{const s=document.querySelector('select[data-v="group"]'),v=s.value;s.value='outcome';s.dispatchEvent(new Event('change',{bubbles:true}));return v;}"""); page.wait_for_timeout(500)
+                for _ in range(40):
+                    if not page.evaluate("(()=>{const b=document.querySelector('.pl-grid .pl-caret[aria-expanded=true]');if(b)b.click();return !!b})()"): break
+                    page.wait_for_timeout(120)
+                shut = page.evaluate("document.querySelectorAll('.pl-grid tbody tr[data-e]').length")
+                page.click('#pl-inbox'); page.wait_for_selector('.pl-modal.pl-inbx .pl-sg-it', timeout=15000)
+                page.click(f'.pl-modal.pl-inbx [data-sg-do="goto"][data-sg-key="{gt}"]'); page.wait_for_timeout(500)
+                g = page.evaluate("(()=>{const a=document.activeElement,tr=document.querySelector('tr.pl-goto');return [!!tr,!!(a&&a.closest&&a.closest('td.c-engs')),!!(tr&&tr.getBoundingClientRect().height>0)]})()")
+                check(shut == 0 and all(g), f'Grouped by outcome, Go to row expands the collapsed outcome and highlights the row with the cursor in the field ({shut} rows before; {g})')
+                page.evaluate("v=>{const s=document.querySelector('select[data-v=\"group\"]');s.value=v;s.dispatchEvent(new Event('change',{bubbles:true}));}", g0); page.wait_for_timeout(400)
+                page.keyboard.press('Escape'); page.click('#pl-inbox'); page.wait_for_selector('.pl-modal.pl-inbx .pl-sg-it, .pl-modal.pl-inbx .pl-sg-empty', timeout=15000)
             page.click('.pl-modal [data-close]'); page.wait_for_timeout(200)
             # Save to GUS review lists a BTL epic GUS still has in a release (untag item) without crashing; the preview asks for linked BTL epics too (review r111)
             page.evaluate("document.querySelector('tr[data-e=\"ex2\"]:not([data-wr]) [data-line=\"BTL\"]').click()"); page.wait_for_timeout(600)

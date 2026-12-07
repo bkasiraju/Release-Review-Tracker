@@ -4946,3 +4946,23 @@ html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts>.pl-acts-pop.pl-acts-inl{gap:3
 html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts .pl-sgw{gap:0!important;margin:0!important}
 html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts .pl-sgw>.pl-sg-pen:not(:focus-visible){width:0;padding:0!important;overflow:hidden}
 html body .pl-grid .pl-nmw:has(>.pl-brk)>.pl-acts .pl-sgw:hover>.pl-sg-pen{width:auto}
+/* Suggestions inbox (r113): progress, confirmation and removal on the card itself. */
+html body .pl-inbx .pl-sg-st{display:flex;align-items:center;gap:8px;margin-top:8px;padding:6px 10px;border-radius:6px;font-size:13px;font-weight:600}
+html body .pl-inbx .pl-sg-st-busy{background:#eef4fb;color:#0b5cab}
+html body .pl-inbx .pl-sg-st-ok{background:#ebf7ee;color:#2e844a}
+html body .pl-inbx .pl-sg-st-err{background:#fdf0ef;color:#ba0517}
+html body .pl-inbx .pl-sg-spin{width:14px;height:14px;flex:none;border:2px solid #b8d2f0;border-top-color:#0b5cab;border-radius:50%;animation:plSgSpin .8s linear infinite}
+html body .pl-inbx .pl-sg-tick{width:18px;height:18px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#2e844a;color:#fff!important;font-size:12px}
+html body .pl-inbx .pl-sg-bad{width:18px;height:18px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#ba0517;color:#fff!important;font-size:12px}
+html body .pl-inbx .pl-sg-it.pl-sg-is-ok{border-left-color:#2e844a!important;background:#f7fcf8}
+html body .pl-inbx .pl-sg-it{transition:opacity .26s ease,transform .26s ease,height .2s ease,padding .2s ease,margin .2s ease,border-width .2s ease}
+html body .pl-inbx .pl-sg-it{box-sizing:border-box}
+html body .pl-inbx .pl-sg-it.pl-sg-out{opacity:0;transform:translateX(105%);pointer-events:none}
+html body .pl-inbx .pl-sg-it.pl-sg-gone{padding-top:0;padding-bottom:0;border-top-width:0;border-bottom-width:0;overflow:hidden}
+html body .pl-inbx .pl-sg-l{overflow-x:hidden}
+@keyframes plSgSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){html body .pl-inbx .pl-sg-spin{animation:none}html body .pl-inbx .pl-sg-it,html body .pl-inbx .pl-sg-it.pl-sg-out{transition:none}}
+/* Go to row (r113): the row the suggestion is about stays outlined and the field to fix is ringed until it loses focus (or 6 s). */
+html body tr.pl-goto>td{background:#fff8e1!important}
+html body tr.pl-goto>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
+html body td.pl-goto-cell{outline:2px solid #f59e0b;outline-offset:-2px;border-radius:4px}

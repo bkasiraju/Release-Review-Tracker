@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ReleaseIQ · What's new</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#050b16;overflow:hidden;font-family:"Salesforce Sans","Segoe UI",-apple-system,"Helvetica Neue",Arial,sans-serif;color:#e8f0fb}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden;background:radial-gradient(1200px 700px at 12% -10%,#12345f 0%,transparent 60%),radial-gradient(1000px 700px at 100% 110%,#2a1459 0%,transparent 60%),#07101f}
+#stage:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(120,170,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(120,170,255,.06) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse at 50% 40%,#000 30%,transparent 75%)}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5;animation:drift 14s ease-in-out infinite alternate}
+.o1{width:540px;height:540px;background:#1b96ff;left:-140px;top:160px}.o2{width:500px;height:500px;background:#8a4dff;right:-120px;top:-140px;animation-delay:-5s}
+@keyframes drift{to{transform:translate(70px,-40px) scale(1.15)}}
+header{position:relative;z-index:2;height:170px;padding:44px 72px 0;display:flex;align-items:center;gap:26px}
+h1{font-size:64px;font-weight:800;letter-spacing:-1.5px;line-height:1;background:linear-gradient(90deg,#fff 0%,#9fd0ff 55%,#c9a8ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 small{display:block;margin-top:12px;font-size:25px;font-weight:400;letter-spacing:0;color:#9db4d2;-webkit-text-fill-color:#9db4d2}
+.gold{margin-left:auto;margin-top:18px;padding:10px 24px;border-radius:999px;font-size:20px;font-weight:800;letter-spacing:.14em;color:#2b1a00;background:linear-gradient(100deg,#ffd76a,#ffb21e 45%,#ffe9a6 60%,#ffb21e);background-size:220% 100%;animation:sheen 3.6s linear infinite;box-shadow:0 10px 36px rgba(255,178,30,.4)}
+@keyframes sheen{to{background-position:-220% 0}}
+/* timeline */
+.line{position:absolute;z-index:2;left:72px;right:72px;top:196px;height:6px;border-radius:6px;background:rgba(160,200,255,.15)}
+.line i{position:absolute;inset:0;border-radius:6px;background:linear-gradient(90deg,#2ee6a6,#1b96ff,#b78bff,#ffb21e);transform-origin:left;transform:scaleX(0);animation:fill 3.4s cubic-bezier(.5,0,.2,1) .3s forwards}
+@keyframes fill{to{transform:scaleX(1)}}
+main{position:absolute;z-index:2;left:72px;right:72px;top:226px;bottom:96px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:24px}
+.card{position:relative;border-radius:24px;padding:22px 28px;background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.03));border:1px solid rgba(160,200,255,.2);box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden;opacity:0;transform:translateY(36px) scale(.97);animation:in .8s cubic-bezier(.2,.9,.25,1.1) forwards;animation-delay:calc(.5s + var(--i)*.5s)}
+.card:before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--c),transparent)}
+.card:after{content:"";position:absolute;width:240px;height:240px;right:-90px;top:-110px;border-radius:50%;background:radial-gradient(var(--c),transparent 68%);opacity:.3}
+@keyframes in{to{opacity:1;transform:none}}
+.card h2{position:relative;z-index:1;display:flex;align-items:baseline;gap:14px;font-size:32px;font-weight:800;color:#fff;margin-bottom:16px}
+.card h2 span{font-size:16px;font-weight:700;letter-spacing:.1em;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#cfe3ff;white-space:nowrap}
+.card.now h2 span{background:var(--c);color:#04121f;border-color:transparent;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(46,230,166,0)}0%{box-shadow:0 0 0 0 rgba(46,230,166,.55)}}
+ul{position:relative;z-index:1;list-style:none;display:flex;flex-direction:column;gap:14px}
+li{position:relative;padding-left:26px;font-size:23px;line-height:1.36;color:#c5d5ea;opacity:0;animation:rise .5s ease forwards;animation-delay:calc(.9s + var(--i)*.5s + var(--j)*.12s)}
+li:before{content:"";position:absolute;left:0;top:11px;width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 12px var(--c)}
+li b{color:#fff}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+footer{position:absolute;z-index:2;left:72px;right:72px;bottom:28px;height:48px;display:flex;align-items:center;gap:14px;font-size:20px;color:#7f97b6}
+footer b{color:#7cc4ff}
+.chip{display:inline-flex;align-items:center;gap:10px;padding:8px 18px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(160,200,255,.2)}
+.chip i{width:10px;height:10px;border-radius:50%;background:#2ee6a6;box-shadow:0 0 12px #2ee6a6}
+.top{position:absolute;right:20px;top:12px;z-index:5;display:flex;gap:22px}
+.top button{font-size:15px;color:#6f86a6;cursor:pointer;background:none;border:0;font-family:inherit}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.card,li{opacity:1;transform:none}.line i{transform:none}}
+/* light theme */
+html[data-theme=light],html[data-theme=light] body{background:#eef3fb}
+html[data-theme=light] #stage{background:radial-gradient(1200px 700px at 12% -10%,#cfe3ff 0%,transparent 60%),radial-gradient(1000px 700px at 100% 110%,#e3d6ff 0%,transparent 60%),#f6f9ff}
+html[data-theme=light] #stage:before{background-image:linear-gradient(rgba(40,90,170,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(40,90,170,.07) 1px,transparent 1px)}
+html[data-theme=light] .orb{opacity:.25}
+html[data-theme=light] h1{background:linear-gradient(90deg,#0b2a55 0%,#1b6fd1 55%,#7a49dc 100%);-webkit-background-clip:text;background-clip:text}
+html[data-theme=light] h1 small{color:#4a6283;-webkit-text-fill-color:#4a6283}
+html[data-theme=light] .card{background:linear-gradient(160deg,rgba(255,255,255,.96),rgba(255,255,255,.75));border-color:rgba(60,100,170,.2);box-shadow:0 14px 36px rgba(40,70,130,.14)}
+html[data-theme=light] .card:after{opacity:.16}
+html[data-theme=light] .card h2,html[data-theme=light] li b{color:#0b2a55}
+html[data-theme=light] .card h2 span{background:rgba(27,111,209,.08);border-color:rgba(27,111,209,.25);color:#1b4f99}
+html[data-theme=light] .card.now h2 span{background:#16b884;color:#fff}
+html[data-theme=light] li{color:#3b5576}
+html[data-theme=light] .line{background:rgba(40,90,170,.12)}
+html[data-theme=light] footer{color:#4a6283}html[data-theme=light] footer b{color:#1b5fb8}
+html[data-theme=light] .chip{background:rgba(255,255,255,.8);border-color:rgba(60,100,170,.2)}
+html[data-theme=light] .top button{color:#4a6283}
+</style></head><body>
+<div id="stage">
+<div class="orb o1"></div><div class="orb o2"></div>
+<header><h1>What's new<small>From 2.0.0-LIVE to 3.3.3-LIVE: faster GUS sync, executive slides, and agents that propose.</small></h1><span class="gold">3.3.3-LIVE</span></header>
+<div class="line"><i></i></div>
+<main>
+<article class="card" style="--i:0;--c:#2ee6a6"><h2>Faster, safer GUS sync<span>2.0.0-LIVE</span></h2><ul>
+<li style="--j:0">Save to GUS sends <b>6 to 10 epics at once</b> and slows down when GUS pushes back.</li>
+<li style="--j:1">Pull from GUS: a <b>Dashboard / GUS choice per row</b>; a row GUS refused gets <b>Retry</b>.</li>
+<li style="--j:2">Your <b>drag order is the ranking</b> everywhere, shared and kept.</li></ul></article>
+<article class="card" style="--i:1;--c:#b78bff"><h2>Executive Slides<span>2.0.0-LIVE</span></h2><ul>
+<li style="--j:0"><b>V1 readout</b>: wins, plans, dependencies and risks per team, with a <b>PowerPoint download</b>.</li>
+<li style="--j:1"><b>V2 executive review</b>: accomplishments, recent issues and a flagship priority, as a <b>standalone HTML</b> file.</li>
+<li style="--j:2">Full-screen epic view: <b>Prev / Next</b> by outcome, with arrow keys.</li></ul></article>
+<article class="card" style="--i:2;--c:#1fd0e8"><h2>No lost edits<span>2.2.2-LIVE</span></h2><ul>
+<li style="--j:0">An edit not yet sent when a tab closes is <b>taken over by another open planner</b>.</li>
+<li style="--j:1"><b>Save as my default view</b>: your own Group by, per person.</li>
+<li style="--j:2">The SMART goal saves at once and <b>retries GUS in the background</b>.</li></ul></article>
+<article class="card" style="--i:3;--c:#ffb21e"><h2>Above / below the line<span>r110 · r111</span></h2><ul>
+<li style="--j:0"><b>BTL rows amber, ABL green</b>; grouped views start collapsed.</li>
+<li style="--j:1">BTL <b>removes the epic from its GUS planned release</b>; ABL tags it back.</li>
+<li style="--j:2"><b>Suggestions inbox</b>: plan checks against GUS, each with its evidence.</li></ul></article>
+<article class="card" style="--i:4;--c:#7aa7ff"><h2>Agent skills<span>r111 · r112</span></h2><ul>
+<li style="--j:0"><b>Six read-only skills</b>: ask, hygiene, onboard, capacity, monthly review, exec readout.</li>
+<li style="--j:1">One <b>downloadable zip</b> with an installer and checksum.</li>
+<li style="--j:2">Epic deck outcome slide: <b>goal, epics, expandable workstreams</b>.</li></ul></article>
+<article class="card now" style="--i:5;--c:#2ee6a6"><h2>Clear approvals<span>NEW · r113</span></h2><ul>
+<li style="--j:0">Each suggestion shows a <b>spinner, then ✓ Done</b> when GUS has the change.</li>
+<li style="--j:1">Dismissed or done cards <b>swipe out in place</b>: the dialog stays open.</li>
+<li style="--j:2"><b>Go to row</b> opens the outcome and puts the cursor in the field to fix; the deck shows the <b>full SMART goal</b>.</li></ul></article>
+</main>
+<footer><span class="chip"><i></i>GUS stays the source of truth</span><span class="chip"><i></i>Agents propose, <b>people approve</b></span><span class="chip"><i></i>Every output shows its evidence</span></footer>
+<div class="top"><button id="theme" onclick="toggleTheme()" title="Switch dark / light (T)">◐ light</button><button onclick="play()" title="Replay (R)">↻ replay</button></div>
+</div>
+<script>if(parent!==window)addEventListener('keydown',e=>{if(['ArrowRight','ArrowLeft','PageDown','PageUp','Home','End'].includes(e.key)){e.preventDefault();parent.postMessage({riq:e.key},'*');}else if(e.key==='f'||e.key==='F'){e.stopImmediatePropagation();parent.postMessage({riq:'f'},'*');}},true);</script>
+<script>
+const st=document.getElementById('stage');
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);st.style.transform='translate(-50%,-50%) scale('+s+')';}
+addEventListener('resize',fit);fit();
+function play(){document.querySelectorAll('.card,li,.line i').forEach(e=>{e.style.animation='none';e.offsetWidth;e.style.animation='';});}
+const root=document.documentElement,tb=document.getElementById('theme');
+function setTheme(t){root.dataset.theme=t;tb.textContent=t==='light'?'◐ dark':'◐ light';try{localStorage.setItem('riq-theme',t);}catch(_){}}
+function toggleTheme(){setTheme(root.dataset.theme==='light'?'dark':'light');}
+setTheme((()=>{try{return localStorage.getItem('riq-theme');}catch(_){return null;}})()||'light');
+addEventListener('keydown',e=>{if(e.key==='t'||e.key==='T')toggleTheme();if(e.key==='r'||e.key==='R')play();});
+</script><script>if(parent!==window&&typeof setTheme==='function'){const _s=setTheme;window.setTheme=function(t){_s(t);parent.postMessage({riq:'theme',t},'*');};addEventListener('message',e=>{const t=e.data&&e.data.riqTheme;if(t&&document.documentElement.dataset.theme!==t)_s(t);});}</script>
+</body></html>

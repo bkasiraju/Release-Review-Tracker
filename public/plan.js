@@ -2433,7 +2433,7 @@ function drawPlanner(){
     P.gkeys=[];
     // A group seen for the first time starts collapsed, unless it holds the epic being edited (an edit that moves the epic into a new group keeps it in view).
     const hot=(()=>{const a=document.activeElement;return a&&P.el&&P.el.contains(a)?a.closest('tr[data-e]')?.dataset.e:null;})();
-    const seenOpen=(k,es)=>{const sn=P.colSeen||(P.colSeen=new Set());if(!sn.has(k)&&hot&&es.some(e=>e.id===hot)){sn.add(k);fold.delete(k);return true;}return !foldSeen(fold,k).has(k);};
+    const seenOpen=(k,es)=>{const sn=P.colSeen||(P.colSeen=new Set());if(P.reveal&&es.some(e=>e.id===P.reveal)){sn.add(k);fold.delete(k);return true;}if(!sn.has(k)&&hot&&es.some(e=>e.id===hot)){sn.add(k);fold.delete(k);return true;}return !foldSeen(fold,k).has(k);};
     if(GROUPS[V.group]){
       const by=new Map();shown.forEach(e=>{const [k,label,ord]=gOf(e);if(!by.has(k))by.set(k,{label,ord,k,es:[]});by.get(k).es.push(e);});
       // Grouped by outcome, groups (and the measures and epics inside them) still follow the HRP measure number: M1.1.1 < M1.2.4 < M1.2.10 < M2.2.1.
@@ -2761,6 +2761,30 @@ function onClick(ev){
 // ── Dialogs ─────────────────────────────────────────────────────────────────
 let modal=null;
 /** "SMART goal missing" in lists and dialogs: leave the dialog and jump to that epic's row in the planner. */
+// Go to row (Suggestions inbox): open the project, the group (grouped views) and the epic, clear filters only if they hide the row,
+// then highlight the epic or workstream row and focus the field the suggestion is about, ready to edit.
+const SG_FIELD={'ws-no-days':'days','ws-no-engineer':'engs','epic-no-owner':'owners','epic-no-release':'release','epic-no-project':'project','ws-duplicate':'ws','drift-ws':'ws','drift-epic':'name'};
+const GOTO_FOCUS='input:not([type=hidden]):not(:disabled):not([tabindex="-1"]),select:not(.cs-native):not(:disabled):not([tabindex="-1"]),textarea:not(:disabled),button:not(:disabled):not([tabindex="-1"]),[contenteditable="true"]';
+function gotoRow(id,wid,rule){const ee=findE(id);closeModal();hideTip();setTab('plan');if(!ee)return;
+  setCollapsed('p:'+ee.projectId,false);setCollapsed('e:'+id,false);P.epicsOpen=false;P.reveal=id;
+  const inDom=()=>wid?(P.el.querySelector(`tr[data-wr="${CSS.escape(wid)}"]`)||P.el.querySelector(`td[data-w="${CSS.escape(wid)}"]`)?.closest('tr')):P.el.querySelector(`tr[data-e="${CSS.escape(id)}"]:not([data-wr])`);
+  // Big plans (WIN_MIN+ rows) keep only the rows near the scroll position in the DOM: find the row in P.win, scroll to it, then sync the window.
+  const inWin=()=>{const W=P.win;if(!W)return -1;return W.rows.findIndex(h=>{const tag=h.slice(0,h.indexOf('>'));return wid?(tag.includes(`data-wr="${wid}"`)||h.includes(`data-w="${wid}"`)):(tag.includes(`data-e="${id}"`)&&!tag.includes('data-wr='));});};
+  const bring=i=>{const W=P.win,wrap=P.el.querySelector('.pl-grid-wrap'),tb=wrap&&wrap.querySelector('tbody');if(!W||!tb)return;const y=W.pre[i];
+    if(wrap.scrollHeight>wrap.clientHeight+1)wrap.scrollTop=Math.max(0,y-wrap.clientHeight/2);else window.scrollTo({top:Math.max(0,tb.getBoundingClientRect().top+scrollY+y-innerHeight/2)});winSync(true);};
+  const find=()=>{let r=inDom();if(r)return r;const i=inWin();if(i<0)return null;bring(i);return inDom();};
+  let row=null;
+  try{drawPlanner();wire();row=find();
+    if(!row&&inWin()<0&&filtersOn(P.view)){const V=P.view;V.q='';V.col={};V.tok=[];V.chatPid='';MF.forEach(k=>{V[k]=[];});saveFilters();drawTools();drawSummary();drawPlanner();wire();row=find();if(row)window.toast?.('Filters were cleared to show this row.',false);}}
+  finally{P.reveal=null;}
+  if(!row){window.toast?.('That row is not in the plan any more. Refresh the suggestions.',true);return;}
+  const c=SG_FIELD[rule],cell0=c&&(wid?row.querySelector(`td.c-${c}[data-w="${CSS.escape(wid)}"]`):row.querySelector(`td.c-${c}`)),ctl=cell0&&cell0.querySelector(GOTO_FOCUS),cell=ctl?cell0:null,
+    tgt=ctl||row.querySelector(`[data-f="name"]${wid?'':':not([data-w] *)'}`)||row.querySelector(GOTO_FOCUS);
+  clearTimeout(P.gotoT);P.el.querySelectorAll('.pl-goto').forEach(x=>x.classList.remove('pl-goto'));P.el.querySelectorAll('.pl-goto-cell').forEach(x=>x.classList.remove('pl-goto-cell'));
+  row.scrollIntoView({block:'center'});row.classList.remove('pl-flash');void row.offsetWidth;row.classList.add('pl-flash','pl-goto');if(cell)cell.classList.add('pl-goto-cell');
+  if(tgt){tgt.focus({preventScroll:true});if(tgt.select&&tgt.tagName==='INPUT')tgt.select();}
+  if(c&&!cell)window.toast?.('The row is highlighted. Its field for this suggestion is not shown in this view.',false);
+  setTimeout(()=>row.classList.remove('pl-flash'),2600);P.gotoT=setTimeout(()=>{row.classList.remove('pl-goto');cell&&cell.classList.remove('pl-goto-cell');},6000);}
 function gotoMissingGoal(id){const ee=findE(id);closeModal();hideTip();setTab('plan');if(ee){setCollapsed('p:'+ee.projectId,false);setCollapsed('e:'+id,false);}P.epicsOpen=false;drawPlanner();wire();const row=P.el.querySelector(`[data-e="${id}"]`);if(row){row.scrollIntoView({block:'center'});row.classList.add('pl-flash');setTimeout(()=>row.classList.remove('pl-flash'),2600);}}
 document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('[data-sg-miss]');if(m){e.preventDefault();gotoMissingGoal(m.dataset.sgMiss);}});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const m=e.target.closest&&e.target.closest('[data-sg-miss]');if(m){e.preventDefault();gotoMissingGoal(m.dataset.sgMiss);}});
@@ -2768,10 +2792,12 @@ function closeModal(){if(!modal)return false;document.removeEventListener('keydo
 /* Suggestions inbox (r111): the one place where agent work becomes real. Hygiene checks (backend/hygiene.js, live GUS reads) and imported agent
  * proposals (releaseiq-monthly-review) are listed with their evidence. A person approves, edits or dismisses each one; nothing changes before that.
  * Approve uses the planner's own edit paths (owner, Pull from GUS, Save to GUS), so GUS is written only the way it always is. */
-const SG={n:null,team:'',at:0,last:null,hiddenOpen:false};
+const SG={n:null,team:'',at:0,last:null,hiddenOpen:false,st:new Map()};   // st: suggestion key -> {s:'busy'|'ok'|'err', t:text} while an approved action runs (shown on its card)
+const SG_ST_ICON={busy:'<span class="pl-sg-spin" aria-hidden="true"></span>',ok:'<span class="pl-sg-tick" aria-hidden="true">✓</span>',err:'<span class="pl-sg-bad" aria-hidden="true">!</span>'};
+const sgStatus=k=>{const x=SG.st.get(k);return x?`<div class="pl-sg-st pl-sg-st-${x.s}" role="status" aria-live="polite">${SG_ST_ICON[x.s]||''}<span>${esc(x.t)}</span></div>`:'';};
 const SG_SEV=[['high','High'],['medium','Medium'],['low','Low']];
 function sgBadge(){const b=document.getElementById('pl-inbox');if(!b)return;const s=b.querySelector('.pl-ib-n');if(!s)return;const n=SG.team===H.team.Id?SG.n:null;s.textContent=n?String(n):'';s.hidden=!n;b.setAttribute('aria-label','Suggestions'+(n?': '+n+' to review':''));}
-async function sgLoad(){const tid=H.team.Id,r=await call('suggest-list',{teamId:tid});if(H.team.Id!==tid)return null;SG.team=tid;SG.at=Date.now();SG.last=r;SG.n=(r.findings||[]).length;sgBadge();return r;}
+async function sgLoad(){const tid=H.team.Id,r=await call('suggest-list',{teamId:tid});if(H.team.Id!==tid)return null;SG.team=tid;SG.at=Date.now();SG.last=r;for(const [k,x] of SG.st)if(x.s!=='busy')SG.st.delete(k);SG.n=(r.findings||[]).length;sgBadge();return r;}
 /** Count for the badge: once per team every 10 minutes, after the plan has loaded (a few read-only GUS queries). */
 function sgSoon(){const tid=H.team.Id;let n=0;const t=setInterval(()=>{if(H.team.Id!==tid||++n>40){clearInterval(t);return;}if(!P.plan)return;clearInterval(t);if(SG.team===tid&&Date.now()-SG.at<600000){sgBadge();return;}sgLoad().catch(()=>{});},1500);}
 function sgVal(v){if(v==null||v==='')return '—';if(Array.isArray(v))return v.length?v.map(sgVal).join(', '):'—';if(typeof v==='object')return Object.entries(v).map(([k,x])=>k+': '+sgVal(x)).join('; ');return String(v);}
@@ -2797,7 +2823,7 @@ function sgActions(f){
 function sgItem(f){
   const links=[f.epic&&f.epic.link?`<a href="${esc(f.epic.link)}" target="_blank" rel="noopener">Epic in GUS</a>`:'',f.workstream&&f.workstream.link?`<a href="${esc(f.workstream.link)}" target="_blank" rel="noopener">Story in GUS</a>`:''].filter(Boolean).join(' · ');
   const draft=f.rule==='monthly-draft'?`<label class="pl-sg-lbl">Draft ${esc(f.evidence.month)} update (edit before approving)<textarea rows="5" maxlength="4000" data-sg-text="${esc(f.key)}">${esc(f.evidence.text||'')}</textarea></label><small>Approving saves it as the Release Review draft. It reaches GUS only when someone opens it in Release Review and selects Save update.${f.source?' Drafted by '+esc(f.source)+'.':''}</small>`:'';
-  return `<li class="pl-sg-it pl-sg-${esc(f.severity)}" data-sg-item="${esc(f.key)}"><div class="pl-sg-h"><span class="pl-sg-chip">${esc(f.rule)}</span><b>${esc(f.what)}</b></div><div class="pl-sg-about">${esc(f.about)}</div>${sgEvidence(f)}${draft}${f.proposal&&f.rule!=='monthly-draft'?`<div class="pl-sg-prop"><b>Proposed:</b> ${esc(f.proposal.action)}${f.proposal.value&&f.rule!=='epic-no-owner'?' ('+esc(f.proposal.value)+')':''}</div>`:''}${links?`<div class="pl-sg-links">${links}</div>`:''}<div class="pl-sg-acts">${sgActions(f)}</div></li>`;
+  return `<li class="pl-sg-it pl-sg-${esc(f.severity)}${SG.st.has(f.key)?' pl-sg-is-'+SG.st.get(f.key).s:''}" data-sg-item="${esc(f.key)}"><div class="pl-sg-h"><span class="pl-sg-chip">${esc(f.rule)}</span><b>${esc(f.what)}</b></div><div class="pl-sg-about">${esc(f.about)}</div>${sgEvidence(f)}${draft}${f.proposal&&f.rule!=='monthly-draft'?`<div class="pl-sg-prop"><b>Proposed:</b> ${esc(f.proposal.action)}${f.proposal.value&&f.rule!=='epic-no-owner'?' ('+esc(f.proposal.value)+')':''}</div>`:''}${links?`<div class="pl-sg-links">${links}</div>`:''}${sgStatus(f.key)}${(SG.st.get(f.key)||{}).s==='busy'||(SG.st.get(f.key)||{}).s==='ok'?'':`<div class="pl-sg-acts">${sgActions(f)}</div>`}</li>`;
 }
 function sgBody(r){
   if(!r)return '<p role="status">Checking the plan against GUS…</p>';
@@ -2812,8 +2838,24 @@ function sgPaint(el,r,keep){const mb=el&&el.querySelector('#pl-mb');if(!mb)retur
 async function openInbox(opener){
   const el=openModal('Suggestions',sgBody(SG.team===H.team.Id?SG.last:null),opener,true);el.querySelector('.pl-modal').classList.add('pl-inbx');
   const find=k=>((SG.last&&SG.last.findings)||[]).find(f=>f.key===k);
-  const reload=async()=>{const top=sgPaint(el,null);try{sgPaint(el,await sgLoad(),top);}catch(e){el.querySelector('#pl-mb').innerHTML=`<div class="note warning">Could not load suggestions: ${esc(e.message||e)}</div>`;}};
+  const reload=async quiet=>{const top=quiet?null:sgPaint(el,null);try{sgPaint(el,await sgLoad(),top||undefined);}catch(e){el.querySelector('#pl-mb').innerHTML=`<div class="note warning">Could not load suggestions: ${esc(e.message||e)}</div>`;}};
   const done=async(k,how)=>{await call('suggest-resolve',{teamId:H.team.Id,key:k,how});await reload();};
+  // Progress on the card itself: a spinner while the change runs, a tick when it is confirmed, then the card leaves the list (it stays under Dismissed and done).
+  const card=(k,st,t)=>{if(st)SG.st.set(k,{s:st,t});else SG.st.delete(k);const li=el.querySelector(`[data-sg-item="${CSS.escape(k)}"]`),f=find(k);if(li&&f){const n=document.createElement('div');n.innerHTML=sgItem(f);li.replaceWith(n.firstElementChild);}};
+  const finish=async(k,how,t)=>{card(k,'ok',t);
+    await Promise.all([wait(2200),call('suggest-resolve',{teamId:H.team.Id,key:k,how}).catch(()=>{/* GUS already has the change: the check clears on the next refresh anyway */})]);SG.st.delete(k);await drop(k,{kind:'resolved',note:how});};
+  // Take one card out of the open list in place (swipe right, then the gap closes): no refetch, no repaint, the dialog stays open and keeps its scroll.
+  const drop=async(k,mark)=>{const li=el.querySelector(`.pl-sg-l:not(.pl-sg-hid) [data-sg-item="${CSS.escape(k)}"]`);
+    if(li){const ul=li.parentNode,g=parseFloat(getComputedStyle(ul).rowGap)||0,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(!still){li.style.height=li.offsetHeight+'px';li.classList.add('pl-sg-out');await wait(260);li.classList.add('pl-sg-gone');li.style.height='0px';li.style.marginBottom=(-g)+'px';await wait(220);}
+      li.remove();const h=ul.previousElementSibling,n=ul.querySelectorAll('.pl-sg-it').length;
+      if(!n){ul.remove();h&&h.classList.contains('pl-sg-g')&&h.remove();}else{const c=h&&h.querySelector('span');if(c)c.textContent=n;}}
+    const r=SG.last;if(r){const f=(r.findings||[]).find(x=>x.key===k);r.findings=(r.findings||[]).filter(x=>x.key!==k);
+      if(f){r.hidden=(r.hidden||0)+1;(r.hiddenList=r.hiddenList||[]).unshift({key:k,what:f.what,rule:f.rule,mark:{kind:mark.kind,at:new Date().toISOString(),note:mark.note||''}});}
+      const tb=el.querySelector('[data-sg-do="hidden"]');if(tb)tb.textContent=`${SG.hiddenOpen?'Hide':'Show'} dismissed and done (${r.hidden})`;
+      else if(r.hidden){const t=el.querySelector('.pl-sg-tools');t&&t.insertAdjacentHTML('beforeend',`<button type="button" class="text-button" data-sg-do="hidden">Show dismissed and done (${r.hidden})</button>`);}
+      if(!r.findings.length&&!el.querySelector('.pl-sg-empty')){const t=el.querySelector('.pl-sg-tools');t&&t.insertAdjacentHTML('afterend','<p class="pl-sg-empty">Nothing to review. The plan matches GUS for every check that ran.</p>');}
+      SG.n=r.findings.length;sgBadge();if(SG.hiddenOpen)sgPaint(el,r);}};
   el.addEventListener('change',async ev=>{const inp=ev.target.closest('[data-sg-file]');if(!inp||!inp.files[0])return;try{const j=JSON.parse(await inp.files[0].text()),proposals=Array.isArray(j)?j:(j&&j.proposals);if(!Array.isArray(proposals))throw Error('The file has no "proposals" list.');const r=await call('suggest-import',{teamId:H.team.Id,proposals});window.toast?.(`${r.imported} proposal${r.imported===1?'':'s'} added to the inbox for review.`,false);await reload();}catch(e){window.toast?.('Import failed: '+(e.message||e),true);}finally{inp.value='';}});
   el.addEventListener('click',async ev=>{
     const btn=ev.target.closest('[data-sg-do]');if(!btn||btn.disabled)return;const act=btn.dataset.sgDo,k=btn.dataset.sgKey,f=k&&find(k);
@@ -2822,22 +2864,28 @@ async function openInbox(opener){
     if(act==='hidden'){SG.hiddenOpen=!SG.hiddenOpen;sgPaint(el,SG.last);return;}
     btn.disabled=true;
     try{
-      if(act==='undo'){await call('suggest-dismiss',{teamId:H.team.Id,key:k,undo:true});await reload();return;}
+      if(act==='undo'){await call('suggest-dismiss',{teamId:H.team.Id,key:k,undo:true});const li=btn.closest('.pl-sg-it');if(li){li.classList.add('pl-sg-out');await wait(260);}await reload(true);return;}
       if(!f)throw Error('This suggestion is no longer listed. Refresh.');
-      if(act==='dismiss'){await call('suggest-dismiss',{teamId:H.team.Id,key:k});window.toast?.('Dismissed. It comes back if the evidence changes.',false);await reload();return;}
-      if(act==='goto'){const id=f.epic.id,wid=f.workstream&&f.workstream.id;gotoMissingGoal(id);if(wid){const w=P.el.querySelector(`[data-w="${wid}"]`);if(w){w.scrollIntoView({block:'center'});w.classList.add('pl-flash');setTimeout(()=>w.classList.remove('pl-flash'),2600);}}return;}
+      if(act==='dismiss'){await call('suggest-dismiss',{teamId:H.team.Id,key:k});await drop(k,{kind:'dismissed'});window.toast?.('Dismissed. It comes back if the evidence changes.',false);return;}
+      if(act==='goto'){gotoRow(f.epic.id,f.workstream&&f.workstream.id,f.rule);return;}
       if(act==='pull'){closeModal();document.getElementById('pl-refresh-gus')?.click();return;}
       if(act==='push'){closeModal();cadPush(true);window.toast?.('Resending waiting edits to GUS.',false);return;}
       if(act==='untag'){const e=findE(f.epic.id);if(!e||e.line!=='BTL'||!e.gusId)throw Error('The epic is not BTL any more. Refresh.');
         if(!P.gsnap)snapGus();const sn=gusSnap(e);P.gsnap.set(e.gusId,JSON.stringify({...sn,releaseId:'gus'}));   // GUS still has a release: only the release differs, so only it is sent
-        cadMark(['e:'+e.id]);queueSave(0);await flush(true);gsPush();window.toast?.('Removing it from the planned release in GUS. The suggestion clears once GUS confirms; it is tagged again if you set it back to ABL.',false);return;}
+        const rel=(f.evidence&&f.evidence.gus&&f.evidence.gus.plannedRelease)||'the planned release';
+        card(k,'busy',`Removing it from ${rel} in GUS…`);
+        try{cadMark(['e:'+e.id]);queueSave(0);await flush(true);const held=!!(P.run&&P.run.mine&&P.run.state==='running');await gsPush();if(held){card(k,'err','A Save to GUS run is in progress. This change is sent when it ends; select Refresh then to confirm.');return;}}
+        catch(x){card(k,'err','Could not send it to GUS: '+String(x&&x.message||x)+'. Try again.');return;}
+        const fail=(P.gsFail||new Map()).has(e.gusId);
+        if(fail||cadPending().has(e.id)){card(k,'err',fail?'GUS did not accept the change for this epic. See the sync messages, then try again.':'It is not in GUS yet: it is still waiting to be sent. Try again in a moment.');return;}
+        await finish(k,'approved: removed from the GUS planned release',`Done: removed from ${rel} in GUS.`);return;}
       if(act==='owner'){const e=findE(f.epic.id);if(!e)throw Error('The epic is no longer in the plan.');if((e.owners||[]).length)throw Error('The epic has an owner now. Refresh.');
         const m=P.members.find(u=>String(u.id).slice(0,15)===String(f.proposal.ownerId).slice(0,15)),id=m?m.id:f.proposal.ownerId;
-        e.owners=[id];e.ownerNames=[m?m.name:f.proposal.value];drawSummary();drawKeep();queueSave();await done(k,'approved: owner set to the GUS Development Lead');window.toast?.('Owner set. The plan saves as usual.',false);return;}
+        e.owners=[id];e.ownerNames=[m?m.name:f.proposal.value];drawSummary();drawKeep();card(k,'busy','Setting the owner…');queueSave(0);await flush(true);if(/^(error|conflict|dirty)$/.test(String(P.state||''))){card(k,'err','The plan did not save, so the owner is not set yet. Try again.');return;}await finish(k,'approved: owner set to the GUS Development Lead','Done: owner set to '+(m?m.name:f.proposal.value)+'.');return;}
       if(act==='draft'){const ta=el.querySelector(`[data-sg-text="${CSS.escape(k)}"]`),text=ta?ta.value:f.evidence.text;
         let r=await call('suggest-approve-draft',{teamId:H.team.Id,key:k,text});
         if(r&&r.conflict){const ok=await H.confirm({title:'A draft already exists',message:`There is already a saved ${r.month} draft for this epic:\n\n${String(r.existing).slice(0,600)}\n\nReplace it with this one?`,ok:'Replace',cancel:'Keep existing',danger:true});if(!ok)return;r=await call('suggest-approve-draft',{teamId:H.team.Id,key:k,text,replace:true});}
-        window.toast?.('Saved as the Release Review draft. Open it in Release Review and select Save update to send it to GUS.',false);await reload();return;}
+        if(f.evidence)f.evidence.text=text;card(k,'ok','Done: saved as the Release Review draft. Open it in Release Review and select Save update to send it to GUS.');await wait(2600);SG.st.delete(k);await drop(k,{kind:'resolved',note:'approved: saved as the Release Review draft'});return;}
     }catch(e){window.toast?.(String(e.message||e),true);}
     finally{btn.disabled=false;}
   });

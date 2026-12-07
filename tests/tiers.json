@@ -27,7 +27,8 @@
       "suggest.test.js"
     ],
     "browser": [
-      "browser_must_planner.py"
+      "browser_must_planner.py",
+      "browser_goto_window.py"
     ]
   },
   "goodToHave": {
