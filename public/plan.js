@@ -2792,7 +2792,7 @@ function closeModal(){if(!modal)return false;document.removeEventListener('keydo
 /* Suggestions inbox (r111): the one place where agent work becomes real. Hygiene checks (backend/hygiene.js, live GUS reads) and imported agent
  * proposals (releaseiq-monthly-review) are listed with their evidence. A person approves, edits or dismisses each one; nothing changes before that.
  * Approve uses the planner's own edit paths (owner, Pull from GUS, Save to GUS), so GUS is written only the way it always is. */
-const SG={n:null,team:'',at:0,last:null,hiddenOpen:false,st:new Map(),type:'',sel:new Set(),run:false};   // type: the type filter ('' = all); sel: selected suggestion keys (bulk actions, r115)   // st: suggestion key -> {s:'busy'|'ok'|'err', t:text} while an approved action runs (shown on its card)
+const SG={n:null,team:'',at:0,last:null,hiddenOpen:false,st:new Map(),type:'',sel:new Set(),run:false,q:Promise.resolve()};   // type: the type filter ('' = all); sel: selected suggestion keys (bulk actions, r115)   // st: suggestion key -> {s:'busy'|'ok'|'err', t:text} while an approved action runs (shown on its card)
 const SG_ST_ICON={busy:'<span class="pl-sg-spin" aria-hidden="true"></span>',ok:'<span class="pl-sg-tick" aria-hidden="true">✓</span>',err:'<span class="pl-sg-bad" aria-hidden="true">!</span>'};
 const sgStatus=k=>{const x=SG.st.get(k);return x?`<div class="pl-sg-st pl-sg-st-${x.s}" role="status" aria-live="polite">${SG_ST_ICON[x.s]||''}<span>${esc(x.t)}</span></div>`:'';};
 const SG_SEV=[['high','High'],['medium','Medium'],['low','Low']];
@@ -2876,9 +2876,8 @@ async function openInbox(opener){
   const el=openModal('Suggestions',sgBody(SG.team===H.team.Id?SG.last:null),opener,true);el.querySelector('.pl-modal').classList.add('pl-inbx');if(H.team&&H.team.Name)el.querySelector('#pl-mt').insertAdjacentHTML('afterend',`<small class="pl-sg-sub">${esc(H.team.Name)}</small>`);
   const find=k=>((SG.last&&SG.last.findings)||[]).find(f=>f.key===k);
   // Every suggest-* write rewrites the team's whole suggestion record (revision check, no lock), so they run one at a time: parallel writes could drop each other's marks.
-  let chain=Promise.resolve();const write=(a,d)=>{const p=chain.then(()=>call(a,d));chain=p.catch(()=>{});return p;};
+  const write=(a,d)=>{const p=SG.q.then(()=>call(a,d));SG.q=p.catch(()=>{});return p;};   // SG.q is module level: a reopened inbox waits for the earlier run
   const reload=async quiet=>{const top=quiet?null:sgPaint(el,null);try{sgPaint(el,await sgLoad(),top||undefined);}catch(e){el.querySelector('#pl-mb').innerHTML=`<div class="note warning">Could not load suggestions: ${esc(e.message||e)}</div>`;}};
-  const done=async(k,how)=>{await write('suggest-resolve',{teamId:H.team.Id,key:k,how});await reload();};
   // Progress on the card itself: a spinner while the change runs, a tick when it is confirmed, then the card leaves the list (it stays under Dismissed and done).
   const card=(k,st,t)=>{if(st)SG.st.set(k,{s:st,t});else SG.st.delete(k);const li=el.querySelector(`[data-sg-item="${CSS.escape(k)}"]`),f=find(k);if(li&&f){const n=document.createElement('div');n.innerHTML=sgItem(f);li.replaceWith(n.firstElementChild);}};
   const finish=async(k,how,t)=>{card(k,'ok',t);
@@ -2924,7 +2923,7 @@ async function openInbox(opener){
     if(f.evidence)f.evidence.text=text;card(k,'ok','Done: saved as the Release Review draft. Open it in Release Review and select Save update to send it to GUS.');await wait(2600);SG.st.delete(k);await drop(k,{kind:'resolved',note:'approved: saved as the Release Review draft'});};
   el.addEventListener('change',ev=>{const p=ev.target.closest('[data-sg-pick]');if(p){if(p.checked)SG.sel.add(p.dataset.sgPick);else SG.sel.delete(p.dataset.sgPick);sgBulkSync(el);return;}
     const a=ev.target.closest('[data-sg-all]');if(a){el.querySelectorAll('.pl-sg-l:not(.pl-sg-hid) .pl-sg-pick').forEach(x=>{x.checked=a.checked;if(a.checked)SG.sel.add(x.dataset.sgPick);else SG.sel.delete(x.dataset.sgPick);});sgBulkSync(el);}});
-  el.addEventListener('change',async ev=>{const inp=ev.target.closest('[data-sg-file]');if(!inp||!inp.files[0])return;try{const j=JSON.parse(await inp.files[0].text()),proposals=Array.isArray(j)?j:(j&&j.proposals);if(!Array.isArray(proposals))throw Error('The file has no "proposals" list.');const r=await call('suggest-import',{teamId:H.team.Id,proposals});window.toast?.(`${r.imported} proposal${r.imported===1?'':'s'} added to the inbox for review.`,false);await reload();}catch(e){window.toast?.('Import failed: '+(e.message||e),true);}finally{inp.value='';}});
+  el.addEventListener('change',async ev=>{const inp=ev.target.closest('[data-sg-file]');if(!inp||!inp.files[0])return;try{const j=JSON.parse(await inp.files[0].text()),proposals=Array.isArray(j)?j:(j&&j.proposals);if(!Array.isArray(proposals))throw Error('The file has no "proposals" list.');const r=await write('suggest-import',{teamId:H.team.Id,proposals});window.toast?.(`${r.imported} proposal${r.imported===1?'':'s'} added to the inbox for review.`,false);await reload();}catch(e){window.toast?.('Import failed: '+(e.message||e),true);}finally{inp.value='';}});
   el.addEventListener('click',async ev=>{
     const ft=ev.target.closest('[data-sg-type]');if(ft){SG.type=ft.dataset.sgType;SG.sel.clear();sgPaint(el,SG.last,[0,0]);return;}
     const btn=ev.target.closest('[data-sg-do]');if(!btn||btn.disabled)return;const act=btn.dataset.sgDo,k=btn.dataset.sgKey,f=k&&find(k);
@@ -2955,7 +2954,7 @@ async function openInbox(opener){
       if(act==='owner'){await ownerMany([f]);return;}
       if(act==='draft'){await draftOne(f,true);return;}
     }catch(e){window.toast?.(String(e.message||e),true);}
-    finally{btn.disabled=false;if(/^bulk-/.test(act)){SG.run=false;sgBulkSync(el);}}
+    finally{btn.disabled=false;if(/^bulk-/.test(act)){SG.run=false;for(const [k,v] of [...SG.st])if(v.s==='busy'&&v.t==='Queued…')card(k,'err','Not run: the bulk action stopped early. Try again.');sgBulkSync(el);}}
   });
   if(!(SG.team===H.team.Id&&SG.last&&Date.now()-SG.at<60000))reload();
 }

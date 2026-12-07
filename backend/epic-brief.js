@@ -47,8 +47,8 @@ async function brief({sf,store,service},b){
   const fp=fpOf(months),old=await store.get('settings',key(id)),hit=old&&old.epicBrief;
   if(!(b&&b.fresh===true)&&hit&&hit.fingerprint===fp&&Array.isArray(hit.months))return {months:hit.months,generatedAt:hit.generatedAt,cached:true,ai:true};
   if(typeof sf?.einsteinPromptGeneration!=='function')return {months:[],note:'GUS Apps AI is unavailable. Open Summary to read the monthly updates.'};
-  // One shared deadline for both attempts, inside the 25 s GUS Apps request limit (same pattern as backend/monthly.js).
-  let out=null;const deadline=Date.now()+20000;
+  // One shared 16 s deadline for both attempts, leaving room for the store reads and the cache save inside the 25 s GUS Apps request limit (same pattern as backend/monthly.js).
+  let out=null;const deadline=Date.now()+16000;
   for(let i=0;i<2&&!out;i++){const left=deadline-Date.now();if(left<2000)break;
     try{const res=await timebox(sf.einsteinPromptGeneration(prompt(months)),left,Error('timeout'));
       const raw=String((res&&res.generations&&res.generations[0]&&res.generations[0].text)||(res&&res.text)||(typeof res==='string'?res:'')),j=/\{[\s\S]*\}/.exec(raw);
