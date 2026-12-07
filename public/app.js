@@ -371,10 +371,10 @@ async function fetchRelease(target,button,silent=false,automatic=false,parentMet
   const start=await api('fetch',{releaseId,automatic},metric);if(start.release){const i=state.releases.findIndex(r=>r.id===releaseId);if(i>=0)state.releases[i]=start.release;}if(start.cached){metric.detail='Shared cache reused · live GUS fetch skipped';await reload(metric);return;}metric.realSync=true;let done=0;
   /* Pages of FETCH_PAGE epics (one GUS query each): 24 epics are 5 requests, not 24, so a refresh on page load no longer trips the GUS Apps rate limit (HTTP 429). */
   const ids=start.release.epicIds,pages=[];for(let c=0;c<ids.length;c+=FETCH_PAGE)pages.push(c);
-  const runPage=cursor=>background.add('epic:'+ids[cursor],async()=>{const n=Math.min(FETCH_PAGE,ids.length-cursor);
+  const counted=new Set(),runPage=cursor=>background.add(ids.slice(cursor,cursor+FETCH_PAGE).map(id=>'epic:'+id),async()=>{const n=Math.min(FETCH_PAGE,ids.length-cursor);
    try{const part=await api('fetch',{releaseId,cursor,count:FETCH_PAGE,fetchRevision:start.fetchRevision},metric);for(const result of part.results)if(result.epic)upsertEpic(result.epic);return part.results;}
    catch(error){return ids.slice(cursor,cursor+n).map(epicId=>({epicId,status:'error',error:error.message,busy:error.status===429||isHostTimeout(error)}));}
-   finally{done=Math.min(start.total,done+n);if(hb)hb.set(`Refreshing from GUS… ${done}/${start.total} epics`);button.textContent=`↻ ${done}/${start.total}`;button.setAttribute('aria-label',`Refreshing from GUS: ${done} of ${start.total} epics`);render();}
+   finally{if(!counted.has(cursor)){counted.add(cursor);done=Math.min(start.total,done+n);}if(hb)hb.set(`Refreshing from GUS… ${done}/${start.total} epics`);button.textContent=`↻ ${done}/${start.total}`;button.setAttribute('aria-label',`Refreshing from GUS: ${done} of ${start.total} epics`);render();}
   });
   const batches=await Promise.all(pages.map(runPage));
   /* Pages GUS Apps rate limited or cut off get one more try: wait out the shared pause, then send them one at a time. */
