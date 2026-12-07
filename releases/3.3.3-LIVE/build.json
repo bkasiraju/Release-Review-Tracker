@@ -3,18 +3,20 @@
   "label": "GOLDEN-LIVE BUILD",
   "product": "ReleaseIQ",
   "artifact": "cfs-release-review-tracker.zip",
-  "sha256": "8c697e44e49a31606129c668d3ae4d4c77418df012296112656e5de8ca7b9d53",
-  "sourceBuild": "9.0.0-GA r112",
-  "sourceCommit": "a82e62a",
+  "sha256": "506a43cd3f73ddc7cfd696846cab6fddca45906e0cfcb363c330f3bdb9ec4462",
+  "sourceBuild": "9.0.0-GA r113",
+  "sourceCommit": "a577de8",
   "gitTags": [
     "v3.3.3-LIVE",
-    "GOLDEN-LIVE-BUILD-3.3.3"
+    "GOLDEN-LIVE-BUILD-3.3.3",
+    "GOLDEN-LIVE-BUILD-3.3.3-r113"
   ],
   "productionUrl": "https://gus-apps.internal.salesforce.com/applets/cfs-release-review-tracker/",
   "designatedBy": "User",
   "designatedAt": "2026-12-06",
-  "status": "Best working build; the revert target for any future issue",
-  "rollback": "git checkout GOLDEN-LIVE-BUILD-3.3.3 (or redeploy releases/3.3.3-LIVE/cfs-release-review-tracker.zip with scripts/deploy.py), then verify SHA256SUMS",
+  "status": "GOLDEN-LIVE BUILD: best working state and the rollback / reset target for the applet (r113 marked by the user 2026-12-07)",
+  "rollback": "See ROLLBACK.md. Fastest: git checkout GOLDEN-LIVE-BUILD-3.3.3-r113 (fixed) or GOLDEN-LIVE-BUILD-3.3.3 (latest fold), verify releases/3.3.3-LIVE/SHA256SUMS, then run the gate and python3 scripts/deploy.py",
   "previousBaselineTag": "GOLDEN-LIVE-BUILD-2.2.2",
-  "verification": "Fixture-backend MUST unit tests (140) and MUST Playwright flow (22 checks) with GUS calls mocked; not verified against live GUS"
+  "verification": "Fixture-backend MUST unit tests and MUST Playwright flows (planner flow incl. Suggestions inbox swipe removal and Go to row) with GUS calls mocked; independent code review; not verified against live GUS",
+  "fixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r113"
 }
