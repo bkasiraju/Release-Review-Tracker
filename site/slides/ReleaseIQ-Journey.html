@@ -270,7 +270,7 @@ const FACT={PO:'The energetic red-capped hero and longtime lead of the series.',
 newCast();drawRoles();
 const avt=document.getElementById('avt'),avl=document.getElementById('avl');
 function syncAvt(){avt.setAttribute('aria-checked',avatar==='mario');avl.textContent=avatar==='mario'?'Mario':'Engineer';}
-avt.onclick=()=>{avatar=avatar==='mario'?'engineer':'mario';try{localStorage.setItem(AVK,avatar);}catch(_){}syncAvt();newCast();drawRoles();runner.innerHTML=sprite(ROLES[role]);avt.blur();};
+avt.onclick=()=>{avatar=avatar==='mario'?'engineer':'mario';try{localStorage.setItem(AVK,avatar);}catch(_){}syncAvt();newCast();drawRoles();runner.innerHTML=sprite(ROLES[role]);avt.blur();restTip();};
 syncAvt();
 // Hover tooltip on the characters: their Mario-world names (Mario view) or role names (Engineer view).
 const tipEl=document.getElementById('tip');
@@ -280,10 +280,13 @@ function showTip(el,r,fact){const mario=avatar==='mario';tipEl.classList.toggle(
  const c=el.getBoundingClientRect(),b={left:(c.left-sr.left)/k,width:c.width/k,top:(c.top-sr.top)/k,bottom:(c.bottom-sr.top)/k},tw=tipEl.offsetWidth,th=tipEl.offsetHeight,below=el.classList.contains('role');
  let x=Math.min(W-tw-8,Math.max(8,b.left+b.width/2-tw/2));tipEl.style.left=x+'px';tipEl.style.top=(below?b.bottom+12:b.top-th-12)+'px';
  tipEl.classList.toggle('below',below);tipEl.classList.toggle('above',!below);tipEl.style.setProperty('--ax',(b.left+b.width/2-x)+'px');tipEl.classList.add('on');}
-document.addEventListener('mouseover',e=>{const f=e.target.closest('.rfact');if(f){showTip(f.previousElementSibling,ROLES[+f.dataset.j],true);return;}const c=e.target.closest('.role,#runner');if(!c){tipEl.classList.remove('on');return;}showTip(c,c.id==='runner'?ROLES[role]:ROLES[+c.dataset.j]);});
-document.addEventListener('mouseleave',()=>tipEl.classList.remove('on'));
+// Rest state (user, 7 Dec 2026): in the Mario view the fun fact of the character now on the slide stays shown under its chip; hover shows another one, leaving returns here. Escape hides it until the next pick.
+function restTip(){const c=avatar==='mario'&&document.querySelectorAll('#roles .role')[role];if(c)showTip(c,ROLES[role],true);else tipEl.classList.remove('on');}
+addEventListener('resize',()=>{if(tipEl.classList.contains('on'))restTip();});setTimeout(restTip,60);
+document.addEventListener('mouseover',e=>{const f=e.target.closest('.rfact');if(f){showTip(f.previousElementSibling,ROLES[+f.dataset.j],true);return;}const c=e.target.closest('.role,#runner');if(!c){restTip();return;}showTip(c,c.id==='runner'?ROLES[role]:ROLES[+c.dataset.j]);});
+document.addEventListener('mouseleave',()=>restTip());
 document.addEventListener('focusin',e=>{const f=e.target.closest&&e.target.closest('.rfact');if(f)showTip(f.previousElementSibling,ROLES[+f.dataset.j],true);});
-document.addEventListener('focusout',e=>{if(e.target.closest&&e.target.closest('.rfact'))tipEl.classList.remove('on');});
+document.addEventListener('focusout',e=>{if(e.target.closest&&e.target.closest('.rfact'))restTip();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')tipEl.classList.remove('on');});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),psleep=async ms=>{let left=ms;while(left>0){const d=Math.min(60,left);await sleep(d);if(!paused)left-=d;}},wait=async ms=>{let left=ms;while(left>0){if(jumpTo!==null)return;const d=Math.min(60,left);await sleep(d);if(!paused)left-=d;}};
 // Space holds everything where it is: the runner stops mid-run, animations freeze, and the stage timers stop counting.
@@ -320,7 +323,7 @@ async function journey(){const my=++run;if(newLook){newCast();drawRoles();}newLo
    if(jumpTo!==null){k=jumpTo;jumpTo=null;continue outer;}
    if(kk===3){k=4;break;}k++;}}
  runner.style.transition='';runner.classList.add('win');confetti();await psleep(4200);if(my!==run)return;pick((role+1)%ROLES.length);}
-function pick(j){role=j;document.querySelectorAll('.role').forEach((b,n)=>b.classList.toggle('on',n===j));journey();}
+function pick(j){role=j;document.querySelectorAll('.role').forEach((b,n)=>b.classList.toggle('on',n===j));journey();restTip();}
 rolesEl.onclick=e=>{const f=e.target.closest('.rfact');if(f){showTip(f.previousElementSibling,ROLES[+f.dataset.j],true);return;}const b=e.target.closest('.role');if(b)pick(+b.dataset.j);};
 document.getElementById('world').onclick=e=>{const b=e.target.closest('.blk');if(b){jumpTo=+b.dataset.k;}};
 document.getElementById('rp').onclick=()=>journey();

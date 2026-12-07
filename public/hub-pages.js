@@ -411,27 +411,30 @@ const LANES=[["Plan", "Shape the release", "#2ee6a6", [["Plan", "#2ee6a6", "Shap
 const INTRO=[['#f0606f','#c2303f','⚠','The problem',['Release plans are split across <b>sheets, GUS and slides</b>, and drift apart','Monthly epic updates are <b>manual, late and uneven</b>','Capacity is guessed; <b>over-commitment</b> shows up late','Exec readouts and V2MOM updates are <b>rebuilt by hand</b> every time']],
   ['#3fd08f','#16935f','✦','How ReleaseIQ solves it',['<b>Plan:</b> rank epics and workstreams, ABL/BTL, capacity in days, Save to GUS','<b>Review:</b> AI drafts monthly updates from the work items that moved; you approve and publish','<b>Report:</b> V2MOM → HRP export and executive slides in minutes','<b>Agents:</b> hygiene, GUS drift and nudges land in a Suggestions inbox; nothing changes without a person']],
   ['#5aa2ff','#2c62d8','☁','Where it is hosted',['<b>GUS Apps</b> (internal Salesforce applet), signed in with your GUS session','<b>GUS is the source of truth:</b> epics, work items and updates are read from and written to GUS','Shared plans and drafts in the <b>GUS Apps store</b>','Agent skills run in <b>Claude Code</b>; slides and docs on <b>GitHub Pages</b>']]];
+const list=(ic,title,xs)=>`<div class="ab-l">${T(ic)}<div><b>${title}</b><ul>${xs.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>`;
+/* Slides 3-6 (user request 7 Dec 2026): the former About sections, one per slide. [icon, title, subtitle, grid class, body] */
+const SLIDES=()=>[['home','What it does','Every release workspace in one place','ab-4',FEATURES.map(f=>card(...f)).join('')],
+  ['agent','Agentic features','Agents propose, people approve','ab-3',AGENTS.map(f=>card(...f)).join('')],
+  ['plan','Planner and Review','Plan the release, then review every epic','ab-2',list('plan','Planner',PLAN)+list('review','Review',REVIEW)],
+  ['people','Who it helps','One view for every role','ab-4',ROLES.map(([r,x])=>card('people',r,x)).join('')]];
+const TITLES=['What ReleaseIQ is','Plan, Execute, Review, Report, Improve'];
 function deck(){
-  const p1=`<div class="abd-p" data-p="0" role="group" aria-roledescription="slide" aria-label="1 of 2: What ReleaseIQ is"><div class="abd-top"><img src="./logo.svg?v=5.0.0-GA-3" alt="" width="54" height="54"><div><h2>ReleaseIQ</h2><small>Every release. Every team. One place.</small></div>
+  const more=SLIDES(),N=2+more.length;
+  const p1=`<div class="abd-p" data-p="0" role="group" aria-roledescription="slide" aria-label="1 of ${N}: What ReleaseIQ is"><div class="abd-top"><img src="./logo.svg?v=5.0.0-GA-3" alt="" width="54" height="54"><div><h2>ReleaseIQ</h2><small>Every release. Every team. One place.</small></div>
     <div class="abd-pills">${PRINCIPLES.map(([,t])=>`<span>${t}</span>`).join('')}</div></div>
     <p class="abd-lead">ReleaseIQ is the release cockpit for engineering teams: <b>plan the quarter, review every epic each month and report to leadership</b>, straight from GUS, with AI agents that draft and people who approve.</p>
     <div class="abd-cols">${INTRO.map(([a,b,g,h,xs],i)=>`<div class="abd-col" style="--a:${a};--b:${b}"><h3><i aria-hidden="true">${g}</i>${h}</h3><ul>${xs.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div></div>`;
-  const p2=`<div class="abd-p" data-p="1" role="group" aria-roledescription="slide" aria-label="2 of 2: Plan, Execute, Review, Report, Improve" hidden><div class="abd-lanes">${LANES.map(([n,sub,c,ts],i)=>`<div class="abd-lane" style="--lc:${c}"><div class="abd-lh"><b>${i+1}</b><span>${n}<small>${sub}</small></span></div><div class="abd-lt">${ts.map(([t,tc,em,svg])=>`<div class="abd-t" style="--c:${tc}"><span class="abd-ic" aria-hidden="true">${svg}</span><span><b>${t}</b><small>${em}</small></span></div>`).join('')}</div></div>`).join('')}</div></div>`;
-  return `<section class="abd" aria-roledescription="carousel" aria-label="ReleaseIQ at a glance" tabindex="0"><div class="abd-pages">${p1}${p2}</div>
-    <nav class="abd-nav"><button type="button" class="abd-b" data-abd="-1" aria-label="Previous slide">‹</button><span class="abd-dots">${[0,1].map(i=>`<button type="button" class="abd-dot${i?'':' on'}" data-abd-go="${i}" aria-label="Slide ${i+1}"${i?'':' aria-current="true"'}></button>`).join('')}</span><span class="abd-n" aria-live="polite">1 / 2</span><button type="button" class="abd-b" data-abd="1" aria-label="Next slide">›</button></nav></section>`;}
-function wireDeck(el){const d=el.querySelector('.abd');if(!d)return;let at=0;
-  const show=i=>{at=(i+2)%2;d.querySelectorAll('.abd-p').forEach(p=>{p.hidden=+p.dataset.p!==at;});d.querySelectorAll('.abd-dot').forEach((b,k)=>{b.classList.toggle('on',k===at);if(k===at)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});d.querySelector('.abd-n').textContent=(at+1)+' / 2';};
+  const p2=`<div class="abd-p" data-p="1" role="group" aria-roledescription="slide" aria-label="2 of ${N}: Plan, Execute, Review, Report, Improve" hidden><div class="abd-lanes">${LANES.map(([n,sub,c,ts],i)=>`<div class="abd-lane" style="--lc:${c}"><div class="abd-lh"><b>${i+1}</b><span>${n}<small>${sub}</small></span></div><div class="abd-lt">${ts.map(([t,tc,em,svg])=>`<div class="abd-t" style="--c:${tc}"><span class="abd-ic" aria-hidden="true">${svg}</span><span><b>${t}</b><small>${em}</small></span></div>`).join('')}</div></div>`).join('')}</div></div>`;
+  const rest=more.map(([ic,t,sub,cls,body],n)=>`<div class="abd-p abd-sec" data-p="${n+2}" role="group" aria-roledescription="slide" aria-label="${n+3} of ${N}: ${t}" hidden><div class="abd-sh">${T(ic)}<div><h3>${t}</h3><small>${sub}</small></div></div><div class="ab-g ${cls}">${body}</div></div>`).join('');
+  const names=[...TITLES,...more.map(x=>x[1])];
+  return `<section class="abd" aria-roledescription="carousel" aria-label="ReleaseIQ at a glance" tabindex="0" data-n="${N}"><div class="abd-pages">${p1}${p2}${rest}</div>
+    <nav class="abd-nav"><button type="button" class="abd-b" data-abd="-1" aria-label="Previous slide">‹</button><span class="abd-dots">${names.map((t,i)=>`<button type="button" class="abd-dot${i?'':' on'}" data-abd-go="${i}" aria-label="Slide ${i+1}: ${t}"${i?'':' aria-current="true"'}></button>`).join('')}</span><span class="abd-n" aria-live="polite">1 / ${N}</span><button type="button" class="abd-b" data-abd="1" aria-label="Next slide">›</button></nav></section>`;}
+function wireDeck(el){const d=el.querySelector('.abd');if(!d)return;let at=0;const N=+d.dataset.n||1;
+  const show=i=>{at=(i+N)%N;d.querySelectorAll('.abd-p').forEach(p=>{p.hidden=+p.dataset.p!==at;});d.querySelectorAll('.abd-dot').forEach((b,k)=>{b.classList.toggle('on',k===at);if(k===at)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});d.querySelector('.abd-n').textContent=(at+1)+' / '+N;};
   d.addEventListener('click',e=>{const b=e.target.closest('[data-abd],[data-abd-go]');if(!b)return;show(b.dataset.abdGo!=null?+b.dataset.abdGo:at+ +b.dataset.abd);});
-  d.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();show(at+(e.key==='ArrowRight'?1:-1));}});}
-const list=(ic,title,xs)=>`<div class="ab-l">${T(ic)}<div><b>${title}</b><ul>${xs.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>`;
+  d.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select'))return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();show(at+(e.key==='ArrowRight'?1:-1));}});}
 function build(){return `<section class="ab" aria-label="About ReleaseIQ">
   ${deck()}
-  <header class="ab-hero">${T('about')}<div><h2>ReleaseIQ</h2><p>Plan, review and report every release in one place, straight from GUS, with AI agents that do the legwork.</p>
-    <div class="ab-pr">${PRINCIPLES.map(([i,t])=>`<span>${T(i)}${t}</span>`).join('')}</div></div></header>
-  ${sec('home','What it does',FEATURES.map(f=>card(...f)).join(''),'ab-4')}
-  ${sec('agent','Agentic features',AGENTS.map(f=>card(...f)).join(''),'ab-3')}
-  ${sec('plan','Planner and Review',list('plan','Planner',PLAN)+list('review','Review',REVIEW),'ab-2')}
-  ${sec('people','Who it helps',ROLES.map(([r,x])=>card('people',r,x)).join(''),'ab-4')}
   ${sec('book','References',REFS.map(([t,x,f])=>`<a class="ab-c ab-ref" href="${REPO}${f}" target="_blank" rel="noopener noreferrer" title="Open ${f} in Git">${T('book')}<span><b>${t} <i aria-hidden="true">↗</i></b><small>${x}</small></span></a>`).join(''),'ab-3')}
 </section>`;}
 H.register({id:'about',label:'About ReleaseIQ',icon:'stack',tone:'blue',desc:'What ReleaseIQ is, its features and who it helps',needsTeam:false,render(el){el.innerHTML=build();wireDeck(el);}});
