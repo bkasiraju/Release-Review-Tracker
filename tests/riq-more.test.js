@@ -151,4 +151,10 @@ test('agent-skills package: six portable skills, no personal paths, installer an
   assert.ok(fs.statSync(path.join(A, 'install.sh')).mode & 0o100, 'installer is executable');
   const z = path.join(__dirname, '..', 'releases', 'releaseiq-skills');
   assert.ok(fs.existsSync(path.join(z, 'releaseiq-skills.zip')) && /^[0-9a-f]{64}  releaseiq-skills\.zip\n$/.test(fs.readFileSync(path.join(z, 'SHA256SUMS'), 'utf8')));
+  const { execFileSync } = require('child_process'), zip = path.join(z, 'releaseiq-skills.zip');
+  const list = execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  assert.ok(list.includes('ReleaseIQ/backend/plan.js') && list.includes('ReleaseIQ/scripts/riq.js'), 'the tool is packaged');
+  assert.ok(!list.some(f => /backend\/(avatars|index|slack-direct|pagerduty|post)\.js$|\.private\.|\/\.local\//.test(f)), 'only the modules the tool loads, nothing private');
+  for (const f of ['agent-skills/install.sh', 'scripts/riq.js', 'scripts/lib/riq-more.js', ...skills.map(s => `agent-skills/skills/${s}/SKILL.md`)])
+    assert.equal(execFileSync('unzip', ['-p', zip, 'ReleaseIQ/' + f], { encoding: 'utf8' }), fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), f + ' in the zip is current: rerun agent-skills/build-zip.sh');
 });
