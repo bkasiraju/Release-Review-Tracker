@@ -170,7 +170,7 @@ async function handleRequest(ctx){
       case 'v2mom-owners-get':payload=await require('./hrp-updates').ownersGet(store);break;
       case 'v2mom-owners-save':{if(service.readOnly)throw Error('Sample preview is read-only.');payload=await require('./hrp-updates').ownersSave(store,b);break;}
       case 'hrp-updates-get':payload=await require('./hrp-updates').updatesGet(store,b);break;
-      case 'hrp-update-save':{if(service.readOnly)throw Error('Sample preview is read-only.');const a=await audit.actor(sf).catch(()=>null);payload=await require('./hrp-updates').updateSave(store,b,a&&a.name!=='Unknown user'?a.name:'');break;}
+      case 'hrp-update-save':{if(service.readOnly)throw Error('Sample preview is read-only.');const a=await audit.actor(sf||(ctx.testMode===true&&ctx.testIdentity)||null).catch(()=>null);payload=await require('./hrp-updates').updateSave(store,b,a&&a.name!=='Unknown user'?a.name:'');break;}
       case 'plan-smart-goal-gen':payload=await planner.generateSmartGoal(sf,b.teamId,b.epic);break;
       case 'plan-smart-goal-save':payload=await planner.saveSmartGoal(sf,b.teamId,b.gusId,b.goal);break;
       case 'plan-refresh-epics':payload=await planner.refreshEpics(sf,b.teamId,b.ids,b.projectIds);break;

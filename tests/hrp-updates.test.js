@@ -45,4 +45,7 @@ test('updates: confirming needs real text; HRP code must look like 1.2.4', async
   await assert.rejects(H.updateSave(s, { month: '2026-12', key: 'k', revision: null, item: { status: 'confirmed', text: 'ok' } }, ''), /Write the update/);
   await assert.rejects(H.updateSave(s, { month: '2026-12', key: 'k', revision: null, item: { status: 'draft', text: 'x', measureCode: '=cmd' } }, ''), /Invalid HRP measure code/);
   await assert.rejects(H.updatesGet(s, { month: 'Dec', keys: [] }), /valid year and month/);
+  const item = { status: 'confirmed', text: 'Static stability validation is in progress.', measureCode: '1.2.4' };
+  await assert.rejects(H.updateSave(s, { month: '2026-12', key: 'k', revision: null, item }, ''), /Could not confirm who you are/);
+  assert.equal((await H.updateSave(s, { month: '2026-12', key: 'k', revision: null, item: { ...item, status: 'draft' } }, '')).item.status, 'draft');
 });

@@ -47,6 +47,7 @@ async function updateSave(store,b,by){
   const month=validMonth(b.month),key=cleanKey(b.key),x=b.item||{};
   const status=x.status==='confirmed'?'confirmed':'draft',text=clip(x.text,900).replace(/[ \t]+/g,' ');
   if(status==='confirmed'&&text.split(/\s+/).filter(Boolean).length<4)throw Error('Write the update before confirming it.');
+  if(status==='confirmed'&&!line(by,80))throw Error('Could not confirm who you are in GUS. Reconnect and try again; the update was not confirmed.');
   const code=line(x.measureCode,20);if(code&&!CODE.test(code))throw Error('Invalid HRP measure code.');
   const teams=[...new Set((Array.isArray(x.teams)?x.teams:[]).map(t=>line(t,120)).filter(Boolean))].slice(0,30);
   const epicIds=[...new Set((Array.isArray(x.epicIds)?x.epicIds:[]).map(String).filter(id=>/^[a-zA-Z0-9]{15,18}$/.test(id)))].slice(0,300);
