@@ -52,6 +52,16 @@ html[data-theme=dark] .tag{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 /* runner */
 #tip{position:fixed;z-index:60;pointer-events:none;opacity:0;transform:translateY(4px) scale(.97);transition:opacity .15s,transform .15s;background:rgba(255,255,255,.94);color:#0d2b52;border:1px solid rgba(13,43,82,.12);border-radius:12px;padding:8px 14px;box-shadow:0 10px 30px rgba(20,60,120,.22),0 1px 0 #fff inset;backdrop-filter:blur(8px);font:600 14px/1.25 inherit;text-align:center;white-space:nowrap}
 #tip.on{opacity:1;transform:none}
+.rfact{display:inline-grid;place-items:center;width:17px;height:17px;margin-left:2px;border-radius:50%;font:italic 800 11px/1 Georgia,serif;color:#fff;background:var(--c);opacity:.8;box-shadow:0 0 0 2px rgba(255,255,255,.65);transition:opacity .15s,transform .15s}
+.role:hover .rfact,.rfact:hover{opacity:1;transform:scale(1.1)}
+.rfact:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#tip.fact{display:flex;align-items:center;gap:12px;text-align:left;white-space:normal;width:300px;padding:10px 14px}
+#tip .tf-av{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(160deg,#eef5ff,#dfe9fb)}
+#tip .tf-av svg{width:30px;height:36px;overflow:visible}
+#tip .tf-tx b{font-size:15px}
+#tip .tf-tx small{font-size:11px}
+#tip .tf-tx em{display:block;margin-top:4px;font-style:normal;font-size:12.5px;font-weight:500;line-height:1.35;color:#2b4466}
+
 #tip b{display:block;font-size:16px;font-weight:800;letter-spacing:-.1px}
 #tip small{display:block;margin-top:2px;font-size:12px;font-weight:600;color:#5b7391}
 #tip:after{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;background:inherit;border:inherit;border-width:1px 0 0 1px;border-radius:2px 0 0 0;transform:translateX(-50%) rotate(45deg)}
@@ -251,23 +261,30 @@ document.getElementById('world').innerHTML=STAGES.map((s,k)=>`<div class="tag" s
 // roles
 const rolesEl=document.getElementById('roles');
 ROLES.sort((a,b)=>['PO','Engineer','EM','TPM'].indexOf(a.n)-['PO','Engineer','EM','TPM'].indexOf(b.n));
-function drawRoles(){rolesEl.innerHTML=ROLES.map((r,j)=>`<button class="role${j===role?' on':''}" data-j="${j}" style="--c:${r.c}">${sprite(r,1)}${r.n}</button>`).join('');}
+function drawRoles(){rolesEl.innerHTML=ROLES.map((r,j)=>`<button class="role${j===role?' on':''}" data-j="${j}" style="--c:${r.c}">${sprite(r,1)}${r.n}${avatar==='mario'?`<i class="rfact" data-j="${j}" tabindex="0" role="button" aria-label="About ${MNAME[r.n]}">i</i>`:''}</button>`).join('');}
 const runner=document.getElementById('runner'),panel=document.getElementById('panel'),coinsEl=document.getElementById('coins'),pg=document.getElementById('pg'),blks=[...document.querySelectorAll('.blk')];
 let role=0,run=0,coins=0,paused=false,jumpTo=null;
+const MNAME={PO:'Mario',Engineer:'Princess Peach',EM:'Luigi',TPM:'Toad'},RFULL={PO:'Product Owner / Product Manager',Engineer:'Engineer',EM:'Engineering Manager',TPM:'Technical Program Manager'};
+// Fun facts (Mario view): the ⓘ on each role chip shows the character, its name and one line about it.
+const FACT={PO:'The energetic red-capped hero and longtime lead of the series.',Engineer:'Ruler of the Mushroom Kingdom; Princess Toadstool in early games and classic cartoons.',EM:'Mario\'s taller, green-capped brother and partner in every adventure.',TPM:'A cheerful, loyal mushroom-headed helper to Mario, Luigi and Peach.'};
 newCast();drawRoles();
 const avt=document.getElementById('avt'),avl=document.getElementById('avl');
 function syncAvt(){avt.setAttribute('aria-checked',avatar==='mario');avl.textContent=avatar==='mario'?'Mario':'Engineer';}
 avt.onclick=()=>{avatar=avatar==='mario'?'engineer':'mario';try{localStorage.setItem(AVK,avatar);}catch(_){}syncAvt();newCast();drawRoles();runner.innerHTML=sprite(ROLES[role]);avt.blur();};
 syncAvt();
 // Hover tooltip on the characters: their Mario-world names (Mario view) or role names (Engineer view).
-const MNAME={PO:'Mario',Engineer:'Princess Peach',EM:'Luigi',TPM:'Waluigi'},RFULL={PO:'Product Owner / Product Manager',Engineer:'Engineer',EM:'Engineering Manager',TPM:'Technical Program Manager'};
 const tipEl=document.getElementById('tip');
-function showTip(el,r){const mario=avatar==='mario';tipEl.innerHTML=mario?`<b>${MNAME[r.n]}</b><small>${RFULL[r.n]}</small>`:`<b>${r.n}</b><small>${RFULL[r.n]}</small>`;
- const b=el.getBoundingClientRect(),t=tipEl.getBoundingClientRect(),below=el.classList.contains('role');
- let x=Math.min(innerWidth-t.width-8,Math.max(8,b.left+b.width/2-t.width/2));tipEl.style.left=x+'px';tipEl.style.top=(below?b.bottom+12:b.top-t.height-12)+'px';
+function showTip(el,r,fact){const mario=avatar==='mario';tipEl.classList.toggle('fact',!!fact);tipEl.innerHTML=fact?`<span class="tf-av">${sprite(r,1)}</span><span class="tf-tx"><b>${MNAME[r.n]}</b><small>${r.n} · ${RFULL[r.n]}</small><em>${FACT[r.n]}</em></span>`:mario?`<b>${MNAME[r.n]}</b><small>${RFULL[r.n]}</small>`:`<b>${r.n}</b><small>${RFULL[r.n]}</small>`;
+ // #tip sits inside the scaled 1920x1080 stage, so work in stage pixels (screen pixels / scale, from the stage's corner).
+ const S=tipEl.offsetParent||document.body,sr=S.getBoundingClientRect(),k=sr.width/(S.offsetWidth||sr.width)||1,W=S.offsetWidth||innerWidth;
+ const c=el.getBoundingClientRect(),b={left:(c.left-sr.left)/k,width:c.width/k,top:(c.top-sr.top)/k,bottom:(c.bottom-sr.top)/k},tw=tipEl.offsetWidth,th=tipEl.offsetHeight,below=el.classList.contains('role');
+ let x=Math.min(W-tw-8,Math.max(8,b.left+b.width/2-tw/2));tipEl.style.left=x+'px';tipEl.style.top=(below?b.bottom+12:b.top-th-12)+'px';
  tipEl.classList.toggle('below',below);tipEl.classList.toggle('above',!below);tipEl.style.setProperty('--ax',(b.left+b.width/2-x)+'px');tipEl.classList.add('on');}
-document.addEventListener('mouseover',e=>{const c=e.target.closest('.role,#runner');if(!c){tipEl.classList.remove('on');return;}showTip(c,c.id==='runner'?ROLES[role]:ROLES[+c.dataset.j]);});
+document.addEventListener('mouseover',e=>{const f=e.target.closest('.rfact');if(f){showTip(f.closest('.role'),ROLES[+f.dataset.j],true);return;}const c=e.target.closest('.role,#runner');if(!c){tipEl.classList.remove('on');return;}showTip(c,c.id==='runner'?ROLES[role]:ROLES[+c.dataset.j]);});
 document.addEventListener('mouseleave',()=>tipEl.classList.remove('on'));
+document.addEventListener('focusin',e=>{const f=e.target.closest&&e.target.closest('.rfact');if(f)showTip(f.closest('.role'),ROLES[+f.dataset.j],true);});
+document.addEventListener('focusout',e=>{if(e.target.closest&&e.target.closest('.rfact'))tipEl.classList.remove('on');});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')tipEl.classList.remove('on');});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),psleep=async ms=>{let left=ms;while(left>0){const d=Math.min(60,left);await sleep(d);if(!paused)left-=d;}},wait=async ms=>{let left=ms;while(left>0){if(jumpTo!==null)return;const d=Math.min(60,left);await sleep(d);if(!paused)left-=d;}};
 // Space holds everything where it is: the runner stops mid-run, animations freeze, and the stage timers stop counting.
 const mv={to:'',end:0,ease:'',rem:0};

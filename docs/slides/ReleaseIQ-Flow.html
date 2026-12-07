@@ -10,8 +10,8 @@ iframe.on{opacity:1;pointer-events:auto}
 #bar button:hover{background:rgba(255,255,255,.18)}
 #bar span{min-width:44px;text-align:center;letter-spacing:.08em}
 </style></head><body>
-<iframe id="s0" src="ReleaseIQ-Intro.html?v=20261207e" title="Slide 1 · What ReleaseIQ is" class="on"></iframe>
-<iframe id="s1" src="ReleaseIQ-Overview.html?v=20261207e" title="Slide 2 · Overview"></iframe>
+<iframe id="s0" src="ReleaseIQ-Intro.html?v=20261207f" title="Slide 1 · What ReleaseIQ is" class="on"></iframe>
+<iframe id="s1" src="ReleaseIQ-Overview.html?v=20261207f" title="Slide 2 · Overview"></iframe>
 <iframe id="s2" data-src="ReleaseIQ-Journey.html" title="Slide 3 · Journey"></iframe>
 <iframe id="s3" data-src="ReleaseIQ-Whats-New.html" title="Slide 4 · What's new"></iframe>
 <iframe id="s4" data-src="ReleaseIQ-Agents.html" title="Slide 5 · Agents propose, people approve"></iframe>
@@ -23,7 +23,7 @@ fr.forEach(f=>f.addEventListener('load',()=>push(f)));
 function go(n){const was=cur;cur=Math.max(0,Math.min(fr.length-1,n));
  fr.forEach((f,i)=>{
   if(f.dataset.src){ // animated slides load only when opened (so it starts from the first role) and unloads when left
-   if(i===cur&&(i!==was||!f.getAttribute('src'))){f.classList.remove('on');f.onload=()=>{if(cur===i){f.classList.add('on');try{f.contentWindow.focus();}catch(_){}}};f.src=f.dataset.src+"?v=20261207e";}
+   if(i===cur&&(i!==was||!f.getAttribute('src'))){f.classList.remove('on');f.onload=()=>{if(cur===i){f.classList.add('on');try{f.contentWindow.focus();}catch(_){}}};f.src=f.dataset.src+"?v=20261207f";}
    else if(i!==cur){f.classList.remove('on');f.onload=null;f.removeAttribute('src');}
   }else f.classList.toggle('on',i===cur);});
  pn.textContent=(cur+1)+' / '+fr.length;try{fr[cur].contentWindow.focus();}catch(_){}wake();}
