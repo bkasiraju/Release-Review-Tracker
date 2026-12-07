@@ -2914,7 +2914,7 @@ async function openInbox(opener){
   const finish=async(k,how,t)=>{card(k,'ok',t);
     await Promise.all([wait(2200),write('suggest-resolve',{teamId:H.team.Id,key:k,how}).catch(()=>{/* GUS already has the change: the check clears on the next refresh anyway */})]);SG.st.delete(k);await drop(k,{kind:'resolved',note:how});};
   // Take one card out of the open list in place (swipe right, then the gap closes): no refetch, no repaint, the dialog stays open and keeps its scroll.
-  const drop=async(k,mark)=>{const li=el.querySelector(`.pl-sg-l:not(.pl-sg-hid) [data-sg-item="${CSS.escape(k)}"]`);
+  const drop=async(k,mark)=>{SG.st.delete(k);const li=el.querySelector(`.pl-sg-l:not(.pl-sg-hid) [data-sg-item="${CSS.escape(k)}"]`);
     if(li){const ul=li.parentNode,g=parseFloat(getComputedStyle(ul).rowGap)||0,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
       if(!still){li.style.height=li.offsetHeight+'px';li.classList.add('pl-sg-out');await wait(260);li.classList.add('pl-sg-gone');li.style.height='0px';li.style.marginBottom=(-g)+'px';await wait(220);}
       li.remove();const h=ul.previousElementSibling,n=ul.querySelectorAll('.pl-sg-it').length;
@@ -2965,7 +2965,8 @@ async function openInbox(opener){
     btn.disabled=true;
     try{
       if(act==='bulk-dismiss'){SG.run=true;sgBulkSync(el);const ks=[...SG.sel].filter(k=>{const x=find(k);return x&&sgFree(x);});SG.sel.clear();let n=0;
-        await pool(ks,4,async k=>{try{await write('suggest-dismiss',{teamId:H.team.Id,key:k});n++;await drop(k,{kind:'dismissed'});}catch(x){card(k,'err','Could not dismiss: '+String(x&&x.message||x));}});
+        /* one request marks the whole selection, then every card leaves together (not one by one) */
+        if(ks.length){ks.forEach(k=>card(k,'busy','Dismissing…'));try{await write('suggest-dismiss',{teamId:H.team.Id,keys:ks});n=ks.length;await Promise.all(ks.map(k=>drop(k,{kind:'dismissed'})));}catch(x){ks.forEach(k=>card(k,'err','Could not dismiss: '+String(x&&x.message||x)));}}
         const bad=ks.length-n;window.toast?.(bad?`${n} dismissed; ${bad} could not be dismissed (see the card${bad===1?'':'s'}).`:`${n} dismissed. Each one comes back if its evidence changes; Restore is under Dismissed and done.`,!!bad);return;}
       if(act==='bulk-approve'){const fs=[...SG.sel].map(find).filter(x=>x&&sgFree(x)&&SG_BULK[sgPrimary(x)]);if(!fs.length)return;
         const by=a=>fs.filter(x=>sgPrimary(x)===a),u=by('untag'),o=by('owner'),d=by('draft'),pl=(n,w)=>n+' '+w+(n===1?'':'s'),rest=SG.sel.size-fs.length;

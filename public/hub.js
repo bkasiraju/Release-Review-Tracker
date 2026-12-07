@@ -552,7 +552,10 @@ function loadOrbit(){
   groups.forEach(g=>{try{const c=JSON.parse(localStorage.getItem('hub-people2-'+g)||'null');if(c&&c.d)add(c.d);}catch(_){}});save();
   // Few people known yet (first visit): repeat them over the remaining slots so the strip is never mostly empty.
   const cycle=()=>{const l=[...seen.values()];if(!l.length)return;for(let i=used;i<N;i++)fill(i,l[i%l.length]);};
-  Promise.allSettled(groups.map(g=>loadPeople(g).then(add,()=>{}))).then(()=>{if(used<N)cycle();save();});
+  /* Rosters already cached paint the strip from storage; only uncached ones are fetched, and other teams wait 8 s, so this decoration never adds to the page-load burst that GUS Apps rate limits (HTTP 429). */
+  const cached=g=>{try{return !!localStorage.getItem('hub-people2-'+g);}catch(_){return false;}},mine=H.team?groupKey(H.team):null,want=groups.filter(g=>!cached(g));
+  const later=ms=>new Promise(r=>setTimeout(r,ms));
+  Promise.allSettled(want.map(g=>(g===mine?Promise.resolve():later(8000)).then(()=>loadPeople(g)).then(add,()=>{}))).then(()=>{if(used<N)cycle();save();});
   const msgs=['Planning: reading projects and epics…','Executing: syncing sprints and builds…','Reviewing: checking release health…','Iterating: lining up every team…'],dims=document.querySelectorAll('#hub-boot .ri-dims span');let k=0;
   const show=()=>{const m=document.getElementById('ri-msg');if(m)m.textContent=msgs[k%msgs.length];dims.forEach(d=>d.classList.toggle('on',+d.dataset.d===k%msgs.length));};show();
   const t=setInterval(()=>{if(!document.getElementById('ri-msg')||document.body.dataset.settled){clearInterval(t);return;}k++;show();},1000);

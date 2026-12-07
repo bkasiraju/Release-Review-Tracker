@@ -159,6 +159,8 @@ test('host fetch pages one epic at a time and rejects membership changes between
   const start=await s.fetch(r.id,{});assert.equal(start.nextCursor,0);assert.equal(start.results.length,0);
   const first=await s.fetch(r.id,{cursor:0,fetchRevision:start.fetchRevision});assert.equal(first.results.length,1);assert.equal(first.nextCursor,1);
   const last=await s.fetch(r.id,{cursor:1,fetchRevision:start.fetchRevision});assert.equal(last.results[0].epicId,ID2);assert.equal(last.nextCursor,null);
+  const both=await s.fetch(r.id,{cursor:0,count:5,fetchRevision:start.fetchRevision});assert.deepEqual(both.results.map(x=>[x.epicId,x.status]),[[ID,'fetched'],[ID2,'fetched']]);assert.equal(both.nextCursor,null); // a page of several epics (fewer requests, no HTTP 429 on load)
+  const capped=await s.fetch(r.id,{cursor:1,count:99,fetchRevision:start.fetchRevision});assert.equal(capped.results.length,1);assert.equal(capped.nextCursor,null);
   await store.put('release',r.id,{...await s.release(r.id),epicIds:[ID]});
   await assert.rejects(()=>s.fetch(r.id,{cursor:0,fetchRevision:start.fetchRevision}),/changed during fetch/);
   await assert.rejects(()=>s.fetch(r.id,{cursor:-1,fetchRevision:start.fetchRevision}),/changed during fetch/);

@@ -105,6 +105,19 @@ async function importProposals({ store, planner }, b, by) {
 }
 async function mark(store, b, by, kind) {
   const t = team(b.teamId), key = String(b.key || '');
+  if (Array.isArray(b.keys)) {   // bulk: every key marked in one record write (one request for a whole selection)
+    const keys = [...new Set(b.keys.map(String))];
+    if (!keys.length || keys.length > 500 || keys.some(k => !KEY.test(k))) throw Error('Pick up to 500 known suggestions.');
+    if (b.undo === true) throw Error('Restore suggestions one at a time.');
+    return write(store, t, doc => {
+      const at = new Date().toISOString();
+      for (const k of keys) {
+        doc.marks[k] = { kind, by: text(by, 80), at, note: text(b.reason || b.how, 300) };
+        if (kind === 'resolved' && k.startsWith('monthly-draft|')) doc.imported = doc.imported.filter(p => draftKey(p) !== k);
+      }
+      return { keys, [kind]: true };
+    }).then(r => r.out);
+  }
   if (!KEY.test(key)) throw Error('Unknown suggestion.');
   return write(store, t, doc => {
     if (b.undo === true) { delete doc.marks[key]; return { key, undone: true }; }

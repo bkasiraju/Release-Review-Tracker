@@ -111,3 +111,14 @@ test('prune drops old marks and imports', () => {
   const p = sg.prune({ teamId: TEAM, marks: { a: { at: old }, b: { at: young } }, imported: [{ importedAt: old }, { importedAt: young }] }, NOW);
   assert.deepEqual(Object.keys(p.marks), ['b']); assert.equal(p.imported.length, 1);
 });
+
+test('bulk dismiss marks every selected key in one write; bad keys refuse the whole batch', async () => {
+  const p = plan(), store = memStore(p), sf = fakeSf([]), ctx = { sf, store, planner: store.planner };
+  const before = (await sg.list(ctx, { teamId: TEAM })).findings, keys = before.slice(0, 2).map(x => x.key);
+  assert.equal(keys.length, 2);
+  await assert.rejects(sg.dismiss(store, { teamId: TEAM, keys: [keys[0], "x' OR 1"] }, ''), /up to 500 known/);
+  const out = await sg.dismiss(store, { teamId: TEAM, keys }, 'Someone');
+  assert.deepEqual(out.keys, keys);
+  const r = await sg.list(ctx, { teamId: TEAM });
+  assert.ok(keys.every(k => !r.findings.some(x => x.key === k))); assert.equal(r.hidden, 2);
+});
