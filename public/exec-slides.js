@@ -17,7 +17,12 @@ const XL=()=>window.XS_LAYOUTS||null;
 const DEF_TEAMS=[t=>t.short==='MQ'||/^Message Queue$/i.test(t.Name),t=>t.short==='MAPS'||/Managed Async Processing/i.test(t.Name),t=>/^Caching Services$/i.test(t.Name)];
 const LABEL=t=>/^Caching Services$/i.test(t.Name)?'Caching Services':t.short==='MQ'||/^Message Queue$/i.test(t.Name)?'Message Queue (MQ)':t.short==='MAPS'?'MAPS':(t.Name||t.short||'Team');
 const S={ver:'v1',notes:'',edits:0,wins:'266',plans:'268',teams:null,deck:null,revision:null,dirty:false,busy:false,savedAt:'',savedBy:'',el:null,present:-1,_end:null};
-const deckId=()=>(S.ver==='v2'?'v2-r':'r')+S.wins+'-'+S.plans;
+/* r115.18 (user, 8 Dec 2026): the teams follow the TEAM picker (one team, the ticked teams, or the combined CFS readout for All teams),
+   and each scope has its own saved deck. 'all' keeps the original deck ids, so the decks saved before r115.18 still open. */
+const scopeOf=tm=>!tm||(tm.Id==='all'&&!tm.multi)?'all':tm.multi?tm.multi.map(t=>t.Id).sort().join(','):tm.Id;
+const scopeTeams=tm=>{const teams=H.teams||[];if(tm&&tm.multi)return tm.multi.map(t=>t.Id);if(tm&&tm.Id!=='all')return [tm.Id];return DEF_TEAMS.map(f=>teams.find(f)).filter(Boolean).map(t=>t.Id);};
+const tag=s=>{let h=0x811c9dc5;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h.toString(36);}; // FNV-1a: deck ids allow [a-z0-9-] only
+const deckId=(ver=S.ver)=>(ver==='v2'?'v2-r':'r')+S.wins+'-'+S.plans+(S.scope&&S.scope!=='all'?'-t'+tag(S.scope):'');
 const isV2=()=>!!(S.deck&&S.deck.format==='v2');
 let V2=null;const v2=()=>V2||(V2=window.XS_V2_INIT?window.XS_V2_INIT({esc,clip,strip,firstSentence,LABEL,call,S,evidence}):null);
 const VERS={v1:'V1 · Readout template',v2:'V2 · Executive review'};
@@ -194,7 +199,7 @@ function status(msg,bad){const n=S.el&&S.el.querySelector('#xs-status');if(n){n.
 function savedLine(){return S.dirty?'Unsaved changes':S.savedAt?`Saved ${new Date(S.savedAt).toLocaleString()}${S.savedBy?' by '+S.savedBy:''}`:S.deck?'Not saved yet':'';}
 function paint(){
   const el=S.el;if(!el)return;if(S._end)S._end();const teams=H.teams||[];
-  if(!S.teams)S.teams=DEF_TEAMS.map(f=>teams.find(f)).filter(Boolean).map(t=>t.Id);
+  if(!S.teams)S.teams=scopeTeams(H.team);
   v2();
   el.innerHTML=`<div class="executive-heading"><div><h2>${icon('publish','amber')} Executive Slides</h2><p>Release readout: ${esc(S.wins)} wins from GUS epic updates and AI summarised updates, ${esc(S.plans)} plans from the planner. Click any text on a slide to edit it, then Save.</p></div></div>
   <div class="xs-bar"><div class="xs-fmt" role="group" aria-label="Slide format">${Object.entries(VERS).map(([k,v])=>`<button type="button" data-xv="${k}" aria-pressed="${S.ver===k}" ${S.busy?'disabled':''}>${esc(v)}</button>`).join('')}</div><label>Wins release <input id="xs-w" class="xs-rel" value="${esc(S.wins)}" inputmode="numeric" maxlength="3" aria-label="Wins release" ${S.busy?'disabled':''}></label>
@@ -233,7 +238,7 @@ async function generate(){if(S.busy)return;
   if(S.ver==='v2')return generateV2(pick);
   if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces the text on every slide with a new draft. The new draft is saved at once and replaces the saved deck for everyone.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
   readBack();const title=S.deck&&S.deck.slides.find(s=>s.kind==='title');
-  window.XS_USE&&window.XS_USE.reset();S.busy=true;paint();const useAi=ai(),slides=[title?{...title}:{kind:'title',title:'CFS Teams',subtitle:`${S.wins} Release Readout`}],fails=[];let nAi=0;
+  window.XS_USE&&window.XS_USE.reset();S.busy=true;paint();const useAi=ai(),slides=[title?{...title}:{kind:'title',title:S.scope&&S.scope!=='all'?pick.map(LABEL).join(', '):'CFS Teams',subtitle:`${S.wins} Release Readout`}],fails=[];let nAi=0;
   for(const t of pick){try{const s=await draftTeam(t,useAi,m=>status(m));if(s._how==='ai')nAi++;delete s._how;slides.push(s);}catch(e){fails.push(LABEL(t)+': '+e.message);}}
   S.deck={wins:S.wins,plans:S.plans,slides,usage:window.XS_USE?window.XS_USE.get():undefined};S.busy=false;S.dirty=true;paint();
   const what=`${slides.length-1} team slide${slides.length===2?'':'s'} drafted${useAi?` (${nAi} with AI${nAi<slides.length-1?', the rest from the GUS evidence':''})`:' from the GUS evidence'}.${fails.length?' Not drafted: '+fails.join('; ')+'.':''}`;
@@ -268,7 +273,7 @@ function pickFormat(){
     /* Picking V2 from a V1 session fills the box with the notes saved on the V2 deck (unless the user already typed some), so they are not lost on Regenerate */
     const ta=ov.querySelector('#xs-pk-n');let typed=false,asked=false;ta.addEventListener('input',()=>{typed=true;});
     ov.addEventListener('change',()=>{ov.querySelector('.xs-pk-notes').hidden=val()!=='v2';
-      if(val()==='v2'&&S.ver!=='v2'&&!asked&&!typed&&!ta.value){asked=true;call('xs-get',{deckId:'v2-r'+S.wins+'-'+S.plans}).then(r=>{const n=r&&r.deck&&r.deck.format==='v2'&&r.deck.notes;if(n&&!typed&&!ta.value&&ov.isConnected)ta.value=String(n).slice(0,4000);}).catch(()=>{});}});
+      if(val()==='v2'&&S.ver!=='v2'&&!asked&&!typed&&!ta.value){asked=true;call('xs-get',{deckId:deckId('v2')}).then(r=>{const n=r&&r.deck&&r.deck.format==='v2'&&r.deck.notes;if(n&&!typed&&!ta.value&&ov.isConnected)ta.value=String(n).slice(0,4000);}).catch(()=>{});}});
     ov.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(b)done(b.dataset.pk==='1');else if(e.target===ov)done(false);});
     document.addEventListener('keydown',key,true);(H.popHost?H.popHost():document.body).appendChild(ov);ov.querySelector('input[name=xs-v]:checked')?.focus();
   });
@@ -318,6 +323,9 @@ function bind(el){
 window.addEventListener('beforeunload',e=>{if(S.dirty&&S.el&&S.el.isConnected){e.preventDefault();e.returnValue='';}});
 H.register({id:'xslides',label:'Executive Slides',icon:'publish',tone:'amber',desc:'Release readout slides: wins from GUS updates, plans from the planner',needsTeam:false,
   stat:()=>({text:'Executive release readout slides (editable, saved for everyone)'}),
-  render(host){if(S._end)S._end();host.innerHTML='<div class="xs-page"></div>';const el=host.firstChild;S.el=el;bind(el);if(S.deck&&(S.dirty||S.busy)){paint();return;}load();}});
+  render(host){if(S._end)S._end();host.innerHTML='<div class="xs-page"></div>';const el=host.firstChild;S.el=el;bind(el);
+    const sc=scopeOf(H.team);if(S.scope!==sc&&!S.busy){if(S.scope!==undefined&&S.dirty){const was=S.scope;H.confirm({title:'Unsaved changes',message:'The slides for the previous team have edits you have not saved. Switching team drops them. Continue?',ok:'Switch',cancel:'Stay',danger:true}).then(ok=>{if(ok){if(scopeOf(H.team)!==sc||!el.isConnected)return;S.scope=sc;S.teams=scopeTeams(H.team);S.deck=null;S.dirty=false;load();}else H.setTeam(was==='all'?'all':was.includes(',')?was.split(','):was);});paint();return;}
+      S.scope=sc;S.teams=scopeTeams(H.team);S.deck=null;S.dirty=false;}
+    if(S.deck&&(S.dirty||S.busy)){paint();return;}load();}});
 window.RI_XS=S;window.RI_XS_PPTX={buildPptx,paras};window.RI_XS_V2=()=>v2();   // tests
 })();

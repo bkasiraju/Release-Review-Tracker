@@ -63,6 +63,14 @@ with tempfile.TemporaryDirectory() as tmp:
             check(not page.evaluate(bar) and page.evaluate(hid), 'no Open in GUS / V2MOM bar on Executive Slides')
             check(page.evaluate("['overview-panel','table-card'].every(id=>{const e=document.getElementById(id);return !e||e.offsetParent===null;})"), 'no Release Health metrics or release epics table on Executive Slides')
 
+            # r115.18: the teams follow the TEAM picker, and each team has its own saved deck
+            one = page.evaluate("Hub.teams[0].Id")
+            page.evaluate("Hub.setTeam(Hub.teams[0].Id)"); page.wait_for_function('!RI_XS.busy', timeout=15000)
+            check(page.evaluate("JSON.stringify(RI_XS.teams)") == '["%s"]' % one and page.evaluate("Hub.teams[0].Name") in page.inner_text('.xs-teams summary'), 'Executive Slides teams follow the TEAM picker (one team picked -> only that team)')
+            page.evaluate("Hub.setTeam(Hub.teams[1].Id)"); page.wait_for_function('!RI_XS.busy', timeout=15000)
+            check(page.evaluate("JSON.stringify(RI_XS.teams)") == '["%s"]' % page.evaluate("Hub.teams[1].Id") and page.evaluate("RI_XS.scope") == page.evaluate("Hub.teams[1].Id"), 'switching team switches the slide teams and the saved deck')
+            page.evaluate("Hub.setTeam('all')"); page.wait_for_function('!RI_XS.busy', timeout=15000)
+            check(page.evaluate("RI_XS.scope") == 'all', 'All teams keeps the combined readout deck (original deck id)')
             page.evaluate("RI_XS.teams=Hub.teams.slice(0,2).map(t=>t.Id)")
             page.click('#xs-gen'); page.wait_for_selector('.xs-pick', timeout=5000)
             check(page.is_checked('.xs-pick input[value="v1"]') and page.is_hidden('.xs-pk-notes'), 'Generate asks for the format (V1 preselected, no issue notes for V1)')
@@ -183,7 +191,7 @@ with tempfile.TemporaryDirectory() as tmp:
             k = page.evaluate("(()=>{const n=[...document.querySelectorAll('.x2-card')].find(c=>c.textContent.includes('V2-EDIT'));return parseFloat(n.style.getPropertyValue('--k'));})()")
             check(sum(over) == 0 and k < 1, 'the exported HTML shrinks long card text to fit on open (k=%.2f) %s' % (k, over))
             page.goto(f'http://127.0.0.1:{port}/'); page.wait_for_function('window.Hub && Hub.teams && Hub.teams.length', timeout=20000)
-            page.evaluate("Hub.go('xslides')"); page.wait_for_function('!RI_XS.busy && RI_XS.deck', timeout=15000)
+            page.evaluate("Hub.setTeam('all')"); page.evaluate("Hub.go('xslides')"); page.wait_for_function('!RI_XS.busy && RI_XS.deck', timeout=15000)  # the decks above were saved for All teams
             page.click('[data-xv="v1"]'); page.wait_for_function("!RI_XS.busy && RI_XS.ver==='v1' && RI_XS.deck", timeout=15000)
             check(page.evaluate("RI_XS.deck.format") == 'v1' and 'EDITED-TEXT' in page.inner_text('#xs-deck') and page.is_visible('#xs-ppt'), 'V1 deck is kept separately; switching back shows it with Download PowerPoint')
             # a save that fails after the page was re-rendered while saving must not leave the controls locked
