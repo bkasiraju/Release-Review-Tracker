@@ -202,6 +202,23 @@ with tempfile.TemporaryDirectory() as tmp:
                 got = next((x for a_, x in payloads[n0:] if a_ == 'plan-sync-epics' and x.get('gusId') == 'a3QEE00000EPX001AA' and 'doc' in x), None)
                 if got: break
             check(red and href == 'https://docs.google.com/document/d/MUSTdoc/edit' and tgt == '_blank' and bool(got) and got.get('doc') == href, f'missing doc shows red before + WS; the pasted link turns green, opens in a new tab and is sent to GUS ({red}, {href}, {got})')
+            # Engineer bandwidth: "Remove from Plan" chip next to the name removes the engineer from the chart and from Leaves & on-call, and the plan is saved (user, 8 Dec 2026).
+            eng = '005EE00000ENG01AAA'
+            vis = lambda: page.evaluate(f"(()=>{{const b=document.querySelector('[data-eng-rmc=\"{eng}\"]');return !!b&&b.getClientRects().length>0;}})()")
+            if not vis(): page.evaluate("(()=>{const b=document.querySelector('[data-fold=\"eng\"]');if(b&&b.getAttribute('aria-expanded')!=='true')b.click();})()")
+            page.wait_for_selector(f'[data-eng-rmc="{eng}"]', timeout=5000)
+            chip = page.evaluate(f"(()=>{{const b=document.querySelector('[data-eng-rmc=\"{eng}\"]');return !!b&&b.textContent.trim()==='Remove from Plan'&&!!b.closest('.pl-eng-n');}})()")
+            page.click(f'[data-eng-rmc="{eng}"]'); page.wait_for_timeout(300)
+            page.click('.hub-confirm [data-hc="1"]')
+            gone = False
+            for _ in range(60):
+                page.wait_for_timeout(100)
+                gone = page.evaluate(f"""async()=>{{const g=await Hub.call('plan-get',{{teamId:Hub.team.Id}});return !document.querySelector('[data-eng-rmc="{eng}"]')&&!(g.plan.extraEng||[]).some(x=>x.id==='{eng}')&&!g.plan.people['{eng}'];}}""")
+                if gone: break
+            page.click('#pl-leaves'); page.wait_for_selector('.pl-leaves', timeout=5000)
+            inLeaves = page.evaluate(f"!!document.querySelector('.pl-leaves-r[data-id=\"{eng}\"]')")
+            page.keyboard.press('Escape'); page.evaluate("document.querySelector('.pl-modal [data-close]')&&document.querySelector('.pl-modal [data-close]').click()")
+            check(chip and gone and not inLeaves, f'Remove from Plan next to an engineer removes them from the bandwidth chart and Leaves & on-call, and the plan is saved ({chip}, {gone}, {inLeaves})')
             refuse.add('a3QEE00000EPX002AA')
             page.evaluate("""()=>{const i=document.querySelector('tr[data-e="ex2"] [data-f="name"]');i.focus();i.value='Refused once';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")
             page.wait_for_selector('tr[data-e="ex2"]:not([data-wr]) .pl-rst.bad + .pl-rst-retry', timeout=8000)

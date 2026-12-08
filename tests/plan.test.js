@@ -470,6 +470,8 @@ test('syncEpics and syncWorkstreams cost a fixed number of GUS calls per batch: 
    assert.deepEqual(d.results.map(x=>x.ok),[true,false]);const rec=reqs.length?JSON.parse(reqs[0].body).records[0]:ups[0][1];assert.equal(rec.Google_Doc_URL__c,'https://docs.google.com/document/d/x/edit');}
   qs.length=0;reqs.length=0;
   const w=await plan.syncWorkstreams(sf,T,[{gusId:W[0],name:'New',days:3,epicName:'E'},{gusId:W[1],assigneeId:ENG}]);
+  // an Investigation or Bug under the epic (shown by Pull from GUS) is edited like a user story (r115.13; W-23232683 was refused)
+  {const wq=qs.filter(q=>/FROM ADM_Work__c/.test(q));assert.ok(wq.length&&wq.every(q=>/'User Story', 'Bug', 'Investigation'/.test(q)),wq.join('\n'));}
   assert.deepEqual(w.results.map(x=>x.ok),[true,true]);assert.equal(qs.length,1);assert.equal(reqs.length,1);
   assert.deepEqual(JSON.parse(reqs[0].body).records.map(x=>x.attributes.type),['ADM_Work__c','ADM_Work__c']);assert.equal(JSON.parse(reqs[0].body).records[0].Subject__c,'WS: New');
   // a days-only change never renames the story: no Subject__c, and the details template uses the story's own name (r115.11)

@@ -5287,3 +5287,9 @@ html body .topbar-right>#pl-back{order:7!important}
 .pl-docpop input{font:inherit;font-weight:400;padding:6px 8px;border:1px solid #9fb3cc;border-radius:6px}
 .pl-docpop-err{min-height:16px;margin-top:4px;color:#ba0517;font-size:12px}
 .pl-docpop-b{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+
+/* Engineer bandwidth: Remove from Plan chip next to the name (r115.13) */
+.pl-eng-n .pl-eng-rmc{margin-left:8px;flex:none;font-size:11px;line-height:1;padding:3px 8px;border-radius:999px;border:1px solid #c9d3df;background:#f4f7fa;color:#3d4f63;cursor:pointer;white-space:nowrap;opacity:.75}
+.pl-eng-r:hover .pl-eng-rmc,.pl-eng-n .pl-eng-rmc:focus-visible{opacity:1}
+.pl-eng-n .pl-eng-rmc:hover{background:#fdecec;border-color:#e3a3a3;color:#9b1c1c}
+.pl-eng-n .pl-eng-rmc:focus-visible{outline:2px solid #2f6fb3;outline-offset:1px}
