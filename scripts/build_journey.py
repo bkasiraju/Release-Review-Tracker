@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC, OUT = ROOT / 'docs/slides/ReleaseIQ-Journey.html', ROOT / 'public/journey.html'
-BANNED = re.compile(r'(?i)mario|peach|luigi|mushroom|toadstool|\btoad\b|nintendo')
+BANNED = re.compile(r'(?i)mario|peach|luigi|mushroom|toadstool|princess|\btoad\b|nintendo')
 
 def build():
     lines = SRC.read_text().split('\n'); out = []; skip_until = None
@@ -33,6 +33,10 @@ def build():
     fwd = "['ArrowRight','ArrowLeft','PageDown','PageUp','Home','End'].includes(e.key)"
     if fwd not in html: raise SystemExit('build_journey: key forwarder not found')
     html = html.replace(fwd, fwd.replace("'End']", "'End','Escape']"), 1)   # Esc ends the About deck presentation
+    html = html.replace("else if(e.key==='f'||e.key==='F'){e.stopImmediatePropagation();parent.postMessage", "else if((e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.stopImmediatePropagation();parent.postMessage", 1)   # Ctrl/Cmd+F stays the browser's find
+    html = html.replace("parent.postMessage({riq:e.key},'*')", "parent.postMessage({riq:e.key},location.origin)").replace("parent.postMessage({riq:'f'},'*')", "parent.postMessage({riq:'f'},location.origin)").replace("parent.postMessage({riq:'theme',t},'*')", "parent.postMessage({riq:'theme',t},location.origin)")
+    html, n = re.subn(r'<a class="dash"[^>]*>.*?</a>', '', html, count=1, flags=re.S)   # the Open dashboard link: the user is already in the dashboard
+    if n != 1 or "'*')" in html: raise SystemExit('build_journey: dashboard link or a * postMessage target left')
     html = html.replace('</style>', '/* in-app copy (scripts/build_journey.py) */\n.top .dash,#avt,.rfact{display:none!important}\n</style>', 1)
     bad = BANNED.findall(html)
     if bad: raise SystemExit('build_journey: game-character text left in output: %s' % sorted(set(bad)))
