@@ -5346,3 +5346,16 @@ html body:not(#_) .pl-grid tr:has(td.c-name .pl-rst.wait,td.c-name .pl-rst.run)>
 .ab .abd-lu-f{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#bfe0ff}
 /* r115.17 — a hidden slide never shows (the Present rule gives slide 7 display:grid, which beat [hidden] and left its empty frame under other slides) */
 .ab .abd .abd-p[hidden]{display:none!important}
+/* r115.19 (user, 8 Dec 2026): Others flyout beside the side rail (Tests, Trust Champion, Bugs, Hourglass). It sits in <body> so the rail cannot clip it. */
+.rail-fly{position:fixed;z-index:950;display:flex;flex-direction:column;gap:2px;padding:8px;min-width:184px;background:#fff;border:1px solid #d9e3ee;border-radius:14px;box-shadow:0 12px 32px rgba(8,26,46,.18);animation:railFlyIn .16s cubic-bezier(.2,.8,.2,1)}
+.rail-fly[hidden]{display:none!important}
+.rail-fly .rail-button{--k:1;width:auto!important;min-height:44px;margin:0!important;flex-direction:row!important;justify-content:flex-start!important;gap:10px;padding:4px 12px 4px 6px;border-radius:10px}
+.rail-fly .rail-button .cfs-icon.cfs-r{width:30px;height:30px;transform:none}
+.rail-fly .rail-label{max-height:none!important;opacity:1!important;transform:none!important;margin:0!important;font-size:13px;color:#1f3a56}
+.rail-fly .rail-button:hover,.rail-fly .rail-button:focus-visible{background:#eef4f9}
+.rail-fly .rail-button:focus-visible{outline:2px solid #0b5cab;outline-offset:1px}
+.rail-fly .rail-button.active{background:#e3eff8}.rail-fly .rail-button.active .rail-label{color:#0b5a8a}
+.rail-others.on{background:#eef4f9}
+@keyframes railFlyIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.rail-fly{animation:none}}
+html[data-theme="dark"] .rail-fly{background:#fff}

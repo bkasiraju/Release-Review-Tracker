@@ -100,7 +100,7 @@ const tabTip=id=>id==='hourglass'?'Open Hourglass':`Open ${TEAM_LBL[id]||'team'}
 function renderNav(){setCrumb(); // only the active tab shows; the left rail switches pages
   $('hub-nav').innerHTML=NAV.filter(id=>H.pages.has(id)&&id===H.current) .map(id=>{const p=H.pages.get(id),on=id===H.current;
     return `<button data-page="${id}" class="${on?'selected':''}" aria-pressed="${on}" ${on?'aria-current="page"':''}>${icon(p.icon,p.tone)} <span class="hub-tab-label">${esc(H.team?(H.team.short||H.team.Name)+' - ':'')}${esc(p.label)}</span></button>${on&&id!=='about'?`<a class="hub-tab-gus" href="${H.gusTabUrl(id)}" target="_blank" rel="noopener noreferrer" title="${tabTip(id)}" aria-label="${tabTip(id)} (opens a new tab)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4H4v12h12v-4M11 4h5v5M16 4l-7 7"/></svg></a>`:''}`;}).join('');
-  document.querySelectorAll('.rail-button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===H.current));
+  document.querySelectorAll('.rail-button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===H.current));{const o=document.getElementById('rail-others');if(o)o.classList.toggle('active',!!document.querySelector('#rail-fly [data-page="'+H.current+'"]'));} // r115.19: Others is active while one of its pages shows
 }
 function legacy(view){const b=document.querySelector(`[data-view="${view}"]`);if(b)b.click();}
 function renderCurrent(){
@@ -483,7 +483,7 @@ const escHandlers=new Map();
 H.onEsc=(id,fn)=>escHandlers.set(id,fn);
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||e.repeat||e.defaultPrevented)return;
-  if(document.querySelector('.hub-confirm-ov,.au-ov')||(e.target.closest&&e.target.closest('.gus-menu')))return; // the confirm dialog / GUS menu handle their own Escape
+  if(document.querySelector('.hub-confirm-ov,.au-ov')||(e.target.closest&&e.target.closest('.gus-menu,.rail-fly,#rail-others')))return; // the confirm dialog / GUS menu / rail Others flyout handle their own Escape
   const om=document.querySelector('.cs.open');if(om){om.classList.remove('open');om.querySelector('.cs-btn').setAttribute('aria-expanded','false');e.preventDefault();e.stopImmediatePropagation();return;}
   const id=document.body.dataset.hub;if(!id||id==='epics'||document.querySelector('.nd-overlay'))return;
   if(!(escHandlers.get(id)&&escHandlers.get(id)())){
