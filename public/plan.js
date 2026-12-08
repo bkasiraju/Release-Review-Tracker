@@ -1289,7 +1289,7 @@ const wsBase=w=>(w.gb=wsVals(w),w);
  *  edit already saved on the dashboard is sent (r115.12). A difference that is only the "WS:"/punctuation form of the same name is not an edit. */
 function seedStoryGb(w){if(!w||w.gb||w.gusId||!w.storyId||!w.gf||w.gf.bname==null)return false;const v=wsVals(w),g=w.gf,nn=x=>String(x||'').replace(/^WS:\s*/i,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),
   bn=String(g.bname).trim(),bo=String(g.bowner||'');
-  w.gb={name:nn(bn)===nn(v.name)?v.name:bn,assigneeId:bo&&String(v.assigneeId).slice(0,15)===bo.slice(0,15)?v.assigneeId:(bo||v.assigneeId),days:g.bdays==null||g.bdays===''?v.days:(Number(g.bdays)||0)};return true;}
+  w.gb={name:nn(bn)===nn(v.name)?v.name:bn,assigneeId:!v.assigneeId?'':(bo&&String(v.assigneeId).slice(0,15)===bo.slice(0,15)?v.assigneeId:bo),days:v.days};return true;}/* days are not caught up: an older days difference was capacity planning while these rows were read-only, and for a GUS-made story days are its story points; only a days edit made from now on is sent */
 /** Write dashboard edits of already-linked workstreams to their GUS stories; returns how many were updated. */
 async function pushWsEdits(list){
   const pl=P.plan;if(!pl||!list.length)return 0;const todo=[];pl.epics.forEach(e=>e.workstreams.forEach(w=>{if(list.includes(w)&&wsGid(w)&&(w.name||'').trim())todo.push([e,w]);}));if(!todo.length)return 0;
@@ -1599,9 +1599,9 @@ async function refreshFromGusRun0(btn,auto,dry){
     rebase(new Set([...pull,...ch.map((c,i)=>i).filter(i=>dirOf(ch[i])==='push')]));
     // Workstreams in agreement (or just reconciled) get a fresh baseline so later edits on either side are recognised.
     const pushed=await pushWsEdits(push.map(c=>c.w));
-    pl.epics.forEach(e=>e.workstreams.forEach(w=>{if(wsGid(w)&&!(ch.some(c=>c.w===w)&&!(pull.has(ch.findIndex(c=>c.w===w))||push.some(c=>c.w===w))))w.gb=wv(w);}));
+    const seenG=new Set(bq.map(x=>x[0]));pl.epics.forEach(e=>e.workstreams.forEach(w=>{if((w.gusId||(w.storyId&&seenG.has(w)))&&!(ch.some(c=>c.w===w)&&!(pull.has(ch.findIndex(c=>c.w===w))||push.some(c=>c.w===w))))w.gb=wv(w);}));
     if(n||pushed||push.length){draw();queueSave();if(n)window.toast?.(`Updated ${n} item${n>1?'s':''} from GUS.`,false);}
-    else if(pl.epics.some(e=>e.workstreams.some(w=>wsGid(w)&&!sameJson(w.gb,wv(w))))){queueSave();}
+    else if(pl.epics.some(e=>e.workstreams.some(w=>(w.gusId||(w.storyId&&seenG.has(w)))&&!sameJson(w.gb,wv(w))))){queueSave();}
     return;}
   if(!ch.length)rebase();
   else{let d=false;ch.forEach(c=>{const x=bl(c),k=dKey(x);if(k&&mirrorGf(x.o,{[k]:String(x.gus)}))d=true;});if(d)queueSave();}
