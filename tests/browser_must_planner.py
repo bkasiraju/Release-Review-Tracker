@@ -10,7 +10,7 @@ Starts its own fixture server (never production) with GUS writes mocked, then ch
   7. Prev/Next in the full screen epic view walks the epics of an outcome, then shows the next outcome before its epics
   8. Outcome rows show the count of priority epics (no BTL pill); BTL untags an epic from its GUS planned release and ABL tags it again; the Suggestions inbox opens, and Dismiss hides an item
 Exits non-zero on the first failure."""
-import json, os, socket, subprocess, sys, tempfile, threading, time
+import json, os, re, socket, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -225,6 +225,8 @@ with tempfile.TemporaryDirectory() as tmp:
             check(True, 'a change GUS refused shows a red mark with Retry')
             refuse.clear(); sent.clear(); page.click('tr[data-e="ex2"]:not([data-wr]) .pl-rst-retry')
             page.wait_for_selector('tr[data-e="ex2"]:not([data-wr]) .pl-rst.ok', timeout=8000)
+            an = page.evaluate("(()=>{const i=document.querySelector('tr[data-e=\"ex2\"]:not([data-wr]) .pl-rst.ok.fx');const r=matchMedia('(prefers-reduced-motion: reduce)').matches;return {pop:getComputedStyle(i).animationName,burst:getComputedStyle(i,'::after').animationName,row:getComputedStyle(i.closest('td')).animationName,r}})()")
+            check(an['r'] or (an['pop'] == 'plrsPop' and an['burst'] == 'plrsBurst' and an['row'] == 'plrsRow'), f'a change landing in GUS pops the green check with a sparkle burst and glows its row ({an})')
             check(any('a3QEE00000EPX002AA' in ids for _, a, ids in sent) and page.locator('tr[data-e="ex2"]:not([data-wr]) .pl-rst-retry').count() == 0, 'Retry sends it to GUS again and clears the red mark')
             def pull():
                 page.click('#pl-refresh-gus'); page.get_by_role('button', name='Continue').click()
@@ -405,6 +407,18 @@ with tempfile.TemporaryDirectory() as tmp:
             check(any('ex2' in o for o in commits) and 'removed from planned release' in t and not errors, f'Save to GUS review shows the BTL untag item and asks for linked BTL epics ({commits[:1]}; errors {errors[:1]})')
             page.click('.pl-modal [data-close]'); page.wait_for_timeout(200)
             page.evaluate("document.querySelector('tr[data-e=\"ex2\"]:not([data-wr]) [data-line=\"ABL\"]').click()"); page.wait_for_timeout(400)
+            # About deck (r115.16): 7 slides, slide 7 loads the Journey slide with generic role characters, Present fills the screen
+            page.evaluate("Hub.go('about')"); page.wait_for_selector('.abd', timeout=10000)
+            check(page.locator('.abd-dot').count() == 7, 'About deck has 7 slides')
+            page.click('.abd-dot[data-abd-go="6"]'); page.wait_for_function("(()=>{const f=document.querySelector('.abd-lu-f');try{return f&&f.getAttribute('src')&&f.contentDocument&&f.contentDocument.querySelector('#roles .role')}catch(_){return false}})()", timeout=15000)
+            jt = page.evaluate("(()=>{const f=document.querySelector('.abd-lu-f'),dd=f.contentDocument;return {roles:dd.querySelectorAll('#roles .role').length,txt:dd.body.innerText,vis:!f.closest('.abd-p').hidden}})()")
+            check(jt['vis'] and jt['roles'] == 4 and not re.search(r'(?i)mario|peach|luigi|\btoad\b', jt['txt']), f"slide 7 shows the Journey with 4 generic roles ({jt['roles']})")
+            page.click('[data-abd-fs]'); page.wait_for_timeout(400)
+            check(page.evaluate("document.querySelector('.abd').classList.contains('abd-fs')&&document.querySelector('[data-abd-fs]').getAttribute('aria-pressed')==='true'"), 'Present puts the About deck in full screen')
+            page.frame_locator('.abd-lu-f').locator('body').press('ArrowLeft'); page.wait_for_timeout(400)
+            check(page.evaluate("document.querySelector('.abd-n').textContent.trim()") == '6 / 7' and page.evaluate("!document.querySelector('.abd-lu-f').getAttribute('src')"), 'an arrow key inside slide 7 moves to slide 6 and unloads the Journey')
+            page.keyboard.press('Escape'); page.wait_for_timeout(300)
+            check(not page.evaluate("document.querySelector('.abd').classList.contains('abd-fs')"), 'Esc ends the presentation')
             check(not errors, 'no page errors during the flow' + ('' if not errors else ': ' + errors[0][:200]))
             browser.close()
     finally:
