@@ -464,6 +464,10 @@ test('syncEpics and syncWorkstreams cost a fixed number of GUS calls per batch: 
   const w=await plan.syncWorkstreams(sf,T,[{gusId:W[0],name:'New',days:3,epicName:'E'},{gusId:W[1],assigneeId:ENG}]);
   assert.deepEqual(w.results.map(x=>x.ok),[true,true]);assert.equal(qs.length,1);assert.equal(reqs.length,1);
   assert.deepEqual(JSON.parse(reqs[0].body).records.map(x=>x.attributes.type),['ADM_Work__c','ADM_Work__c']);assert.equal(JSON.parse(reqs[0].body).records[0].Subject__c,'WS: New');
+  // a days-only change never renames the story: no Subject__c, and the details template uses the story's own name (r115.11)
+  {const sf3={...sf,async query(q){qs.push(q);return {records:[{Id:W[0],Subject__c:'WS: Old name',Details__c:'Free text'}]};}};reqs.length=0;ups.length=0;
+   const d=await plan.syncWorkstreams(sf3,T,[{gusId:W[0],days:4,epicName:'E'}]);assert.deepEqual(d.results.map(x=>x.ok),[true]);
+   const rec=reqs.length?JSON.parse(reqs[0].body).records[0]:ups[0][1];assert.ok(!('Subject__c' in rec),'no rename');assert.match(rec.Details__c,/Old name/);assert.match(rec.Details__c,/4/);}
   // an unreadable composite answer: written again one by one (an update is safe to repeat)
   const sf2={...sf,async request(){return {status:500};}};ups.length=0;
   const r2=await plan.syncEpics(sf2,T,[{gusId:E[0],name:'A'},{gusId:E[1],name:'B'}]);assert.deepEqual(r2.results.map(x=>x.ok),[true,true]);assert.equal(ups.length,2);

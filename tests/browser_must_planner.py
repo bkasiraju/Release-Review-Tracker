@@ -59,9 +59,9 @@ with tempfile.TemporaryDirectory() as tmp:
             check(not errors, 'Hub and planner load with no page errors')
             check(page.evaluate("(()=>{const w=document.querySelector('.pl-grid-wrap');return !w||(parseFloat(getComputedStyle(w,'::after').height)||0)<2&&(parseFloat(getComputedStyle(w).paddingBottom)||0)<2})()"), 'no empty space after the last grid row')
 
-            page.evaluate("""async()=>{const t=Hub.team.Id,g=await Hub.call('plan-get',{teamId:t}),pl=g.plan;if(!pl.projects.length)pl.projects=[{id:'p1',name:'M1: Baseline'}];const pid=pl.projects[0].id;
+            page.evaluate("""async()=>{const t=Hub.team.Id,g=await Hub.call('plan-get',{teamId:t}),pl=g.plan;if(!pl.projects.length)pl.projects=[{id:'p1',name:'M1: Baseline'}];const pid=pl.projects[0].id;pl.extraEng=[{id:'005EE00000ENG01AAA',name:'Test Engineer'}];
               pl.epics=[1,2,3].map(i=>({id:'ex'+i,gusId:'a3QEE00000EPX00'+i+'AA',projectId:pid,name:'Epic '+i,line:'ABL',...(i===3?{releaseId:'a2REE00000REL268AA',releaseName:'Team 268'}:{}),outcome:i<3?'Outcome A':'Outcome B',
-                workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[]).concat(i===2?[{id:'wz2',gusId:'a07EE00000WSZ002A',name:'From GUS no baseline',days:1}]:[])}));
+                workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[]).concat(i===2?[{id:'wz2',gusId:'a07EE00000WSZ002A',name:'From GUS no baseline',days:1},{id:'wz3',gusId:'a07EE00000WSW03AA',name:'From GUS no baseline 2',days:1}]:[])}));
               await Hub.call('plan-save',{teamId:t,plan:pl,revision:g.revision});}""")
             page.reload(); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')"); page.wait_for_selector('.pl-grid'); page.wait_for_timeout(1500)
             # Team picker: hovering a short form shows the full team name, and search matches the full name (user, 8 Dec 2026).
@@ -163,6 +163,15 @@ with tempfile.TemporaryDirectory() as tmp:
             check(bool(got) and got.get('name') == 'Renamed no-baseline WS <>' and 'days' not in got and 'assigneeId' not in got, f'a renamed workstream with no GUS baseline is sent to GUS (name only) ({got})')
             gbz = page.evaluate("async()=>{for(let k=0;k<30;k++){const p=(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan,w=p.epics.find(e=>e.id==='ex2').workstreams.find(w=>w.id==='wz2');if(w.gb&&w.gb.name===w.name)return w.gb;await new Promise(r=>setTimeout(r,200));}return null}")
             check(bool(gbz) and gbz.get('name') == 'Renamed no-baseline WS <>', f'after GUS accepts it, its baseline is the sent name ({gbz})')
+            # An owner picked in the engineers picker on a linked workstream with no baseline is sent to GUS too (owner only).
+            n0 = len(payloads)
+            picked = page.evaluate("""async()=>{const b=document.querySelector('td[data-w="wz3"] [data-ms="engIds"] .pl-msb');if(!b)return null;b.click();await new Promise(r=>setTimeout(r,300));const pop=document.querySelector('.pl-mspop'),i=pop&&pop.querySelector('input[type=checkbox]:not(:checked)');if(!i)return null;i.checked=true;pop.querySelector('[data-ok]').click();return i.value;}""")
+            got = None
+            for _ in range(60):
+                page.wait_for_timeout(100)
+                got = next((x for a_, x in payloads[n0:] if a_ == 'plan-sync-workstreams' and x.get('gusId') == 'a07EE00000WSW03AA'), None)
+                if got: break
+            check(bool(picked) and bool(got) and bool(got.get('assigneeId')) and 'name' not in got and 'days' not in got, f'an owner picked on a workstream with no GUS baseline is sent to GUS (owner only) ({picked}, {got})')
             refuse.add('a3QEE00000EPX002AA')
             page.evaluate("""()=>{const i=document.querySelector('tr[data-e="ex2"] [data-f="name"]');i.focus();i.value='Refused once';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")
             page.wait_for_selector('tr[data-e="ex2"]:not([data-wr]) .pl-rst.bad + .pl-rst-retry', timeout=8000)

@@ -849,7 +849,7 @@ async function syncWorkstreams(sf, teamId, items) {
         const d = days(x.days), det = String(w.Details__c || '');
         if (/\(planned [\d.]+ days\)/.test(det)) f.Details__c = det.replace(/\(planned [\d.]+ days\)/, `(planned ${d} days)`);
         // Only a dashboard-made story ("WS: " title) gets the template; a story written in GUS keeps its own details (its days are read from its story points).
-        else if (x.name != null && x.epicName && String(w.Subject__c || '').startsWith(WS_PREFIX)) f.Details__c = wsDetails(text(x.epicName, 255), text(x.name, 200), d);
+        else if (x.epicName && String(w.Subject__c || '').startsWith(WS_PREFIX)) f.Details__c = wsDetails(text(x.epicName, 255), x.name != null ? text(x.name, 200) : String(w.Subject__c).slice(WS_PREFIX.length), d); // a days-only change uses the story's own name (r115.11)
         else daysSkipped = true; // a story written in GUS keeps its days in its story points: nothing is written for them here
       }
       if (daysSkipped && !Object.keys(f).length) throw new Error('This story\'s days are its story points in GUS, so the dashboard cannot write them. Change the days in GUS.');

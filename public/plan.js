@@ -1284,8 +1284,8 @@ const wsVals=w=>({name:(w.name||'').trim(),assigneeId:wsEngs(w)[0]||'',days:Numb
 /** Write dashboard edits of already-linked workstreams to their GUS stories; returns how many were updated. */
 async function pushWsEdits(list){
   const pl=P.plan;if(!pl||!list.length)return 0;const todo=[];pl.epics.forEach(e=>e.workstreams.forEach(w=>{if(list.includes(w)&&w.gusId&&(w.name||'').trim())todo.push([e,w]);}));if(!todo.length)return 0;
-  try{const r=await callSliced('plan-sync-workstreams',{teamId:H.team.Id,items:todo.map(([e,w])=>{const v=wsVals(w),g=w.gb||{},o={gusId:w.gusId};if(v.name!==g.name||v.days!==g.days){o.name=v.name;o.epicName=e.name||'';}if(v.assigneeId!==g.assigneeId)o.assigneeId=v.assigneeId;if(v.days!==g.days)o.days=v.days;return o;})/* only the changed fields; the name goes with a days change so a dashboard story's details can be rewritten */},'items',todo.length<=8?2:10,'save',SAVE_PAR);
-    let ok=0;r.results.forEach((x,i)=>{if(x.ok){todo[i][1].gb=wsVals(todo[i][1]);ok++;}else window.toast?.(`GUS did not update workstream “${todo[i][1].name}”: ${x.err}`,true);});
+  let sent=[];try{const r=await callSliced('plan-sync-workstreams',{teamId:H.team.Id,items:sent=todo.map(([e,w])=>{const v=wsVals(w),g=w.gb||{},o={gusId:w.gusId};if(v.name!==g.name)o.name=v.name;if(v.name!==g.name||v.days!==g.days)o.epicName=e.name||'';if(v.assigneeId!==g.assigneeId)o.assigneeId=v.assigneeId;if(v.days!==g.days)o.days=v.days;return o;})/* only the changed fields: a days change never sends the name (the server reads the story's own subject for its details), so it cannot rename the story (r115.11) */},'items',todo.length<=8?2:10,'save',SAVE_PAR);
+    let ok=0;r.results.forEach((x,i)=>{if(x.ok){const w=todo[i][1],g=w.gb||wsVals(w),o=sent[i];w.gb={name:'name' in o?o.name:g.name,assigneeId:'assigneeId' in o?o.assigneeId:g.assigneeId,days:'days' in o?o.days:g.days};ok++;}/* the baseline takes only what GUS accepted; an edit typed while the call ran stays pending */else window.toast?.(`GUS did not update workstream “${todo[i][1].name}”: ${x.err}`,true);});
     if(ok)window.toast?.(`Updated ${ok} workstream${ok>1?'s':''} in GUS.`,false);return ok;}
   catch(x){window.toast?.('GUS workstream update failed: '+x.message,true);return 0;}}
 /** After a save: push workstream edits (name, owner, days) made since the last agreement with GUS. */
@@ -2643,7 +2643,7 @@ function openMsPop(btn,c){
   pop.querySelector('[data-x]').onclick=end;
   if(role)pop.addEventListener('change',ev=>{if(ev.target.checked)pop.querySelectorAll('input:checked').forEach(i=>{if(i!==ev.target)i.checked=false;});});// one person per role
   pop.querySelector('[data-ok]').onclick=()=>{const ids=[...pop.querySelectorAll('input:checked')].map(i=>i.value);
-    if(c.w){const e=findE(c.e),w=e&&e.workstreams.find(x=>x.id===c.w);if(w){w.engIds=ids;w.engId=ids[0]||'';w.engName=memName(ids[0]);w.engNames=ids.map(memName);}}
+    if(c.w){const e=findE(c.e),w=e&&e.workstreams.find(x=>x.id===c.w);if(w){if(w.gusId&&!w.gb)w.gb=wsVals(w);/* baseline before the first owner pick, so it is sent to GUS (r115.11) */w.engIds=ids;w.engId=ids[0]||'';w.engName=memName(ids[0]);w.engNames=ids.map(memName);}}
     else if(role){const e=findE(c.e);if(e&&(ids[0]||'')!==(cur[0]||'')){e.roles=e.roles||{};if(ids[0])e.roles[role]={id:ids[0],name:memName(ids[0])||''};else delete e.roles[role];}}
     else{const e=findE(c.e);if(e){e.owners=ids;e.ownerNames=ids.map(memName);}}
     {const ps=msPeople(ids);btn.innerHTML=msInner(ps);btn.title=msTip(ps,'Unassigned');btn.setAttribute('aria-label',ttl+': '+(ps.length?ps.map(p=>p.name).join(', '):'Unassigned'));}end();drawSummary();queueSave();};
