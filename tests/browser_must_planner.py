@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
             page.evaluate("""async()=>{const t=Hub.team.Id,g=await Hub.call('plan-get',{teamId:t}),pl=g.plan;if(!pl.projects.length)pl.projects=[{id:'p1',name:'M1: Baseline'}];const pid=pl.projects[0].id;
               pl.epics=[1,2,3].map(i=>({id:'ex'+i,gusId:'a3QEE00000EPX00'+i+'AA',projectId:pid,name:'Epic '+i,line:'ABL',...(i===3?{releaseId:'a2REE00000REL268AA',releaseName:'Team 268'}:{}),outcome:i<3?'Outcome A':'Outcome B',
-                workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[])}));
+                workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[]).concat(i===2?[{id:'wz2',gusId:'a07EE00000WSZ002A',name:'From GUS no baseline',days:1}]:[])}));
               await Hub.call('plan-save',{teamId:t,plan:pl,revision:g.revision});}""")
             page.reload(); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')"); page.wait_for_selector('.pl-grid'); page.wait_for_timeout(1500)
             # Team picker: hovering a short form shows the full team name, and search matches the full name (user, 8 Dec 2026).
@@ -149,13 +149,27 @@ with tempfile.TemporaryDirectory() as tmp:
             check(bool(hit) and hit[0] - t0 <= 10.0, f'an unsent GUS save is sent after the tab reloads ({round(hit[0]-t0,2) if hit else "never"} s)')
             page.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
 
+            # A GUS-linked workstream with no GUS baseline (added by Pull from GUS) that is renamed on the dashboard is sent to GUS, and its row is not green until GUS took it (user, 8 Dec 2026).
+            for _ in range(8):
+                if not page.evaluate("(()=>{const b=document.querySelector('.pl-grid .pl-caret[aria-expanded=false], .pl-grid tr.pl-g-proj [aria-expanded=false]');if(b)b.click();return !!b;})()"): break
+                page.wait_for_timeout(250)
+            n0 = len(payloads)
+            page.evaluate("""()=>{const i=document.querySelector('td[data-w="wz2"] [data-f="name"], tr[data-wr="wz2"] [data-f="name"]');i.focus();i.value='Renamed no-baseline WS <>';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")
+            got = None
+            for _ in range(60):
+                page.wait_for_timeout(100)
+                got = next((x for a_, x in payloads[n0:] if a_ == 'plan-sync-workstreams' and x.get('gusId') == 'a07EE00000WSZ002A'), None)
+                if got: break
+            check(bool(got) and got.get('name') == 'Renamed no-baseline WS <>' and 'days' not in got and 'assigneeId' not in got, f'a renamed workstream with no GUS baseline is sent to GUS (name only) ({got})')
+            gbz = page.evaluate("async()=>{for(let k=0;k<30;k++){const p=(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan,w=p.epics.find(e=>e.id==='ex2').workstreams.find(w=>w.id==='wz2');if(w.gb&&w.gb.name===w.name)return w.gb;await new Promise(r=>setTimeout(r,200));}return null}")
+            check(bool(gbz) and gbz.get('name') == 'Renamed no-baseline WS <>', f'after GUS accepts it, its baseline is the sent name ({gbz})')
             refuse.add('a3QEE00000EPX002AA')
             page.evaluate("""()=>{const i=document.querySelector('tr[data-e="ex2"] [data-f="name"]');i.focus();i.value='Refused once';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")
-            page.wait_for_selector('tr[data-e="ex2"] .pl-rst.bad + .pl-rst-retry', timeout=8000)
+            page.wait_for_selector('tr[data-e="ex2"]:not([data-wr]) .pl-rst.bad + .pl-rst-retry', timeout=8000)
             check(True, 'a change GUS refused shows a red mark with Retry')
-            refuse.clear(); sent.clear(); page.click('tr[data-e="ex2"] .pl-rst-retry')
-            page.wait_for_selector('tr[data-e="ex2"] .pl-rst.ok', timeout=8000)
-            check(any('a3QEE00000EPX002AA' in ids for _, a, ids in sent) and page.locator('tr[data-e="ex2"] .pl-rst-retry').count() == 0, 'Retry sends it to GUS again and clears the red mark')
+            refuse.clear(); sent.clear(); page.click('tr[data-e="ex2"]:not([data-wr]) .pl-rst-retry')
+            page.wait_for_selector('tr[data-e="ex2"]:not([data-wr]) .pl-rst.ok', timeout=8000)
+            check(any('a3QEE00000EPX002AA' in ids for _, a, ids in sent) and page.locator('tr[data-e="ex2"]:not([data-wr]) .pl-rst-retry').count() == 0, 'Retry sends it to GUS again and clears the red mark')
             def pull():
                 page.click('#pl-refresh-gus'); page.get_by_role('button', name='Continue').click()
                 page.wait_for_selector('.pl-modal-wide [data-close]', timeout=15000); page.wait_for_timeout(300)

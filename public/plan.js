@@ -1526,7 +1526,8 @@ async function refreshFromGusRun0(btn,auto,dry){
       else if(c.f==='wlink'){w.gusId=gw.gusId;if(gw.days>0&&!(w.days>0))w.days=gw.days;}
       else if(c.f==='wnew'){const m=P.members.find(x=>k15(x.id)===k15(gw.assigneeId));
         const blank=e.workstreams.findIndex(x=>!x.name&&!x.gusId&&!(x.days>0));if(blank>=0)e.workstreams.splice(blank,1);
-        e.workstreams.push({id:uid('w'),gusId:gw.gusId,name:gw.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:gw.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(gw.assigneeName?[gw.assigneeName]:[]),days:gw.days,sprint:'',line:e.line});}
+        {const nw={id:uid('w'),gusId:gw.gusId,name:gw.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:gw.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(gw.assigneeName?[gw.assigneeName]:[]),days:gw.days,sprint:'',line:e.line};
+          nw.gb=wsVals(nw);e.workstreams.push(nw);}} /* added from GUS: its values are GUS's, so they are its baseline and a later dashboard edit is sent to GUS */
       if(e&&e.gusId)touched.add(e);});
     if(!P.gsnap)snapGus();touched.forEach(e=>P.gsnap.set(e.gusId,JSON.stringify(gusSnap(e))));
     return n;};
@@ -2662,6 +2663,9 @@ function onInput(ev){
   const t=ev.target.closest('[data-f]');if(!t||!P.plan)return;
   const f=t.dataset.f,c=ctxOf(t),v=t.value;let structural=false;
   if(c.w){const e=findE(c.e),w=e&&e.workstreams.find(x=>x.id===c.w);if(!w)return;
+    // A GUS-linked workstream with no GUS baseline (added by Pull from GUS, or linked to an existing story) records its values before this first edit as the baseline,
+    // so the edited field is sent to GUS and the row stays "waiting for GUS" until GUS takes it (without it the edit was saved here only, with a green tick; user, 8 Dec 2026).
+    if(w.gusId&&!w.gb&&['name','days','engId'].includes(f))w.gb=wsVals(w);
     if(f==='days'){w.days=Math.max(0,Number(v)||0);t.classList.toggle('pl-eff-set',w.days>0);t.classList.toggle('pl-eff-empty',!(w.days>0));const b=(t.closest('.pl-epic')||P.el).querySelector(`[data-e="${e.id}"] [data-eff]`)||t.closest('.pl-epic')?.querySelector('[data-eff]');if(b)b.textContent=fmt(epicDays(e));}
     else if(f==='priority')w.priority=v===''?null:Math.max(0,Math.round(Number(v)));
     else if(f==='engId'){w.engId=v;w.engName=(P.members.find(m=>m.id===v)||{}).name||'';}
