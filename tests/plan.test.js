@@ -15,6 +15,11 @@ test('plan is cleaned: bad ids, negative days and oversize text are dropped',()=
   assert.deepEqual(Object.keys(c.people),[ENG]);assert.equal(c.people[ENG].leave,0);assert.equal(c.people[ENG].holiday,3);assert.equal(c.people[ENG].oncall,0);assert.equal(plan.cleanPlan({people:{[ENG]:{oncall:'4.5'}}}).people[ENG].oncall,4.5);
   assert.equal(c.epics[0].name.length,255);assert.equal(c.epics[0].line,'BTL');assert.equal(c.epics[0].releaseId,'');assert.equal(c.epics[0].workstreams[0].days,0);assert.equal(c.epics[0].workstreams[0].engId,'');
 });
+test('an epic keeps every one of its GUS stories as workstreams (more than 40), so Pull from GUS does not list them again',()=>{
+  const ws=Array.from({length:46},(_,i)=>({id:'w'+i,name:'Story '+i,storyId:'a07EE00002tM'+String(i).padStart(3,'0')+'AAA',days:1}));
+  const c=plan.cleanPlan({epics:[{id:'e1',name:'KTLO',workstreams:ws}]});
+  assert.equal(c.epics[0].workstreams.length,46);assert.equal(c.epics[0].workstreams[45].storyId,'a07EE00002tM045AAA');
+});
 test('plan round-trips through the handler per team and rejects stale revisions',async()=>{
   const store=mkStore(),ctx=(b)=>({request:{body:b},sf:{},gus:{},store});
   const s1=await handleRequest(ctx({action:'plan-save',teamId:T,plan:draft(),revision:null}));assert.equal(s1.ok,true);

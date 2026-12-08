@@ -2,7 +2,7 @@
 /* Release Planning: engineers' draft plan (projects, epics, workstreams, leaves) lives in GUS Apps storage per team.
  * Only epics above the line (ABL) are written to GUS, on an explicit confirm: project (+ program) -> epic with planned release, priority, effort. */
 const SF_ID = /^[a-zA-Z0-9]{15,18}$/, ISO = /^\d{4}-\d{2}-\d{2}$/, LOCAL = /^[A-Za-z0-9_-]{1,40}$/;
-const MAX = { projects: 300, epics: 300, workstreams: 40, people: 200 };
+const MAX = { projects: 300, epics: 300, workstreams: 200, people: 200 };
 const planKey = teamId => { if (!SF_ID.test(String(teamId || ''))) throw new Error('Unknown team'); return 'plan-' + teamId; };
 // Rich text for the GUS epic Description (HTML). Only formatting tags survive; attributes are dropped except a safe link href.
 const RICH_OK = new Set(['p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'ul', 'ol', 'li', 'a', 'sub', 'sup', 'blockquote', 'h1', 'h2', 'h3']);
