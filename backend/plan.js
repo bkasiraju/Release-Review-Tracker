@@ -135,7 +135,7 @@ function cleanPlan(input) {
     releaseId: gid(x.releaseId), releaseName: text(x.releaseName, 120), gusId: gid(x.gusId), gf: cleanGf(x.gf), foreign: x.foreign === true,
     synced: x.synced && typeof x.synced === 'object' && /^[0-9a-f]{24}$/.test(String(x.synced.hash || '')) ? { hash: x.synced.hash, outcome: text(x.synced.outcome, 500), at: text(x.synced.at, 40), ws: Object.fromEntries(Object.entries(x.synced.ws && typeof x.synced.ws === 'object' ? x.synced.ws : {}).filter(([k, v]) => LOCAL.test(k) && /^[0-9a-f]{24}$/.test(String(v))).slice(0, MAX.workstreams)) } : null,
     workstreams: (Array.isArray(x.workstreams) ? x.workstreams : []).slice(0, MAX.workstreams).map((s, j) => ({
-      id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 120), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 120), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined
+      id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 255), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 120), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined
     }))
   }));
   // Epics the team deleted (or retired) in GUS: they stay out of the plan even if a stale tab, a failed save or an old revision brings them back.
@@ -958,6 +958,7 @@ async function syncEpics(sf, teamId, epics) {
       if (x.roles && typeof x.roles === 'object') for (const [k, [fld]] of Object.entries(ROLE_FIELDS)) if (x.roles[k] !== undefined) f[fld] = gid(x.roles[k]) || null; // '' clears it; absent leaves GUS as it is
       if (x.releaseId !== undefined) f.Planned_Release__c = gid(x.releaseId) || null;
       if (x.effort !== undefined) f.Planned_Story_Points__c = days(x.effort);
+      if (x.doc !== undefined) { const u = String(x.doc || '').trim(); if (u && !/^https?:\/\/\S+$/i.test(u)) throw new Error('The document link must start with https://.'); if (u.length > 255) throw new Error('GUS allows at most 255 characters for the document link.'); f.Google_Doc_URL__c = u || null; } // epic technical document (GUS Google Doc tab; r115.12)
       if (x.projectId) { const pj = gid(x.projectId); if (!pj) throw new Error('Not a GUS project.'); f.Project__c = pj; }
     } catch (e) { it.err = String(e && e.message || e); }
   }
@@ -1028,7 +1029,7 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   };
   const [tprog, common, rowsR, pr, wsR, stR] = await Promise.all([
     teamProgram(sf, teamId), commonProgram(sf).catch(() => null),
-    list.length ? sf.query(`SELECT ${EPIC_SEL}, Priority__c, Description__c, Health__c, Planned_Start_Date__c, Planned_End_Date__c, Success_Criteria__c FROM ADM_Epic__c WHERE Id IN (${inl(list)})`) : Promise.resolve({ records: [] }),
+    list.length ? sf.query(`SELECT ${EPIC_SEL}, Priority__c, Description__c, Health__c, Planned_Start_Date__c, Planned_End_Date__c, Success_Criteria__c, Google_Doc_URL__c FROM ADM_Epic__c WHERE Id IN (${inl(list)})`) : Promise.resolve({ records: [] }),
     readProjects(),
     list.length ? epicWorkstreams(sf, teamId, list).then(x => x.byEpic, () => null) : Promise.resolve({}),
     list.length ? sf.query(`SELECT Id, Name, Subject__c, Epic__c, Status__c, Story_Points__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c IN (${inl(list)}) AND Parent__c = null AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 2000`).then(x => x.records || [], () => null) : Promise.resolve([])]);
@@ -1054,7 +1055,7 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   const foreignProjects = [...foreign.values()];
   return { epics: rows.map(r => {
     const h = descHead(r.Description__c); // SMART goal and Outcome sit at the top; the description shown is the rest
-    return { ...ownProject(epicRow(r), tprog), priority: r.Priority__c == null ? null : Number(r.Priority__c), points: Number(r.Planned_Story_Points__c) || 0, gf: { health: r.Health__c || '', start: r.Planned_Start_Date__c || '', end: r.Planned_End_Date__c || '', success: plain(r.Success_Criteria__c || '') }, smartGoal: h.goal ? goalText(plain(h.goal)) : '', descriptionHtml: richHtml(h.rest, 30000) };
+    return { ...ownProject(epicRow(r), tprog), priority: r.Priority__c == null ? null : Number(r.Priority__c), points: Number(r.Planned_Story_Points__c) || 0, gf: { health: r.Health__c || '', start: r.Planned_Start_Date__c || '', end: r.Planned_End_Date__c || '', success: plain(r.Success_Criteria__c || '') }, smartGoal: h.goal ? goalText(plain(h.goal)) : '', descriptionHtml: richHtml(h.rest, 30000), docUrl: r.Google_Doc_URL__c || '' };
   }), projects, projectsError, foreignProjects, workstreams, stories, wsOk, storiesOk };
 }
 

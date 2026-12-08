@@ -460,6 +460,9 @@ test('syncEpics and syncWorkstreams cost a fixed number of GUS calls per batch: 
   // one call for both epics; GUS refused the owner of B, so B alone is sent again without it
   assert.equal(reqs.length,1);assert.equal(reqs[0].method,'PATCH');assert.match(reqs[0].url,/composite\/sobjects$/);assert.equal(JSON.parse(reqs[0].body).records.length,2);
   assert.equal(JSON.parse(reqs[0].body).allOrNone,false);assert.deepEqual(ups.map(([id,f])=>[id,f.Name,'OwnerId' in f]),[[E[1],'B',false]]);
+  // the epic technical document goes to GUS Google_Doc_URL__c; a non-link is refused (r115.12)
+  {reqs.length=0;ups.length=0;const d=await plan.syncEpics(sf,T,[{gusId:E[0],doc:'https://docs.google.com/document/d/x/edit'},{gusId:E[1],doc:'not a link'}]);
+   assert.deepEqual(d.results.map(x=>x.ok),[true,false]);const rec=reqs.length?JSON.parse(reqs[0].body).records[0]:ups[0][1];assert.equal(rec.Google_Doc_URL__c,'https://docs.google.com/document/d/x/edit');}
   qs.length=0;reqs.length=0;
   const w=await plan.syncWorkstreams(sf,T,[{gusId:W[0],name:'New',days:3,epicName:'E'},{gusId:W[1],assigneeId:ENG}]);
   assert.deepEqual(w.results.map(x=>x.ok),[true,true]);assert.equal(qs.length,1);assert.equal(reqs.length,1);

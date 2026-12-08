@@ -187,6 +187,18 @@ with tempfile.TemporaryDirectory() as tmp:
                 got = next((x for a_, x in payloads[n0:] if a_ == 'plan-sync-workstreams' and x.get('gusId') == 'a07EE00000STY03AA'), None)
                 if got: break
             check(bool(got) and got.get('days') == 3 and 'name' not in got, f'a days edit on a workstream pulled from GUS is saved to its GUS story ({got})')
+            # Epic technical document (user, 8 Dec 2026): red doc with a cross when missing, before + WS; paste the link, it turns green, opens the link, and is sent to GUS.
+            n0 = len(payloads)
+            red = page.evaluate("(()=>{const b=document.querySelector('tr[data-e=\"ex1\"] button.pl-doc.no[data-doc]');return !!b&&!!b.nextElementSibling&&b.nextElementSibling.matches('.pl-addws');})()")
+            page.click('tr[data-e="ex1"] button.pl-doc.no[data-doc]'); page.fill('.pl-docpop input', 'https://docs.google.com/document/d/MUSTdoc/edit'); page.click('.pl-docpop [data-ok]')
+            page.wait_for_selector('tr[data-e="ex1"] a.pl-doc.ok', timeout=5000)
+            href = page.get_attribute('tr[data-e="ex1"] a.pl-doc.ok', 'href'); tgt = page.get_attribute('tr[data-e="ex1"] a.pl-doc.ok', 'target')
+            got = None
+            for _ in range(60):
+                page.wait_for_timeout(100)
+                got = next((x for a_, x in payloads[n0:] if a_ == 'plan-sync-epics' and x.get('gusId') == 'a3QEE00000EPX001AA' and 'doc' in x), None)
+                if got: break
+            check(red and href == 'https://docs.google.com/document/d/MUSTdoc/edit' and tgt == '_blank' and bool(got) and got.get('doc') == href, f'missing doc shows red before + WS; the pasted link turns green, opens in a new tab and is sent to GUS ({red}, {href}, {got})')
             refuse.add('a3QEE00000EPX002AA')
             page.evaluate("""()=>{const i=document.querySelector('tr[data-e="ex2"] [data-f="name"]');i.focus();i.value='Refused once';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")
             page.wait_for_selector('tr[data-e="ex2"]:not([data-wr]) .pl-rst.bad + .pl-rst-retry', timeout=8000)
