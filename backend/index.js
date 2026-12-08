@@ -72,7 +72,7 @@ async function handleRequest(ctx){
       case 'save-epic-status':payload=await service.saveEpicStatus(b);break;
       case 'save-review-status':payload=await service.saveReviewStatus(b);break;
       case 'save-settings':payload=await service.saveSettings(b);break;
-      case 'fetch':payload=await service.fetch(b.releaseId,{cursor:b.cursor,fetchRevision:b.fetchRevision,automatic:b.automatic===true});break;
+      case 'fetch':payload=await service.fetch(b.releaseId,{cursor:b.cursor,count:b.count,fetchRevision:b.fetchRevision,automatic:b.automatic===true});break;
       case 'finish-fetch':payload=await service.finishFetch(b);break;
       case 'save-draft':payload=await service.saveDraft(b);break;
       case 'publish-month':payload=await service.publishMonth(b);break;

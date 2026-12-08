@@ -372,7 +372,7 @@ async function fetchRelease(target,button,silent=false,automatic=false,parentMet
   /* Pages of FETCH_PAGE epics (one GUS query each): 24 epics are 5 requests, not 24, so a refresh on page load no longer trips the GUS Apps rate limit (HTTP 429). */
   const ids=start.release.epicIds,pages=[];for(let c=0;c<ids.length;c+=FETCH_PAGE)pages.push(c);
   const counted=new Set(),runPage=cursor=>background.add(ids.slice(cursor,cursor+FETCH_PAGE).map(id=>'epic:'+id),async()=>{const n=Math.min(FETCH_PAGE,ids.length-cursor);
-   try{const part=await api('fetch',{releaseId,cursor,count:FETCH_PAGE,fetchRevision:start.fetchRevision},metric);for(const result of part.results)if(result.epic)upsertEpic(result.epic);return part.results;}
+   try{const part=await api('fetch',{releaseId,cursor,count:FETCH_PAGE,fetchRevision:start.fetchRevision},metric);for(const result of part.results)if(result.epic)upsertEpic(result.epic);/* every epic asked for must come back: one the backend skipped is reported, never silently dropped */const got=new Set(part.results.map(r=>r.epicId));return [...part.results,...ids.slice(cursor,cursor+n).filter(id=>!got.has(id)).map(epicId=>({epicId,status:'error',error:'Not fetched from GUS in this refresh. Retry Fetch.'}))];}
    catch(error){return ids.slice(cursor,cursor+n).map(epicId=>({epicId,status:'error',error:error.message,busy:error.status===429||isHostTimeout(error)}));}
    finally{if(!counted.has(cursor)){counted.add(cursor);done=Math.min(start.total,done+n);}if(hb)hb.set(`Refreshing from GUS… ${done}/${start.total} epics`);button.textContent=`↻ ${done}/${start.total}`;button.setAttribute('aria-label',`Refreshing from GUS: ${done} of ${start.total} epics`);render();}
   });

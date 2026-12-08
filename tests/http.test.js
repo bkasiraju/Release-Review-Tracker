@@ -19,3 +19,11 @@ test('local server guards cross-site writes and never serves backend files',asyn
     res=await fetch(base+'/');assert.equal(res.status,200);assert.match(await res.text(),/Release/);
   }finally{await new Promise(r=>s.close(r));}
 });
+test('fetch route forwards the page size, so a release refresh fetches every epic of each page (r115.15)',async()=>{
+  const {Service}=require('../backend/service'),orig=Service.prototype.fetch;let seen=null;
+  Service.prototype.fetch=async function(id,page){seen=page;return {results:[],nextCursor:null};};
+  try{const sf={query:async()=>({records:[],done:true})};
+    const r=await handleRequest({sf,gus:{},store:{shared:true},request:{body:{action:'fetch',releaseId:'r1',cursor:0,count:5,fetchRevision:'v1'}}});
+    assert.equal(r.ok!==false,true,r.error);assert.equal(seen.count,5);assert.equal(seen.cursor,0);
+  }finally{Service.prototype.fetch=orig;}
+});

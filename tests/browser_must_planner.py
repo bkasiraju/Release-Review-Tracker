@@ -282,7 +282,7 @@ with tempfile.TemporaryDirectory() as tmp:
             check(gone_ok and kept == doc1, f'a document link removed in GUS is reported in Pull from GUS and the dashboard link is kept until a person decides ({row.count()}, {kept})')
             # The saved link can be edited or removed: the pencil after the green icon opens the link dialog with Remove link; removing clears it in GUS.
             n0 = len(payloads)
-            page.click('tr[data-e="ex1"] .pl-doc-ed[data-doc]'); page.wait_for_selector('.pl-docpop [data-rm]', timeout=5000)
+            page.hover('tr[data-e="ex1"] .pl-docw'); page.click('tr[data-e="ex1"] .pl-doc-ed[data-doc]'); page.wait_for_selector('.pl-docpop [data-rm]', timeout=5000)
             val = page.input_value('.pl-docpop input'); page.click('.pl-docpop [data-rm]')
             page.wait_for_selector('tr[data-e="ex1"] button.pl-doc.no[data-doc]', timeout=5000)
             got = None

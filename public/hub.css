@@ -5297,4 +5297,11 @@ html body .topbar-right>#pl-back{order:7!important}
 .pl-doc-ed{display:inline-flex;align-items:center;justify-content:center;width:18px;height:22px;margin:0 3px 0 -2px;padding:0;border:0;border-radius:6px;background:transparent;color:#3d4f63;cursor:pointer;vertical-align:middle}
 .pl-doc-ed:hover,.pl-doc-ed:focus-visible{background:#eef4ff;color:#0b5cab;outline:2px solid #0b5cab;outline-offset:1px}
 .pl-doc-ed svg{display:block;fill:none}
+/* r115.15 — pencil appears on hover / keyboard focus, same as the SMART goal */
+.pl-docw{display:inline-flex;align-items:center;vertical-align:middle}
+.pl-docw .pl-doc-ed{opacity:0;width:0;margin:0;overflow:hidden;transition:opacity .15s,width .15s}
+.pl-docw:hover .pl-doc-ed,.pl-docw:focus-within .pl-doc-ed{opacity:1;width:18px;margin:0 3px 0 1px}
+@media (hover:none){.pl-docw .pl-doc-ed{opacity:1;width:18px}}
+/* r115.15 — confirm dialogs always open above every other dialog (Teams sits at 2147483000) */
+html body .hub-confirm-ov,html body:has(.table-card.expanded) .hub-confirm-ov{z-index:2147483640!important}
 .pl-eng-n .pl-eng-rmc{opacity:1}
