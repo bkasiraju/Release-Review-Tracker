@@ -127,10 +127,15 @@ let gusEl=null; // keep a handle: the planner re-renders its markup and would ot
 /** Top bar, after the theme toggle: TEAM, Onboard Team (hub-teams.js), then "Back to Team Hub" on every page but Team Hub (CSS order). Only when the top bar is hidden do they sit at the right end of the page bar. */
 function placeTeam(){
   const t=document.querySelector('label.hub-team'),bar=$('dashboard-controls');let back=document.getElementById('pl-back');
-  if(back&&(H.current==='home'||(H.current!=='plan'&&!back.dataset.gen)||(H.current==='plan'&&back.dataset.gen))){back.remove();back=null;} // the planner draws its own (it checks unsaved changes); Team Hub needs none
-  if(!back&&H.current&&H.current!=='home'&&H.current!=='plan'){ // r115.17 (user, 8 Dec 2026): every other page gets Back to Team Hub too, after Onboard Team
+  const want=H.current==='plan'?'':H.current==='home'?'hub':'1'; // '' = the planner draws its own (it checks unsaved changes)
+  if(back&&(back.dataset.gen||'')!==want){back.remove();back=null;}
+  const arrow='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4 6 10l6 6M6 10h10"/></svg>';
+  if(!back&&H.current&&want==='hub'){ // r115.19 (user, 8 Dec 2026): Team Hub gets Back to Hub = the GUS Apps home page (the link r91 removed), after Onboard Team
+    back=document.createElement('a');back.href='/';back.target='_top';back.id='pl-back';back.className='pl-back';back.dataset.gen='hub';back.title='Back to Hub — the GUS Apps home page';
+    back.innerHTML=arrow+'<span>Back to Hub</span>';}
+  if(!back&&H.current&&want==='1'){ // r115.17 (user, 8 Dec 2026): every other page gets Back to Team Hub too, after Onboard Team
     back=document.createElement('a');back.href='#/home';back.id='pl-back';back.className='pl-back';back.dataset.gen='1';back.title='Back to Team Hub — Team Hub for this team';
-    back.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4 6 10l6 6M6 10h10"/></svg><span>Back to Team Hub</span>';back.onclick=ev=>{ev.preventDefault();H.go('home');};}
+    back.innerHTML=arrow+'<span>Back to Team Hub</span>';back.onclick=ev=>{ev.preventDefault();H.go('home');};}
   const tb=document.querySelector('.topbar-right'),top=tb&&tb.getClientRects().length?tb:null; // the top bar also shows on the full-tab planner (r115): use it whenever it is visible
   if(back){const host=top||document.querySelector('.dashboard-bar');if(host&&back.parentNode!==host)host.append(back);}
   if(!t)return;
