@@ -172,6 +172,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 got = next((x for a_, x in payloads[n0:] if a_ == 'plan-sync-workstreams' and x.get('gusId') == 'a07EE00000WSW03AA'), None)
                 if got: break
             check(bool(picked) and bool(got) and bool(got.get('assigneeId')) and 'name' not in got and 'days' not in got, f'an owner picked on a workstream with no GUS baseline is sent to GUS (owner only) ({picked}, {got})')
+            # Every saved workstream name shows in its input after drawing (r115.12 review: a blank value would let a person overwrite the GUS title).
+            shown = page.evaluate("""()=>['wx1','ws3s'].map(id=>{const i=document.querySelector('td[data-w="'+id+'"] [data-f="name"], tr[data-wr="'+id+'"] [data-f="name"]');return i?i.value:null;})""")
+            check(shown == ['WS 1', 'GUS story edited ++'], f'saved workstream names show in their inputs ({shown})')
             # A workstream pulled from GUS (story link, no planner story) whose name was already edited and saved on the dashboard is sent to that GUS story (user, 8 Dec 2026).
             got = None
             for _ in range(60):
