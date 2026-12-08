@@ -64,6 +64,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[])}));
               await Hub.call('plan-save',{teamId:t,plan:pl,revision:g.revision});}""")
             page.reload(); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')"); page.wait_for_selector('.pl-grid'); page.wait_for_timeout(1500)
+            # Team picker: hovering a short form shows the full team name, and search matches the full name (user, 8 Dec 2026).
+            tt = page.evaluate("""()=>{const s=document.getElementById('hub-team'),b=s&&s.nextElementSibling&&s.nextElementSibling.querySelector('.cs-btn');if(!b)return null;b.click();const r=[...document.querySelectorAll('.cs.open li[data-i]')].map(l=>[l.querySelector('.cs-t').firstChild.textContent,l.dataset.tooltip||l.title||'']);b.click();return r;}""")
+            check(bool(tt) and all(f for s_,f in tt if s_ in ('MQ','MAPS')) and dict(tt).get('MQ')=='Message Queue', f'Team picker shows the full team name on hover ({tt})')
             # Workstream column search shows only the matching workstreams, even in a folded epic (user, 8 Dec 2026).
             page.evaluate("document.querySelectorAll('.pl-grid tbody tr.pl-g-proj [aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(600)
             page.fill('.pl-cf[data-cf="ws"]', 'ws 1b'); page.wait_for_timeout(900)
