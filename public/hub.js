@@ -127,7 +127,7 @@ let gusEl=null; // keep a handle: the planner re-renders its markup and would ot
 /** Top bar, after the theme toggle: TEAM, Onboard Team (hub-teams.js), then "Back to Team Hub" on every page but Team Hub (CSS order). Only when the top bar is hidden do they sit at the right end of the page bar. */
 function placeTeam(){
   const t=document.querySelector('label.hub-team'),bar=$('dashboard-controls');let back=document.getElementById('pl-back');
-  if(back&&(H.current==='home'||(H.current!=='plan'&&!back.dataset.gen))){back.remove();back=null;} // the planner draws its own (it checks unsaved changes); Team Hub needs none
+  if(back&&(H.current==='home'||(H.current!=='plan'&&!back.dataset.gen)||(H.current==='plan'&&back.dataset.gen))){back.remove();back=null;} // the planner draws its own (it checks unsaved changes); Team Hub needs none
   if(!back&&H.current&&H.current!=='home'&&H.current!=='plan'){ // r115.17 (user, 8 Dec 2026): every other page gets Back to Team Hub too, after Onboard Team
     back=document.createElement('a');back.href='#/home';back.id='pl-back';back.className='pl-back';back.dataset.gen='1';back.title='Back to Team Hub — Team Hub for this team';
     back.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4 6 10l6 6M6 10h10"/></svg><span>Back to Team Hub</span>';back.onclick=ev=>{ev.preventDefault();H.go('home');};}
