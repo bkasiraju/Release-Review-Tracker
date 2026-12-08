@@ -483,7 +483,7 @@ const escHandlers=new Map();
 H.onEsc=(id,fn)=>escHandlers.set(id,fn);
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||e.repeat||e.defaultPrevented)return;
-  if(document.querySelector('.hub-confirm-ov,.au-ov')||(e.target.closest&&e.target.closest('.gus-menu,.rail-fly,#rail-others')))return; // the confirm dialog / GUS menu / rail Others flyout handle their own Escape
+  if(document.querySelector('.hub-confirm-ov,.au-ov')||(e.target.closest&&e.target.closest('.gus-menu'))||(e.target.closest&&e.target.closest('.rail-fly,#rail-others')&&!document.getElementById('rail-fly').hidden))return; // the confirm dialog / GUS menu / rail Others flyout handle their own Escape
   const om=document.querySelector('.cs.open');if(om){om.classList.remove('open');om.querySelector('.cs-btn').setAttribute('aria-expanded','false');e.preventDefault();e.stopImmediatePropagation();return;}
   const id=document.body.dataset.hub;if(!id||id==='epics'||document.querySelector('.nd-overlay'))return;
   if(!(escHandlers.get(id)&&escHandlers.get(id)())){

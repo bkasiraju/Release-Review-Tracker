@@ -418,6 +418,8 @@ with tempfile.TemporaryDirectory() as tmp:
             page.mouse.move(5, 300); page.wait_for_timeout(600); page.hover('#rail-others'); page.wait_for_selector('#rail-fly:not([hidden])', timeout=3000)
             fl = page.evaluate("(()=>{const f=document.getElementById('rail-fly'),r=f.getBoundingClientRect(),o=document.getElementById('rail-others');return {n:f.querySelectorAll('[data-page]').length,txt:f.innerText.replace(/\\s+/g,' ').trim(),left:r.left>=document.querySelector('.rail').getBoundingClientRect().right-1,exp:o.getAttribute('aria-expanded')}})()")
             check(fl['n'] == 4 and fl['left'] and fl['exp'] == 'true' and all(w in fl['txt'] for w in ('Tests', 'Trust Champion', 'Bugs', 'Hourglass')), 'hovering Others shows Tests, Trust Champion, Bugs and Hourglass beside the rail %s' % fl)
+            page.click('#rail-others'); page.wait_for_timeout(150)
+            check(page.is_visible('#rail-fly'), 'hover then click on Others keeps the menu open')
             page.hover('#rail-fly [data-page="bugs"]'); page.wait_for_timeout(400)
             check(page.is_visible('#rail-fly'), 'moving from Others into the flyout keeps it open')
             page.click('#rail-fly [data-page="bugs"]'); page.wait_for_function("Hub.current==='bugs'", timeout=5000); page.wait_for_timeout(100)

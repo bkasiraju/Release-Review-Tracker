@@ -27,7 +27,7 @@ if(fly&&oth){
   const close=back=>{clearTimeout(flyT);if(!fly.hidden){fly.hidden=true;oth.setAttribute('aria-expanded','false');oth.classList.remove('on');}if(back)oth.focus();};
   const later=()=>{clearTimeout(flyT);flyT=setTimeout(()=>close(false),300);};
   oth.addEventListener('mouseenter',()=>open(false));oth.addEventListener('mouseleave',later);
-  oth.addEventListener('click',e=>{e.preventDefault();fly.hidden?open(e.detail===0):close(false);}); // detail 0 = keyboard Enter/Space: move into the menu
+  oth.addEventListener('click',e=>{e.preventDefault();if(e.detail>0){open(false);return;}fly.hidden?open(true):close(false);}); // a mouse click only opens (hover already did, so a toggle would close it); keyboard Enter/Space (detail 0) toggles and moves into the menu
   oth.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowRight'){e.preventDefault();open(true);}else if(e.key==='Escape'&&!fly.hidden){e.preventDefault();e.stopPropagation();close(true);}});
   fly.addEventListener('mouseenter',()=>{clearTimeout(flyT);show();});fly.addEventListener('mouseleave',()=>{later();hide();});
   fly.addEventListener('keydown',e=>{const it=items(),i=it.indexOf(document.activeElement);
