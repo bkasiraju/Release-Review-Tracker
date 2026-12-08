@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
             page.evaluate("""async()=>{const t=Hub.team.Id,g=await Hub.call('plan-get',{teamId:t}),pl=g.plan;if(!pl.projects.length)pl.projects=[{id:'p1',name:'M1: Baseline'}];const pid=pl.projects[0].id;pl.extraEng=[{id:'005EE00000ENG01AAA',name:'Test Engineer'}];
               pl.epics=[1,2,3].map(i=>({id:'ex'+i,gusId:'a3QEE00000EPX00'+i+'AA',projectId:pid,name:'Epic '+i,line:'ABL',...(i===3?{releaseId:'a2REE00000REL268AA',releaseName:'Team 268'}:{}),outcome:i<3?'Outcome A':'Outcome B',
-                workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[]).concat(i===2?[{id:'wz2',gusId:'a07EE00000WSZ002A',name:'From GUS no baseline',days:1},{id:'wz3',gusId:'a07EE00000WSW03AA',name:'From GUS no baseline 2',days:1}]:[])}));
+                workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[]).concat(i===3?[{id:'ws3s',storyId:'a07EE00000STY03AA',name:'GUS story edited ++',days:1,gf:{bname:'GUS story',bdays:'1',bowner:'',bstatus:''}}]:[]).concat(i===2?[{id:'wz2',gusId:'a07EE00000WSZ002A',name:'From GUS no baseline',days:1},{id:'wz3',gusId:'a07EE00000WSW03AA',name:'From GUS no baseline 2',days:1}]:[])}));
               await Hub.call('plan-save',{teamId:t,plan:pl,revision:g.revision});}""")
             page.reload(); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')"); page.wait_for_selector('.pl-grid'); page.wait_for_timeout(1500)
             # Team picker: hovering a short form shows the full team name, and search matches the full name (user, 8 Dec 2026).
@@ -172,6 +172,21 @@ with tempfile.TemporaryDirectory() as tmp:
                 got = next((x for a_, x in payloads[n0:] if a_ == 'plan-sync-workstreams' and x.get('gusId') == 'a07EE00000WSW03AA'), None)
                 if got: break
             check(bool(picked) and bool(got) and bool(got.get('assigneeId')) and 'name' not in got and 'days' not in got, f'an owner picked on a workstream with no GUS baseline is sent to GUS (owner only) ({picked}, {got})')
+            # A workstream pulled from GUS (story link, no planner story) whose name was already edited and saved on the dashboard is sent to that GUS story (user, 8 Dec 2026).
+            got = None
+            for _ in range(60):
+                page.wait_for_timeout(100)
+                got = next((x for a_, x in payloads if a_ == 'plan-sync-workstreams' and x.get('gusId') == 'a07EE00000STY03AA'), None)
+                if got: break
+            check(bool(got) and got.get('name') == 'GUS story edited ++' and 'days' not in got, f'an edited workstream pulled from GUS is saved to its GUS story ({got})')
+            n0 = len(payloads)
+            page.evaluate("""()=>{const i=document.querySelector('td[data-w="ws3s"] [data-f="days"], tr[data-wr="ws3s"] [data-f="days"]');i.focus();i.value='3';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")
+            got = None
+            for _ in range(60):
+                page.wait_for_timeout(100)
+                got = next((x for a_, x in payloads[n0:] if a_ == 'plan-sync-workstreams' and x.get('gusId') == 'a07EE00000STY03AA'), None)
+                if got: break
+            check(bool(got) and got.get('days') == 3 and 'name' not in got, f'a days edit on a workstream pulled from GUS is saved to its GUS story ({got})')
             refuse.add('a3QEE00000EPX002AA')
             page.evaluate("""()=>{const i=document.querySelector('tr[data-e="ex2"] [data-f="name"]');i.focus();i.value='Refused once';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur();}""")
             page.wait_for_selector('tr[data-e="ex2"]:not([data-wr]) .pl-rst.bad + .pl-rst-retry', timeout=8000)

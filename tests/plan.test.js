@@ -468,6 +468,10 @@ test('syncEpics and syncWorkstreams cost a fixed number of GUS calls per batch: 
   {const sf3={...sf,async query(q){qs.push(q);return {records:[{Id:W[0],Subject__c:'WS: Old name',Details__c:'Free text'}]};}};reqs.length=0;ups.length=0;
    const d=await plan.syncWorkstreams(sf3,T,[{gusId:W[0],days:4,epicName:'E'}]);assert.deepEqual(d.results.map(x=>x.ok),[true]);
    const rec=reqs.length?JSON.parse(reqs[0].body).records[0]:ups[0][1];assert.ok(!('Subject__c' in rec),'no rename');assert.match(rec.Details__c,/Old name/);assert.match(rec.Details__c,/4/);}
+  // a story written in GUS (no "WS: " title, no planned marker): its days are its story points, so they are written there, and a rename keeps its subject form (r115.12)
+  {const sf4={...sf,async query(q){qs.push(q);return {records:[{Id:W[0],Subject__c:'GUS made story',Details__c:'Own text'}]};}};reqs.length=0;ups.length=0;
+   const d=await plan.syncWorkstreams(sf4,T,[{gusId:W[0],name:'GUS made story ++',days:5,epicName:'E'}]);assert.deepEqual(d.results.map(x=>x.ok),[true]);
+   const rec=reqs.length?JSON.parse(reqs[0].body).records[0]:ups[0][1];assert.equal(rec.Subject__c,'GUS made story ++');assert.equal(rec.Story_Points__c,5);assert.ok(!('Details__c' in rec),'own details kept');}
   // an unreadable composite answer: written again one by one (an update is safe to repeat)
   const sf2={...sf,async request(){return {status:500};}};ups.length=0;
   const r2=await plan.syncEpics(sf2,T,[{gusId:E[0],name:'A'},{gusId:E[1],name:'B'}]);assert.deepEqual(r2.results.map(x=>x.ok),[true,true]);assert.equal(ups.length,2);

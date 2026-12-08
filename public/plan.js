@@ -484,9 +484,9 @@ function newEpicAt(pid){
         if(tr&&!e.foreign&&tr!==x.releaseId){const a=await call('plan-adopt-epic',{teamId:H.team.Id,epic:{epicId:x.id,releaseId:tr}});e.releaseId=a.releaseId;e.releaseName=a.releaseName;moved=a;}e.priority=x.priority!=null?x.priority:Number(el.querySelector('[data-xp]').value)||0;
         e.owners=x.leadId?[x.leadId]:[];e.ownerNames=x.leadId?[x.leadName]:[];e.roles=x.roles||{};e.theme=th0;
         // GUS keeps the epic's planned points; carry them as one workstream so the epic total (sum of workstreams) still matches and is never overwritten.
-        // Stories already on the epic in GUS come in as read-only workstreams (linked by storyId, never written back); without any, the epic's planned points are carried as one placeholder.
+        // Stories already on the epic in GUS come in as workstreams (linked by storyId; dashboard edits are written back, r115.12); without any, the epic's planned points are carried as one placeholder.
         let stories=[];try{stories=((await call('plan-epic-stories',{teamId:H.team.Id,epicId:x.id})).stories)||[];}catch(_){}
-        if(stories.length)e.workstreams=stories.map(g=>{const m=P.members.find(u=>String(u.id).slice(0,15)===String(g.assigneeId).slice(0,15));return {id:uid('w'),name:g.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:g.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(g.assigneeName?[g.assigneeName]:[]),days:g.days,sprint:'',line,storyId:g.id,storyNo:g.no};});
+        if(stories.length)e.workstreams=stories.map(g=>{const m=P.members.find(u=>String(u.id).slice(0,15)===String(g.assigneeId).slice(0,15));return wsBase({id:uid('w'),name:g.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:g.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(g.assigneeName?[g.assigneeName]:[]),days:g.days,sprint:'',line,storyId:g.id,storyNo:g.no});});
         else e.workstreams=x.points>0?[{id:uid('w'),name:'Planned in GUS',priority:0,engId:'',engName:'',engIds:[],engNames:[],days:x.points,sprint:'',line}].map(w=>(w.priority=e.priority,w)):[];
         msg=`Added GUS epic “${x.name}” to the table${moved?`, moved to ${moved.releaseName}${moved.build?` (build ${moved.build})`:''} in GUS`:''}. ${stories.length?`${stories.length} user stor${stories.length===1?'y':'ies'} already on the epic ${stories.length===1?'was':'were'} brought in as workstreams.`:'It has no user stories in GUS yet: add workstreams here.'}`;
       }else{
@@ -1281,17 +1281,26 @@ function smartGoalPop(id,opener,edit){
   if(e.smartGoal){ta.value=e.smartGoal;if(edit)editable();}else draft();
 }
 const wsVals=w=>({name:(w.name||'').trim(),assigneeId:wsEngs(w)[0]||'',days:Number(w.days)||0});
+/** The GUS story a workstream writes to: its planner story, or the GUS story it was pulled from (imported epics; r115.12). */
+const wsGid=w=>(w&&(w.gusId||w.storyId))||'';
+/** A workstream made from a GUS story holds GUS's values, so they are its baseline: a later dashboard edit is sent to GUS (r115.12). */
+const wsBase=w=>(w.gb=wsVals(w),w);
+/** A row pulled from GUS (story link, no planner story) has no gb until it is edited; its last GUS agreement is the gf mirror. Seed gb from it so an
+ *  edit already saved on the dashboard is sent (r115.12). A difference that is only the "WS:"/punctuation form of the same name is not an edit. */
+function seedStoryGb(w){if(!w||w.gb||w.gusId||!w.storyId||!w.gf||w.gf.bname==null)return false;const v=wsVals(w),g=w.gf,nn=x=>String(x||'').replace(/^WS:\s*/i,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),
+  bn=String(g.bname).trim(),bo=String(g.bowner||'');
+  w.gb={name:nn(bn)===nn(v.name)?v.name:bn,assigneeId:bo&&String(v.assigneeId).slice(0,15)===bo.slice(0,15)?v.assigneeId:(bo||v.assigneeId),days:g.bdays==null||g.bdays===''?v.days:(Number(g.bdays)||0)};return true;}
 /** Write dashboard edits of already-linked workstreams to their GUS stories; returns how many were updated. */
 async function pushWsEdits(list){
-  const pl=P.plan;if(!pl||!list.length)return 0;const todo=[];pl.epics.forEach(e=>e.workstreams.forEach(w=>{if(list.includes(w)&&w.gusId&&(w.name||'').trim())todo.push([e,w]);}));if(!todo.length)return 0;
-  let sent=[];const vals=[];try{const r=await callSliced('plan-sync-workstreams',{teamId:H.team.Id,items:sent=todo.map(([e,w],i)=>{const v=vals[i]=wsVals(w),g=w.gb||{},o={gusId:w.gusId};if(v.name!==g.name)o.name=v.name;if(v.name!==g.name||v.days!==g.days)o.epicName=e.name||'';if(v.assigneeId!==g.assigneeId)o.assigneeId=v.assigneeId;if(v.days!==g.days)o.days=v.days;return o;})/* only the changed fields: a days change never sends the name (the server reads the story's own subject for its details), so it cannot rename the story (r115.11) */},'items',todo.length<=8?2:10,'save',SAVE_PAR);
+  const pl=P.plan;if(!pl||!list.length)return 0;const todo=[];pl.epics.forEach(e=>e.workstreams.forEach(w=>{if(list.includes(w)&&wsGid(w)&&(w.name||'').trim())todo.push([e,w]);}));if(!todo.length)return 0;
+  let sent=[];const vals=[];try{const r=await callSliced('plan-sync-workstreams',{teamId:H.team.Id,items:sent=todo.map(([e,w],i)=>{const v=vals[i]=wsVals(w),g=w.gb||{},o={gusId:wsGid(w)};if(v.name!==g.name)o.name=v.name;if(v.name!==g.name||v.days!==g.days)o.epicName=e.name||'';if(v.assigneeId!==g.assigneeId)o.assigneeId=v.assigneeId;if(v.days!==g.days)o.days=v.days;return o;})/* only the changed fields: a days change never sends the name (the server reads the story's own subject for its details), so it cannot rename the story (r115.11) */},'items',todo.length<=8?2:10,'save',SAVE_PAR);
     let ok=0;r.results.forEach((x,i)=>{if(x.ok){const w=todo[i][1],g=w.gb||vals[i],o=sent[i];w.gb={name:'name' in o?o.name:g.name,assigneeId:'assigneeId' in o?o.assigneeId:g.assigneeId,days:'days' in o?o.days:g.days};ok++;}/* the baseline takes only what GUS accepted; an edit typed while the call ran stays pending */else window.toast?.(`GUS did not update workstream “${todo[i][1].name}”: ${x.err}`,true);});
     if(ok)window.toast?.(`Updated ${ok} workstream${ok>1?'s':''} in GUS.`,false);return ok;}
   catch(x){window.toast?.('GUS workstream update failed: '+x.message,true);return 0;}}
 /** After a save: push workstream edits (name, owner, days) made since the last agreement with GUS. */
 async function syncWsEdits(){
   const pl=P.plan;if(!pl||P.noGusSync)return;const list=[];
-  pl.epics.forEach(e=>{if(e.gusId&&!e.foreign)e.workstreams.forEach(w=>{if(wsMineOk(w)&&w.gusId&&w.gb&&!sameJson(w.gb,wsVals(w)))list.push(w);});});
+  pl.epics.forEach(e=>{if(e.gusId&&!e.foreign)e.workstreams.forEach(w=>{seedStoryGb(w);if(wsMineOk(w)&&wsGid(w)&&w.gb&&!sameJson(w.gb,wsVals(w)))list.push(w);});});
   if(list.length&&await pushWsEdits(list))queueSave();}
 const sameJson=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 /** Pull the current GUS state of the plan's linked projects (title, method), epics (name, project, release) and workstreams (name, owner, days, new ones), show what differs, and apply only what the user ticks. GUS is the source of truth. */
@@ -1391,7 +1400,7 @@ async function pullEntry(btn){
       const e=newEpic(pr.id);e.name=g.name;e.gusId=g.id;e.imported=true;e.foreign=!!(g.teamId&&k15(g.teamId)!==k15(H.team.Id));e.releaseId=g.releaseId;e.releaseName=g.releaseName;e.line='ABL';e.priority=g.priority!=null?g.priority:0;
       e.owners=g.leadId?[g.leadId]:[];e.ownerNames=g.leadId?[g.leadName]:[];e.roles=g.roles||{};e.theme=e.theme||'';
       let stories=[];try{stories=((await call('plan-epic-stories',{teamId:H.team.Id,epicId:g.id})).stories)||[];}catch(_){}
-      if(stories.length)e.workstreams=stories.map(x=>{const m=P.members.find(u=>k15(u.id)===k15(x.assigneeId));return {id:uid('w'),name:x.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:x.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(x.assigneeName?[x.assigneeName]:[]),days:x.days,sprint:'',line:e.line,storyId:x.id,storyNo:x.no};});
+      if(stories.length)e.workstreams=stories.map(x=>{const m=P.members.find(u=>k15(u.id)===k15(x.assigneeId));return wsBase({id:uid('w'),name:x.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:x.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(x.assigneeName?[x.assigneeName]:[]),days:x.days,sprint:'',line:e.line,storyId:x.id,storyNo:x.no});});
       else{noStories++;e.workstreams=g.points>0?[{id:uid('w'),name:'Planned in GUS',priority:e.priority,engId:'',engName:'',engIds:[],engNames:[],days:g.points,sprint:'',line:e.line}]:[];}
       pl.epics.push(e);done++;go.textContent=`Importing ${done} of ${chosen.length}…`;
     };
@@ -1453,7 +1462,7 @@ async function refreshFromGusRun0(btn,auto,dry){
      if(e.description&&txt(e.description)!==txt(g.descriptionHtml))ch.push({e,who,f:'edesc',label:'Description',from:txt(e.description).slice(0,120)||'—',to:txt(g.descriptionHtml).slice(0,120)||'—',g});
      const ph=e.workstreams.length===1&&e.workstreams[0].name==='Planned in GUS'&&!e.workstreams[0].gusId&&!e.workstreams[0].storyId?e.workstreams[0]:null;
      if(ph&&g.points>0&&Math.abs((Number(ph.days)||0)-g.points)>0.001)ch.push({e,w:ph,who,f:'wdays',label:'Epic estimate (days)',from:String(ph.days||0),to:String(g.points),gw:{days:g.points}});}
-    // Imported epics: their GUS user stories are read-only workstreams, compared by story.
+    // Imported epics: their GUS user stories are workstreams (edits sent to GUS, r115.12), compared by story.
     if(!fromPlanner(e)){const gs=(r.stories&&r.stories[e.gusId])||(r.stories&&r.stories[Object.keys(r.stories).find(k=>k15(k)===k15(e.gusId))||''])||[];
       if(gs.length){const seenS=new Set();
         const nn=v=>String(v||'').replace(/^WS:\s*/i,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -1512,7 +1521,7 @@ async function refreshFromGusRun0(btn,auto,dry){
       else if((c.f==='wnews'||c.f==='wnew')&&gw&&gw.gusId&&e.workstreams.some(x=>k15(x.gusId)===k15(gw.gusId)||k15(x.storyId)===k15(gw.gusId))){/* already on the epic: never add a copy */}
       else if(c.f==='wnews'){const m=P.members.find(x=>k15(x.id)===k15(gw.assigneeId));
         e.workstreams=e.workstreams.filter(x=>!(x.name==='Planned in GUS'&&!x.gusId&&!x.storyId));
-        e.workstreams.push({id:uid('w'),name:gw.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:gw.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(gw.assigneeName?[gw.assigneeName]:[]),days:gw.days,sprint:'',line:e.line,storyId:gw.gusId,storyNo:gw.no});}
+        e.workstreams.push(wsBase({id:uid('w'),name:gw.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:gw.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(gw.assigneeName?[gw.assigneeName]:[]),days:gw.days,sprint:'',line:e.line,storyId:gw.gusId,storyNo:gw.no}));}
       else if(c.f==='name')e.name=g.name;
       else if(c.f==='release'){e.releaseId=g.releaseId||'';e.releaseName=g.releaseName||'';if(c.btlTag&&g.releaseId){e.line='ABL';e.workstreams.forEach(x=>{x.line='ABL';});}}   /* tagged to a release in GUS means above the line */
       else if(c.f==='project'){let p=pl.projects.find(x=>x.gusId===g.projectId);
@@ -1590,16 +1599,16 @@ async function refreshFromGusRun0(btn,auto,dry){
     rebase(new Set([...pull,...ch.map((c,i)=>i).filter(i=>dirOf(ch[i])==='push')]));
     // Workstreams in agreement (or just reconciled) get a fresh baseline so later edits on either side are recognised.
     const pushed=await pushWsEdits(push.map(c=>c.w));
-    pl.epics.forEach(e=>e.workstreams.forEach(w=>{if(w.gusId&&!(ch.some(c=>c.w===w)&&!(pull.has(ch.findIndex(c=>c.w===w))||push.some(c=>c.w===w))))w.gb=wv(w);}));
+    pl.epics.forEach(e=>e.workstreams.forEach(w=>{if(wsGid(w)&&!(ch.some(c=>c.w===w)&&!(pull.has(ch.findIndex(c=>c.w===w))||push.some(c=>c.w===w))))w.gb=wv(w);}));
     if(n||pushed||push.length){draw();queueSave();if(n)window.toast?.(`Updated ${n} item${n>1?'s':''} from GUS.`,false);}
-    else if(pl.epics.some(e=>e.workstreams.some(w=>w.gusId&&!sameJson(w.gb,wv(w))))){queueSave();}
+    else if(pl.epics.some(e=>e.workstreams.some(w=>wsGid(w)&&!sameJson(w.gb,wv(w))))){queueSave();}
     return;}
   if(!ch.length)rebase();
   else{let d=false;ch.forEach(c=>{const x=bl(c),k=dKey(x);if(k&&mirrorGf(x.o,{[k]:String(x.gus)}))d=true;});if(d)queueSave();}
   const EP_PUSH=c=>c.f==='name'||c.f==='project'||c.f==='release'||c.f==='eowner'||/^erole_/.test(c.f);
   const blank=v=>!v||v==='–'||v==='—';
   const canPush=c=>{if(blank(c.from))return false;
-    if(FW[c.f]&&c.w&&c.w.gusId)return (c.f!=='wown'||!!wsEngs(c.w)[0])&&(c.f!=='wdays'||Number(c.w.days)>0)&&(c.f!=='wname'||!!(c.w.name||'').trim());
+    if(FW[c.f]&&c.w&&wsGid(c.w))return (c.f!=='wown'||!!wsEngs(c.w)[0])&&(c.f!=='wdays'||Number(c.w.days)>0)&&(c.f!=='wname'||!!(c.w.name||'').trim());
     if(c.e&&!c.w&&c.e.gusId&&!c.e.foreign&&!P.noGusSync&&EP_PUSH(c)){if(c.f==='project'){const p=pl.projects.find(x=>x.id===c.e.projectId);return !!(p&&p.gusId);}if(c.f==='eowner')return !!(c.e.owners&&c.e.owners[0]);return true;}
     return false;};
   // Default direction: the dashboard value goes to GUS, except when the baseline shows only GUS changed since the dashboard last agreed (then GUS is newer).
@@ -1633,7 +1642,7 @@ async function refreshFromGusRun0(btn,auto,dry){
     const wsP=pushIdx.filter(i=>ch[i].w),epP=pushIdx.filter(i=>!ch[i].w);
     if(wsP.length){
       const nameToo=new Set(wsP.filter(i=>ch[i].f==='wname').map(i=>ch[i].w));
-      const items=wsP.map(i=>{const c=ch[i],w=c.w,e=pl.epics.find(x=>x.workstreams.includes(w))||{},o={gusId:w.gusId};
+      const items=wsP.map(i=>{const c=ch[i],w=c.w,e=pl.epics.find(x=>x.workstreams.includes(w))||{},o={gusId:wsGid(w)};
         if(c.f==='wname'){o.name=(w.name||'').trim();o.epicName=e.name||'';}
         else if(c.f==='wdays'){o.name=nameToo.has(w)?(w.name||'').trim():(c.gw&&c.gw.name)||(w.name||'').trim();o.epicName=e.name||'';o.days=Number(w.days)||0;}   /* the GUS name unless the name row is sent too: sending days must never rename the story */
         else o.assigneeId=wsEngs(w)[0];return o;});
@@ -1814,7 +1823,7 @@ function cadMark(ids){if(!P.plan)return;const by=new Map(P.plan.epics.map(e=>[e.
   for(const id of ids){if(id.startsWith('w:')){const e=wsE.get(id.slice(2));P.wsMine.add(id.slice(2));if(e)eids.add(e.id);}else eids.add(id.slice(2));}
   for(const id of eids){const e=by.get(id);if(!e||!e.gusId||e.foreign)continue;gqStamp(id,now);}gqKeep();}
 // What is waiting for GUS in this browser: epics whose GUS fields changed, and its own new or edited workstreams.
-const wsPend=w=>wsMineOk(w)&&(w.gusId?!!(w.gb&&!sameJson(w.gb,wsVals(w))):!!(w.name&&w.name.trim()&&!w.storyId&&w.name!=='Planned in GUS'));
+const wsPend=w=>wsMineOk(w)&&(wsGid(w)?!!(w.gb&&!sameJson(w.gb,wsVals(w))):!!(w.name&&w.name.trim()&&!w.storyId&&w.name!=='Planned in GUS'));
 function cadPending(){const out=new Set();if(!P.plan||P.noGusSync)return out;if(!P.gsnap)snapGus();const F=P.gsFail||new Map(),WF=P.wsFail||(P.wsFail=new Map());
   for(const e of P.plan.epics){if(!e.gusId||e.foreign)continue;const j=JSON.stringify(gusSnap(e));if(P.gsnap.get(e.gusId)!==j&&F.get(e.gusId)!==j){out.add(e.id);continue;}
     if(e.workstreams.some(w=>wsPend(w)&&WF.get(w.id)!==JSON.stringify(w)))out.add(e.id);}
@@ -1857,7 +1866,7 @@ async function cadAdopt(){const pl=P.plan;if(!pl||!pl.gq||P.cadAdopting||P.noGus
     gqKeep();queueSave();return true;}catch(_){return false;}finally{P.cadAdopting=false;}}
 let cadRunning=false;
 /** A saved workstream edit (dashboard differs from GUS baseline) that no open browser is sending (its editor closed before the push, and nothing is queued for its epic) is taken over at once. */
-function adoptOrphanWs(){const pl=P.plan;if(!pl||P.noGusSync)return 0;let n=0;pl.epics.forEach(e=>{if(!e.gusId||e.foreign)return;e.workstreams.forEach(w=>{if(!P.wsMine.has(w.id)&&w.gusId&&w.gb&&!sameJson(w.gb,wsVals(w))&&!(pl.gq&&pl.gq[e.id]!=null&&!P.gqMine.has(e.id))){P.wsMine.add(w.id);n++;}});});return n;}
+function adoptOrphanWs(){const pl=P.plan;if(!pl||P.noGusSync)return 0;let n=0;pl.epics.forEach(e=>{if(!e.gusId||e.foreign)return;e.workstreams.forEach(w=>{seedStoryGb(w);if(!P.wsMine.has(w.id)&&wsGid(w)&&w.gb&&!sameJson(w.gb,wsVals(w))&&!(pl.gq&&pl.gq[e.id]!=null&&!P.gqMine.has(e.id))){P.wsMine.add(w.id);n++;}});});return n;}
 // What this browser has to send: its own edits (and ones it adopted). A teammate's edits are sent by the teammate's browser.
 const gusMine=()=>{const m=P.gqMine||new Set(),by=new Map((P.plan?P.plan.epics:[]).map(e=>[e.id,e]));return [...cadPending()].filter(id=>m.has(id)||(by.get(id)||{workstreams:[]}).workstreams.some(wsMineOk));};
 // One save to GUS at a time: an edit saved while one is running is sent right after it.
@@ -2644,7 +2653,7 @@ function openMsPop(btn,c){
   pop.querySelector('[data-x]').onclick=end;
   if(role)pop.addEventListener('change',ev=>{if(ev.target.checked)pop.querySelectorAll('input:checked').forEach(i=>{if(i!==ev.target)i.checked=false;});});// one person per role
   pop.querySelector('[data-ok]').onclick=()=>{const ids=[...pop.querySelectorAll('input:checked')].map(i=>i.value);
-    if(c.w){const e=findE(c.e),w=e&&e.workstreams.find(x=>x.id===c.w);if(w){if(w.gusId&&!w.gb)w.gb=wsVals(w);/* baseline before the first owner pick, so it is sent to GUS (r115.11) */w.engIds=ids;w.engId=ids[0]||'';w.engName=memName(ids[0]);w.engNames=ids.map(memName);}}
+    if(c.w){const e=findE(c.e),w=e&&e.workstreams.find(x=>x.id===c.w);if(w){if(wsGid(w)&&!w.gb&&!seedStoryGb(w))w.gb=wsVals(w);/* baseline before the first owner pick, so it is sent to GUS (r115.11) */w.engIds=ids;w.engId=ids[0]||'';w.engName=memName(ids[0]);w.engNames=ids.map(memName);}}
     else if(role){const e=findE(c.e);if(e&&(ids[0]||'')!==(cur[0]||'')){e.roles=e.roles||{};if(ids[0])e.roles[role]={id:ids[0],name:memName(ids[0])||''};else delete e.roles[role];}}
     else{const e=findE(c.e);if(e){e.owners=ids;e.ownerNames=ids.map(memName);}}
     {const ps=msPeople(ids);btn.innerHTML=msInner(ps);btn.title=msTip(ps,'Unassigned');btn.setAttribute('aria-label',ttl+': '+(ps.length?ps.map(p=>p.name).join(', '):'Unassigned'));}end();drawSummary();queueSave();};
@@ -2666,7 +2675,7 @@ function onInput(ev){
   if(c.w){const e=findE(c.e),w=e&&e.workstreams.find(x=>x.id===c.w);if(!w)return;
     // A GUS-linked workstream with no GUS baseline (added by Pull from GUS, or linked to an existing story) records its values before this first edit as the baseline,
     // so the edited field is sent to GUS and the row stays "waiting for GUS" until GUS takes it (without it the edit was saved here only, with a green tick; user, 8 Dec 2026).
-    if(w.gusId&&!w.gb&&['name','days','engId'].includes(f))w.gb=wsVals(w);
+    if(wsGid(w)&&!w.gb&&['name','days','engId'].includes(f)&&!seedStoryGb(w))w.gb=wsVals(w);
     if(f==='days'){w.days=Math.max(0,Number(v)||0);t.classList.toggle('pl-eff-set',w.days>0);t.classList.toggle('pl-eff-empty',!(w.days>0));const b=(t.closest('.pl-epic')||P.el).querySelector(`[data-e="${e.id}"] [data-eff]`)||t.closest('.pl-epic')?.querySelector('[data-eff]');if(b)b.textContent=fmt(epicDays(e));}
     else if(f==='priority')w.priority=v===''?null:Math.max(0,Math.round(Number(v)));
     else if(f==='engId'){w.engId=v;w.engName=(P.members.find(m=>m.id===v)||{}).name||'';}

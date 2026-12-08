@@ -841,7 +841,7 @@ async function syncWorkstreams(sf, teamId, items) {
     if (it.err) continue;
     const { x, f } = it;
     try {
-      const w = rows.get(it.id); let daysSkipped = false;
+      const w = rows.get(it.id);
       if (!w) throw new Error('This story is owned by another team and is not under one of this team\'s epics, so the dashboard does not change it.');
       if (x.name != null) { const n = text(x.name, 200); if (!n) throw new Error('Workstream name cannot be empty.'); const cur = String(w.Subject__c || ''), pre = cur.startsWith(WS_PREFIX) ? WS_PREFIX : ''; if (cur !== pre + n) f.Subject__c = pre + n; } // a story made in GUS keeps its subject as is (no "WS: " added)
       const a = gid(x.assigneeId); if (a) f.Assignee__c = a;
@@ -850,9 +850,8 @@ async function syncWorkstreams(sf, teamId, items) {
         if (/\(planned [\d.]+ days\)/.test(det)) f.Details__c = det.replace(/\(planned [\d.]+ days\)/, `(planned ${d} days)`);
         // Only a dashboard-made story ("WS: " title) gets the template; a story written in GUS keeps its own details (its days are read from its story points).
         else if (x.epicName && String(w.Subject__c || '').startsWith(WS_PREFIX)) f.Details__c = wsDetails(text(x.epicName, 255), x.name != null ? text(x.name, 200) : String(w.Subject__c).slice(WS_PREFIX.length), d); // a days-only change uses the story's own name (r115.11)
-        else daysSkipped = true; // a story written in GUS keeps its days in its story points: nothing is written for them here
+        else f.Story_Points__c = d; // a story written in GUS keeps its days in its story points (read back 1:1 the same way), so they are written there (r115.12)
       }
-      if (daysSkipped && !Object.keys(f).length) throw new Error('This story\'s days are its story points in GUS, so the dashboard cannot write them. Change the days in GUS.');
     } catch (e) { it.err = String(e && e.message || e); }
   }
   const send = list.filter(it => !it.err && Object.keys(it.f).length), rounds = [];
