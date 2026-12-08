@@ -1562,7 +1562,7 @@ async function refreshFromGusRun0(btn,auto,dry){
       catch(_){/* left in the list below */}}}
   ch.forEach(c=>{if(c.f==='wown'&&c.w&&c.w.gusId&&!c.w.gb)c.unsure=true;});   // no baseline and no evidence: list unticked, never pull silently
   const dirOf=c=>{
-    if(c.unsure||dismissed(c)||c.btlTag)return 'skip';   // a BTL epic in a GUS release: a person decides (never flipped to ABL or untagged quietly)
+    if(c.unsure||dismissed(c)||c.btlTag||tuOwn(c))return 'skip';   /* tuOwn: GUS holds the team user over a real dashboard owner, so the automatic Pull leaves it to a person (the dialog defaults it to Dashboard → GUS; r115.11) */ // a BTL epic in a GUS release: a person decides (never flipped to ABL or untagged quietly)
     if(c.f==='pname'||c.f==='pmethod'||c.f==='pgf'||c.f==='egf'||c.f==='wnew'||c.f==='wlink'||c.f==='wmove'||c.f==='wgone')return 'pull';
     if(c.f==='pmove')return 'skip'; // edits GUS: only on an explicit tick
     if(['plink','wnews','wnew','wlink','wmove','wgone'].includes(c.f))return 'pull';

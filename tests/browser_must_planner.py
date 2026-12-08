@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         srv.stdout.readline()
         threading.Thread(target=lambda: [None for _ in srv.stdout], daemon=True).start()   # keep draining so a chatty server never blocks
         with sync_playwright() as p:
-            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; grel = {}; hold = []; payloads = []; commits = []
+            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; grel = {}; hold = []; payloads = []; commits = []; gws = {}
             page = browser.new_context(viewport={'width': 1500, 'height': 900}).new_page()
             page.on('pageerror', lambda e: errors.append(str(e)))
             def route(r):
@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 elif a == 'plan-refresh-epics' and gus:
                     pulls.append(time.time())
                     eps = [{'id': i, 'name': n, 'projectId': '', 'releaseId': grel.get(i, ''), 'releaseName': 'Team 268' if grel.get(i) else '', 'leadId': '', 'roles': groles.get(i, {}), 'priority': None, 'smartGoal': '', 'descriptionHtml': '', 'gf': {}} for i, n in gus.items() if i in (d.get('ids') or [])]
-                    r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': eps, 'projects': [], 'projectsError': '', 'foreignProjects': [], 'workstreams': {}, 'stories': {}, 'wsOk': False, 'storiesOk': False}}))
+                    r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': eps, 'projects': [], 'projectsError': '', 'foreignProjects': [], 'workstreams': gws, 'stories': {}, 'wsOk': False, 'storiesOk': False}}))
                 else: r.continue_()
             page.route('**/*handler*', route)
 
@@ -200,12 +200,19 @@ with tempfile.TemporaryDirectory() as tmp:
                     if len(pulls) > n0: break
                 page.wait_for_timeout(2500); return len(pulls) > n0
             setcad = lambda v: page.evaluate("v=>{const s=document.querySelector('select[data-cad=\"pull\"]');if(!s)return false;s.value=String(v);s.dispatchEvent(new Event('change',{bubbles:true}));return true;}", v)
+            # GUS still shows the generic team user as a workstream's owner while the dashboard (with a baseline) names a real engineer (r115.11 review)
+            gws['a3QEE00000EPX001AA'] = []; gws['a3QEE00000EPX003AA'] = []; gws['a3QEE00000EPX002AA'] = [{'gusId': 'a07EE00000WSW03AA', 'name': 'From GUS no baseline 2', 'days': 1, 'assigneeId': '005EE00000TEAMU1AA', 'assigneeName': 'CFS Team User'}]
             check(setcad(5), 'automatic pull can be switched on'); page.wait_for_timeout(1500)
             ran = autopull()
             auto3 = page.evaluate("async()=>{const e=(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan.epics.find(e=>e.id==='ex3');return [e.name,JSON.stringify((e.roles||{}).qa||null)];}")
             check(ran and auto3[0] == 'Epic 3' and 'QAX01' not in auto3[1], f'automatic pull after Cancel keeps the dashboard name and role (ran={ran}, {auto3})')
+            own3 = page.evaluate("async()=>{const p=(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan;let w=null;p.epics.forEach(e=>e.workstreams.forEach(x=>{if(x.id==='wz3'||x.gusId==='a07EE00000WSW03AA')w=x;}));return w?[w.engId||'',w.engName||'',w.id]:['gone',JSON.stringify(p.epics.map(e=>[e.id,e.workstreams.map(x=>x.id)]))];}")
+            check(ran and own3[0] == '005EE00000ENG01AAA', f'the automatic pull never puts a GUS team user over the real dashboard owner (ran={ran}, {own3})')
             setcad(0); page.wait_for_timeout(800)
             check('Renamed in GUS' in pull(), 'the manual Pull still offers it after the automatic pull')
+            row = page.locator('.pl-modal-wide tbody tr', has_text='CFS Team User')
+            check(row.count() >= 1 and row.first.locator('[data-rd][value="push"]').is_checked(), f'Pull from GUS defaults a team-user owner in GUS to Dashboard -> GUS ({row.count()})')
+            gws.clear(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300); pull()
             page.click('[data-rapply]'); page.wait_for_timeout(2500)
             saved3 = page.evaluate("async()=>(await Hub.call('plan-get',{teamId:Hub.team.Id})).plan.epics.find(e=>e.id==='ex3').name")
             check(saved3 == 'Renamed in GUS', f'applied GUS edit is saved to ReleaseIQ ({saved3})')
