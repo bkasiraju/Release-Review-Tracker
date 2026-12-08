@@ -858,7 +858,7 @@ function model(){
   for(const e of pl.epics){
     const slices=e.workstreams.filter(w=>(w.days||0)>0).map(w=>({ids:wsEngs(w),d:w.days,nm:w.engName,k:wl(e,w)==='ABL'?'abl':'btl'}));
     for(const {ids,d,nm,k} of slices){const share=d/(ids.length||1),t=epicTheme(e);
-      for(const id of ids.length?ids:['']){if(id&&(pl.hiddenEng||[]).includes(id))continue; /* removed from the plan: not in the bandwidth chart (r115.13) */const x=id?row(id,memName(id)||nm||'Engineer'):row('none','Unassigned');if(!id)x.cap=false;x[k]+=share;
+      for(const id0 of ids.length?ids:['']){const id=id0&&(pl.hiddenEng||[]).includes(id0)?'':id0; /* removed from the plan: their days count as Unassigned (r115.13) */const x=id?row(id,memName(id)||nm||'Engineer'):row('none','Unassigned');if(!id)x.cap=false;x[k]+=share;
         const tm=x.th.get(t)||x.th.set(t,{abl:0,btl:0,ep:new Map()}).get(t),ep=tm.ep.get(e.id)||tm.ep.set(e.id,{name:e.name||'Untitled epic',abl:0,btl:0}).get(e.id);tm[k]+=share;ep[k]+=share;}
       if(!themes.has(t))themes.set(t,{name:t,abl:0,btl:0});
       const pn=Math.max(0,Number(e.priority)||0);if(!pris.has(pn))pris.set(pn,{name:'P'+pn+(pn===0?' (highest)':''),n:pn,abl:0,btl:0});pris.get(pn)[k]+=d;
@@ -1476,7 +1476,7 @@ async function refreshFromGusRun0(btn,auto,dry){
      if(flat(g.smartGoal)!==flat(e.smartGoal)&&(g.smartGoal||e.smartGoal))ch.push({e,who,f:'esmart',label:'SMART goal',from:flat(e.smartGoal)||'—',to:flat(g.smartGoal)||'—',g});
      const txt=h=>{const d=document.createElement('div');d.innerHTML=String(h||'');return (d.textContent||'').replace(/\s+/g,' ').trim();};
      if(e.description&&txt(e.description)!==txt(g.descriptionHtml))ch.push({e,who,f:'edesc',label:'Description',from:txt(e.description).slice(0,120)||'—',to:txt(g.descriptionHtml).slice(0,120)||'—',g});
-     {const gd=docOk(g.docUrl)?String(g.docUrl).trim():'',dd=docOk(e.doc)?String(e.doc).trim():'';if(gd!==dd&&(gd||dd))ch.push({e,who,f:'edoc',label:'Technical document link',from:dd||'—',to:gd||'—',g});} /* the epic document link is compared like the other epic fields (r115.13) */
+     {const gd=docOk(g.docUrl)?String(g.docUrl).trim():'',dd=docOk(e.doc)?String(e.doc).trim():'';if(gd&&gd!==dd)ch.push({e,who,f:'edoc',label:'Technical document link',from:dd||'—',to:gd||'—',g});} /* the epic document link is compared like the other epic fields (r115.13) */
      const ph=e.workstreams.length===1&&e.workstreams[0].name==='Planned in GUS'&&!e.workstreams[0].gusId&&!e.workstreams[0].storyId?e.workstreams[0]:null;
      if(ph&&g.points>0&&Math.abs((Number(ph.days)||0)-g.points)>0.001)ch.push({e,w:ph,who,f:'wdays',label:'Epic estimate (days)',from:String(ph.days||0),to:String(g.points),gw:{days:g.points}});}
     // Imported epics: their GUS user stories are workstreams (edits sent to GUS, r115.12), compared by story.
@@ -1535,7 +1535,7 @@ async function refreshFromGusRun0(btn,auto,dry){
       else if(c.f==='epri')e.priority=g.priority;
       else if(c.f==='esmart')e.smartGoal=g.smartGoal||'';
       else if(c.f==='edesc')e.description=g.descriptionHtml||'';
-      else if(c.f==='edoc')e.doc=docOk(g.docUrl)?String(g.docUrl).trim():'';
+      else if(c.f==='edoc'){if(docOk(g.docUrl))e.doc=String(g.docUrl).trim();}
       else if((c.f==='wnews'||c.f==='wnew')&&gw&&gw.gusId&&e.workstreams.some(x=>k15(x.gusId)===k15(gw.gusId)||k15(x.storyId)===k15(gw.gusId))){/* already on the epic: never add a copy */}
       else if(c.f==='wnews'){const m=P.members.find(x=>k15(x.id)===k15(gw.assigneeId));
         e.workstreams=e.workstreams.filter(x=>!(x.name==='Planned in GUS'&&!x.gusId&&!x.storyId));
