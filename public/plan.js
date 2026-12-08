@@ -2375,8 +2375,10 @@ function drawPlanner(){
     const rows=[],fold=collapsed();
     let depth='';
     const emit=e=>{
-      const cE=fold.has('e:'+e.id)&&e.workstreams.length>0;
-      const ws=cE?[null]:[null,...e.workstreams]; // the epic is its own row; every workstream is listed under it on a row of its own
+      // Workstream-level column searches (Workstream, WS Owners, WS Est, WS status, sprint) also hide the epic's workstreams that do not match, and open a folded epic so its matches show (user, 8 Dec 2026).
+      const wsF=colF.filter(([k])=>WS_COLS.has(k)),wl0=wsF.length?e.workstreams.filter(w=>wsF.every(([k,t])=>wsColText(k,w).includes(t))):e.workstreams;
+      const cE=!wsF.length&&fold.has('e:'+e.id)&&e.workstreams.length>0;
+      const ws=cE?[null]:[null,...wl0]; // the epic is its own row; every (matching) workstream is listed under it on a row of its own
       ws.forEach((w,j)=>{
         const first=j===0,tail=j===ws.length-1;
         const txt=(f,v,ph,max,w2)=>`<input class="hub-inline" type="text" aria-label="${esc(ph)}" data-f="${f}" value="${esc(v||'')}" maxlength="${max}" placeholder="${esc(ph)}" style="width:${w2}px">`;
@@ -2538,6 +2540,12 @@ const SK={project:'Project (Measure)',method:'Method',epic:'Epic',ws:'Workstream
 const SA={project:'project',proj:'project',p:'project',measure:'project',method:'method',m:'method',epic:'epic',e:'epic',workstream:'ws',ws:'ws',w:'ws',engineer:'eng',eng:'eng',en:'eng',owner:'owner',lead:'owner',dl:'owner',status:'status',st:'status',atl:'line',btl:'line',line:'line',sprint:'sprint',sp:'sprint',release:'release',rel:'release',theme:'theme'};
 const uniq=a=>[...new Set(a.map(x=>String(x==null?'':x).trim()).filter(Boolean))];
 /** Lower-case searchable text of one grid column for an epic (epic-level value plus all of its workstreams). */
+const WS_COLS=new Set(['ws','engs','days','wstatus','sprint']);
+/** Text of one workstream for a workstream-level column search (lower case). */
+function wsColText(k,w){let t='';
+  switch(k){case 'ws':t=w.name||'';break;case 'engs':t=wsEngs(w).map((id,i)=>memName(id)||(w.engNames||[])[i]||(w.engId===id?w.engName:'')).join(' ');break;
+    case 'days':t=String(w.days||'');break;case 'wstatus':t=w.status||'';break;case 'sprint':t=w.sprint||'';break;}
+  return t.toLowerCase();}
 function colText(k,e,p){const ws=e.workstreams||[],sk=n=>skVals(n,e,p).join(' ');let t='';
   switch(k){
     case 'project':t=sk('project');break;case 'name':t=(e.name||'')+' '+flat0(e.smartGoal);break;case 'ws':t=sk('ws');break;case 'owners':t=sk('owner');break;case 'engs':t=sk('eng');break;

@@ -64,6 +64,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[])}));
               await Hub.call('plan-save',{teamId:t,plan:pl,revision:g.revision});}""")
             page.reload(); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')"); page.wait_for_selector('.pl-grid'); page.wait_for_timeout(1500)
+            # Workstream column search shows only the matching workstreams, even in a folded epic (user, 8 Dec 2026).
+            page.evaluate("document.querySelectorAll('.pl-grid tbody tr.pl-g-proj [aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(600)
+            page.fill('.pl-cf[data-cf="ws"]', 'ws 1b'); page.wait_for_timeout(900)
+            wsr = page.evaluate("[...document.querySelectorAll('.pl-grid tbody td.c-ws[data-w]')].map(t=>t.dataset.w)")
+            check(wsr == ['wy1'], f'Workstream search lists only the matching workstream ({wsr})')
+            page.click('[data-cf-clear]'); page.wait_for_timeout(900)
             page.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
             # ABL epic rows are mint, BTL epic rows amber; switching the line recolours the row at once (r110)
             def line_bg(v):
