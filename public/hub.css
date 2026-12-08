@@ -5344,3 +5344,5 @@ html body:not(#_) .pl-grid tr:has(td.c-name .pl-rst.wait,td.c-name .pl-rst.run)>
   html body:not(#_) .pl-grid .pl-rst.ok.fx::after{display:none}
   html body:not(#_) .pl-grid .pl-rst.wait::after,html body:not(#_) .pl-grid .pl-rst.run::after{border-style:solid}}
 .ab .abd-lu-f{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#bfe0ff}
+/* r115.17 — a hidden slide never shows (the Present rule gives slide 7 display:grid, which beat [hidden] and left its empty frame under other slides) */
+.ab .abd .abd-p[hidden]{display:none!important}
