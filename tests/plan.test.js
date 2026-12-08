@@ -20,6 +20,11 @@ test('an epic keeps every one of its GUS stories as workstreams (more than 40), 
   const c=plan.cleanPlan({epics:[{id:'e1',name:'KTLO',workstreams:ws}]});
   assert.equal(c.epics[0].workstreams.length,46);assert.equal(c.epics[0].workstreams[45].storyId,'a07EE00002tM045AAA');
 });
+test('no workstream is ever dropped: an epic with 2500 workstreams keeps all of them (user, 8 Dec 2026)',()=>{
+  const ws=Array.from({length:2500},(_,i)=>({id:'w'+i,name:'WS '+i,days:1}));
+  const c=plan.cleanPlan({epics:[{id:'e1',name:'Big',workstreams:ws}]});
+  assert.equal(c.epics[0].workstreams.length,2500);assert.equal(c.epics[0].workstreams[2499].name,'WS 2499');
+});
 test('plan round-trips through the handler per team and rejects stale revisions',async()=>{
   const store=mkStore(),ctx=(b)=>({request:{body:b},sf:{},gus:{},store});
   const s1=await handleRequest(ctx({action:'plan-save',teamId:T,plan:draft(),revision:null}));assert.equal(s1.ok,true);

@@ -698,7 +698,6 @@ function checkImport(sheet){
     if(!g.line)add('warn',g.row,`Epic “${g.name}” has no ATL/BTL value; ${pl.epics.some(e=>e.projectId===g.pr.id&&norm(e.name)===norm(g.name))?'its current value is kept':'it is imported as BTL'}.`);}
   if(!epics.length&&!issues.some(x=>x.sev==='error'))add('error',1,'No epic rows found in the file.');
   if(pl.epics.length+epics.filter(g=>!pl.epics.some(e=>e.projectId===g.pr.id&&norm(e.name)===norm(g.name))).length>300)add('error',1,'The plan would exceed 300 epics.');
-  if(epics.some(g=>g.ws.length>200))add('error',1,'An epic has more than 200 workstreams.');
   const isNew=g=>!pl.epics.some(e=>e.projectId===g.pr.id&&norm(e.name)===norm(g.name));
   return {issues,epics,newProj,methods,stats:{epics:epics.length,created:epics.filter(isNew).length,updated:epics.filter(g=>!isNew(g)).length,ws:epics.reduce((a,g)=>a+g.ws.length,0),projects:newProj.size,carried,removed:pl.epics.filter(e=>!epics.some(g=>g.pr.id===e.projectId&&norm(g.name)===norm(e.name))).length,removedGus:pl.epics.filter(e=>e.gusId&&!epics.some(g=>g.pr.id===e.projectId&&norm(g.name)===norm(e.name))).length}};
 }
@@ -1142,15 +1141,15 @@ function actionPop(epicId,opener,editId){
 }
 /** Comments button: the epic's GUS Chatter thread, opened inline like the Action Log. Disabled until the epic exists in GUS. */
 /** Technical document of an epic (r115.12): green doc with a tick opens the saved link; red doc with a cross asks for the link, saved to the epic Doc link and to GUS Google_Doc_URL__c. */
-const docBtn=e=>docOk(e.doc)?`<a class="pl-doc ok" href="${esc(e.doc)}" target="_blank" rel="noopener" data-doc-open="${esc(e.id)}" title="Open the technical document" aria-label="Open the technical document for ${esc(e.name||'this epic')}"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5z" fill="#2e844a"/><path d="M12 2.5V6h3.5" fill="#91db8b"/><path d="M7.6 11.6l1.8 1.8 3.4-3.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`
+const docBtn=e=>docOk(e.doc)?`<a class="pl-doc ok" href="${esc(e.doc)}" target="_blank" rel="noopener" data-doc-open="${esc(e.id)}" title="Open the technical document" aria-label="Open the technical document for ${esc(e.name||'this epic')}"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5z" fill="#2e844a"/><path d="M12 2.5V6h3.5" fill="#91db8b"/><path d="M7.6 11.6l1.8 1.8 3.4-3.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a><button type="button" class="pl-doc-ed" data-doc="${esc(e.id)}" aria-haspopup="dialog" title="Edit or remove the document link" aria-label="Edit or remove the technical document link for ${esc(e.name||'this epic')}"><svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5l3 3L7 16H4v-3z"/></svg></button>`
   :`<button type="button" class="pl-doc no" data-doc="${esc(e.id)}" aria-haspopup="dialog" title="No technical document: add the link" aria-label="Add the technical document link for ${esc(e.name||'this epic')}"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5z" fill="#c23934"/><path d="M12 2.5V6h3.5" fill="#fe9339"/><path d="M8 9.5l4 4M12 9.5l-4 4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></button>`;
 function openDocPop(e,anchor){document.querySelector('.pl-docpop')?.remove();const d=document.createElement('div');d.className='pl-docpop';d.setAttribute('role','dialog');d.setAttribute('aria-label','Technical document link');
-  d.innerHTML=`<label>Technical document link<input type="url" placeholder="https://docs.google.com/document/d/..." maxlength="255" value="${esc(e.doc||'')}"></label><div class="pl-docpop-err" role="alert"></div><div class="pl-docpop-b"><button type="button" class="button" data-x>Cancel</button><button type="button" class="button primary" data-ok>Save</button></div>`;
+  d.setAttribute('aria-modal','true');d.innerHTML=`<label>Technical document link<input type="url" placeholder="https://docs.google.com/document/d/..." maxlength="255" value="${esc(e.doc||'')}"></label><div class="pl-docpop-err" role="alert"></div><div class="pl-docpop-b">${docOk(e.doc)?'<button type="button" class="button" data-rm>Remove link</button>':''}<button type="button" class="button" data-x>Cancel</button><button type="button" class="button primary" data-ok>Save</button></div>`;
   document.body.appendChild(d);const r=anchor.getBoundingClientRect();d.style.top=Math.min(innerHeight-140,r.bottom+6)+'px';d.style.left=Math.max(8,Math.min(innerWidth-380,r.left-160))+'px';
   const inp=d.querySelector('input'),err=d.querySelector('.pl-docpop-err'),close=()=>{d.remove();document.removeEventListener('mousedown',out,true);anchor.focus?.();},out=ev=>{if(!d.contains(ev.target))close();};
   const ok=()=>{const u=inp.value.trim();if(!docOk(u)){err.textContent='Paste a full link starting with https://';inp.focus();return;}if(u.length>255){err.textContent='GUS allows at most 255 characters.';return;}
     e.doc=u;d.remove();document.removeEventListener('mousedown',out,true);cadMark&&cadMark(['e:'+e.id]);draw();queueSave();window.toast?.('Document link saved; sending to GUS.',false);};
-  d.querySelector('[data-ok]').onclick=ok;d.querySelector('[data-x]').onclick=close;inp.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();ok();}else if(ev.key==='Escape'){ev.stopPropagation();close();}};
+  d.querySelector('[data-ok]').onclick=ok;d.querySelector('[data-x]').onclick=close;{const rm=d.querySelector('[data-rm]');if(rm)rm.onclick=()=>{e.doc='';d.remove();document.removeEventListener('mousedown',out,true);cadMark&&cadMark(['e:'+e.id]);draw();queueSave();window.toast?.('Document link removed; clearing it in GUS.',false);};}d.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();close();return;}if(ev.key!=='Tab')return;const f=[...d.querySelectorAll('input,button')];const i=f.indexOf(document.activeElement);if(ev.shiftKey&&i<=0){ev.preventDefault();f[f.length-1].focus();}else if(!ev.shiftKey&&i===f.length-1){ev.preventDefault();f[0].focus();}});inp.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();ok();}else if(ev.key==='Escape'){ev.stopPropagation();close();}};
   setTimeout(()=>document.addEventListener('mousedown',out,true),0);inp.focus();}
 const cmBtn=e=>{const n=P.chat&&P.chat.get(e.id)||0,ok=!!e.gusId;return `<span class="pl-sgw pl-cmw"><button type="button" class="pl-sg pl-cm${n?' has':''}" data-cm="${esc(e.id)}" aria-haspopup="dialog"${ok?'':' disabled'} aria-label="Comments for ${esc(e.name)}${n?` (${n})`:''}" title="${ok?'Comments: the GUS Chatter thread of this epic':'Comments need the epic to exist in GUS (create it first)'}"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5z"/></svg>${n?`<b class="pl-ac-n">${n}</b>`:''}</button></span>`;};
 const ago=iso=>{const t=Date.parse(iso);if(!t)return '';const m=Math.max(0,Math.round((Date.now()-t)/60000));if(m<1)return 'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<24)return h+' h ago';const d=Math.round(h/24);return d<8?d+' d ago':new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});};
@@ -1440,7 +1439,7 @@ async function refreshFromGusRun0(btn,auto,dry){
   // Technical document (r115.12): an epic with no link on the dashboard takes the GUS Google Doc link quietly, and the GUS snapshot records it so it is not sent back.
   if(!dry){if(!P.gsnap)snapGus();let dd=false;for(const e of mine){const g=by.get(e.gusId);if(!g||!docOk(g.docUrl)||docOk(e.doc))continue;e.doc=String(g.docUrl).trim();dd=true;
     try{const sn=JSON.parse(P.gsnap.get(e.gusId)||'null');if(sn){sn.doc=e.doc;P.gsnap.set(e.gusId,JSON.stringify(sn));}}catch(_){}}if(dd){draw();queueSave();}}
-  let ch=[],gfDirty=false;const bq=[];const wb=(l,st,drop)=>mirrorGf(l,gfDrop({bname:st.name||'',bdays:String(st.days||0),bowner:k15(st.assigneeId),bstatus:gStat(st.status)},drop));
+  let ch=[],gfDirty=false,docPend=null;const bq=[];const wb=(l,st,drop)=>mirrorGf(l,gfDrop({bname:st.name||'',bdays:String(st.days||0),bowner:k15(st.assigneeId),bstatus:gStat(st.status)},drop));
   // Project titles and methods (also for projects that have no epics yet).
   const gprj=new Map((r.projects||[]).map(x=>[k15(x.id),x]));
   (r.epics||[]).forEach(x=>{if(x.projectId&&!gprj.has(k15(x.projectId)))gprj.set(k15(x.projectId),{id:x.projectId,name:x.projectName,method:x.method});});
@@ -1476,7 +1475,7 @@ async function refreshFromGusRun0(btn,auto,dry){
      if(flat(g.smartGoal)!==flat(e.smartGoal)&&(g.smartGoal||e.smartGoal))ch.push({e,who,f:'esmart',label:'SMART goal',from:flat(e.smartGoal)||'—',to:flat(g.smartGoal)||'—',g});
      const txt=h=>{const d=document.createElement('div');d.innerHTML=String(h||'');return (d.textContent||'').replace(/\s+/g,' ').trim();};
      if(e.description&&txt(e.description)!==txt(g.descriptionHtml))ch.push({e,who,f:'edesc',label:'Description',from:txt(e.description).slice(0,120)||'—',to:txt(g.descriptionHtml).slice(0,120)||'—',g});
-     {const gd=docOk(g.docUrl)?String(g.docUrl).trim():'',dd=docOk(e.doc)?String(e.doc).trim():'';if(gd&&gd!==dd)ch.push({e,who,f:'edoc',label:'Technical document link',from:dd||'—',to:gd||'—',g});} /* the epic document link is compared like the other epic fields (r115.13) */
+     {const gd=docOk(g.docUrl)?String(g.docUrl).trim():'',dd=docOk(e.doc)?String(e.doc).trim():'';if(gd&&gd!==dd)ch.push({e,who,f:'edoc',label:'Technical document link',from:dd||'—',to:gd||'—',g});else if(!gd&&dd&&g.docUrl!==undefined&&!(docPend||(docPend=cadPending())).has(e.id)){let sn={};try{sn=JSON.parse((P.gsnap&&P.gsnap.get(e.gusId))||'{}');}catch(_){}if((e.gf&&e.gf.bdoc===dd)||sn.doc===dd)ch.push({e,who,f:'edoc',docGone:true,unsure:true,label:'Technical document link removed in GUS',from:dd,to:'— (removed in GUS)',g});}} /* GUS had the dashboard link (baseline or last agreed) and has none now: reported, never cleared or re-sent without a person (r115.14) */ /* the epic document link is compared like the other epic fields (r115.13) */
      const ph=e.workstreams.length===1&&e.workstreams[0].name==='Planned in GUS'&&!e.workstreams[0].gusId&&!e.workstreams[0].storyId?e.workstreams[0]:null;
      if(ph&&g.points>0&&Math.abs((Number(ph.days)||0)-g.points)>0.001)ch.push({e,w:ph,who,f:'wdays',label:'Epic estimate (days)',from:String(ph.days||0),to:String(g.points),gw:{days:g.points}});}
     // Imported epics: their GUS user stories are workstreams (edits sent to GUS, r115.12), compared by story.
@@ -1535,7 +1534,7 @@ async function refreshFromGusRun0(btn,auto,dry){
       else if(c.f==='epri')e.priority=g.priority;
       else if(c.f==='esmart')e.smartGoal=g.smartGoal||'';
       else if(c.f==='edesc')e.description=g.descriptionHtml||'';
-      else if(c.f==='edoc'){if(docOk(g.docUrl))e.doc=String(g.docUrl).trim();}
+      else if(c.f==='edoc'){if(docOk(g.docUrl))e.doc=String(g.docUrl).trim();else if(c.docGone){e.doc='';try{const sn=JSON.parse((P.gsnap&&P.gsnap.get(e.gusId))||'null');if(sn){sn.doc='';P.gsnap.set(e.gusId,JSON.stringify(sn));}}catch(_){}}}
       else if((c.f==='wnews'||c.f==='wnew')&&gw&&gw.gusId&&e.workstreams.some(x=>k15(x.gusId)===k15(gw.gusId)||k15(x.storyId)===k15(gw.gusId))){/* already on the epic: never add a copy */}
       else if(c.f==='wnews'){const m=P.members.find(x=>k15(x.id)===k15(gw.assigneeId));
         e.workstreams=e.workstreams.filter(x=>!(x.name==='Planned in GUS'&&!x.gusId&&!x.storyId));
@@ -1577,7 +1576,7 @@ async function refreshFromGusRun0(btn,auto,dry){
   // Only fields whose GUS value changed since the dashboard last saw them are reported; a first sighting or an unchanged GUS value is not a GUS change.
   {const want=syncSet();ch=ch.filter(c=>want.has(SYNC_ALIAS[c.f]||c.f));}
   // A field never seen before (no baseline) that differs is still shown in the Pull dialog, unticked, so a GUS edit is never hidden; the automatic pull leaves it alone.
-  ch=ch.filter(c=>{const x=bl(c);if(x&&x.base===undefined&&!IDENT.has(c.f)&&!GUS_OWNED.has(c.f))c.unsure=true;return true;}).filter(c=>{const x=bl(c);return !x||GUS_OWNED.has(c.f)||x.base===undefined||x.base!==x.gus;});
+  ch=ch.filter(c=>{const x=bl(c);if(x&&x.base===undefined&&!IDENT.has(c.f)&&!GUS_OWNED.has(c.f))c.unsure=true;return true;}).filter(c=>{const x=bl(c);return !x||c.docGone||GUS_OWNED.has(c.f)||x.base===undefined||x.base!==x.gus;});
   if(dry)return ch.length; // Save to GUS asks only how many differences remain (nothing is applied or sent)
   // A linked workstream whose owner differs from GUS and that has no baseline: the dashboard owner is sent to GUS when there is evidence it is the newer edit (this browser edited it, or GUS still holds the generic team user). Otherwise the row is listed, unticked.
   const tuOwn=c=>c.f==='wown'&&c.w&&c.w.gusId&&c.gw&&!!wsEngs(c.w)[0]&&/team user\s*$/i.test(c.gw.assigneeName||'');/* GUS still holds the generic team user and the dashboard names a real owner: the Pull dialog defaults to Dashboard → GUS even when a baseline exists, and a person confirms it (r115.11) */
@@ -1589,7 +1588,7 @@ async function refreshFromGusRun0(btn,auto,dry){
       catch(_){/* left in the list below */}}}
   ch.forEach(c=>{if(c.f==='wown'&&c.w&&c.w.gusId&&!c.w.gb)c.unsure=true;});   // no baseline and no evidence: list unticked, never pull silently
   const dirOf=c=>{
-    if(c.unsure||dismissed(c)||c.btlTag||tuOwn(c))return 'skip';   /* tuOwn: GUS holds the team user over a real dashboard owner, so the automatic Pull leaves it to a person (the dialog defaults it to Dashboard → GUS; r115.11) */ // a BTL epic in a GUS release: a person decides (never flipped to ABL or untagged quietly)
+    if(c.unsure||c.docGone||dismissed(c)||c.btlTag||tuOwn(c))return 'skip';   /* tuOwn: GUS holds the team user over a real dashboard owner, so the automatic Pull leaves it to a person (the dialog defaults it to Dashboard → GUS; r115.11) */ // a BTL epic in a GUS release: a person decides (never flipped to ABL or untagged quietly)
     if(c.f==='pname'||c.f==='pmethod'||c.f==='pgf'||c.f==='egf'||c.f==='wnew'||c.f==='wlink'||c.f==='wmove'||c.f==='wgone')return 'pull';
     if(c.f==='pmove')return 'skip'; // edits GUS: only on an explicit tick
     if(['plink','wnews','wnew','wlink','wmove','wgone'].includes(c.f))return 'pull';
@@ -1623,7 +1622,7 @@ async function refreshFromGusRun0(btn,auto,dry){
     return;}
   if(!ch.length)rebase();
   else{let d=false;ch.forEach(c=>{const x=bl(c),k=dKey(x);if(k&&mirrorGf(x.o,{[k]:String(x.gus)}))d=true;});if(d)queueSave();}
-  const EP_PUSH=c=>c.f==='name'||c.f==='project'||c.f==='release'||c.f==='eowner'||/^erole_/.test(c.f);
+  const EP_PUSH=c=>c.f==='edoc'||c.f==='name'||c.f==='project'||c.f==='release'||c.f==='eowner'||/^erole_/.test(c.f);
   const blank=v=>!v||v==='–'||v==='—';
   const canPush=c=>{if(blank(c.from))return false;
     if(FW[c.f]&&c.w&&wsGid(c.w))return (c.f!=='wown'||!!wsEngs(c.w)[0])&&(c.f!=='wdays'||Number(c.w.days)>0)&&(c.f!=='wname'||!!(c.w.name||'').trim());
@@ -1677,7 +1676,7 @@ async function refreshFromGusRun0(btn,auto,dry){
     if(epP.length){epP.forEach(i=>stat(i,'Sending to GUS…',true));
       if(!P.gsnap)snapGus();if(!P.gqMine)P.gqMine=new Set();
       epP.forEach(i=>{const c=ch[i],e=c.e,g=c.g||{};let sn=null;try{sn=JSON.parse(P.gsnap.get(e.gusId)||'null');}catch(_){}sn=sn||gusSnap(e);
-        if(c.f==='name')sn.name=g.name||'';else if(c.f==='project')sn.projectId=g.projectId||'';else if(c.f==='release')sn.releaseId=g.releaseId||'';else if(c.f==='eowner')sn.leadId=g.leadId||'';else if(/^erole_/.test(c.f)){const k=c.f.slice(6);sn.roles=Object.assign({},sn.roles);sn.roles[k]=((g.roles||{})[k]||{}).id||'';}
+        if(c.f==='name')sn.name=g.name||'';else if(c.f==='project')sn.projectId=g.projectId||'';else if(c.f==='release')sn.releaseId=g.releaseId||'';else if(c.f==='eowner')sn.leadId=g.leadId||'';else if(c.f==='edoc')sn.doc=docOk(g.docUrl)?String(g.docUrl).trim():'';else if(/^erole_/.test(c.f)){const k=c.f.slice(6);sn.roles=Object.assign({},sn.roles);sn.roles[k]=((g.roles||{})[k]||{}).id||'';}
         P.gsnap.set(e.gusId,JSON.stringify(sn));P.gqMine.add(e.id);});
       try{if(/^(dirty|error|conflict)$/.test(P.state))await flush(true);await cadPush(true);}catch(_){}
       const pend=cadPending();

@@ -5293,3 +5293,8 @@ html body .topbar-right>#pl-back{order:7!important}
 .pl-eng-r:hover .pl-eng-rmc,.pl-eng-n .pl-eng-rmc:focus-visible{opacity:1}
 .pl-eng-n .pl-eng-rmc:hover{background:#fdecec;border-color:#e3a3a3;color:#9b1c1c}
 .pl-eng-n .pl-eng-rmc:focus-visible{outline:2px solid #2f6fb3;outline-offset:1px}
+/* r115.14: edit or remove a saved technical document link */
+.pl-doc-ed{display:inline-flex;align-items:center;justify-content:center;width:18px;height:22px;margin:0 3px 0 -2px;padding:0;border:0;border-radius:6px;background:transparent;color:#3d4f63;cursor:pointer;vertical-align:middle}
+.pl-doc-ed:hover,.pl-doc-ed:focus-visible{background:#eef4ff;color:#0b5cab;outline:2px solid #0b5cab;outline-offset:1px}
+.pl-doc-ed svg{display:block;fill:none}
+.pl-eng-n .pl-eng-rmc{opacity:1}

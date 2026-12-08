@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         srv.stdout.readline()
         threading.Thread(target=lambda: [None for _ in srv.stdout], daemon=True).start()   # keep draining so a chatty server never blocks
         with sync_playwright() as p:
-            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; grel = {}; hold = []; payloads = []; commits = []; gws = {}
+            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; grel = {}; gdoc = {}; hold = []; payloads = []; commits = []; gws = {}
             page = browser.new_context(viewport={'width': 1500, 'height': 900}).new_page()
             page.on('pageerror', lambda e: errors.append(str(e)))
             def route(r):
@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 elif a == 'plan-gus-epics': r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': []}}))
                 elif a == 'plan-refresh-epics' and gus:
                     pulls.append(time.time())
-                    eps = [{'id': i, 'name': n, 'projectId': '', 'releaseId': grel.get(i, ''), 'releaseName': 'Team 268' if grel.get(i) else '', 'leadId': '', 'roles': groles.get(i, {}), 'priority': None, 'smartGoal': '', 'descriptionHtml': '', 'gf': {}} for i, n in gus.items() if i in (d.get('ids') or [])]
+                    eps = [{'id': i, 'name': n, 'projectId': '', 'releaseId': grel.get(i, ''), 'releaseName': 'Team 268' if grel.get(i) else '', 'leadId': '', 'roles': groles.get(i, {}), 'priority': None, 'smartGoal': '', 'descriptionHtml': '', 'gf': {}, **({'docUrl': gdoc[i]} if i in gdoc else {})} for i, n in gus.items() if i in (d.get('ids') or [])]
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': eps, 'projects': [], 'projectsError': '', 'foreignProjects': [], 'workstreams': gws, 'stories': {}, 'wsOk': False, 'storiesOk': False}}))
                 else: r.continue_()
             page.route('**/*handler*', route)
@@ -272,6 +272,25 @@ with tempfile.TemporaryDirectory() as tmp:
             check(row.count() == 1 and row.locator('[data-rd][value="push"]').is_checked(), 'Pull from GUS offers a BTL epic still in a GUS release, set to remove it from the release by default')
             page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300); grel.clear()
             page.locator('tr[data-e="ex2"]:not([data-wr]) [data-line="ABL"]').first.click(); page.wait_for_timeout(1500)
+            # A document link added on the dashboard and later removed from the epic in GUS is reported in Pull from GUS; the dashboard link is kept until a person decides (user, 8 Dec 2026).
+            doc1 = 'https://docs.google.com/document/d/MUSTdoc/edit'
+            gdoc['a3QEE00000EPX001AA'] = doc1; pull(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300)   # GUS agrees with the dashboard link
+            gdoc['a3QEE00000EPX001AA'] = ''; t = pull(); row = page.locator('.pl-modal-wide tbody tr', has_text='Technical document link removed in GUS')
+            gone_ok = row.count() == 1 and row.locator('[data-rd][value="push"]').count() == 1
+            page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300); gdoc.clear()
+            kept = page.get_attribute('tr[data-e="ex1"] a.pl-doc.ok', 'href') if page.locator('tr[data-e="ex1"] a.pl-doc.ok').count() else None
+            check(gone_ok and kept == doc1, f'a document link removed in GUS is reported in Pull from GUS and the dashboard link is kept until a person decides ({row.count()}, {kept})')
+            # The saved link can be edited or removed: the pencil after the green icon opens the link dialog with Remove link; removing clears it in GUS.
+            n0 = len(payloads)
+            page.click('tr[data-e="ex1"] .pl-doc-ed[data-doc]'); page.wait_for_selector('.pl-docpop [data-rm]', timeout=5000)
+            val = page.input_value('.pl-docpop input'); page.click('.pl-docpop [data-rm]')
+            page.wait_for_selector('tr[data-e="ex1"] button.pl-doc.no[data-doc]', timeout=5000)
+            got = None
+            for _ in range(60):
+                page.wait_for_timeout(100)
+                got = next((x for a_, x in payloads[n0:] if a_ == 'plan-sync-epics' and x.get('gusId') == 'a3QEE00000EPX001AA' and 'doc' in x), None)
+                if got: break
+            check(val == doc1 and bool(got) and got.get('doc') == '', f'a saved document link can be edited or removed from the dashboard, and removing it clears it in GUS ({val}, {got})')
             gus.clear()
 
             # Reorder: drag Epic 2 above Epic 1 (same project) and WS 1b above WS 1, as a user would with the grips.

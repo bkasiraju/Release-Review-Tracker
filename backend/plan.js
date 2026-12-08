@@ -2,7 +2,7 @@
 /* Release Planning: engineers' draft plan (projects, epics, workstreams, leaves) lives in GUS Apps storage per team.
  * Only epics above the line (ABL) are written to GUS, on an explicit confirm: project (+ program) -> epic with planned release, priority, effort. */
 const SF_ID = /^[a-zA-Z0-9]{15,18}$/, ISO = /^\d{4}-\d{2}-\d{2}$/, LOCAL = /^[A-Za-z0-9_-]{1,40}$/;
-const MAX = { projects: 300, epics: 300, workstreams: 200, people: 200 };
+const MAX = { projects: 300, epics: 300, people: 200 }; // workstreams are never capped: an epic keeps every workstream (user, 8 Dec 2026)
 const planKey = teamId => { if (!SF_ID.test(String(teamId || ''))) throw new Error('Unknown team'); return 'plan-' + teamId; };
 // Rich text for the GUS epic Description (HTML). Only formatting tags survive; attributes are dropped except a safe link href.
 const RICH_OK = new Set(['p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'ul', 'ol', 'li', 'a', 'sub', 'sup', 'blockquote', 'h1', 'h2', 'h3']);
@@ -133,8 +133,8 @@ function cleanPlan(input) {
     ...(x.roles && typeof x.roles === 'object' ? { roles: cleanRoles(x.roles) } : {}),
     owners: (Array.isArray(x.owners) ? x.owners : []).map(gid).filter(Boolean).slice(0, 12), ownerNames: (Array.isArray(x.ownerNames) ? x.ownerNames : []).slice(0, 12).map(n => text(n, 80)),
     releaseId: gid(x.releaseId), releaseName: text(x.releaseName, 120), gusId: gid(x.gusId), gf: cleanGf(x.gf), foreign: x.foreign === true,
-    synced: x.synced && typeof x.synced === 'object' && /^[0-9a-f]{24}$/.test(String(x.synced.hash || '')) ? { hash: x.synced.hash, outcome: text(x.synced.outcome, 500), at: text(x.synced.at, 40), ws: Object.fromEntries(Object.entries(x.synced.ws && typeof x.synced.ws === 'object' ? x.synced.ws : {}).filter(([k, v]) => LOCAL.test(k) && /^[0-9a-f]{24}$/.test(String(v))).slice(0, MAX.workstreams)) } : null,
-    workstreams: (Array.isArray(x.workstreams) ? x.workstreams : []).slice(0, MAX.workstreams).map((s, j) => ({
+    synced: x.synced && typeof x.synced === 'object' && /^[0-9a-f]{24}$/.test(String(x.synced.hash || '')) ? { hash: x.synced.hash, outcome: text(x.synced.outcome, 500), at: text(x.synced.at, 40), ws: Object.fromEntries(Object.entries(x.synced.ws && typeof x.synced.ws === 'object' ? x.synced.ws : {}).filter(([k, v]) => LOCAL.test(k) && /^[0-9a-f]{24}$/.test(String(v)))) } : null,
+    workstreams: (Array.isArray(x.workstreams) ? x.workstreams : []).map((s, j) => ({
       id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 255), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 255), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined
     }))
   }));
@@ -1059,7 +1059,7 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   const foreignProjects = [...foreign.values()];
   return { epics: rows.map(r => {
     const h = descHead(r.Description__c); // SMART goal and Outcome sit at the top; the description shown is the rest
-    return { ...ownProject(epicRow(r), tprog), priority: r.Priority__c == null ? null : Number(r.Priority__c), points: Number(r.Planned_Story_Points__c) || 0, gf: { health: r.Health__c || '', start: r.Planned_Start_Date__c || '', end: r.Planned_End_Date__c || '', success: plain(r.Success_Criteria__c || '') }, smartGoal: h.goal ? goalText(plain(h.goal)) : '', descriptionHtml: richHtml(h.rest, 30000), docUrl: (docR && docR.get(r.Id)) || '' };
+    return { ...ownProject(epicRow(r), tprog), priority: r.Priority__c == null ? null : Number(r.Priority__c), points: Number(r.Planned_Story_Points__c) || 0, gf: { health: r.Health__c || '', start: r.Planned_Start_Date__c || '', end: r.Planned_End_Date__c || '', success: plain(r.Success_Criteria__c || '') }, smartGoal: h.goal ? goalText(plain(h.goal)) : '', descriptionHtml: richHtml(h.rest, 30000), docUrl: docR ? (docR.get(r.Id) || '') : undefined }; // undefined when the read failed, so a failed read is never taken as a link removed in GUS
   }), projects, projectsError, foreignProjects, workstreams, stories, wsOk, storiesOk };
 }
 
