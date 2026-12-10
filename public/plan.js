@@ -2656,7 +2656,8 @@ function fitGridHeight(w){if(!w||!w.isConnected)return;const r=w.getBoundingClie
   /* anything the measure missed (a margin that collapses out of the body): take the surplus off once, so the page is never taller than the window */
   if(!full){const over=document.documentElement.scrollHeight-window.innerHeight;if(over>1&&h>320){h=Math.max(320,h-over);w.style.setProperty('max-height',h+'px','important');}}}
 window.addEventListener('resize',()=>{clearTimeout(P.fitHT);P.fitHT=setTimeout(()=>fitGridHeight(P.el&&P.el.querySelector('.pl-grid-wrap')),120);});
-function fitGrid(){const g=P.el&&P.el.querySelector('.pl-grid'),w=g&&g.closest('.pl-grid-wrap');if(!g||!w)return;fitGridHeight(w);w.style.setProperty('--wrapw',w.clientWidth+'px');{const c=g.querySelector('tr[data-e]>td.c-ws');w.style.setProperty('--wsw',(c?Math.round(c.getBoundingClientRect().width/(Number(g.style.zoom)||1)):0)+'px');}
+function wswSet(g,w){/* the epic title may run into the Workstream column only when that column is right after it: measure that cell on an epic row, never a workstream row whose cell spans several columns (r115.26) */const c=[...g.querySelectorAll('tr[data-e]>td.c-name+td.c-ws')].find(x=>x.colSpan===1);const v=(c?Math.round(c.getBoundingClientRect().width/(Number(g.style.zoom)||1)):0)+'px';if(w._wsw!==v){w._wsw=v;w.style.setProperty('--wsw',v);}}
+function fitGrid(){const g=P.el&&P.el.querySelector('.pl-grid'),w=g&&g.closest('.pl-grid-wrap');if(!g||!w)return;fitGridHeight(w);w.style.setProperty('--wrapw',w.clientWidth+'px');wswSet(g,w);
   if(!fitOn()){if(g.style.zoom)g.style.zoom='';return;}
   // scrollWidth is the unzoomed natural width, so the zoom is computed without resetting it first (no flash); a tiny change keeps the current zoom so expanding or collapsing rows never makes the grid twitch
   const avail=w.clientWidth,need=g.scrollWidth,cur=Number(g.style.zoom)||1;if(avail<=40)return;
@@ -2665,6 +2666,8 @@ function fitGrid(){const g=P.el&&P.el.querySelector('.pl-grid'),w=g&&g.closest('
   g.style.zoom=want<1?String(want):'';}
 // The grid grows after first paint (leads, workstreams, chat counts, fonts) and with the window, so refit whenever its rows change or the window resizes.
 let fitT=0;const fitSoon=()=>{if(!fitOn()&&!fitOut()&&!(P.el&&P.el.querySelector('.pl-grid')&&P.el.querySelector('.pl-grid').style.zoom))return;clearTimeout(fitT);fitT=setTimeout(()=>{if(H.current==='plan'&&P.el&&P.el.isConnected)fitGrid();},120);};
+// the Workstream width under the outcome title follows every redraw (columns moved or hidden), with Fit on or off (r115.26)
+let wswT=0;new MutationObserver(()=>{clearTimeout(wswT);wswT=setTimeout(()=>{const g=H.current==='plan'&&P.el&&P.el.isConnected&&P.el.querySelector('.pl-grid'),w=g&&g.closest('.pl-grid-wrap');if(w)wswSet(g,w);},60);}).observe(document.body,{childList:true,subtree:true});
 addEventListener('resize',fitSoon);
 new MutationObserver(fitSoon).observe(document.body,{childList:true,subtree:true,characterData:true});
 document.addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('[data-kids]');if(!c||!P.el||!P.el.contains(c))return;P.view.kids=c.checked;drawKeep();const n=P.el.querySelector('[data-kids]');if(n)n.focus();});

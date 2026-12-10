@@ -6,6 +6,7 @@
       "syntax.test.js",
       "hrp-updates.test.js",
       "plan-load.test.js",
+      "hub-people.test.js",
       "plan.test.js",
       "plan-journal.test.js",
       "plan-live-merge.test.js",

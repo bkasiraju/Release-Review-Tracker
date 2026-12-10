@@ -149,6 +149,19 @@ with tempfile.TemporaryDirectory() as tmp:
               if(!d||!s||!a)return 'missing';const t=x=>x.getBoundingClientRect(),m=x=>t(x).top+t(x).height/2;return !!d.closest('.pl-acts')&&Math.abs(m(d)-m(s))<4&&Math.abs(m(a)-m(s))<4}))()""")
             check(dl and all(x is True for x in dl), f'outcome view: the document icon sits in the icon line with +WS ({dl})')
             page.evaluate("v=>document.querySelector('.pl-grid-wrap').style.setProperty('--wsw',v)", wsw0)
+            # the outcome title and its GUS link never run over the next column, also when the user moved a column between Epic Name and Workstream (user, 10 Dec 2026, r115.26)
+            ovl_js = """(()=>[...document.querySelectorAll('.pl-grid tr[data-e]:not([data-wr]):not([data-kid])')].filter(tr=>tr.querySelector('.pl-nmw:has(>.pl-brk)')).map(tr=>{const r=x=>x?x.getBoundingClientRect().right:0,t=tr.querySelector('.pl-nmw>.pl-goalin,.pl-nmw>input[data-f=name]'),o=tr.querySelector('.pl-og1'),
+              nx=[...tr.children].find(td=>!/\\bc-(name|ws|project)\\b/.test(td.className));return nx?Math.round(Math.max(r(t),r(o))-nx.getBoundingClientRect().left):null}).filter(x=>x!==null))()"""
+            def col_move(k, d):
+                page.evaluate("document.querySelector('[data-cols-toggle]').click()"); page.wait_for_timeout(250)
+                page.evaluate(f"document.querySelector('[data-colmv=\"{k}\"][data-d=\"{d}\"]').click()"); page.wait_for_timeout(250)
+                page.evaluate("document.querySelector('[data-cols-done]').click()"); page.wait_for_timeout(500)
+            wsw_js = "(()=>{const w=document.querySelector('.pl-grid-wrap'),c=[...document.querySelectorAll('.pl-grid tr[data-e]>td.c-name+td.c-ws')].find(x=>x.colSpan===1);return [w.style.getPropertyValue('--wsw'),(c?Math.round(c.getBoundingClientRect().width):0)+'px']})()"
+            ov0 = page.evaluate(ovl_js); w0 = page.evaluate(wsw_js); col_move('theme', -1); ov1 = page.evaluate(ovl_js); w1 = page.evaluate(wsw_js)
+            hd = page.evaluate("[...document.querySelectorAll('.pl-grid thead th')].slice(0,3).map(t=>t.className)")
+            col_move('theme', 1); w2 = page.evaluate(wsw_js)
+            check(ov0 and ov1 and max(ov0 + ov1) <= 1 and 'c-theme' in hd[1], f'outcome view: the title and GUS link stay left of the next column, Theme before Workstream too ({hd}; overrun {max(ov0 + ov1 or [0])}px)')
+            check(w0[0] == w0[1] != '0px' and w1 == ['0px', '0px'] and w2 == w0, f'outcome view: the title widens by the Workstream cell next to it only, re-measured after a column move ({w0} {w1} {w2})')
             page.evaluate("document.querySelector('[data-fold-all=\"1\"]').click()"); page.wait_for_timeout(400)
             after = page.evaluate("document.querySelectorAll('.pl-grid tbody tr[data-e]').length")
             check(opened > 0 and after == 0, f'Collapse all folds the outcome groups again ({opened} -> {after} epic rows)')

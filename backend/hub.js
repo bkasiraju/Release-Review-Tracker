@@ -293,11 +293,11 @@ const groupOf = g => { const e = cfg.entryByKey(g); return e ? e.group : null; }
 const teamLike = group => cfg.sqlName(cfg.entryByGroup(group));
 const SLACK_PHOTOS = require('./avatars');
 const avatarCache = new Map(); // email -> { url, at }; Slack avatars rarely change, so reuse for 6h across requests
-const AVATAR_TTL = 6 * 3600e3;
+const AVATAR_TTL = 6 * 3600e3, AVATAR_MISS_TTL = 30 * 60e3; // a person with no Slack photo is remembered for 30 min, so every roster call does not look them up again (r115.26)
 async function slackAvatar(slack, email, saved, fresh) {
   if (!email) return null;
   const hit = avatarCache.get(email);
-  if (hit && Date.now() - hit.at < AVATAR_TTL) return hit.url;
+  if (hit && Date.now() - hit.at < (hit.url ? AVATAR_TTL : AVATAR_MISS_TTL)) return hit.url;
   const key = String(email).toLowerCase();
   if (saved && saved[key]) { avatarCache.set(email, { url: saved[key], at: Date.now() }); return saved[key]; } // cached when the person was first shown, so new teams and members keep their photo
   let url = null;
@@ -312,11 +312,12 @@ async function slackAvatar(slack, email, saved, fresh) {
   } catch (_) { /* avatar is optional */ }
   if (url && fresh) fresh[key] = url;
   if (!url) url = SLACK_PHOTOS[key] || null; // snapshot of Slack profile photos for when the live lookup is unavailable
-  if (url) avatarCache.set(email, { url, at: Date.now() });
+  avatarCache.set(email, { url: url || null, at: Date.now() });
   return url || null;
 }
 /** Resolve to null instead of waiting past `ms`, so one slow or failing avatar lookup never delays the roster. */
 const within = (p, ms) => timebox(Promise.resolve(p).catch(() => null), ms, null);
+const AVATAR_WAIT = 3000;
 /** Avatars found live are kept in the shared store (best effort), so a newly onboarded team's people show their photo on every later visit. */
 async function getPeople(sf, slack, group, store) {
   const name = groupOf(group);
@@ -342,10 +343,10 @@ async function getPeople(sf, slack, group, store) {
   const list = [...rest, ...ordered.filter(u => own_.has(u.Id)), ...LEADERS.filter(i => byId.has(i)).map(i => byId.get(i))];
   const people = [], fresh = {};
   let saved = {}, rev;
-  try { const d = store && await within(store.get('settings', 'avatars'), 2500); if (d && d.map && typeof d.map === 'object') { saved = d.map; rev = d.revision; } } catch (_) { /* cache is optional */ }
-  for (let k = 0; k < list.length; k += 10)
-    people.push(...await Promise.all(list.slice(k, k + 10).map(async u => ({ id: u.Id, name: u.Name, role: u.Title || '', avatar: (await within(slackAvatar(slack, u.Email, saved, fresh), 2500)) || null, alt: null }))));
-  if (store && Object.keys(fresh).length) { try { await within(store.put('settings', 'avatars', { map: { ...saved, ...fresh } }, rev), 3000); } catch (_) { /* a concurrent save will cover it next time */ } }
+  try { const d = store && await within(store.get('settings', 'avatars'), 2000); if (d && d.map && typeof d.map === 'object') { saved = d.map; rev = d.revision; } } catch (_) { /* cache is optional */ }
+  // every photo lookup starts at once under one 3 s limit (r115.26): batches of 10 one after another took 2.5 s per batch, and with the store read and write a big team's roster came close to the GUS Apps 25 s cut-off (504 on Expand all)
+  people.push(...await Promise.all(list.map(async u => ({ id: u.Id, name: u.Name, role: u.Title || '', avatar: (await within(slackAvatar(slack, u.Email, saved, fresh), AVATAR_WAIT)) || null, alt: null }))));
+  if (store && Object.keys(fresh).length) { try { await within(store.put('settings', 'avatars', { map: { ...saved, ...fresh } }, rev), 1500); } catch (_) { /* a concurrent save will cover it next time */ } }
   return { name, people };
 }
 
@@ -391,4 +392,4 @@ async function getPicklists(sf) {
   return lists;
 }
 
-module.exports = { getBugTrend, getBugTrendItems, getTests, getPeople, getSla, getChampion, saveChampion, getTeams, getMembers, getBugs, getTds, getHome, getRotation, saveRotation, updateGus, getPicklists, requireTeam, patchRecord, WRITABLE, __test: { computeBugTrend, cleanRota, updateOne, computeSla } };
+module.exports = { _avatarCache: avatarCache, getBugTrend, getBugTrendItems, getTests, getPeople, getSla, getChampion, saveChampion, getTeams, getMembers, getBugs, getTds, getHome, getRotation, saveRotation, updateGus, getPicklists, requireTeam, patchRecord, WRITABLE, __test: { computeBugTrend, cleanRota, updateOne, computeSla } };
