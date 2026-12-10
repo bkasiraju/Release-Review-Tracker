@@ -80,7 +80,8 @@ function hygiene(plan, gus, opts = {}) {
       if (e.releaseId && ge.Planned_Release__c && id15(ge.Planned_Release__c) !== id15(e.releaseId)) diffs.plannedRelease = { dashboard: e.releaseName || e.releaseId, gus: (ge.Planned_Release__r && ge.Planned_Release__r.Name) || ge.Planned_Release__c };
       const eff = effortOf(e), pts = ge.Planned_Story_Points__c == null ? null : r2(ge.Planned_Story_Points__c);
       const all = r2((e.workstreams || []).reduce((a, w) => a + (Number(w.days) || 0), 0));   // Save to GUS can include BTL workstreams; a match with that total is not drift
-      if (pts !== null && eff !== pts && all !== pts) diffs.plannedEffort = { dashboard: eff, gus: pts, dashboardWithBtl: all, unit: 'days (ABL workstreams) vs GUS planned story points' };
+      const sent = r2([...(e.workstreams || []), ...(e.subs || [])].reduce((a, w) => a + (Number(w.days) || 0), 0));   // what Save to GUS sends (r115.29): every workstream and hidden child item
+      if (pts !== null && eff !== pts && all !== pts && sent !== pts) diffs.plannedEffort = { dashboard: eff, gus: pts, dashboardWithBtl: all, toGus: sent, unit: 'days (ABL workstreams) vs GUS planned story points' };
       if (pj && pj.gusId && ge.Project__c && id15(pj.gusId) !== id15(ge.Project__c)) diffs.project = { dashboard: pj.name, gus: (ge.Project__r && ge.Project__r.Name) || ge.Project__c };
       if (Object.keys(diffs).length) add('drift-epic', e, null, `“${e.name}” differs from GUS: ${Object.keys(diffs).join(', ')}`, diffs, { action: 'Open Pull from GUS / Save to GUS in the planner and choose, per field, which side is right' });
     }

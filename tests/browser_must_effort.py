@@ -20,15 +20,16 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         srv.stdout.readline(); threading.Thread(target=lambda: [None for _ in srv.stdout], daemon=True).start()
         with sync_playwright() as p:
-            b = p.chromium.launch(); pg = b.new_context(viewport={'width': 1500, 'height': 900}).new_page(); errs = []; sent = []; on = {}
+            b = p.chromium.launch(); pg = b.new_context(viewport={'width': 1500, 'height': 900}).new_page(); errs = []; sent = []; on = {}; down = []
             pg.on('pageerror', lambda e: errs.append(str(e)))
             def route(r):
                 d = json.loads(r.request.post_data or '{}'); a = d.get('action')
                 if a == 'suggest-list' and on:
                     ev = lambda **k: {'key': k['key'], 'rule': 'drift-epic', 'severity': 'high', 'what': 'differs from GUS', 'epic': {'id': k['e'], 'name': k['n'], 'gusId': k['g'], 'link': ''}, 'workstream': None, 'evidence': k['ev'], 'proposal': {'action': 'Open Pull from GUS / Save to GUS'}}
-                    fs = [ev(key='k-eff', e='ee1', n='Effort epic', g='a3QEE00000EFF001AA', ev={'plannedEffort': {'dashboard': 5, 'gus': 0}}),
+                    fs = [ev(key='k-eff', e='ee1', n='Effort epic', g='a3QEE00000EFF001AA', ev={'plannedEffort': {'dashboard': 5, 'gus': 0, 'dashboardWithBtl': 6, 'toGus': 7}}),
                           ev(key='k-mix', e='ee2', n='Mixed epic', g='a3QEE00000EFF002AA', ev={'plannedEffort': {'dashboard': 2, 'gus': 0}, 'name': {'dashboard': 'Mixed epic', 'gus': 'Old name'}})]
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'month': '2026-12', 'findings': fs, 'counts': {}, 'hidden': 0, 'hiddenList': [], 'skipped': []}})); return
+                if a == 'plan-sync-epics' and down: r.abort(); return   # GUS unreachable: the doc edit below stays pending
                 if a == 'plan-sync-epics':
                     items = d.get('epics') or []; sent.extend(items)
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'results': [{'gusId': x['gusId'], 'ok': True} for x in items]}})); return
@@ -38,12 +39,17 @@ with tempfile.TemporaryDirectory() as tmp:
             pg.route('**/*handler*', route); pg.route('https://avatars.slack-edge.com/**', lambda r: r.abort())
             pg.goto(base + '/#/plan'); pg.wait_for_timeout(1500); pg.evaluate("Hub.go('plan')"); pg.wait_for_selector('.pl-grid', timeout=15000)
             pg.evaluate("""async()=>{const t=Hub.team.Id,g=await Hub.call('plan-get',{teamId:t}),pl=g.plan;if(!pl.projects.length)pl.projects=[{id:'p1',name:'M1: Baseline'}];const pid=pl.projects[0].id;
-              pl.epics=[{id:'ee1',gusId:'a3QEE00000EFF001AA',projectId:pid,name:'Effort epic',line:'ABL',workstreams:[{id:'ew1',name:'A',days:2,line:"ABL"},{id:'ew2',name:'B',days:3,line:"ABL"}]},
+              pl.epics=[{id:'ee1',gusId:'a3QEE00000EFF001AA',projectId:pid,name:'Effort epic',line:'ABL',workstreams:[{id:'ew1',name:'A',days:2,line:"ABL"},{id:'ew2',name:'B',days:3,line:"ABL"},{id:'ew5',name:'Later',days:1,line:"BTL"}],subs:[{id:'ek1',name:'Child',days:1,storyId:'a07EE00000KID01AAA'}]},
                         {id:'ee2',gusId:'a3QEE00000EFF002AA',projectId:pid,name:'Mixed epic',line:'ABL',workstreams:[{id:'ew3',name:'C',days:2,line:"ABL"}]},
                         {id:'ee3',gusId:'a3QEE00000EFF003AA',projectId:pid,name:'Other epic',line:'ABL',workstreams:[{id:'ew4',name:'D',days:7,line:"ABL"}]}];
               await Hub.call('plan-save',{teamId:t,plan:pl,revision:g.revision});}""")
             on['x'] = 1
             pg.reload(); pg.wait_for_timeout(1500); pg.evaluate("Hub.go('plan')"); pg.wait_for_selector('.pl-grid'); pg.wait_for_timeout(2500); sent.clear()
+            # an edit to another field that has not reached GUS yet (GUS unreachable): Save effort must not drop it (review r115.29)
+            pg.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); pg.wait_for_timeout(600)   # open the collapsed project
+            down.append(1); doc = 'https://docs.google.com/document/d/EFFdoc/edit'
+            pg.click('tr[data-e="ee1"] button.pl-doc.no[data-doc]'); pg.fill('.pl-docpop input', doc); pg.click('.pl-docpop [data-ok]'); pg.wait_for_selector('tr[data-e="ee1"] a.pl-doc.ok', timeout=5000); pg.wait_for_timeout(1500)
+            down.clear(); sent.clear()
             pg.click('#pl-inbox'); pg.wait_for_selector('.pl-modal.pl-inbx [data-sg-item="k-eff"]', timeout=15000)
             btn = pg.evaluate("""()=>{const q=k=>[...document.querySelectorAll(`.pl-modal.pl-inbx [data-sg-item="${k}"] [data-sg-do]`)].map(b=>b.dataset.sgDo+'|'+b.textContent.trim());return {eff:q('k-eff'),mix:q('k-mix')}}""")
             check(btn['eff'][:1] == ['effort|Save effort to GUS'] and any(x.startswith('effort|') for x in btn['mix']) and not btn['mix'][0].startswith('effort|'),
@@ -54,8 +60,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 if any(m in st for m in ('Done', 'GUS did not', 'It is not', 'Could not', 'A Save')): break
             st = pg.evaluate("(document.querySelector('.pl-modal.pl-inbx [data-sg-item=\"k-eff\"] .pl-sg-st')||{}).textContent||''")
             ids = [x.get('gusId') for x in sent]; got = next((x for x in sent if x.get('gusId') == 'a3QEE00000EFF001AA'), {})
-            check('Done: GUS planned effort is now 5' in st and ids == ['a3QEE00000EFF001AA'] and got.get('effort') == 5,
-                  f'approving sends only that epic with the dashboard planned effort (5 days) through the epic sync and says Done ({st!r}; sent {ids}; effort {got.get("effort")})')
+            card = pg.evaluate("(document.querySelector('.pl-modal.pl-inbx [data-sg-item=\"k-eff\"]')||{}).textContent||''")
+            check('7 with BTL and child items' in card, f'the card shows what Save to GUS sends when it differs from the ABL total ({card[:200]!r})')
+            check('Done: GUS planned effort is now 7' in st and ids == ['a3QEE00000EFF001AA'] and got.get('effort') == 7 and got.get('doc') == doc,
+                  f'approving sends only that epic, with the effort the epic sync always sends (7: ABL, BTL and child days) and the doc link edit that had not reached GUS yet, and says Done ({st!r}; sent {ids}; effort {got.get("effort")}; doc {got.get("doc")})')
             check(not errs, f'no page errors ({errs[:1]})')
             b.close()
     finally:

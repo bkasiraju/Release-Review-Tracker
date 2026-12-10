@@ -2680,7 +2680,7 @@ let wswT=0;new MutationObserver(()=>{clearTimeout(wswT);wswT=setTimeout(()=>{con
 addEventListener('resize',fitSoon);
 new MutationObserver(fitSoon).observe(document.body,{childList:true,subtree:true,characterData:true});
 /** Child items (r115.29): a hidden child item lists under its workstream when GUS links it there. A child without a saved parent (no Pull since r115.27)
- *  has its parent read from GUS (read-only, once per team per page) when the switch is on, so it no longer waits for a Pull. A child whose parent is not a row stays as it is. */
+ *  has its parent read from GUS (read-only, each time the switch turns on; kept in P.kidMap, never saved) when the switch is on, so it no longer waits for a Pull. A child whose parent is not a row stays as it is. */
 async function kidLink(){const pl=P.plan,tid=H.team&&H.team.Id;if(!pl||!tid)return;if(P.kidBusy)return;
   const need=[...new Set(pl.epics.flatMap(e=>(e.subs||[]).filter(x=>!kidP(x)).map(kidK)).filter(Boolean))];if(!need.length)return;
   let r;P.kidBusy=1;try{r=await call('plan-child-parents',{teamId:tid,ids:need});}catch(_){return;}finally{P.kidBusy=0;}
@@ -2912,7 +2912,7 @@ function sgEvidence(f){
   if(f.rule==='monthly-draft'){const xs=ev.evidence||[];return xs.length?`<details class="pl-sg-evd"><summary>From ${xs.length} work item${xs.length===1?'':'s'} that moved in ${esc(ev.month||'')}</summary><ul>${xs.map(x=>`<li>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.label)} ↗</a>`:esc(x.label)}</li>`).join('')}</ul></details>`:'';}
   if(/^drift-/.test(f.rule)){
     const pairs=Object.entries(ev).filter(([,v])=>v&&typeof v==='object'&&!Array.isArray(v)&&('dashboard' in v||'gus' in v));
-    return pairs.map(([k,v])=>`<span class="pl-sg-kv"><b>${esc(SG_LBL[k]||k)}</b> Dashboard: ${esc(sgVal(v.dashboard))}${v.dashboardWithBtl!=null&&v.dashboardWithBtl!==v.dashboard?` (${esc(sgVal(v.dashboardWithBtl))} with BTL)`:''} · GUS: ${esc(sgVal(v.gus))}</span>`);
+    return pairs.map(([k,v])=>`<span class="pl-sg-kv"><b>${esc(SG_LBL[k]||k)}</b> Dashboard: ${esc(sgVal(v.dashboard))}${v.dashboardWithBtl!=null&&v.dashboardWithBtl!==v.dashboard?` (${esc(sgVal(v.dashboardWithBtl))} with BTL)`:''}${v.toGus!=null&&v.toGus!==v.dashboard&&v.toGus!==v.dashboardWithBtl?` (${esc(sgVal(v.toGus))} with BTL and child items: what Save to GUS sends)`:''} · GUS: ${esc(sgVal(v.gus))}</span>`);
   }
   return [sgSide('Dashboard',ev.dashboard),sgSide('GUS',ev.gus)].filter(Boolean).map(esc);
 }
@@ -3044,7 +3044,7 @@ async function openInbox(opener){
   const effortMany=async list=>{const ok=[];
     for(const f of list){const e=findE(f.epic.id);if(!sgEff(f,e)){card(f.key,'err','The epic is not a linked ABL epic of this team any more. Refresh.');continue;}ok.push([f,e]);}
     if(!ok.length)return;if(!P.gsnap)snapGus();
-    for(const [f,e] of ok){const sn=gusSnap(e);P.gsnap.set(e.gusId,JSON.stringify({...sn,effort:'gus'}));card(f.key,'busy',`Saving ${fmt(sn.effort)} days to GUS…`);}   // only the effort differs from what GUS last agreed on, so only it is sent
+    for(const [f,e] of ok){const sn=gusSnap(e);let base=null;try{base=JSON.parse(P.gsnap.get(e.gusId)||'null');}catch(_){}P.gsnap.set(e.gusId,JSON.stringify({...(base||sn),effort:'gus'}));card(f.key,'busy',`Saving ${fmt(sn.effort)} days to GUS…`);}   // only the effort baseline changes: an edit to another field not sent yet stays pending and goes with it (review r115.29)
     try{cadMark(ok.map(([,e])=>'e:'+e.id));queueSave(0);await flush(true);const held=!!(P.run&&P.run.mine&&P.run.state==='running');await gsPush();if(held){ok.forEach(([f])=>card(f.key,'err','A Save to GUS run is in progress. This change is sent when it ends; select Refresh then to confirm.'));return;}}
     catch(x){ok.forEach(([f])=>card(f.key,'err','Could not send it to GUS: '+String(x&&x.message||x)+'. Try again.'));return;}
     const F=P.gsFail||new Map(),pend=cadPending();

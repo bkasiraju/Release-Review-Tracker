@@ -144,3 +144,11 @@ test('linkedIds, prevMonth and the plan view', () => {
   assert.equal(v.epics[0].waitingForGus, true);
   assert.equal(v.epics[1].workstreams[0].line, 'BTL');
 });
+
+test('hygiene (r115.29): GUS points that match what Save to GUS sends (every workstream and hidden child item) are not drift; otherwise the card says what would be sent', () => {
+  const p = plan(); p.epics[0].subs = [{ id: 'k1', name: 'Child', days: 2, storyId: 'a07EE00000KID01AAA' }];   // 3 ABL days + 2 child days = GUS 5
+  assert.equal(hygiene(p, gusRows(), { now: NOW, hasMonth }).findings.find(f => f.rule === 'drift-epic').evidence.plannedEffort, undefined);
+  p.epics[0].subs[0].days = 1;
+  const pe = hygiene(p, gusRows(), { now: NOW, hasMonth }).findings.find(f => f.rule === 'drift-epic').evidence.plannedEffort;
+  assert.equal(pe.dashboard, 3); assert.equal(pe.gus, 5); assert.equal(pe.toGus, 4);
+});
