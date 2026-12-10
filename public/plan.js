@@ -486,9 +486,9 @@ function newEpicAt(pid){
         // GUS keeps the epic's planned points; carry them as one workstream so the epic total (sum of workstreams) still matches and is never overwritten.
         // Stories already on the epic in GUS come in as workstreams (linked by storyId; dashboard edits are written back, r115.12); without any, the epic's planned points are carried as one placeholder.
         let stories=[];try{stories=((await call('plan-epic-stories',{teamId:H.team.Id,epicId:x.id})).stories)||[];}catch(_){}
-        if(stories.length)e.workstreams=stories.map(g=>{const m=P.members.find(u=>String(u.id).slice(0,15)===String(g.assigneeId).slice(0,15));return wsBase({id:uid('w'),name:g.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:g.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(g.assigneeName?[g.assigneeName]:[]),days:g.days,sprint:'',line,storyId:g.id,storyNo:g.no});});
+        if(stories.length)e.workstreams=stories.map(g=>{const m=P.members.find(u=>String(u.id).slice(0,15)===String(g.assigneeId).slice(0,15));return wsBase({id:uid('w'),name:g.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:g.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(g.assigneeName?[g.assigneeName]:[]),days:g.days,sprint:'',line,storyId:g.id,storyNo:g.no,...(g.ws===false?{wi:true}:{})});});
         else e.workstreams=x.points>0?[{id:uid('w'),name:'Planned in GUS',priority:0,engId:'',engName:'',engIds:[],engNames:[],days:x.points,sprint:'',line}].map(w=>(w.priority=e.priority,w)):[];
-        msg=`Added GUS epic “${x.name}” to the table${moved?`, moved to ${moved.releaseName}${moved.build?` (build ${moved.build})`:''} in GUS`:''}. ${stories.length?`${stories.length} “WS:” workstream stor${stories.length===1?'y':'ies'} already on the epic ${stories.length===1?'was':'were'} brought in as workstreams.`:'It has no “WS:” workstream stories in GUS yet (other work items on the epic are not workstreams): add workstreams here.'}`;
+        msg=`Added GUS epic “${x.name}” to the table${moved?`, moved to ${moved.releaseName}${moved.build?` (build ${moved.build})`:''} in GUS`:''}. ${stories.length?(n=>{const ws=stories.filter(g=>g.ws!==false).length,wi=stories.length-ws;return `Brought in ${[ws?`${ws} workstream${ws===1?'':'s'} (“WS:” stories)`:'',wi?`${wi} work item${wi===1?'':'s'}`:''].filter(Boolean).join(' and ')} already on the epic.`;})():'It has no stories in GUS yet: add workstreams here.'}`;
       }else{
         const name=el.querySelector('[data-n].hub-inline').value.trim(),releaseId=el.querySelector('[data-r]').value,line=el.querySelector('[data-l]').value,leadId=el.querySelector('[data-o]').value,qaId=el.querySelector('[data-qa]').value,pri=el.querySelector('[data-pri]').value,leadName=(P.members.find(m=>m.id===leadId)||{}).name||'';
         if(!name){el.querySelector('[data-n]').focus();throw new Error('Enter the epic name.');}
@@ -779,6 +779,10 @@ async function fetchWs(quiet){
 const wsNoteGone=()=>{try{return localStorage.getItem('pl-wsnote-x')==='1';}catch(_){return false;}};
 const wsEngs=w=>w.engIds&&w.engIds.length?w.engIds:(w.engId?[w.engId]:[]);
 /** Who carries a workstream's days: its own engineers, else the epic's owners (two owners = half each). */
+/** r115.22: a row is a workstream ("WS:" story, or made here, which GUS files as "WS: <name>") unless GUS says it is another work item (w.wi). The GUS epic-points placeholder is neither. */
+const isWi=w=>!!(w&&w.wi),isPh=w=>!!(w&&w.name==='Planned in GUS'&&!w.gusId&&!w.storyId),isWs=w=>!!w&&!isWi(w)&&!isPh(w);
+/** Workstream-column search: "WS:" lists workstreams only and "WI:" work items only, each optionally followed by text to match; plain text matches both. */
+const wsKindHit=(w,t)=>{const m=/^\s*(ws|wi)\s*:\s*(.*)$/i.exec(t||'');if(!m)return String(w.name||'').toLowerCase().includes(t);if((m[1].toLowerCase()==='ws')!==isWs(w)||(m[1].toLowerCase()==='wi'&&!isWi(w)))return false;return String(w.name||'').toLowerCase().includes(m[2].trim());};
 const wsNames=w=>wsEngs(w).map(id=>memName(id)||(id===w.engId?w.engName:'')||'Engineer');
 const shortProj=n=>{n=String(n||'').replace(/^\s*\[([A-Za-z]{2,6})\]\s*/,'$1 ');if(/^[^:]{1,30}:/.test(n))return n.split(':')[0].trim();const m=n.match(/^(?:[A-Za-z]{2,6}\s+)?[A-Za-z]?\d+(?:\.\d+)+/);return m?m[0]:(n||'(unnamed project)');};
 const msLabel=(ids,empty)=>{const n=ids.map(memName).filter(Boolean);return n.length?(n.length>1?`${n[0].split(' ')[0]} +${n.length-1}`:n[0]):empty;};
@@ -1375,7 +1379,7 @@ const SYNC_DEF={
 const IDENT=new Set(['pname','pmethod','name','project','release']);
 // A linked project's title is read-only on the dashboard (renamed in GUS only), so GUS always wins; a stale baseline must never hide a rename.
 const GUS_OWNED=new Set(['pname']);
-const SYNC_ALIAS={wnews:'wnew',wlink:'wnew',wmove:'wnew',wgone:'wnew',wnotws:'wnew'};
+const SYNC_ALIAS={wnews:'wnew',wlink:'wnew',wmove:'wnew',wgone:'wnew'};
 const syncSet=()=>{const saved=P.plan&&P.plan.syncFields,out=new Set();for(const k of Object.keys(SYNC_DEF))for(const [f,,on] of SYNC_DEF[k].fields)if(saved?(saved[k]||[]).includes(f):on)out.add(f);return out;};
 /** Pull from GUS: first offers every GUS epic tagged to the planned release (any team, any program) that is not on the dashboard yet, as a tick list (all ticked); then the usual diff of what is already on the dashboard. */
 async function pullEntry(btn){
@@ -1459,8 +1463,8 @@ async function refreshFromGusRun0(btn,auto,dry){
      if(hit.length===1){const g=hit[0];ch.push({who:projLabel(p),p,f:'plink',label:'Link to GUS project',from:(p.name||'—')+' (not linked)',to:g.name,g:{...g,name:g.name,method:g.method||'',programId:g.programId,programName:g.programName}});}}}
   // A story moved to another epic in GUS: its workstream moves with it (keeping its baseline and edits) instead of being added again and left behind on the old epic.
   const elsewhere=(e,id)=>{for(const o of pl.epics){if(o===e)continue;const w=o.workstreams.find(x=>(x.gusId&&k15(x.gusId)===k15(id))||(x.storyId&&k15(x.storyId)===k15(id)));if(w)return {o,w};}return null;};
-  /* r115.21 (user, 10 Dec 2026): only "WS:" stories are workstreams. A plan row tied to another work item on the epic is offered for removal from the plan (GUS is not touched); new ones are never added. */
-  const notWs=st=>st&&st.ws===false,dropNotWs=(e,who,l,st)=>ch.push({e,w:l,who,f:'wnotws',label:'Work item, not a workstream (no “WS:” in its GUS title)',from:l.name||st.name||'workstream',to:'(removed from the plan; GUS unchanged)',gw:{}});
+  /* r115.22 (user, 10 Dec 2026): every story on the epic is a plan row and syncs both ways; a "WS:" story is a workstream, any other is a work item (w.wi). The kind follows GUS quietly, it is a label and never a change to approve. */
+  const kindOf=(l,st)=>{const wi=!!(st&&st.ws===false);if(!!l.wi!==wi){if(wi)l.wi=true;else delete l.wi;gfDirty=true;}},newLbl=st=>st&&st.ws===false?'New work item (GUS story)':'New workstream (GUS “WS:” story)';
   const addNew=(e,who,f,label,gw)=>{const m=elsewhere(e,gw.gusId);if(m&&m.o.gusId&&!m.o.foreign)ch.push({e,w:m.w,src:m.o,who,f:'wmove',label:'Workstream moved in GUS',from:(m.o.name||'(unnamed)')+' › '+(m.w.name||gw.name),to:(e.name||'(unnamed)')+' › '+(gw.name||m.w.name),gw});else ch.push({e,who,f,label,from:'—',to:gw.name,gw});};
   for(const e of mine){const g=by.get(e.gusId);if(!g){if(!unread.has(k15(e.gusId)))gone.push(e);continue;}
     const cur=pl.projects.find(p=>p.id===e.projectId),pn=cur?cur.name:'—',rn=e.releaseName||(P.refs&&P.refs.releases.find(x=>x.id===e.releaseId)||{}).name||'—',who=e.name||'(unnamed)';
@@ -1485,23 +1489,22 @@ async function refreshFromGusRun0(btn,auto,dry){
       if(gs.length){const seenS=new Set();
         const nn=v=>String(v||'').replace(/^WS:\s*/i,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
         for(const st of gs){let l=e.workstreams.find(x=>x.storyId&&k15(x.storyId)===k15(st.gusId))||e.workstreams.find(x=>!seenS.has(x)&&x.gusId&&k15(x.gusId)===k15(st.gusId));
-          if(notWs(st)){if(l){seenS.add(l);dropNotWs(e,who,l,st);}continue;}
           // Already on the dashboard without a story link (same story or same name): treat as existing, link it quietly, and only report real differences.
           if(!l){l=e.workstreams.find(x=>!seenS.has(x)&&!x.storyId&&!x.gusId&&nn(x.name)&&nn(x.name)===nn(st.name));}
           if(l&&!l.storyId&&!l.gusId)l.storyId=st.gusId;
-          if(l){seenS.add(l);bq.push([l,st]);const sw=who+' › '+(l.name||st.name),gw={...st,name:st.name,days:st.days,assigneeId:st.assigneeId,assigneeName:st.assigneeName};
+          if(l){seenS.add(l);bq.push([l,st]);kindOf(l,st);const sw=who+' › '+(l.name||st.name),gw={...st,name:st.name,days:st.days,assigneeId:st.assigneeId,assigneeName:st.assigneeName};
             if(st.name&&st.name!==l.name)ch.push({e,w:l,who,f:'wname',label:'Workstream name',from:l.name||'—',to:st.name,gw});
             if(Math.abs((Number(l.days)||0)-st.days)>0.001)ch.push({e,w:l,who:sw,f:'wdays',label:'Workstream days',from:String(l.days||0),to:String(st.days),gw});
             const lo=wsNames(l).join(', ')||'—';if(st.assigneeName&&st.assigneeName!==lo&&!wsEngs(l).some(id=>k15(id)===k15(st.assigneeId)))ch.push({e,w:l,who:sw,f:'wown',label:'Workstream owner',from:lo,to:st.assigneeName,gw});
             {const gst=gStat(st.status);if(gst&&gst!==(l.status||''))ch.push({e,w:l,who:sw,f:'wstat',label:'Workstream status',from:l.status||'—',to:gst+' ('+st.status+')',gw:{...st,mapped:gst}});}}
-          else addNew(e,who,'wnews','New workstream (GUS story)',st);}
+          else addNew(e,who,'wnews',newLbl(st),st);}
         if(r.storiesOk&&gs.length<200)e.workstreams.filter(x=>(x.storyId||x.gusId)&&!seenS.has(x)&&!gs.some(st=>k15(st.gusId)===k15(x.storyId||x.gusId))).forEach(x=>ch.push({e,w:x,who,f:'wgone',label:'Workstream no longer on this epic in GUS',from:x.name||'workstream',to:'(removed from the dashboard)',gw:{}}));}
       continue;}
     // Workstreams: only epics created from the planner can be traced in GUS.
     const gws=(r.workstreams&&r.workstreams[e.gusId])||(r.workstreams&&r.workstreams[Object.keys(r.workstreams).find(k=>k15(k)===k15(e.gusId))||''])||[];
     const seen=new Set();
     for(const w of gws){const l=e.workstreams.find(x=>x.gusId&&k15(x.gusId)===k15(w.gusId));
-      if(l){seen.add(l);
+      if(l){seen.add(l);kindOf(l,{ws:true});
         if(w.name&&w.name!==l.name)ch.push({e,w:l,who,f:'wname',label:'Workstream name',from:l.name||'—',to:w.name,gw:w});
         if(w.days>0&&Math.abs((Number(l.days)||0)-w.days)>0.001)ch.push({e,w:l,who:who+' › '+(l.name||w.name),f:'wdays',label:'Workstream days',from:String(l.days||0),to:String(w.days),gw:w});
         const lo=wsNames(l).join(', ')||'—';if(w.assigneeName&&w.assigneeName!==lo&&!wsEngs(l).some(id=>k15(id)===k15(w.assigneeId)))ch.push({e,w:l,who:who+' › '+(l.name||w.name),f:'wown',label:'Workstream owner',from:lo,to:w.assigneeName,gw:w});}
@@ -1513,16 +1516,15 @@ async function refreshFromGusRun0(btn,auto,dry){
     {const nn=v=>String(v||'').replace(/^WS:\s*/i,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),inWs=new Set(gws.map(w=>k15(w.gusId))),seenU=new Set();
      const gs=(r.stories&&(r.stories[e.gusId]||r.stories[Object.keys(r.stories).find(k=>k15(k)===k15(e.gusId))||'']))||[];
      for(const st of gs){if(inWs.has(k15(st.gusId)))continue;
-       if(notWs(st)){const l=e.workstreams.find(x=>!seenU.has(x)&&!seen.has(x)&&((x.storyId&&k15(x.storyId)===k15(st.gusId))||(x.gusId&&k15(x.gusId)===k15(st.gusId))));if(l){seenU.add(l);dropNotWs(e,who,l,st);}continue;}
        let l=e.workstreams.find(x=>!seenU.has(x)&&((x.storyId&&k15(x.storyId)===k15(st.gusId))||(x.gusId&&k15(x.gusId)===k15(st.gusId))))||e.workstreams.find(x=>!seenU.has(x)&&!seen.has(x)&&!x.storyId&&!x.gusId&&nn(x.name)&&nn(x.name)===nn(st.name));
-       if(l){seenU.add(l);bq.push([l,st]);if(!l.storyId&&!l.gusId)l.storyId=st.gusId;
+       if(l){seenU.add(l);bq.push([l,st]);kindOf(l,st);if(!l.storyId&&!l.gusId)l.storyId=st.gusId;
          if(l.storyId&&!l.gusId){const sw=who+' › '+(l.name||st.name),gw={...st};
            if(st.name&&st.name!==l.name)ch.push({e,w:l,who,f:'wname',label:'Workstream name',from:l.name||'—',to:st.name,gw});
            if(Math.abs((Number(l.days)||0)-st.days)>0.001)ch.push({e,w:l,who:sw,f:'wdays',label:'Workstream days',from:String(l.days||0),to:String(st.days),gw});
            const lo=wsNames(l).join(', ')||'—';if(st.assigneeName&&st.assigneeName!==lo&&!wsEngs(l).some(id=>k15(id)===k15(st.assigneeId)))ch.push({e,w:l,who:sw,f:'wown',label:'Workstream owner',from:lo,to:st.assigneeName,gw});
            const gst=gStat(st.status);if(gst&&gst!==(l.status||''))ch.push({e,w:l,who:sw,f:'wstat',label:'Workstream status',from:l.status||'—',to:gst+' ('+st.status+')',gw:{...st,mapped:gst}});}}
-       else addNew(e,who,'wnews','New workstream (GUS user story)',st);}}}
-  {const moved=new Set(ch.filter(c=>c.f==='wmove').map(c=>c.w)),nws=new Set(ch.filter(c=>c.f==='wnotws').map(c=>c.w));ch=ch.filter(c=>!((c.f==='wgone'&&(moved.has(c.w)||nws.has(c.w)))||(c.f!=='wnotws'&&nws.has(c.w)&&c.w)));}
+       else addNew(e,who,'wnews',newLbl(st),st);}}}
+  {const moved=new Set(ch.filter(c=>c.f==='wmove').map(c=>c.w));ch=ch.filter(c=>!(c.f==='wgone'&&moved.has(c.w)));}
   if(gfDirty)queueSave();
   const applyIdx=on=>{let n=0;const touched=new Set();
     ch.forEach((c,i)=>{if(!on.has(i))return;const e=c.e,g=c.g,w=c.w,gw=c.gw;n++;
@@ -1542,7 +1544,7 @@ async function refreshFromGusRun0(btn,auto,dry){
       else if((c.f==='wnews'||c.f==='wnew')&&gw&&gw.gusId&&e.workstreams.some(x=>k15(x.gusId)===k15(gw.gusId)||k15(x.storyId)===k15(gw.gusId))){/* already on the epic: never add a copy */}
       else if(c.f==='wnews'){const m=P.members.find(x=>k15(x.id)===k15(gw.assigneeId));
         e.workstreams=e.workstreams.filter(x=>!(x.name==='Planned in GUS'&&!x.gusId&&!x.storyId));
-        e.workstreams.push(wsBase({id:uid('w'),name:gw.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:gw.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(gw.assigneeName?[gw.assigneeName]:[]),days:gw.days,sprint:'',line:e.line,storyId:gw.gusId,storyNo:gw.no}));}
+        e.workstreams.push(wsBase({id:uid('w'),name:gw.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:gw.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(gw.assigneeName?[gw.assigneeName]:[]),days:gw.days,sprint:'',line:e.line,storyId:gw.gusId,storyNo:gw.no,...(gw.ws===false?{wi:true}:{})}));}
       else if(c.f==='name')e.name=g.name;
       else if(c.f==='release'){e.releaseId=g.releaseId||'';e.releaseName=g.releaseName||'';if(c.btlTag&&g.releaseId){e.line='ABL';e.workstreams.forEach(x=>{x.line='ABL';});}}   /* tagged to a release in GUS means above the line */
       else if(c.f==='project'){let p=pl.projects.find(x=>x.gusId===g.projectId);
@@ -1552,7 +1554,7 @@ async function refreshFromGusRun0(btn,auto,dry){
       else if(c.f==='wdays')w.days=gw.days;
       else if(c.f==='wown'){const m=P.members.find(x=>k15(x.id)===k15(gw.assigneeId));w.engId=m?m.id:'';w.engName=m?m.name:gw.assigneeName;w.engIds=m?[m.id]:[];w.engNames=m?[m.name]:[gw.assigneeName];}
       else if(c.f==='wmove'){const src=c.src;src.workstreams=src.workstreams.filter(x=>x!==w);const blank=e.workstreams.findIndex(x=>!x.name&&!x.gusId&&!(x.days>0));if(blank>=0)e.workstreams.splice(blank,1);e.workstreams=e.workstreams.filter(x=>!(x.name==='Planned in GUS'&&!x.gusId&&!x.storyId));e.workstreams.push(w);if(src.gusId)touched.add(src);}
-      else if(c.f==='wgone'||c.f==='wnotws'){e.workstreams=e.workstreams.filter(x=>x!==w);}
+      else if(c.f==='wgone'){e.workstreams=e.workstreams.filter(x=>x!==w);}
       else if(c.f==='wlink'){w.gusId=gw.gusId;if(gw.days>0&&!(w.days>0))w.days=gw.days;}
       else if(c.f==='wnew'){const m=P.members.find(x=>k15(x.id)===k15(gw.assigneeId));
         const blank=e.workstreams.findIndex(x=>!x.name&&!x.gusId&&!(x.days>0));if(blank>=0)e.workstreams.splice(blank,1);
@@ -2394,7 +2396,7 @@ function drawPlanner(){
     if(V.release.length&&!V.release.includes(e.releaseId))return false;if(V.line.length&&!(e.workstreams.length?e.workstreams.some(w=>V.line.includes(wl(e,w))):V.line.includes(e.line)))return false;
     if(V.eng.length&&!e.workstreams.some(w=>wsEngs(w).some(i=>V.eng.includes(i))))return false;if(V.theme.length&&!V.theme.includes(epicTheme(e)))return false;
     if(!tokOk(e,p))return false;
-    if(colF.some(([k,t])=>!colText(k,e,p).includes(t)))return false;
+    if(colF.some(([k,t])=>k==='ws'?!e.workstreams.some(w=>wsKindHit(w,t)):!colText(k,e,p).includes(t)))return false;
     if(q&&!((e.name||'')+' '+(p&&p.name||'')+' '+e.workstreams.map(w=>w.name).join(' ')).toLowerCase().includes(q))return false;return true;};
   const tokOk=(e,p)=>{const by={};V.tok.forEach(t=>(by[t.k]=by[t.k]||[]).push(t));return Object.keys(by).every(k=>{const vs=skVals(k,e,p).map(x=>String(x).toLowerCase());return by[k].some(t=>{const v=t.v.toLowerCase();return t.x?vs.includes(v):vs.some(x=>x.includes(v));});});};
   const shown=pl.epics.filter(match);
@@ -2408,7 +2410,7 @@ function drawPlanner(){
     let depth='';
     const emit=e=>{
       // Workstream-level column searches (Workstream, WS Owners, WS Est, WS status, sprint) also hide the epic's workstreams that do not match, and open a folded epic so its matches show (user, 8 Dec 2026).
-      const wsF=colF.filter(([k])=>WS_COLS.has(k)),wl0=wsF.length?e.workstreams.filter(w=>wsF.every(([k,t])=>wsColText(k,w).includes(t))):e.workstreams;
+      const wsF=colF.filter(([k])=>WS_COLS.has(k)),wl0=wsF.length?e.workstreams.filter(w=>wsF.every(([k,t])=>k==='ws'?wsKindHit(w,t):wsColText(k,w).includes(t))):e.workstreams;
       const cE=!wsF.length&&fold.has('e:'+e.id)&&e.workstreams.length>0;
       const ws=cE?[null]:[null,...wl0]; // the epic is its own row; every (matching) workstream is listed under it on a row of its own
       ws.forEach((w,j)=>{
@@ -2419,7 +2421,7 @@ function drawPlanner(){
         const C={
           project:()=>tdE('project',sel('projectId',pl.projects.map(p=>`<option value="${esc(p.id)}" data-short="${esc(p.short||shortProj(p.name))}"${p.id===e.projectId?' selected':''}>${esc(p.name||'(unnamed project)')}</option>`).join(''),'Project')),
           name:()=>tdE('name',`<div class="pl-nmw"><button type="button" class="pl-ib pl-grip pl-egrip" draggable="true" data-egrip="${esc(e.id)}" aria-label="Move epic: drag up or down within its project (or press Up/Down)" title="Drag to reorder this epic within its project"><svg viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="7" cy="4.5" r="1.7"/><circle cx="13" cy="4.5" r="1.7"/><circle cx="7" cy="10" r="1.7"/><circle cx="13" cy="10" r="1.7"/><circle cx="7" cy="15.5" r="1.7"/><circle cx="13" cy="15.5" r="1.7"/></g></svg></button>${e.workstreams.length?`<button type="button" class="pl-caret" data-fold-row="e:${esc(e.id)}" aria-expanded="${!cE}" aria-label="${cE?'Expand':'Collapse'} workstreams" title="${cE?'Show':'Hide'} workstreams">${cE?'▸':'▾'}</button>`:'<span class="pl-caret" style="visibility:hidden" aria-hidden="true">▾</span>'}<i class="pl-ty pl-ty-e${e.workstreams.some(x=>x.name&&x.name.trim())?'':' pl-ty-miss'}" ${e.gusId||e.description?`data-tip-desc="${esc(e.id)}" tabindex="0"`:`title="Epic${e.workstreams.some(x=>x.name&&x.name.trim())?'':': no workstreams yet'}"`} aria-label="Epic${e.workstreams.some(x=>x.name&&x.name.trim())?'':', no workstreams yet'}">E</i>${V.group==='outcome'&&V.elabel==='theme'?`<div class="pl-goalin${e.theme?'':' pl-nogoal'}" tabindex="0" role="note" aria-label="Theme of epic ${esc(e.name||'')}" title="Epic: ${esc(e.name||'(unnamed)')}">${esc(e.theme||e.name||'')}</div>`:V.group==='outcome'&&V.elabel!=='name'?`<div class="pl-goalin" role="button" tabindex="0" data-goal-open="${esc(e.id)}" aria-label="SMART goal for epic ${esc(e.name||'')}. Press Enter to edit." title="Epic: ${esc(e.name||'(unnamed)')}">${esc(flat0(e.smartGoal)||e.name||'')}</div>`:`<input class="hub-inline" type="text" aria-label="Epic name" data-f="name" style="width:${Math.min(Math.max(String(e.name||'').length+3,14),90)}ch" value="${esc(e.name)}" title="${esc(e.name)}" maxlength="${EPIC_NAME_MAX}" placeholder="Epic name">`}${V.group==='outcome'?(e.gusId?`<a class="pl-open-gus pl-og1" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener" title="Open this epic in GUS" aria-label="Open epic ${esc(e.name)} in GUS"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3h6v6M17 3l-8 8M14 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>`:'')+'<span class="pl-brk" aria-hidden="true"></span>':''}${pdOk(e)?`<button type="button" class="pl-pdiff" data-pfix="${esc(e.id)}" title="GUS has this epic under project ${esc(P.projDiff.get(e.id).g.projectName||'another project')}. Click to move it there${pl.projects.some(x=>x.gusId&&String(x.gusId).slice(0,15)===String(P.projDiff.get(e.id).g.projectId).slice(0,15))?'':' (the project is imported from GUS first)'}.">⚠ GUS: ${esc(P.projDiff.get(e.id).g.projectName||'other project')} · Move</button>`:''}${V.group==='outcome'?`<span class="pl-acts"><span class="pl-acts-pop pl-acts-inl" role="group" aria-label="Epic actions"><span class="pl-sgw"><button type="button" class="pl-sg${e.smartGoal?' has':''}" data-sg="${esc(e.id)}" aria-haspopup="dialog" aria-label="SMART Goal for ${esc(e.name)}${e.smartGoal?' (saved)':''}"${e.smartGoal?` data-tip-goal="${esc(e.id)}"`:' title="SMART Goal: draft one"'}><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="7.2"/><circle cx="10" cy="10" r="3.6"/><circle cx="10" cy="10" r=".9" fill="currentColor"/></svg></button><button type="button" class="pl-sg-pen" data-sg="${esc(e.id)}" data-sg-edit aria-label="Edit SMART goal for ${esc(e.name)}" title="Edit SMART goal">✎</button></span><span class="pl-sgw pl-ocw"><button type="button" class="pl-sg pl-oc${e.outcome?' has':''}" data-oc="${esc(e.id)}" aria-haspopup="dialog" aria-label="Outcome for ${esc(e.name)}${e.outcome?' (saved)':''}" title="${e.outcome?esc('Outcome: '+e.outcome):'Outcome: add one'}"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17V3"/><path d="M5 4h10l-2.5 3.5L15 11H5"/></svg></button></span>${actBtn(e)}${cmBtn(e)}${sgRowBtn(e,null)}</span></span>`:`${e.gusId?`<a class="pl-open-gus" href="${H.GUS}ADM_Epic__c/${esc(e.gusId)}/view" target="_blank" rel="noopener" title="Open this epic in GUS" aria-label="Open epic ${esc(e.name)} in GUS"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3h6v6M17 3l-8 8M14 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>`:''}<span class="pl-sgw"><button type="button" class="pl-sg${e.smartGoal?' has':''}" data-sg="${esc(e.id)}" aria-haspopup="dialog" aria-label="SMART Goal for ${esc(e.name)}${e.smartGoal?' (saved)':''}"${e.smartGoal?` data-tip-goal="${esc(e.id)}"`:' title="SMART Goal: draft one"'}><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="7.2"/><circle cx="10" cy="10" r="3.6"/><circle cx="10" cy="10" r=".9" fill="currentColor"/></svg></button><button type="button" class="pl-sg-pen" data-sg="${esc(e.id)}" data-sg-edit aria-label="Edit SMART goal for ${esc(e.name)}" title="Edit SMART goal">✎</button></span><span class="pl-sgw pl-ocw"><button type="button" class="pl-sg pl-oc${e.outcome?' has':''}" data-oc="${esc(e.id)}" aria-haspopup="dialog" aria-label="Outcome for ${esc(e.name)}${e.outcome?' (saved)':''}" title="${e.outcome?esc('Outcome: '+e.outcome):'Outcome: add one'}"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17V3"/><path d="M5 4h10l-2.5 3.5L15 11H5"/></svg></button></span>${actBtn(e)}${cmBtn(e)}${sgRowBtn(e,null)}`}${docBtn(e)}<button type="button" class="pl-addws" data-add-ws aria-label="Add workstream to ${esc(e.name||'this epic')}" title="Add a workstream to this epic"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span class="pl-aw-l">Workstream</span><span class="pl-aw-s">WS</span></button></div>`),
-          ws:()=>cE?tdE('ws',`<span class="pl-wscount">${e.workstreams.length} workstream${e.workstreams.length===1?'':'s'} · ${fmt(e.workstreams.reduce((a,x)=>a+(x.days||0),0))}d</span>`):tdW('ws',`<div class="pl-nmw pl-wsw"><button type="button" class="pl-ib pl-grip" draggable="true" data-grip aria-label="Move workstream: drag within this epic or into another epic (or press Up/Down)" title="Drag to move this workstream, within this epic or into another"><svg viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="7" cy="5" r="1.4"/><circle cx="13" cy="5" r="1.4"/><circle cx="7" cy="10" r="1.4"/><circle cx="13" cy="10" r="1.4"/><circle cx="7" cy="15" r="1.4"/><circle cx="13" cy="15" r="1.4"/></g></svg></button><input class="hub-inline" type="text" aria-label="Workstream" data-f="name" value="${esc(w&&w.name)}" maxlength="251" placeholder="Workstream">${w?sgRowBtn(e,w):''}</div>`),
+          ws:()=>cE?tdE('ws',`<span class="pl-wscount">${(()=>{const a=e.workstreams.filter(isWi).length,b=e.workstreams.length-a;return [b||!a?`${b} workstream${b===1?'':'s'}`:'',a?`${a} work item${a===1?'':'s'}`:''].filter(Boolean).join(' · ');})()} · ${fmt(e.workstreams.reduce((a,x)=>a+(x.days||0),0))}d</span>`):tdW('ws',`<div class="pl-nmw pl-wsw"><button type="button" class="pl-ib pl-grip" draggable="true" data-grip aria-label="Move workstream: drag within this epic or into another epic (or press Up/Down)" title="Drag to move this workstream, within this epic or into another"><svg viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="7" cy="5" r="1.4"/><circle cx="13" cy="5" r="1.4"/><circle cx="7" cy="10" r="1.4"/><circle cx="13" cy="10" r="1.4"/><circle cx="7" cy="15" r="1.4"/><circle cx="13" cy="15" r="1.4"/></g></svg></button>${isWs(w)?'<span class="pl-wsk" title="Workstream: its GUS story title starts with “WS:”">WS:</span>':''}<input class="hub-inline" type="text" aria-label="${isWi(w)?'Work item':'Workstream'}${isWs(w)?' (WS:)':''}" data-f="name" value="${esc(w&&w.name)}" maxlength="251" placeholder="Workstream">${w?sgRowBtn(e,w):''}</div>`),
           owners:()=>tdE('owners',msel('owners',e.owners||[],'Development Lead','Owners')),
           priority:()=>first?tdE('priority',sel('priority',priOpts(e.priority),'Epic priority')):tdW('priority',sel('priority',priOpts(w.priority==null?e.priority:w.priority),'Workstream priority')),
           estimate:()=>tdE('estimate',`<output class="pl-days pl-ro" data-eff aria-label="Epic effort (sum of workstream effort, ATL only)" title="Sum of workstream effort. Counted only when the epic is ABL (above the line); saved to GUS as Planned Story Points.">${epicDays(e)?fmt(epicDays(e)):'0'}</output>`),
@@ -2566,10 +2568,10 @@ function drawTools(){
   box.onkeydown=e=>{if(e.key==='Escape'&&e.target.closest('.pl-mf')){const w=e.target.closest('.pl-mf');closeAll();w.querySelector('.pl-mf-btn').focus();e.stopPropagation();}};
   if(!P.mfDoc){P.mfDoc=true;document.addEventListener('mousedown',e=>{if(e.target.closest('.pl-mf'))return;document.querySelectorAll('.pl-mf-pop').forEach(p=>{p.hidden=true;});});}
 }
-// Global search: "kind:text" tokens (project:, epic:, ws:, eng:, owner:, status:, atl:/btl:, sprint:, release:, theme:, method:).
+// Global search: "kind:text" tokens (project:, epic:, ws: (workstreams), wi: (work items), eng:, owner:, status:, atl:/btl:, sprint:, release:, theme:, method:).
 // Type 3+ characters to get suggestions across every kind, or a short form such as "eng:" to list just that kind. Tokens AND across kinds and OR within one.
-const SK={project:'Project (Measure)',method:'Method',epic:'Epic',ws:'Workstream',eng:'Engineer',owner:'Development Lead',status:'Status',line:'ATL/BTL',sprint:'Sprint',release:'Release',theme:'Theme'};
-const SA={project:'project',proj:'project',p:'project',measure:'project',method:'method',m:'method',epic:'epic',e:'epic',workstream:'ws',ws:'ws',w:'ws',engineer:'eng',eng:'eng',en:'eng',owner:'owner',lead:'owner',dl:'owner',status:'status',st:'status',atl:'line',btl:'line',line:'line',sprint:'sprint',sp:'sprint',release:'release',rel:'release',theme:'theme'};
+const SK={project:'Project (Measure)',method:'Method',epic:'Epic',ws:'Workstream',wi:'Work item',eng:'Engineer',owner:'Development Lead',status:'Status',line:'ATL/BTL',sprint:'Sprint',release:'Release',theme:'Theme'};
+const SA={project:'project',proj:'project',p:'project',measure:'project',method:'method',m:'method',epic:'epic',e:'epic',workstream:'ws',ws:'ws',w:'ws',workitem:'wi',wi:'wi',item:'wi',engineer:'eng',eng:'eng',en:'eng',owner:'owner',lead:'owner',dl:'owner',status:'status',st:'status',atl:'line',btl:'line',line:'line',sprint:'sprint',sp:'sprint',release:'release',rel:'release',theme:'theme'};
 const uniq=a=>[...new Set(a.map(x=>String(x==null?'':x).trim()).filter(Boolean))];
 /** Lower-case searchable text of one grid column for an epic (epic-level value plus all of its workstreams). */
 const WS_COLS=new Set(['ws','engs','days','wstatus','sprint']);
@@ -2591,7 +2593,8 @@ function skVals(k,e,p){const ws=e.workstreams||[];
     case 'project':return p?[projLabel(p),p.name,projShort(p)]:[];
     case 'method':return p&&p.method?[p.method]:[];
     case 'epic':return [e.name];
-    case 'ws':return ws.map(w=>w.name);
+    case 'ws':return ws.filter(isWs).map(w=>w.name);
+    case 'wi':return ws.filter(isWi).map(w=>w.name);
     case 'eng':return uniq(ws.flatMap(w=>wsEngs(w).map((id,i)=>memName(id)||(w.engNames||[])[i]||(w.engId===id?w.engName:''))));
     case 'owner':return uniq((e.ownerNames&&e.ownerNames.length?e.ownerNames:(e.owners||[]).map(memName)));
     case 'status':return uniq([e.status||'Planned',...ws.map(w=>w.status)]);

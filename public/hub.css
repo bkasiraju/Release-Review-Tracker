@@ -2752,6 +2752,8 @@ html body .pl-grid tr.pl-g-proj:not(:hover):not(.pl-row-on){opacity:.85}
 /* 6.26.80 epic name cell: caret, icon, name and GUS link share one flex row so the link can never spill into the next column */
 html body .pl-grid .pl-nmw{display:flex;align-items:center;gap:6px;min-width:0;width:100%}
 html body .pl-grid .pl-nmw>input.hub-inline{flex:1 1 auto;min-width:0;width:auto!important}
+/* r115.22: workstream rows carry a fixed "WS:" label before the name (work items show the plain title) */
+html body .pl-grid .pl-nmw>.pl-wsk{flex:0 0 auto;font:600 11px/1.6 inherit;color:#0b5cab;background:#eaf3fc;border:1px solid #b6d4f2;border-radius:4px;padding:0 4px;letter-spacing:.02em}
 html body .pl-grid .pl-nmw>.pl-caret,html body .pl-grid .pl-nmw>.pl-ty,html body .pl-grid .pl-nmw>.pl-open-gus{flex:none;margin-left:0;margin-right:0}
 html body .pl-grid td:has(.pl-nmw){overflow:hidden}
 /* 6.26.82 names only show an edit border once clicked (focused); hovering shows the tooltip only */

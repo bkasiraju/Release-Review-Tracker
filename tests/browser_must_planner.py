@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
             page.evaluate("""async()=>{const t=Hub.team.Id,g=await Hub.call('plan-get',{teamId:t}),pl=g.plan;if(!pl.projects.length)pl.projects=[{id:'p1',name:'M1: Baseline'}];const pid=pl.projects[0].id;pl.extraEng=[{id:'005EE00000ENG01AAA',name:'Test Engineer'}];
               pl.epics=[1,2,3].map(i=>({id:'ex'+i,gusId:'a3QEE00000EPX00'+i+'AA',projectId:pid,name:'Epic '+i,line:'ABL',...(i===3?{releaseId:'a2REE00000REL268AA',releaseName:'Team 268'}:{}),outcome:i<3?'Outcome A':'Outcome B',
-                workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[]).concat(i===3?[{id:'ws3s',storyId:'a07EE00000STY03AA',name:'GUS story edited ++',days:1,gf:{bname:'GUS story',bdays:'1',bowner:'',bstatus:''}}]:[]).concat(i===2?[{id:'wz2',gusId:'a07EE00000WSZ002A',name:'From GUS no baseline',days:1},{id:'wz3',gusId:'a07EE00000WSW03AA',name:'From GUS no baseline 2',days:1}]:[])}));
+                workstreams:[{id:'wx'+i,gusId:'a07EE00000WSX00'+i+'A',name:'WS '+i,days:2,gb:{name:'WS '+i,assigneeId:'',days:2}}].concat(i===1?[{id:'wy1',name:'WS 1b',days:1}]:[]).concat(i===3?[{id:'ws3s',storyId:'a07EE00000STY03AA',wi:true,name:'GUS story edited ++',days:1,gf:{bname:'GUS story',bdays:'1',bowner:'',bstatus:''}}]:[]).concat(i===2?[{id:'wz2',gusId:'a07EE00000WSZ002A',name:'From GUS no baseline',days:1},{id:'wz3',gusId:'a07EE00000WSW03AA',name:'From GUS no baseline 2',days:1}]:[])}));
               await Hub.call('plan-save',{teamId:t,plan:pl,revision:g.revision});}""")
             page.reload(); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')"); page.wait_for_selector('.pl-grid'); page.wait_for_timeout(1500)
             # Team picker: hovering a short form shows the full team name, and search matches the full name (user, 8 Dec 2026).
@@ -72,6 +72,15 @@ with tempfile.TemporaryDirectory() as tmp:
             page.fill('.pl-cf[data-cf="ws"]', 'ws 1b'); page.wait_for_timeout(900)
             wsr = page.evaluate("[...document.querySelectorAll('.pl-grid tbody td.c-ws[data-w]')].map(t=>t.dataset.w)")
             check(wsr == ['wy1'], f'Workstream search lists only the matching workstream ({wsr})')
+            # Workstreams show a fixed "WS:" label and work items their plain title; "WS:" in the Workstream search lists workstreams only, "WI:" work items only (user, 10 Dec 2026, r115.22).
+            page.click('[data-cf-clear]'); page.wait_for_timeout(900)
+            page.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
+            def wsearch(v):
+                page.fill('.pl-cf[data-cf="ws"]', v); page.wait_for_timeout(900)
+                return page.evaluate("[...document.querySelectorAll('.pl-grid tbody td.c-ws[data-w]')].map(t=>t.dataset.w+(t.querySelector('.pl-wsk')?'+WS':''))")
+            s_ws, s_wi, s_wi2 = wsearch('WS:'), wsearch('WI:'), wsearch('wi: gus story')
+            lab = [('wx1+WS' in s_ws), ('ws3s+WS' in s_wi)]; s_ws = [x.replace('+WS', '') for x in s_ws]
+            check(lab == [True, False] and 'wx1' in s_ws and 'ws3s' not in s_ws and s_wi == ['ws3s'] and s_wi2 == ['ws3s'], f'"WS:" labels workstreams only; "WS:" / "WI:" in the Workstream search filter by kind ({lab} / {s_ws} / {s_wi} / {s_wi2})')
             page.click('[data-cf-clear]'); page.wait_for_timeout(900)
             page.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
             # ABL epic rows are mint, BTL epic rows amber; switching the line recolours the row at once (r110)
@@ -287,11 +296,13 @@ with tempfile.TemporaryDirectory() as tmp:
             page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300); grel.clear()
             page.locator('tr[data-e="ex2"]:not([data-wr]) [data-line="ABL"]').first.click(); page.wait_for_timeout(1500)
             # Only "WS:" stories are workstreams (user, 10 Dec 2026): a plan row tied to another work item on the epic is offered for removal, ticked, and nothing new is added for it.
-            gst['a3QEE00000EPX003AA'] = [{'gusId': 'a07EE00000STY03AA', 'no': 'W-3', 'ws': False, 'name': 'GUS story', 'status': 'New', 'assigneeId': '', 'assigneeName': '', 'days': 1},
+            gst['a3QEE00000EPX003AA'] = [{'gusId': 'a07EE00000STY03AA', 'no': 'W-3', 'ws': True, 'name': 'GUS story', 'status': 'New', 'assigneeId': '', 'assigneeName': '', 'days': 1},
                                          {'gusId': 'a07EE00000STY04AA', 'no': 'W-4', 'ws': False, 'name': 'Engineer bug fix', 'status': 'New', 'assigneeId': '', 'assigneeName': '', 'days': 2}]
-            t = pull(); row = page.locator('.pl-modal-wide tbody tr', has_text='Work item, not a workstream')
-            check(row.count() == 1 and row.locator('[data-rc]').is_checked() and 'Engineer bug fix' not in t, f'Pull from GUS offers to remove a plan row tied to a non-"WS:" work item and never adds other work items as workstreams ({row.count()})')
-            page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300); gst.clear()
+            t = pull(); row = page.locator('.pl-modal-wide tbody tr', has_text='New work item (GUS story)')
+            ok_new = row.count() >= 1 and all('Engineer bug fix' in row.nth(i).inner_text() and row.nth(i).locator('[data-rc]').is_checked() for i in range(row.count())) and 'not a workstream' not in t   # the fixture's fake epic ids share 15 characters, so each epic sees the stories
+            page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(600); gst.clear()
+            kind = 'ws3s+WS' in wsearch('WS: gus story'); page.click('[data-cf-clear]'); page.wait_for_timeout(900)
+            check(ok_new and kind is True, f'Pull from GUS offers other work items on the epic as new work items (never removes them), and a row follows its GUS kind (now "WS:") ({row.count()}, {kind})')
             # A document link added on the dashboard and later removed from the epic in GUS is reported in Pull from GUS; the dashboard link is kept until a person decides (user, 8 Dec 2026).
             doc1 = 'https://docs.google.com/document/d/MUSTdoc/edit'
             gdoc['a3QEE00000EPX001AA'] = doc1; pull(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300)   # GUS agrees with the dashboard link

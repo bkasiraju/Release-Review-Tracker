@@ -135,7 +135,7 @@ function cleanPlan(input) {
     releaseId: gid(x.releaseId), releaseName: text(x.releaseName, 120), gusId: gid(x.gusId), gf: cleanGf(x.gf), foreign: x.foreign === true,
     synced: x.synced && typeof x.synced === 'object' && /^[0-9a-f]{24}$/.test(String(x.synced.hash || '')) ? { hash: x.synced.hash, outcome: text(x.synced.outcome, 500), at: text(x.synced.at, 40), ws: Object.fromEntries(Object.entries(x.synced.ws && typeof x.synced.ws === 'object' ? x.synced.ws : {}).filter(([k, v]) => LOCAL.test(k) && /^[0-9a-f]{24}$/.test(String(v)))) } : null,
     workstreams: (Array.isArray(x.workstreams) ? x.workstreams : []).map((s, j) => ({
-      id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 255), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 255), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined
+      id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 255), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), wi: s.wi === true ? true : undefined, gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 255), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined
     }))
   }));
   // Epics the team deleted (or retired) in GUS: they stay out of the plan even if a stale tab, a failed save or an old revision brings them back.
@@ -716,15 +716,15 @@ async function epicWorkstreams(sf, teamId, ids) {
   }
   return { byEpic };
 }
-// The workstream stories already filed on an epic in GUS (title starts with "WS:"; r115.21, user 10 Dec 2026: other work items on the epic are not workstreams), so an imported epic shows them as workstreams. Name, assignee and planned days edited on the dashboard are written back (syncWorkstreams); their own GUS details are never replaced.
+// The stories already filed on an epic in GUS, so an imported epic shows them as rows: "WS:" stories are workstreams (ws: true) and every other top-level work item comes in too, as a work item (ws: false; user, 10 Dec 2026, r115.22). Workstreams are listed first. Name, assignee and planned days edited on the dashboard are written back (syncWorkstreams); their own GUS details are never replaced.
 async function epicStories(sf, teamId, epicId) {
   planKey(teamId);
   const id = gid(epicId);
   if (!id) throw new Error('Not a GUS epic.');
-  const rows = (await sf.query(`SELECT Id, Name, Subject__c, Status__c, Story_Points__c, Details__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c = '${id}' AND Parent__c = null AND Subject__c LIKE '${WS_PREFIX.trim()}%' AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 200`)).records || [];
-  return { stories: rows.filter(r => isWsStory(r)).map(r => {
+  const rows = (await sf.query(`SELECT Id, Name, Subject__c, Status__c, Story_Points__c, Details__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c = '${id}' AND Parent__c = null AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 200`)).records || [];
+  return { stories: rows.map(r => ({ r, ws: isWsStory(r) })).sort((a, b) => (b.ws - a.ws)).map(({ r, ws }) => {
     const m = /\(planned ([\d.]+) days\)/.exec(r.Details__c || '');
-    return { id: r.Id, no: r.Name || '', name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: m ? Number(m[1]) || 0 : Number(r.Story_Points__c) || 0 };
+    return { id: r.Id, no: r.Name || '', ws, name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: m ? Number(m[1]) || 0 : Number(r.Story_Points__c) || 0 };
   }) };
 }
 // Why a planned release cannot be used for this team, spelled out (which release, which team, what is available); '' when it is fine.
@@ -767,7 +767,7 @@ async function createEpic(sf, teamId, input) {
 // A workstream in GUS is a parent User Story ("WS: <name>") on the epic, so engineers' own stories hang under it via Parent__c.
 // One generic theme marks it, so workstreams are easy to tell apart from engineers' user stories.
 const WS_PREFIX = 'WS: ', THEME_NAME_MAX = 80;
-/** A workstream is a story whose title starts with "WS:" (or one the planner made, traced by its R<release>_<team>_Workstream theme); every other work item on the epic is not (r115.21). */
+/** A workstream is a story whose title starts with "WS:" (or one the planner made, traced by its R<release>_<team>_Workstream theme); every other story on the epic is a work item. Both are plan rows and sync both ways; the flag only labels them (r115.22). */
 const isWsStory = (r, byEpic) => /^\s*WS:/i.test(String(r && r.Subject__c || '')) || !!(byEpic && (byEpic[r.Epic__c] || []).some(w => w.gusId === r.Id));
 // One generic theme separates workstream stories from the engineers' user stories: R<release>_<team>_Workstream, e.g. R268_MQ_Workstream.
 const themeShort = name => require('./teams.config').themeOf(name);
@@ -847,7 +847,7 @@ async function syncWorkstreams(sf, teamId, items) {
     try {
       const w = rows.get(it.id);
       if (!w) throw new Error('This work item is not a user story, bug or investigation of this team (owned by the team or under one of its epics), so the dashboard does not change it.');
-      if (x.name != null) { const n = text(x.name, 251); if (!n) throw new Error('Workstream name cannot be empty.'); const cur = String(w.Subject__c || ''), pre = cur.startsWith(WS_PREFIX) ? WS_PREFIX : ''; if (cur !== pre + n) f.Subject__c = pre + n; } // a story made in GUS keeps its subject as is (no "WS: " added)
+      if (x.name != null) { const n = text(x.name, 251); if (!n) throw new Error('Workstream name cannot be empty.'); const cur = String(w.Subject__c || ''), pre = (/^\s*WS:\s*/i.exec(cur) || [''])[0]; if (cur !== pre + n) f.Subject__c = pre + n; } // a workstream keeps its own "WS:" prefix as written in GUS; a work item keeps a plain subject (no "WS: " added)
       const a = gid(x.assigneeId); if (a) f.Assignee__c = a;
       if (x.days != null && Number(x.days) > 0) {
         const d = days(x.days), det = String(w.Details__c || '');
