@@ -294,13 +294,18 @@ const teamLike = group => cfg.sqlName(cfg.entryByGroup(group));
 const SLACK_PHOTOS = require('./avatars');
 const avatarCache = new Map(); // email -> { url, at }; Slack avatars rarely change, so reuse for 6h across requests
 const AVATAR_TTL = 6 * 3600e3, AVATAR_MISS_TTL = 30 * 60e3; // a person with no Slack photo is remembered for 30 min, so every roster call does not look them up again (r115.26)
-async function slackAvatar(slack, email, saved, fresh) {
-  if (!email) return null;
-  const hit = avatarCache.get(email);
-  if (hit && Date.now() - hit.at < (hit.url ? AVATAR_TTL : AVATAR_MISS_TTL)) return hit.url;
-  const key = String(email).toLowerCase();
-  if (saved && saved[key]) { avatarCache.set(email, { url: saved[key], at: Date.now() }); return saved[key]; } // cached when the person was first shown, so new teams and members keep their photo
-  let url = null;
+const avatarLive = new Map(); // email -> lookup in flight, shared by roster calls that overlap (Expand all can ask for several at once)
+function slackAvatar(slack, email, saved, fresh) {
+  if (!email) return Promise.resolve(null);
+  const key = String(email).toLowerCase(), hit = avatarCache.get(email), now = Date.now();
+  if (hit && hit.url && now - hit.at < AVATAR_TTL) return Promise.resolve(hit.url);
+  if (saved && saved[key]) { avatarCache.set(email, { url: saved[key], at: now }); return Promise.resolve(saved[key]); } // cached when the person was first shown, so new teams and members keep their photo; a saved photo beats a remembered miss
+  if (hit && !hit.url && now - hit.at < AVATAR_MISS_TTL) return Promise.resolve(null);
+  if (!avatarLive.has(email)) avatarLive.set(email, slackLookup(slack, email, key, fresh).finally(() => avatarLive.delete(email)));
+  return avatarLive.get(email);
+}
+async function slackLookup(slack, email, key, fresh) {
+  let url = null, answered = false;
   try {
     if (!slack || typeof slack.resolveIdentity !== 'function') throw new Error('no slack');
     const r = await slack.resolveIdentity({ email }), id = r && ((r.user && r.user.id) || r.userId || r.slackUserId || r.id);
@@ -309,15 +314,16 @@ async function slackAvatar(slack, email, saved, fresh) {
       url = pick(r.user && r.user.profile);
       if (!url && typeof slack.getUser === 'function') { const u = await slack.getUser({ user: id }); url = pick((u && (u.user || u).profile) || {}); }
     }
-  } catch (_) { /* avatar is optional */ }
+    answered = true;
+  } catch (_) { /* avatar is optional; an error or rate limit is not remembered as "no photo" (r115.26 review) */ }
   if (url && fresh) fresh[key] = url;
   if (!url) url = SLACK_PHOTOS[key] || null; // snapshot of Slack profile photos for when the live lookup is unavailable
-  avatarCache.set(email, { url: url || null, at: Date.now() });
+  if (url || answered) avatarCache.set(email, { url: url || null, at: Date.now() });
   return url || null;
 }
 /** Resolve to null instead of waiting past `ms`, so one slow or failing avatar lookup never delays the roster. */
 const within = (p, ms) => timebox(Promise.resolve(p).catch(() => null), ms, null);
-const AVATAR_WAIT = 3000;
+const AVATAR_WAIT = 3000, AVATAR_POOL = 10;
 /** Avatars found live are kept in the shared store (best effort), so a newly onboarded team's people show their photo on every later visit. */
 async function getPeople(sf, slack, group, store) {
   const name = groupOf(group);
@@ -344,8 +350,11 @@ async function getPeople(sf, slack, group, store) {
   const people = [], fresh = {};
   let saved = {}, rev;
   try { const d = store && await within(store.get('settings', 'avatars'), 2000); if (d && d.map && typeof d.map === 'object') { saved = d.map; rev = d.revision; } } catch (_) { /* cache is optional */ }
-  // every photo lookup starts at once under one 3 s limit (r115.26): batches of 10 one after another took 2.5 s per batch, and with the store read and write a big team's roster came close to the GUS Apps 25 s cut-off (504 on Expand all)
-  people.push(...await Promise.all(list.map(async u => ({ id: u.Id, name: u.Name, role: u.Title || '', avatar: (await within(slackAvatar(slack, u.Email, saved, fresh), AVATAR_WAIT)) || null, alt: null }))));
+  // photo lookups run 10 at a time under one 3 s limit for the whole roster (r115.26): batches of 10 one after another took 2.5 s per batch, and with the store read and write a big team's roster came close to the GUS Apps 25 s cut-off (504 on Expand all); people not reached in time show initials
+  const av = new Array(list.length).fill(null), end = Date.now() + AVATAR_WAIT; let next = 0;
+  const worker = async () => { while (next < list.length && Date.now() < end) { const i = next++; av[i] = await within(slackAvatar(slack, list[i].Email, saved, fresh), Math.max(0, end - Date.now())); } };
+  await Promise.all(Array.from({ length: Math.min(AVATAR_POOL, list.length) }, worker));
+  people.push(...list.map((u, i) => ({ id: u.Id, name: u.Name, role: u.Title || '', avatar: av[i] || null, alt: null })));
   if (store && Object.keys(fresh).length) { try { await within(store.put('settings', 'avatars', { map: { ...saved, ...fresh } }, rev), 1500); } catch (_) { /* a concurrent save will cover it next time */ } }
   return { name, people };
 }
@@ -392,4 +401,4 @@ async function getPicklists(sf) {
   return lists;
 }
 
-module.exports = { _avatarCache: avatarCache, getBugTrend, getBugTrendItems, getTests, getPeople, getSla, getChampion, saveChampion, getTeams, getMembers, getBugs, getTds, getHome, getRotation, saveRotation, updateGus, getPicklists, requireTeam, patchRecord, WRITABLE, __test: { computeBugTrend, cleanRota, updateOne, computeSla } };
+module.exports = { getBugTrend, getBugTrendItems, getTests, getPeople, getSla, getChampion, saveChampion, getTeams, getMembers, getBugs, getTds, getHome, getRotation, saveRotation, updateGus, getPicklists, requireTeam, patchRecord, WRITABLE, __test: { avatarCache, computeBugTrend, cleanRota, updateOne, computeSla } };

@@ -5365,7 +5365,7 @@ html[data-theme="dark"] .rail-fly{background:#fff}
 html body .pl-grid .pl-nmw.pl-wsw>.pl-wsk{flex:none;box-sizing:border-box;height:16px;margin:0 -5px 0 50px;padding:0 3px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;letter-spacing:.02em;color:#2f6b4f;background:#edf6f0;border:1px solid #cde3d5;border-radius:3px;opacity:.85;cursor:help}
 html body .pl-grid .pl-nmw.pl-wsw>.pl-wsk+input.hub-inline{margin-left:0}
 /* r115.25: WI: chip on work items pulled from GUS; same size and place as WS:, subtle green so the two kinds read apart: WS: a darker green, WI: a lighter one (r115.26) */
-html body .pl-grid .pl-nmw.pl-wsw>.pl-wik{flex:none;box-sizing:border-box;height:16px;margin:0 -5px 0 50px;padding:0 3px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;letter-spacing:.02em;color:#5b8c72;background:#f6fbf8;border:1px solid #e0efe6;border-radius:3px;opacity:.85;cursor:help}
+html body .pl-grid .pl-nmw.pl-wsw>.pl-wik{flex:none;box-sizing:border-box;height:16px;margin:0 -5px 0 50px;padding:0 3px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;letter-spacing:.02em;color:#3f7a5c;background:#f6fbf8;border:1px solid #e0efe6;border-radius:3px;opacity:1;cursor:help}
 html body .pl-grid .pl-nmw.pl-wsw>.pl-wik+input.hub-inline{margin-left:0}
 /* r115.24: Show Workstream Childitems (View menu): read-only child rows, indented under the workstream text and lighter than a workstream */
 html body .pl-grid tr.pl-kid>td{background:#fafcfe!important;color:#5b6b7b}
