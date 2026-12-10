@@ -347,10 +347,10 @@ with tempfile.TemporaryDirectory() as tmp:
             off = page.locator('.pl-grid tbody tr.pl-kid').count()
             check(kid is not None and kid['n'] == 0 and kid['lbl'] and kid['i'] == exp and off == 0 and sub_ids()[1] == ['ws3s'], f'Show Workstream Childitems lists the hidden child read-only in its own place and hides it again when off ({kid}, expected row {exp}, off {off})')
             # r115.27 (user, 10 Dec 2026): a child linked to a workstream in GUS is listed under that workstream behind its + (only while the Child items switch is on),
-            # and the switch sits in the toolbar just before Full screen, outside the View menu.
+            # and the switch sits in the toolbar just before the Edit menu (r115.28; before Full screen in r115.27), outside the View menu.
             gst['a3QEE00000EPX003AA'] = [{**gst['a3QEE00000EPX003AA'][0], 'parent': 'a07EE00000WSX003A'}]
             pull(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(2500)
-            sw = page.evaluate("""()=>{const i=document.querySelector('[data-kids]'),l=i&&i.closest('.pl-sw'),n=l&&l.nextElementSibling;return {sw:!!l&&i.getAttribute('role')==='switch',menu:!!(i&&i.closest('.tbm-m,.tbm-menu,[role=menu]')),fs:!!(n&&n.querySelector('#pl-fs-menu'))}}""")
+            sw = page.evaluate("""()=>{const i=document.querySelector('[data-kids]'),l=i&&i.closest('.pl-sw'),n=l&&l.nextElementSibling;return {sw:!!l&&i.getAttribute('role')==='switch',menu:!!(i&&i.closest('.tbm-m,.tbm-menu,[role=menu]')),fs:!!(n&&/^\\s*Edit/.test(n.textContent||''))}}""")
             pb0 = page.locator('tr[data-e="ex3"] [data-kid-open]').count()
             page.evaluate("document.querySelector('[data-kids]').click()"); page.wait_for_timeout(700)
             st = lambda: page.evaluate("""()=>{const r=[...document.querySelectorAll('.pl-grid tbody tr[data-e="ex3"]')],b=document.querySelector('tr[data-e="ex3"][data-wr="wx3"] [data-kid-open]');return {kid:r.findIndex(x=>x.dataset.kid==='ws3s'),par:r.findIndex(x=>x.dataset.wr==='wx3'),btn:b?b.textContent+'|'+b.getAttribute('aria-expanded'):null}}""")
@@ -359,7 +359,7 @@ with tempfile.TemporaryDirectory() as tmp:
             s3 = st(); page.evaluate("document.querySelector('[data-kids]').click()"); page.wait_for_timeout(700)
             pb1 = page.locator('tr[data-e="ex3"] [data-kid-open]').count()
             check(sw == {'sw': True, 'menu': False, 'fs': True} and pb0 == 0 and pb1 == 0 and s1['kid'] == -1 and s1['btn'] == '+|false' and s2['kid'] == s2['par'] + 1 and s2['btn'] == '−|true' and s3['kid'] == -1,
-                  f'the Child items switch sits before Full screen; with it on, + on a workstream lists its GUS child items right under it, and - hides them ({sw}, {pb0}/{pb1}, {s1}, {s2}, {s3})')
+                  f'the Child items switch sits before the Edit menu; with it on, + on a workstream lists its GUS child items right under it, and - hides them ({sw}, {pb0}/{pb1}, {s1}, {s2}, {s3})')
             par = page.evaluate("async()=>((await Hub.call('plan-get',{teamId:Hub.team.Id})).plan.epics.find(e=>e.id==='ex3').subs||[]).map(x=>x.parent||'')")
             check(par == ['a07EE00000WSX00'], f'Pull saves the workstream a child item sits under in GUS ({par})')
             gst['a3QEE00000EPX003AA'] = [{**gst['a3QEE00000EPX003AA'][0], 'child': False}]
