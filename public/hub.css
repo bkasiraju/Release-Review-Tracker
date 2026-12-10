@@ -5362,14 +5362,29 @@ html body:not(#_) .pl-grid tr:has(td.c-name .pl-rst.wait,td.c-name .pl-rst.run)>
 @media(prefers-reduced-motion:reduce){.rail-fly{animation:none}}
 html[data-theme="dark"] .rail-fly{background:#fff}
 /* r115.23 (user, 10 Dec 2026): the WS: label is smaller and lighter than the epic icon, sits just after the epic icon column, and the workstream title follows it closely. */
-html body .pl-grid .pl-nmw.pl-wsw>.pl-wsk{flex:none;box-sizing:border-box;height:16px;margin:0 -5px 0 50px;padding:0 3px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;letter-spacing:.02em;color:#2f6b4f;background:#edf6f0;border:1px solid #cde3d5;border-radius:3px;opacity:.85;cursor:help}
+html body .pl-grid .pl-nmw.pl-wsw>.pl-wsk{flex:none;box-sizing:border-box;height:16px;margin:0 -5px 0 50px;padding:0 3px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;letter-spacing:.02em;color:#fff;background:#2e7d4f;border:1px solid #2e7d4f;border-radius:3px;cursor:help}
 html body .pl-grid .pl-nmw.pl-wsw>.pl-wsk+input.hub-inline{margin-left:0}
-/* r115.25: WI: chip on work items pulled from GUS; same size and place as WS:, subtle green so the two kinds read apart: WS: a darker green, WI: a lighter one (r115.26) */
-html body .pl-grid .pl-nmw.pl-wsw>.pl-wik{flex:none;box-sizing:border-box;height:16px;margin:0 -5px 0 50px;padding:0 3px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;letter-spacing:.02em;color:#3f7a5c;background:#f6fbf8;border:1px solid #e0efe6;border-radius:3px;opacity:1;cursor:help}
+/* r115.25: WI: chip on work items pulled from GUS; same size and place as WS:, green so the two kinds read apart (user, r115.27: more contrast): WS: solid green with white text (5.1:1), WI: light green with a green border and dark green text (5.7:1) */
+html body .pl-grid .pl-nmw.pl-wsw>.pl-wik{flex:none;box-sizing:border-box;height:16px;margin:0 -5px 0 50px;padding:0 3px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;letter-spacing:.02em;color:#1d6b3a;background:#e3f4e8;border:1px solid #8fcca4;border-radius:3px;opacity:1;cursor:help}
 html body .pl-grid .pl-nmw.pl-wsw>.pl-wik+input.hub-inline{margin-left:0}
+/* r115.27 (user, 10 Dec 2026): + on a workstream that has child items (only while the Child items switch is on). It sits in the gap before the WS:/WI: chip, so chips stay aligned. */
+html body .pl-grid .pl-nmw.pl-wsw>.pl-kidtg{flex:none;box-sizing:border-box;width:16px;height:16px;margin:0 0 0 22px;padding:0;display:inline-flex;align-items:center;justify-content:center;font:700 12px/1 'Salesforce Sans',Arial,sans-serif;color:#2e7d4f;background:#fff;border:1px solid #8fcca4;border-radius:4px;cursor:pointer}
+html body .pl-grid .pl-nmw.pl-wsw>.pl-kidtg:hover{background:#e3f4e8}
+html body .pl-grid .pl-nmw.pl-wsw>.pl-kidtg:focus-visible{outline:2px solid #0b5cab;outline-offset:1px}
+html body .pl-grid .pl-nmw.pl-wsw>.pl-kidtg[aria-expanded="true"]{background:#2e7d4f;color:#fff;border-color:#2e7d4f}
+html body .pl-grid .pl-nmw.pl-wsw>.pl-kidtg+.pl-wsk,html body .pl-grid .pl-nmw.pl-wsw>.pl-kidtg+.pl-wik{margin-left:4px}
+/* r115.27: Child items switch in the planner toolbar, before Full screen (small iOS-style switch) */
+html body .pl-sw{display:inline-flex;align-items:center;gap:6px;margin:0 2px 0 8px;font:600 12px 'Salesforce Sans',Arial,sans-serif;color:#3e4b5b;cursor:pointer;white-space:nowrap;user-select:none}
+html body .pl-sw>input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+html body .pl-sw>.pl-sw-t{position:relative;flex:none;width:28px;height:16px;border-radius:8px;background:#c9d1db;transition:background .15s}
+html body .pl-sw>.pl-sw-t::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+html body .pl-sw>input:checked+.pl-sw-t{background:#34c759}
+html body .pl-sw>input:checked+.pl-sw-t::after{transform:translateX(12px)}
+html body .pl-sw>input:focus-visible+.pl-sw-t{outline:2px solid #0b5cab;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){html body .pl-sw>.pl-sw-t,html body .pl-sw>.pl-sw-t::after{transition:none}}
 /* r115.24: Show Workstream Childitems (View menu): read-only child rows, indented under the workstream text and lighter than a workstream */
 html body .pl-grid tr.pl-kid>td{background:#fafcfe!important;color:#5b6b7b}
 html body .pl-grid .pl-nmw.pl-kidw{display:flex;align-items:center;gap:6px;min-width:0}
-html body .pl-grid .pl-nmw.pl-kidw>.pl-kidk{flex:none;box-sizing:border-box;height:16px;margin:0 0 0 64px;padding:0 4px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;color:#5f7186;background:#f3f5f8;border:1px dashed #cdd6e0;border-radius:3px;cursor:help}
+html body .pl-grid .pl-nmw.pl-kidw>.pl-kidk{flex:none;box-sizing:border-box;height:16px;margin:0 0 0 104px;padding:0 4px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;color:#5f7186;background:#f3f5f8;border:1px dashed #cdd6e0;border-radius:3px;cursor:help}
 html body .pl-grid .pl-nmw.pl-kidw>.pl-kidn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 13px 'Salesforce Sans',Arial,sans-serif}
 html body .pl-grid tr.pl-kid .pl-kidv{font-size:12px;color:#5b6b7b}

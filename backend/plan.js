@@ -124,7 +124,7 @@ const STATUS = ['Planned', 'In Progress', 'Completed', 'On Hold'];
 function cleanRow(s, j) {
   s = s && typeof s === 'object' ? s : {};
   return {
-      id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 255), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), wi: s.wi === true ? true : undefined, gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 255), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined, after: typeof s.after === 'string' && s.after ? text(s.after, 60) : undefined
+      id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 255), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), wi: s.wi === true ? true : undefined, gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 255), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined, after: typeof s.after === 'string' && s.after ? text(s.after, 60) : undefined, parent: typeof s.parent === 'string' && /^[a-zA-Z0-9]{15}$/.test(s.parent) ? s.parent : undefined /* r115.27: GUS work item a hidden child sits under */
   };
 }
 function cleanPlan(input) {
@@ -704,13 +704,14 @@ async function epicLeads(sf, teamId, ids) {
   return { leads, roles };
 }
 // Stories linked under another work item in GUS (ADM_Parent_Work__c: a user story filed as a child of a workstream). They are hidden from the
-// dashboard (user, 10 Dec 2026, r115.23). Returns null when the read fails, so a failed read never moves a row.
+// dashboard (user, 10 Dec 2026, r115.23). Returns a Map child id (15) -> parent work id (15; r115.27: the planner lists child items under
+// their workstream), or null when the read fails, so a failed read never moves a row.
 async function childWorkIds(sf, ids) {
-  const list = [...new Set((ids || []).map(gid).filter(Boolean))], out = new Set();
+  const list = [...new Set((ids || []).map(gid).filter(Boolean))], out = new Map();
   try {
     for (let i = 0; i < list.length; i += 200) {
       const part = list.slice(i, i + 200).map(x => `'${x}'`).join(',');
-      for (const r of (await sf.query(`SELECT Child_Work__c FROM ADM_Parent_Work__c WHERE Child_Work__c IN (${part}) LIMIT 2000`)).records || []) if (r.Child_Work__c) out.add(String(r.Child_Work__c).slice(0, 15));
+      for (const r of (await sf.query(`SELECT Child_Work__c, Parent_Work__c FROM ADM_Parent_Work__c WHERE Child_Work__c IN (${part}) LIMIT 2000`)).records || []) if (r.Child_Work__c) out.set(String(r.Child_Work__c).slice(0, 15), String(r.Parent_Work__c || '').slice(0, 15));
     }
   } catch (_) { return null; }
   return out;
@@ -1069,9 +1070,9 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   const workstreams = wsR || {}, wsOk = !list.length || !!wsR, storiesOk = !list.length || !!stR;
   const wsDays = new Map(); for (const l of Object.values(workstreams)) for (const w of l) if (w.days) wsDays.set(w.gusId, w.days);
   // Every other story filed on the epics (imported epics show these as read-only workstreams).
-  const stories = {}, kids = stR && stR.length ? await childWorkIds(sf, stR.map(r => r.Id)) : new Set(), childOk = !!kids;
+  const stories = {}, kids = stR && stR.length ? await childWorkIds(sf, stR.map(r => r.Id)) : new Map(), childOk = !!kids;
   for (const r of stR || []) {
-    (stories[r.Epic__c] = stories[r.Epic__c] || []).push({ gusId: r.Id, ...(kids && kids.has(String(r.Id).slice(0, 15)) ? { child: true } : {}), no: r.Name || '', ws: isWsStory(r, workstreams), name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: wsDays.get(r.Id) || Number(r.Story_Points__c) || 0 });
+    (stories[r.Epic__c] = stories[r.Epic__c] || []).push({ gusId: r.Id, ...(kids && kids.has(String(r.Id).slice(0, 15)) ? { child: true, parent: kids.get(String(r.Id).slice(0, 15)) } : {}), no: r.Name || '', ws: isWsStory(r, workstreams), name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: wsDays.get(r.Id) || Number(r.Story_Points__c) || 0 });
   }
   // Projects these epics use that sit outside the team's program: reported so the dashboard can offer to link them and move them into the team's program.
   const foreign = new Map();

@@ -209,7 +209,7 @@ test('child stories (linked under a workstream in GUS) are tagged child on Pull 
   const EP='a0XEE00000EPC0001A',W1='a07EE00000S0001AAA',W2='a07EE00000S0002AAA',W3='a07EE00000S0003AAA';let fail=false;
   const W4='a07EE00000S0004AAA',rows=[{Id:W1,Name:'W-1',Subject__c:'WS: Parent',Epic__c:EP,Status__c:'New',Story_Points__c:0},{Id:W2,Name:'W-2',Subject__c:'Child of W-1',Epic__c:EP,Status__c:'New',Story_Points__c:2},{Id:W3,Name:'W-3',Subject__c:'Top level story',Epic__c:EP,Status__c:'New',Story_Points__c:1},{Id:W4,Name:'W-4',Subject__c:'WS: Nested workstream',Epic__c:EP,Status__c:'New',Story_Points__c:1}];
   const sf={async query(q){
-      if(/FROM ADM_Parent_Work__c/.test(q)){if(fail)throw new Error('no access');assert.match(q,/Child_Work__c IN \(/);return {records:[W2,W4].filter(w=>q.includes(w)).map(w=>({Child_Work__c:w}))};}
+      if(/FROM ADM_Parent_Work__c/.test(q)){if(fail)throw new Error('no access');assert.match(q,/Child_Work__c IN \(/);assert.match(q,/Parent_Work__c FROM/);return {records:[W2,W4].filter(w=>q.includes(w)).map(w=>({Child_Work__c:w,Parent_Work__c:W1}))};}
       if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};
       if(/FROM ADM_Epic__c WHERE Id IN/.test(q))return {records:[{Id:EP,Name:'E'}]};
       if(/FROM ADM_Work__c WHERE Epic__c/.test(q))return {records:/WS: %/.test(q)?rows.slice(0,1):rows};
@@ -217,6 +217,7 @@ test('child stories (linked under a workstream in GUS) are tagged child on Pull 
   const r=await plan.refreshEpics(sf,T,[EP]);
   assert.equal(r.childOk,true);
   assert.deepEqual(r.stories[EP].map(x=>[x.gusId,!!x.child,x.ws]),[[W1,false,true],[W2,true,false],[W3,false,false],[W4,true,true]],'the child story is listed (so it is never taken as gone) and tagged child');
+  assert.deepEqual(r.stories[EP].filter(x=>x.child).map(x=>x.parent),[W1.slice(0,15),W1.slice(0,15)],'each child carries the 15-character id of the work item it sits under (r115.27)');
   const s=await plan.epicStories(sf,T,EP);assert.deepEqual(s.stories.map(x=>x.id).sort(),[W1,W3,W4].sort(),'importing an epic never offers its child work items; a "WS:" story is always offered, even under another story');
   fail=true;const r2=await plan.refreshEpics(sf,T,[EP]);assert.equal(r2.childOk,false,'a failed child read is reported, so no row is moved');assert.ok(r2.stories[EP].every(x=>!x.child));
 });
@@ -233,6 +234,8 @@ test('rows hidden as child items still count in the epic effort written to GUS, 
   assert.equal(plan.effortOf(e,false),5);assert.equal(plan.effortOf({line:'ABL',workstreams:[{id:'w1',days:2,line:'ABL'},{id:'w2',days:3,line:'ABL'}]},false),5,'same effort before and after the row is hidden');
   const p=plan.cleanPlan({epics:[{id:'e1',name:'E',workstreams:[],subs:[{id:'w2',name:'Child',after:'w1'},{id:'w3',name:'First',after:'^'}]}]});
   assert.deepEqual(p.epics[0].subs.map(w=>w.after),['w1','^'],'cleanPlan keeps where a hidden row goes back');
+  const p2=plan.cleanPlan({epics:[{id:'e1',name:'E',workstreams:[],subs:[{id:'w2',name:'Child',parent:'a07EE00000WSX00'},{id:'w3',name:'Bad',parent:'x"><script>'}]}]});
+  assert.deepEqual(p2.epics[0].subs.map(w=>w.parent),['a07EE00000WSX00',undefined],'cleanPlan keeps the GUS parent of a hidden child (r115.27) and drops anything that is not a 15-character id');
 });
 test('createWorkstream makes a parent User Story with the R<release>_<team>_Workstream theme, idempotently',async()=>{
   const EP='a0XEE00000EPC0001A',TAG='a1TEE00000TAG0001A',log=[],themes=new Map(),assigned=new Set();let nid=0,work=null;
