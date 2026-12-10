@@ -81,6 +81,12 @@ with tempfile.TemporaryDirectory() as tmp:
             s_ws, s_wi, s_wi2 = wsearch('WS:'), wsearch('WI:'), wsearch('wi: gus story')
             lab = [('wx1+WS' in s_ws), ('ws3s+WS' in s_wi)]; s_ws = [x.replace('+WS', '') for x in s_ws]
             check(lab == [True, False] and 'wx1' in s_ws and 'ws3s' not in s_ws and s_wi == ['ws3s'] and s_wi2 == ['ws3s'], f'"WS:" labels workstreams only; "WS:" / "WI:" in the Workstream search filter by kind ({lab} / {s_ws} / {s_wi} / {s_wi2})')
+            # every work item row pulled from GUS shows a WI: chip, every workstream a WS: chip, each with its own hover text (user, 10 Dec 2026, r115.25)
+            kc = []
+            for v in ('WI:', 'WS:'):
+                page.fill('.pl-cf[data-cf="ws"]', v); page.wait_for_timeout(900)
+                kc += page.evaluate("""()=>[...document.querySelectorAll('.pl-grid .pl-wsw:not(.pl-kidw)')].map(n=>{const i=n.querySelector('input[data-f=name]'),k=n.querySelector('.pl-wsk,.pl-wik');if(i&&i.value==='Planned in GUS')return null;return [i&&/^Work item/.test(i.getAttribute('aria-label')||'')?'WI':'WS',k?k.textContent:'',k?(k.title||k.dataset.tooltip||'').slice(0,4):'']}).filter(Boolean)""")
+            check(kc and any(r[0]=='WI' for r in kc) and all(r[1]==r[0]+':' and r[2]==r[0]+': ' for r in kc), f'work items show WI:, workstreams WS:, each chip explains itself on hover ({kc})')
             page.click('[data-cf-clear]'); page.wait_for_timeout(900)
             page.evaluate("document.querySelectorAll('.pl-caret[aria-expanded=false]').forEach(b=>b.click())"); page.wait_for_timeout(400)
             # ABL epic rows are mint, BTL epic rows amber; switching the line recolours the row at once (r110)
@@ -322,7 +328,7 @@ with tempfile.TemporaryDirectory() as tmp:
             exp = 1 + w_before.index('ws3s')
             # workstream, work item and child rows: one font (Salesforce Sans) and one size; the WS: and Child chips are Salesforce Sans too (r115.24)
             fnt = page.evaluate("""()=>{const c=x=>x&&getComputedStyle(x),q=s=>[...document.querySelectorAll(s)];const names=q('.pl-grid .pl-wsw input[data-f=name]').concat(q('.pl-grid .pl-kidn'));
-              const chips=q('.pl-grid .pl-wsk').concat(q('.pl-grid .pl-kidk'));return {sizes:[...new Set(names.map(x=>c(x).fontSize+' '+c(x).fontStyle))],fams:[...new Set(names.concat(chips).map(x=>c(x).fontFamily.split(',')[0]))],n:names.length,k:chips.length}}""")
+              const chips=q('.pl-grid .pl-wsk').concat(q('.pl-grid .pl-wik'),q('.pl-grid .pl-kidk'));return {sizes:[...new Set(names.map(x=>c(x).fontSize+' '+c(x).fontStyle))],fams:[...new Set(names.concat(chips).map(x=>c(x).fontFamily.split(',')[0]))],n:names.length,k:chips.length}}""")
             check(fnt['n'] > 1 and fnt['k'] > 0 and len(fnt['sizes']) == 1 and fnt['fams'] == ['"Salesforce Sans"'], f'workstream, work item and child rows share one font and size, chips in Salesforce Sans ({fnt})')
             page.evaluate("document.querySelector('[data-kids]').click()"); page.wait_for_timeout(700)
             off = page.locator('.pl-grid tbody tr.pl-kid').count()
