@@ -140,7 +140,7 @@ test('adoptEpic moves an own epic to the new release and its matching build; epi
 });
 
 test('epicStories lists the stories already on an epic and cleanPlan keeps the story link',async()=>{
-  let q='';const sf={async query(s){q=s;return {records:[{Id:'a07000000000001AAA',Name:'W-1',Subject__c:'WS: Alpha',Status__c:'New',Story_Points__c:3,Details__c:'x (planned 5 days)',Assignee__c:A,Assignee__r:{Name:'Ann'}},{Id:'a07000000000002AAA',Name:'W-2',Subject__c:'Fix it',Status__c:'In Progress',Story_Points__c:2,Details__c:'',Assignee__c:null}]};}};
+  let q='';const sf={async query(s){if(!/ADM_Parent_Work__c/.test(s))q=s;return {records:[{Id:'a07000000000001AAA',Name:'W-1',Subject__c:'WS: Alpha',Status__c:'New',Story_Points__c:3,Details__c:'x (planned 5 days)',Assignee__c:A,Assignee__r:{Name:'Ann'}},{Id:'a07000000000002AAA',Name:'W-2',Subject__c:'Fix it',Status__c:'In Progress',Story_Points__c:2,Details__c:'',Assignee__c:null}]};}};
   const r=await plan.epicStories(sf,A,'a3Q000000000001AAA');
   assert.match(q,/Epic__c = 'a3Q000000000001AAA'/);assert.match(q,/NOT IN \('Never', 'Duplicate'\)/);
   assert.doesNotMatch(q,/Subject__c LIKE/);   // r115.22: every story on the epic comes in; "WS:" ones are workstreams, the rest work items

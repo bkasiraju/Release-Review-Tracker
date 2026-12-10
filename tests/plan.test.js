@@ -205,6 +205,29 @@ test('refreshEpics returns project title/program, epic priority/points/SMART goa
   assert.equal(r.stories[EP][1].ws,true);assert.equal(r.stories[EP][1].name,'Plan it');
   assert.equal(r.stories[EP][0].ws,false,'a story without "WS:" in its title is a work item, not a workstream (r115.21)');
 });
+test('child stories (linked under a workstream in GUS) are tagged child on Pull and never offered on import; a failed child read is reported (r115.23)',async()=>{
+  const EP='a0XEE00000EPC0001A',W1='a07EE00000S0001AAA',W2='a07EE00000S0002AAA',W3='a07EE00000S0003AAA';let fail=false;
+  const rows=[{Id:W1,Name:'W-1',Subject__c:'WS: Parent',Epic__c:EP,Status__c:'New',Story_Points__c:0},{Id:W2,Name:'W-2',Subject__c:'Child of W-1',Epic__c:EP,Status__c:'New',Story_Points__c:2},{Id:W3,Name:'W-3',Subject__c:'Top level story',Epic__c:EP,Status__c:'New',Story_Points__c:1}];
+  const sf={async query(q){
+      if(/FROM ADM_Parent_Work__c/.test(q)){if(fail)throw new Error('no access');assert.match(q,/Child_Work__c IN \(/);return {records:q.includes(W2)?[{Child_Work__c:W2}]:[]};}
+      if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};
+      if(/FROM ADM_Epic__c WHERE Id IN/.test(q))return {records:[{Id:EP,Name:'E'}]};
+      if(/FROM ADM_Work__c WHERE Epic__c/.test(q))return {records:/WS: %/.test(q)?rows.slice(0,1):rows};
+      return {records:[]};}};
+  const r=await plan.refreshEpics(sf,T,[EP]);
+  assert.equal(r.childOk,true);
+  assert.deepEqual(r.stories[EP].map(x=>[x.gusId,!!x.child]),[[W1,false],[W2,true],[W3,false]],'the child story is listed (so it is never taken as gone) and tagged child');
+  const s=await plan.epicStories(sf,T,EP);assert.deepEqual(s.stories.map(x=>x.id),[W1,W3],'importing an epic never offers its child stories');
+  fail=true;const r2=await plan.refreshEpics(sf,T,[EP]);assert.equal(r2.childOk,false,'a failed child read is reported, so no row is moved');assert.ok(r2.stories[EP].every(x=>!x.child));
+});
+test('cleanPlan keeps hidden child rows (subs) with the row rules; the GUS delta does not count them as removed (r115.23)',()=>{
+  const p=plan.cleanPlan({epics:[{id:'e1',name:'E',gusId:'a3QEE00000EPX001AA',workstreams:[{id:'w1',name:'WS',days:2}],subs:[{id:'w2',name:'Child',storyId:'a07EE00000STORY2AAA',wi:true,days:3,junk:'x'},null]}]});
+  const e=p.epics[0];assert.equal(e.workstreams.length,1);assert.equal(e.subs.length,2);assert.equal(e.subs[0].name,'Child');assert.equal(e.subs[0].days,3);assert.equal(e.subs[0].wi,true);assert.equal(e.subs[0].junk,undefined);
+  assert.equal(plan.cleanPlan({epics:[{id:'e1',workstreams:[],subs:[]}]}).epics[0].subs,undefined,'no empty subs list');
+  const po=require('../backend/plan-ops'),next={...p,epics:[{...e,workstreams:[],subs:[...e.subs,e.workstreams[0]]}]},ops=po.diffOps(p,next);
+  assert.deepEqual(ops.map(o=>o.o).sort(),['ef','wd'],'moving a row to subs is one field edit and one row removal');
+  const after=po.applyOps(JSON.parse(JSON.stringify(p)),ops);assert.deepEqual(after.epics[0].workstreams,[]);assert.ok(after.epics[0].subs.some(w=>w.id==='w1'),'the hidden row is kept in the saved plan');
+});
 test('createWorkstream makes a parent User Story with the R<release>_<team>_Workstream theme, idempotently',async()=>{
   const EP='a0XEE00000EPC0001A',TAG='a1TEE00000TAG0001A',log=[],themes=new Map(),assigned=new Set();let nid=0,work=null;
   const sf={async query(q){log.push(['q',q]);

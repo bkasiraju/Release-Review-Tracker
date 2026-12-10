@@ -76,7 +76,8 @@ function deltaOf(e, project, includeBtl, liveSame) {
     if (wsFlags[w.id] === 'new') changes.push('New workstream: ' + (w.name || '(unnamed)'));
     else if (wsFlags[w.id] === 'changed' && sy) changes.push('Changed workstream: ' + (w.name || '(unnamed)'));
   }
-  if (sy && sy.ws) for (const id of Object.keys(sy.ws)) if (!inc.some(w => w.id === id)) changes.push('Removed a workstream');
+  const hid = new Set((e.subs || []).map(w => w.id)); // child stories hidden by a Pull (r115.23) are not removed workstreams
+  if (sy && sy.ws) for (const id of Object.keys(sy.ws)) if (!inc.some(w => w.id === id) && !hid.has(id)) changes.push('Removed a workstream');
   const unchanged = !!(sy && sy.hash === epicHash(e, project, includeBtl));
   if (sy && (sy.outcome || '') !== (e.outcome || '')) changes.push(e.outcome ? 'Outcome set in the first line of Epic Health Comments' : 'Outcome removed from Epic Health Comments');
   if (!unchanged && !changes.length) changes.push(sy ? 'Epic details changed since the last save to GUS (name, release, priority, effort, owner or description)' : 'Epic already exists in GUS and has not been synced from this planner yet: its release, priority, effort, owner and description are brought in line with the plan');
@@ -119,6 +120,12 @@ async function liveInSync(sf, plan, includeBtl) {
 /** GUS-sourced read-only field values kept beside a linked project/epic/workstream (key -> plain text, as GUS stores them) so Pull from GUS can compare them. */
 const cleanGf = g => Object.fromEntries(Object.entries(g && typeof g === 'object' ? g : {}).filter(([k]) => /^[a-zA-Z]{1,24}$/.test(k)).slice(0, 28).map(([k, v]) => [k, text(v == null ? '' : v, 600)]));
 const STATUS = ['Planned', 'In Progress', 'Completed', 'On Hold'];
+function cleanRow(s, j) {
+  s = s && typeof s === 'object' ? s : {};
+  return {
+      id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 255), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), wi: s.wi === true ? true : undefined, gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 255), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined
+  };
+}
 function cleanPlan(input) {
   const p = input && typeof input === 'object' ? input : {};
   const w = p.window || {};
@@ -134,9 +141,9 @@ function cleanPlan(input) {
     owners: (Array.isArray(x.owners) ? x.owners : []).map(gid).filter(Boolean).slice(0, 12), ownerNames: (Array.isArray(x.ownerNames) ? x.ownerNames : []).slice(0, 12).map(n => text(n, 80)),
     releaseId: gid(x.releaseId), releaseName: text(x.releaseName, 120), gusId: gid(x.gusId), gf: cleanGf(x.gf), foreign: x.foreign === true,
     synced: x.synced && typeof x.synced === 'object' && /^[0-9a-f]{24}$/.test(String(x.synced.hash || '')) ? { hash: x.synced.hash, outcome: text(x.synced.outcome, 500), at: text(x.synced.at, 40), ws: Object.fromEntries(Object.entries(x.synced.ws && typeof x.synced.ws === 'object' ? x.synced.ws : {}).filter(([k, v]) => LOCAL.test(k) && /^[0-9a-f]{24}$/.test(String(v)))) } : null,
-    workstreams: (Array.isArray(x.workstreams) ? x.workstreams : []).map((s, j) => ({
-      id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 255), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), wi: s.wi === true ? true : undefined, gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 255), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined
-    }))
+    workstreams: (Array.isArray(x.workstreams) ? x.workstreams : []).map(cleanRow),
+    // Child stories in GUS (linked under a workstream as children): kept, hidden from every view, count and export (user, 10 Dec 2026, r115.23).
+    ...(Array.isArray(x.subs) && x.subs.length ? { subs: x.subs.slice(0, 1000).map((s, j) => cleanRow(s, j)) } : {})
   }));
   // Epics the team deleted (or retired) in GUS: they stay out of the plan even if a stale tab, a failed save or an old revision brings them back.
   const deleted = [...new Map((Array.isArray(p.deleted) ? p.deleted : []).map(d => gid(d && d.gusId)).filter(Boolean).map(g => [g.slice(0, 15), { gusId: g }])).values()].slice(-1000), dead = new Set(deleted.map(d => d.gusId.slice(0, 15)));
@@ -695,6 +702,18 @@ async function epicLeads(sf, teamId, ids) {
   for (const r of rows) { const l = leadOf(r); if (l.leadId) leads[r.Id] = l; roles[r.Id] = rolesOf(r); }
   return { leads, roles };
 }
+// Stories linked under another work item in GUS (ADM_Parent_Work__c: a user story filed as a child of a workstream). They are hidden from the
+// dashboard (user, 10 Dec 2026, r115.23). Returns null when the read fails, so a failed read never moves a row.
+async function childWorkIds(sf, ids) {
+  const list = [...new Set((ids || []).map(gid).filter(Boolean))], out = new Set();
+  try {
+    for (let i = 0; i < list.length; i += 200) {
+      const part = list.slice(i, i + 200).map(x => `'${x}'`).join(',');
+      for (const r of (await sf.query(`SELECT Child_Work__c FROM ADM_Parent_Work__c WHERE Child_Work__c IN (${part}) LIMIT 2000`)).records || []) if (r.Child_Work__c) out.add(String(r.Child_Work__c).slice(0, 15));
+    }
+  } catch (_) { return null; }
+  return out;
+}
 // Workstreams of epics, read back from GUS. Only epics created from the planner can be traced: their workstream stories are titled "WS: <name>" and carry an R<release>_<team>_Workstream theme.
 async function epicWorkstreams(sf, teamId, ids) {
   planKey(teamId);
@@ -709,10 +728,10 @@ async function epicWorkstreams(sf, teamId, ids) {
     const more = asg.map(a => a.Work__c).filter(w => w && !rows.has(w)).slice(0, 200);
     if (more.length) ((await sf.query(`SELECT ${F} FROM ADM_Work__c WHERE Id IN (${more.map(i => `'${i}'`).join(',')}) AND Status__c != 'Never'`)).records || []).forEach(r => rows.set(r.Id, r));
   } catch (_) { /* the title match above is enough on its own */ }
-  const byEpic = {};
+  const byEpic = {}, kids = await childWorkIds(sf, [...rows.keys()]);
   for (const r of rows.values()) {
     const m = /\(planned ([\d.]+) days\)/.exec(r.Details__c || '');
-    (byEpic[r.Epic__c] = byEpic[r.Epic__c] || []).push({ gusId: r.Id, name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', gf: { status: r.Status__c || '', points: r.Story_Points__c == null ? '' : String(r.Story_Points__c) }, days: m ? Number(m[1]) || 0 : 0 });
+    (byEpic[r.Epic__c] = byEpic[r.Epic__c] || []).push({ gusId: r.Id, ...(kids && kids.has(String(r.Id).slice(0, 15)) ? { child: true } : {}), name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', gf: { status: r.Status__c || '', points: r.Story_Points__c == null ? '' : String(r.Story_Points__c) }, days: m ? Number(m[1]) || 0 : 0 });
   }
   return { byEpic };
 }
@@ -722,7 +741,9 @@ async function epicStories(sf, teamId, epicId) {
   const id = gid(epicId);
   if (!id) throw new Error('Not a GUS epic.');
   const rows = (await sf.query(`SELECT Id, Name, Subject__c, Status__c, Story_Points__c, Details__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c = '${id}' AND Parent__c = null AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 200`)).records || [];
-  return { stories: rows.map(r => ({ r, ws: isWsStory(r) })).sort((a, b) => (b.ws - a.ws)).map(({ r, ws }) => {
+  const kids = await childWorkIds(sf, rows.map(r => r.Id));
+  // child stories (linked under a workstream in GUS) are never offered as rows
+  return { stories: rows.filter(r => !(kids && kids.has(String(r.Id).slice(0, 15)))).map(r => ({ r, ws: isWsStory(r) })).sort((a, b) => (b.ws - a.ws)).map(({ r, ws }) => {
     const m = /\(planned ([\d.]+) days\)/.exec(r.Details__c || '');
     return { id: r.Id, no: r.Name || '', ws, name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: m ? Number(m[1]) || 0 : Number(r.Story_Points__c) || 0 };
   }) };
@@ -1047,9 +1068,9 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   const workstreams = wsR || {}, wsOk = !list.length || !!wsR, storiesOk = !list.length || !!stR;
   const wsDays = new Map(); for (const l of Object.values(workstreams)) for (const w of l) if (w.days) wsDays.set(w.gusId, w.days);
   // Every other story filed on the epics (imported epics show these as read-only workstreams).
-  const stories = {};
+  const stories = {}, kids = stR && stR.length ? await childWorkIds(sf, stR.map(r => r.Id)) : new Set(), childOk = !!kids;
   for (const r of stR || []) {
-    (stories[r.Epic__c] = stories[r.Epic__c] || []).push({ gusId: r.Id, no: r.Name || '', ws: isWsStory(r, workstreams), name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: wsDays.get(r.Id) || Number(r.Story_Points__c) || 0 });
+    (stories[r.Epic__c] = stories[r.Epic__c] || []).push({ gusId: r.Id, ...(kids && kids.has(String(r.Id).slice(0, 15)) ? { child: true } : {}), no: r.Name || '', ws: isWsStory(r, workstreams), name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: wsDays.get(r.Id) || Number(r.Story_Points__c) || 0 });
   }
   // Projects these epics use that sit outside the team's program: reported so the dashboard can offer to link them and move them into the team's program.
   const foreign = new Map();
@@ -1062,7 +1083,7 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   return { epics: rows.map(r => {
     const h = descHead(r.Description__c); // SMART goal and Outcome sit at the top; the description shown is the rest
     return { ...ownProject(epicRow(r), tprog), priority: r.Priority__c == null ? null : Number(r.Priority__c), points: Number(r.Planned_Story_Points__c) || 0, gf: { health: r.Health__c || '', start: r.Planned_Start_Date__c || '', end: r.Planned_End_Date__c || '', success: plain(r.Success_Criteria__c || '') }, smartGoal: h.goal ? goalText(plain(h.goal)) : '', descriptionHtml: richHtml(h.rest, 30000), docUrl: docR ? (docR.get(r.Id) || '') : undefined }; // undefined when the read failed, so a failed read is never taken as a link removed in GUS
-  }), projects, projectsError, foreignProjects, workstreams, stories, wsOk, storiesOk };
+  }), projects, projectsError, foreignProjects, workstreams, stories, wsOk, storiesOk, childOk };
 }
 
 // ── SMART goal ──────────────────────────────────────────────────────────────
