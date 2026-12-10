@@ -1,0 +1,104 @@
+{
+ "note": "Encrypted daily ReleaseIQ plan backups (scripts/plan-backup.js). Ids, counts and hashes only.",
+ "backups": [
+  {
+   "date": "2026-12-10",
+   "capturedAt": "2026-12-10T07:38:08.994Z",
+   "file": "plan-backups/2026-12-10.enc",
+   "sha256": "f8331f279d44ac2b4ad97d392f0a5ac628529ac429b4e8bc38a450752811b0fd",
+   "fp": "768c09296b7f9518427cb02915a2f15dd00cff122e466c8a7cf848f3859cbb49",
+   "teams": [
+    {
+     "teamId": "a00B0000003Wg3uIAC",
+     "captured": true,
+     "epics": 21,
+     "rows": 89
+    },
+    {
+     "teamId": "a00B0000000w2ksIAA",
+     "captured": true,
+     "epics": 12,
+     "rows": 81
+    },
+    {
+     "teamId": "a00EE00001l1tZxYAI",
+     "captured": true,
+     "epics": 22,
+     "rows": 143
+    },
+    {
+     "teamId": "a00EE00001kzY6eYAE",
+     "captured": true,
+     "epics": 39,
+     "rows": 328
+    },
+    {
+     "teamId": "a00EE00001wBJ2PYAW",
+     "captured": true,
+     "epics": 10,
+     "rows": 40
+    },
+    {
+     "teamId": "a00EE00001IJPZVYA5",
+     "captured": true,
+     "epics": 25,
+     "rows": 119
+    },
+    {
+     "teamId": "a00B0000000w4ZhIAI",
+     "captured": true,
+     "epics": 31,
+     "rows": 171
+    },
+    {
+     "teamId": "a00B000000BVI0tIAH",
+     "captured": true,
+     "epics": 0,
+     "rows": 0
+    },
+    {
+     "teamId": "a00B000000EPiXiIAL",
+     "captured": true,
+     "epics": 9,
+     "rows": 76
+    },
+    {
+     "teamId": "a00EE000004IoTtYAK",
+     "captured": true,
+     "epics": 24,
+     "rows": 1
+    },
+    {
+     "teamId": "a00EE000024QbbhYAC",
+     "captured": true,
+     "epics": 0,
+     "rows": 0
+    },
+    {
+     "teamId": "a00EE00001cZM2VYAW",
+     "captured": true,
+     "epics": 0,
+     "rows": 0
+    },
+    {
+     "teamId": "a00EE00001w1i6qYAA",
+     "captured": true,
+     "epics": 12,
+     "rows": 62
+    },
+    {
+     "teamId": "a00EE00001w1hh0YAA",
+     "captured": true,
+     "epics": 20,
+     "rows": 81
+    },
+    {
+     "teamId": "a00B000000CPZihIAH",
+     "captured": true,
+     "epics": 9,
+     "rows": 0
+    }
+   ]
+  }
+ ]
+}
