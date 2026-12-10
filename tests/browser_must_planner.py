@@ -138,6 +138,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 ic = page.evaluate("""(()=>[...document.querySelectorAll('.pl-grid tr[data-e]:not([data-wr]) .pl-nmw:has(>.pl-brk)')].map(n=>{const t=n.querySelector(':scope>.pl-goalin,:scope>input[data-f=name]').getBoundingClientRect();
                   const b=[...n.querySelectorAll('.pl-acts button')].filter(x=>x.getBoundingClientRect().width>4).map(x=>x.getBoundingClientRect());return b.length>0&&b.every(x=>x.top>=t.bottom-0.5)&&b.slice(1).every((x,i)=>x.left-b[i].right<=8)}))()""")
                 check(ic and all(ic), f'outcome view: epic icons sit below the title with small gaps, Workstream column {wsw} ({ic})')
+            # the technical document icon is one of those icons, on the same line as +WS, never on a line of its own (user, 10 Dec 2026, r115.24)
+            dl = page.evaluate("""(()=>[...document.querySelectorAll('.pl-grid tr[data-e]:not([data-wr]) .pl-nmw:has(>.pl-brk)')].map(n=>{const d=n.querySelector('.pl-doc'),s=n.querySelector('.pl-acts .pl-sg'),a=n.querySelector('.pl-addws');
+              if(!d||!s||!a)return 'missing';const t=x=>x.getBoundingClientRect(),m=x=>t(x).top+t(x).height/2;return !!d.closest('.pl-acts')&&Math.abs(m(d)-m(s))<4&&Math.abs(m(a)-m(s))<4}))()""")
+            check(dl and all(x is True for x in dl), f'outcome view: the document icon sits in the icon line with +WS ({dl})')
             page.evaluate("v=>document.querySelector('.pl-grid-wrap').style.setProperty('--wsw',v)", wsw0)
             page.evaluate("document.querySelector('[data-fold-all=\"1\"]').click()"); page.wait_for_timeout(400)
             after = page.evaluate("document.querySelectorAll('.pl-grid tbody tr[data-e]').length")
@@ -312,6 +316,17 @@ with tempfile.TemporaryDirectory() as tmp:
             t = pull(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(2500)
             shown = page.locator('.pl-grid tbody td.c-ws[data-w="ws3s"]').count(); w_s = sub_ids()
             check(shown == 0 and 'ws3s' in w_s[1] and 'ws3s' not in w_s[0] and 'Child task of a workstream' not in t, f'a child story in GUS is hidden from the grid, kept in the saved plan and never offered as new ({shown}, {w_s})')
+            # View > Show Workstream Childitems lists the hidden row read-only, in its own place, and is not counted (user, 10 Dec 2026, r115.24)
+            page.evaluate("document.querySelector('[data-kids]').click()"); page.wait_for_timeout(700)
+            kid = page.evaluate("""()=>{const r=[...document.querySelectorAll('.pl-grid tbody tr[data-e="ex3"]')];const k=r.find(x=>x.dataset.kid==='ws3s');return k?{i:r.indexOf(k),n:k.querySelectorAll('input,select,[data-w],[draggable]').length,lbl:!!k.querySelector('.pl-kidk'),txt:k.innerText}:null}""")
+            exp = 1 + w_before.index('ws3s')
+            # workstream, work item and child rows: one font (Salesforce Sans) and one size; the WS: and Child chips are Salesforce Sans too (r115.24)
+            fnt = page.evaluate("""()=>{const c=x=>x&&getComputedStyle(x),q=s=>[...document.querySelectorAll(s)];const names=q('.pl-grid .pl-wsw input[data-f=name]').concat(q('.pl-grid .pl-kidn'));
+              const chips=q('.pl-grid .pl-wsk').concat(q('.pl-grid .pl-kidk'));return {sizes:[...new Set(names.map(x=>c(x).fontSize+' '+c(x).fontStyle))],fams:[...new Set(names.concat(chips).map(x=>c(x).fontFamily.split(',')[0]))],n:names.length,k:chips.length}}""")
+            check(fnt['n'] > 1 and fnt['k'] > 0 and len(fnt['sizes']) == 1 and fnt['fams'] == ['"Salesforce Sans"'], f'workstream, work item and child rows share one font and size, chips in Salesforce Sans ({fnt})')
+            page.evaluate("document.querySelector('[data-kids]').click()"); page.wait_for_timeout(700)
+            off = page.locator('.pl-grid tbody tr.pl-kid').count()
+            check(kid is not None and kid['n'] == 0 and kid['lbl'] and kid['i'] == exp and off == 0 and sub_ids()[1] == ['ws3s'], f'Show Workstream Childitems lists the hidden child read-only in its own place and hides it again when off ({kid}, expected row {exp}, off {off})')
             gst['a3QEE00000EPX003AA'] = [{**gst['a3QEE00000EPX003AA'][0], 'child': False}]
             pull(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(2500); gst.clear()
             w_s = sub_ids(); shown = page.locator('.pl-grid tbody td.c-ws[data-w="ws3s"]').count()

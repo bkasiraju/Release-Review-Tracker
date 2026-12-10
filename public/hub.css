@@ -5362,5 +5362,11 @@ html body:not(#_) .pl-grid tr:has(td.c-name .pl-rst.wait,td.c-name .pl-rst.run)>
 @media(prefers-reduced-motion:reduce){.rail-fly{animation:none}}
 html[data-theme="dark"] .rail-fly{background:#fff}
 /* r115.23 (user, 10 Dec 2026): the WS: label is smaller and lighter than the epic icon, sits just after the epic icon column, and the workstream title follows it closely. */
-html body .pl-grid .pl-nmw.pl-wsw>.pl-wsk{flex:none;box-sizing:border-box;height:16px;margin:0 -5px 0 50px;padding:0 3px;font:600 9.5px/14px system-ui,sans-serif;letter-spacing:.02em;color:#3f6f9f;background:#f4f8fc;border:1px solid #d6e5f3;border-radius:3px;opacity:.85;cursor:help}
+html body .pl-grid .pl-nmw.pl-wsw>.pl-wsk{flex:none;box-sizing:border-box;height:16px;margin:0 -5px 0 50px;padding:0 3px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;letter-spacing:.02em;color:#3f6f9f;background:#f4f8fc;border:1px solid #d6e5f3;border-radius:3px;opacity:.85;cursor:help}
 html body .pl-grid .pl-nmw.pl-wsw>.pl-wsk+input.hub-inline{margin-left:0}
+/* r115.24: Show Workstream Childitems (View menu): read-only child rows, indented under the workstream text and lighter than a workstream */
+html body .pl-grid tr.pl-kid>td{background:#fafcfe!important;color:#5b6b7b}
+html body .pl-grid .pl-nmw.pl-kidw{display:flex;align-items:center;gap:6px;min-width:0}
+html body .pl-grid .pl-nmw.pl-kidw>.pl-kidk{flex:none;box-sizing:border-box;height:16px;margin:0 0 0 64px;padding:0 4px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;color:#5f7186;background:#f3f5f8;border:1px dashed #cdd6e0;border-radius:3px;cursor:help}
+html body .pl-grid .pl-nmw.pl-kidw>.pl-kidn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 13px 'Salesforce Sans',Arial,sans-serif}
+html body .pl-grid tr.pl-kid .pl-kidv{font-size:12px;color:#5b6b7b}
