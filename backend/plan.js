@@ -716,13 +716,13 @@ async function epicWorkstreams(sf, teamId, ids) {
   }
   return { byEpic };
 }
-// The user stories already filed on an epic in GUS (any title), so an imported epic shows them as workstreams. Name, assignee and planned days edited on the dashboard are written back (syncWorkstreams); their own GUS details are never replaced.
+// The workstream stories already filed on an epic in GUS (title starts with "WS:"; r115.21, user 10 Dec 2026: other work items on the epic are not workstreams), so an imported epic shows them as workstreams. Name, assignee and planned days edited on the dashboard are written back (syncWorkstreams); their own GUS details are never replaced.
 async function epicStories(sf, teamId, epicId) {
   planKey(teamId);
   const id = gid(epicId);
   if (!id) throw new Error('Not a GUS epic.');
-  const rows = (await sf.query(`SELECT Id, Name, Subject__c, Status__c, Story_Points__c, Details__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c = '${id}' AND Parent__c = null AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 200`)).records || [];
-  return { stories: rows.map(r => {
+  const rows = (await sf.query(`SELECT Id, Name, Subject__c, Status__c, Story_Points__c, Details__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c = '${id}' AND Parent__c = null AND Subject__c LIKE '${WS_PREFIX.trim()}%' AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 200`)).records || [];
+  return { stories: rows.filter(r => isWsStory(r)).map(r => {
     const m = /\(planned ([\d.]+) days\)/.exec(r.Details__c || '');
     return { id: r.Id, no: r.Name || '', name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: m ? Number(m[1]) || 0 : Number(r.Story_Points__c) || 0 };
   }) };
@@ -767,6 +767,8 @@ async function createEpic(sf, teamId, input) {
 // A workstream in GUS is a parent User Story ("WS: <name>") on the epic, so engineers' own stories hang under it via Parent__c.
 // One generic theme marks it, so workstreams are easy to tell apart from engineers' user stories.
 const WS_PREFIX = 'WS: ', THEME_NAME_MAX = 80;
+/** A workstream is a story whose title starts with "WS:" (or one the planner made, traced by its R<release>_<team>_Workstream theme); every other work item on the epic is not (r115.21). */
+const isWsStory = (r, byEpic) => /^\s*WS:/i.test(String(r && r.Subject__c || '')) || !!(byEpic && (byEpic[r.Epic__c] || []).some(w => w.gusId === r.Id));
 // One generic theme separates workstream stories from the engineers' user stories: R<release>_<team>_Workstream, e.g. R268_MQ_Workstream.
 const themeShort = name => require('./teams.config').themeOf(name);
 const wsThemeName = (release, short) => short ? `R${release}_${short}_Workstream`.slice(0, THEME_NAME_MAX) : '';
@@ -1047,7 +1049,7 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   // Every other story filed on the epics (imported epics show these as read-only workstreams).
   const stories = {};
   for (const r of stR || []) {
-    (stories[r.Epic__c] = stories[r.Epic__c] || []).push({ gusId: r.Id, no: r.Name || '', name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: wsDays.get(r.Id) || Number(r.Story_Points__c) || 0 });
+    (stories[r.Epic__c] = stories[r.Epic__c] || []).push({ gusId: r.Id, no: r.Name || '', ws: isWsStory(r, workstreams), name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: wsDays.get(r.Id) || Number(r.Story_Points__c) || 0 });
   }
   // Projects these epics use that sit outside the team's program: reported so the dashboard can offer to link them and move them into the team's program.
   const foreign = new Map();

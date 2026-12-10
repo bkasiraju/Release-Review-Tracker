@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         srv.stdout.readline()
         threading.Thread(target=lambda: [None for _ in srv.stdout], daemon=True).start()   # keep draining so a chatty server never blocks
         with sync_playwright() as p:
-            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; grel = {}; gdoc = {}; hold = []; payloads = []; commits = []; gws = {}
+            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; grel = {}; gdoc = {}; hold = []; payloads = []; commits = []; gws = {}; gst = {}
             page = browser.new_context(viewport={'width': 1500, 'height': 900}).new_page()
             page.on('pageerror', lambda e: errors.append(str(e)))
             def route(r):
@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 elif a == 'plan-refresh-epics' and gus:
                     pulls.append(time.time())
                     eps = [{'id': i, 'name': n, 'projectId': '', 'releaseId': grel.get(i, ''), 'releaseName': 'Team 268' if grel.get(i) else '', 'leadId': '', 'roles': groles.get(i, {}), 'priority': None, 'smartGoal': '', 'descriptionHtml': '', 'gf': {}, **({'docUrl': gdoc[i]} if i in gdoc else {})} for i, n in gus.items() if i in (d.get('ids') or [])]
-                    r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': eps, 'projects': [], 'projectsError': '', 'foreignProjects': [], 'workstreams': gws, 'stories': {}, 'wsOk': False, 'storiesOk': False}}))
+                    r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': eps, 'projects': [], 'projectsError': '', 'foreignProjects': [], 'workstreams': gws, 'stories': gst, 'wsOk': False, 'storiesOk': False}}))
                 else: r.continue_()
             page.route('**/*handler*', route)
 
@@ -81,6 +81,18 @@ with tempfile.TemporaryDirectory() as tmp:
             was = 'BTL' if 'btl' in page.evaluate("document.querySelector('tr[data-e=\"ex3\"]:not([data-wr])').className") else 'ABL'
             b1, a1 = line_bg('BTL'), line_bg('ABL'); b2 = line_bg('BTL')
             if was == 'ABL': line_bg('ABL')
+            # Flipping ATL/BTL keeps the grid where it was (user, 10 Dec 2026: in the full-tab planner the grid scrolls inside .pl-grid-wrap and jumped to the top).
+            page.add_style_tag(content='body.mustshort .pl-grid-wrap{height:90px!important;max-height:90px!important;overflow:auto!important}')
+            pos = lambda: page.evaluate("(()=>{const w=document.querySelector('.pl-grid-wrap');return [Math.round(scrollY),w?Math.round(w.scrollTop):-1];})()")
+            def flip_at(v):
+                page.evaluate("(()=>{const w=document.querySelector('.pl-grid-wrap');document.body.classList.add('mustshort');w.scrollTop=40;w.dispatchEvent(new Event('scroll'));})()"); page.wait_for_timeout(500)
+                b = pos(); page.evaluate(f"(()=>{{const b=document.querySelector('tr[data-e=\"ex3\"]:not([data-wr]) [data-line=\"{v}\"]');b.click();}})()"); page.wait_for_timeout(600)
+                return b, pos()
+            cur = 'BTL' if 'btl' in page.evaluate("document.querySelector('tr[data-e=\"ex3\"]:not([data-wr])').className") else 'ABL'
+            other = 'BTL' if cur == 'ABL' else 'ABL'
+            f1, f2 = flip_at(other), flip_at(cur)
+            page.evaluate("document.body.classList.remove('mustshort')"); page.wait_for_timeout(300)
+            check(f1[0][1] > 0 and f1[0] == f1[1] and f2[0] == f2[1], f'flipping ATL/BTL keeps the grid scroll position ({f1} / {f2})')
             check(b1 == b2 == 'rgb(253, 243, 225)' and a1 == 'rgb(227, 244, 238)', f'BTL epic row is amber, ABL is green, and it follows the switch ({b1} / {a1} / {b2})')
             # BTL takes the epic out of its planned release in GUS; ABL again puts it back (the dashboard keeps the release) (r111)
             def settle():   # the colour checks above toggle quickly; let their GUS sync finish so the snapshot matches the row
@@ -101,7 +113,7 @@ with tempfile.TemporaryDirectory() as tmp:
             r_btl = rel_sent('BTL'); settle(); r_abl = rel_sent('ABL'); settle()
             check(r_btl == '' and r_abl == 'a2REE00000REL268AA', f'BTL untags the epic from its GUS planned release and ABL tags it again ({r_btl!r} / {r_abl!r})')
             # Every grouped view starts collapsed the first time it is shown (r110)
-            page.evaluate("""()=>{const s=document.querySelector('select[data-v="group"]');s.value='outcome';s.dispatchEvent(new Event('change',{bubbles:true}));}"""); page.wait_for_timeout(500)
+            page.evaluate("""()=>{document.activeElement&&document.activeElement.blur();const s=document.querySelector('select[data-v="group"]');s.value='outcome';s.dispatchEvent(new Event('change',{bubbles:true}));}"""); page.wait_for_timeout(500)
             gr = page.evaluate("[document.querySelectorAll('.pl-grid tr.pl-g-pri').length, document.querySelectorAll('.pl-grid tbody tr[data-e]').length]")
             check(gr[0] >= 2 and gr[1] == 0, f'Group by Outcome starts collapsed ({gr[0]} groups, {gr[1]} epic rows shown)')
             # Outcome rows: no BTL days pill; the count of priority (ABL) epics instead (r111)
@@ -274,6 +286,12 @@ with tempfile.TemporaryDirectory() as tmp:
             check(row.count() == 1 and row.locator('[data-rd][value="push"]').is_checked(), 'Pull from GUS offers a BTL epic still in a GUS release, set to remove it from the release by default')
             page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300); grel.clear()
             page.locator('tr[data-e="ex2"]:not([data-wr]) [data-line="ABL"]').first.click(); page.wait_for_timeout(1500)
+            # Only "WS:" stories are workstreams (user, 10 Dec 2026): a plan row tied to another work item on the epic is offered for removal, ticked, and nothing new is added for it.
+            gst['a3QEE00000EPX003AA'] = [{'gusId': 'a07EE00000STY03AA', 'no': 'W-3', 'ws': False, 'name': 'GUS story', 'status': 'New', 'assigneeId': '', 'assigneeName': '', 'days': 1},
+                                         {'gusId': 'a07EE00000STY04AA', 'no': 'W-4', 'ws': False, 'name': 'Engineer bug fix', 'status': 'New', 'assigneeId': '', 'assigneeName': '', 'days': 2}]
+            t = pull(); row = page.locator('.pl-modal-wide tbody tr', has_text='Work item, not a workstream')
+            check(row.count() == 1 and row.locator('[data-rc]').is_checked() and 'Engineer bug fix' not in t, f'Pull from GUS offers to remove a plan row tied to a non-"WS:" work item and never adds other work items as workstreams ({row.count()})')
+            page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300); gst.clear()
             # A document link added on the dashboard and later removed from the epic in GUS is reported in Pull from GUS; the dashboard link is kept until a person decides (user, 8 Dec 2026).
             doc1 = 'https://docs.google.com/document/d/MUSTdoc/edit'
             gdoc['a3QEE00000EPX001AA'] = doc1; pull(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300)   # GUS agrees with the dashboard link
