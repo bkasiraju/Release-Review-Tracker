@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
         srv.stdout.readline()
         threading.Thread(target=lambda: [None for _ in srv.stdout], daemon=True).start()   # keep draining so a chatty server never blocks
         with sync_playwright() as p:
-            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; grel = {}; gdoc = {}; hold = []; payloads = []; commits = []; gws = {}; gst = {}
+            browser = p.chromium.launch(); errors = []; sent = []; gus = {}; refuse = set(); pulls = []; groles = {}; grel = {}; gdoc = {}; hold = []; payloads = []; commits = []; gws = {}; gst = {}; gpar = {}; parq = []
             page = browser.new_context(viewport={'width': 1500, 'height': 900}).new_page()
             page.on('pageerror', lambda e: errors.append(str(e)))
             def route(r):
@@ -46,6 +46,8 @@ with tempfile.TemporaryDirectory() as tmp:
                     commits.append(d.get('only') or [])
                     item = {'delta': ['Below the line (BTL): removed from planned release Team 268 in GUS'], 'epicId': 'ex2', 'name': 'Epic 2', 'project': 'M1: Baseline', 'release': '', 'priority': 0, 'effort': 0, 'action': 'update', 'untag': True, 'problems': [], 'warnings': [], 'line': 'BTL', 'status': '', 'theme': '', 'gusId': 'a3QEE00000EPX002AA'}
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'preview': {'items': [item] if 'ex2' in (d.get('only') or ['ex2']) else [], 'blockers': [], 'counts': {}}}}))
+                elif a == 'plan-child-parents':   # r115.29: read-only parent lookup when the Child items switch turns on
+                    parq.append(d.get('ids') or []); r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'parents': {k: v for k, v in gpar.items() if k in (d.get('ids') or [])}}}))
                 elif a == 'plan-gus-epics': r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': []}}))
                 elif a == 'plan-refresh-epics' and gus:
                     pulls.append(time.time())
@@ -53,6 +55,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'epics': eps, 'projects': [], 'projectsError': '', 'foreignProjects': [], 'workstreams': gws, 'stories': gst, 'wsOk': False, 'storiesOk': False}}))
                 else: r.continue_()
             page.route('**/*handler*', route)
+            page.route('https://avatars.slack-edge.com/**', lambda r: r.abort())   # hermetic: a slow Slack image host must not hold up page load (seen 10 Dec 2026)
 
             page.goto(base + '/#/plan'); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')")
             page.wait_for_selector('.pl-grid', timeout=15000)
@@ -336,7 +339,8 @@ with tempfile.TemporaryDirectory() as tmp:
             shown = page.locator('.pl-grid tbody td.c-ws[data-w="ws3s"]').count(); w_s = sub_ids()
             check(shown == 0 and 'ws3s' in w_s[1] and 'ws3s' not in w_s[0] and 'Child task of a workstream' not in t, f'a child story in GUS is hidden from the grid, kept in the saved plan and never offered as new ({shown}, {w_s})')
             # View > Show Workstream Childitems lists the hidden row read-only, in its own place, and is not counted (user, 10 Dec 2026, r115.24)
-            page.evaluate("document.querySelector('[data-kids]').click()"); page.wait_for_timeout(700)
+            parq.clear(); page.evaluate("document.querySelector('[data-kids]').click()"); page.wait_for_timeout(700)
+            q0 = parq[:]
             kid = page.evaluate("""()=>{const r=[...document.querySelectorAll('.pl-grid tbody tr[data-e="ex3"]')];const k=r.find(x=>x.dataset.kid==='ws3s');return k?{i:r.indexOf(k),n:k.querySelectorAll('input,select,[data-w],[draggable]').length,lbl:!!k.querySelector('.pl-kidk'),txt:k.innerText}:null}""")
             exp = 1 + w_before.index('ws3s')
             # workstream, work item and child rows: one font (Salesforce Sans) and one size; the WS: and Child chips are Salesforce Sans too (r115.24)
@@ -345,9 +349,15 @@ with tempfile.TemporaryDirectory() as tmp:
             check(fnt['n'] > 1 and fnt['k'] > 0 and len(fnt['sizes']) == 1 and fnt['fams'] == ['"Salesforce Sans"'], f'workstream, work item and child rows share one font and size, chips in Salesforce Sans ({fnt})')
             page.evaluate("document.querySelector('[data-kids]').click()"); page.wait_for_timeout(700)
             off = page.locator('.pl-grid tbody tr.pl-kid').count()
-            check(kid is not None and kid['n'] == 0 and kid['lbl'] and kid['i'] == exp and off == 0 and sub_ids()[1] == ['ws3s'], f'Show Workstream Childitems lists the hidden child read-only in its own place and hides it again when off ({kid}, expected row {exp}, off {off})')
+            check(q0 == [['a07EE00000STY03']] and kid is not None and kid['n'] == 0 and kid['lbl'] and kid['i'] == exp and off == 0 and sub_ids()[1] == ['ws3s'], f'Show Workstream Childitems lists the hidden child read-only in its own place and hides it again when off ({kid}, expected row {exp}, off {off}, GUS parent lookup {q0})')
             # r115.27 (user, 10 Dec 2026): a child linked to a workstream in GUS is listed under that workstream behind its + (only while the Child items switch is on),
             # and the switch sits in the toolbar just before the Edit menu (r115.28; before Full screen in r115.27), outside the View menu.
+            # r115.29 (user, 10 Dec 2026): child items show under their workstream without waiting for a Pull: switching Child items on reads the parent from GUS (read-only).
+            gpar['a07EE00000STY03'] = 'a07EE00000WSX00'; parq.clear()
+            page.evaluate("document.querySelector('[data-kids]').click()"); page.wait_for_timeout(1200)
+            lk = {'q': parq[:1], 'btn': page.locator('tr[data-e="ex3"][data-wr="wx3"] [data-kid-open]').count(), 'kid': page.locator('.pl-grid tbody tr.pl-kid').count()}
+            check(lk['q'] == [['a07EE00000STY03']] and lk['btn'] == 1 and lk['kid'] == 0, f'switching Child items on reads the GUS parent and puts the + on that workstream, no Pull needed ({lk})')
+            gpar.clear(); page.evaluate("document.querySelector('[data-kids]').click()"); page.wait_for_timeout(700)   # off again; the Pull below must still save the parent
             gst['a3QEE00000EPX003AA'] = [{**gst['a3QEE00000EPX003AA'][0], 'parent': 'a07EE00000WSX003A'}]
             pull(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(2500)
             sw = page.evaluate("""()=>{const i=document.querySelector('[data-kids]'),l=i&&i.closest('.pl-sw'),n=l&&l.nextElementSibling;return {sw:!!l&&i.getAttribute('role')==='switch',menu:!!(i&&i.closest('.tbm-m,.tbm-menu,[role=menu]')),fs:!!(n&&/^\\s*Edit/.test(n.textContent||''))}}""")

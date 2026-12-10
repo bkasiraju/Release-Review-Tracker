@@ -716,6 +716,13 @@ async function childWorkIds(sf, ids) {
   } catch (_) { return null; }
   return out;
 }
+/** Read-only (r115.29): the GUS parent of each hidden child item, so the planner can list it under its workstream as soon as Child items is
+ *  switched on, without waiting for a Pull to save the link. { parents: { child15: parent15 } }, or { failed: true } when GUS could not be read. */
+async function childParents(sf, teamId, ids) {
+  planKey(teamId);
+  const m = await childWorkIds(sf, (Array.isArray(ids) ? ids : []).slice(0, 2000));
+  return m ? { parents: Object.fromEntries([...m].filter(([, p]) => p)) } : { failed: true };
+}
 // Workstreams of epics, read back from GUS. Only epics created from the planner can be traced: their workstream stories are titled "WS: <name>" and carry an R<release>_<team>_Workstream theme.
 async function epicWorkstreams(sf, teamId, ids) {
   planKey(teamId);
@@ -1598,4 +1605,4 @@ async function assignBacklog(sf, teamId, input) {
   return { results: out };
 }
 
-module.exports = { effortOf, editPlan, planEdits, compactPlan, applyPatch, mergeChange, savePlanChange, __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, withOutcomeDesc, descHead, epicDescription, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };
+module.exports = { childParents, effortOf, editPlan, planEdits, compactPlan, applyPatch, mergeChange, savePlanChange, __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, withOutcomeDesc, descHead, epicDescription, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };

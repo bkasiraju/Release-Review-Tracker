@@ -545,3 +545,12 @@ test('syncEpics writes the outcome with the other fields: a refused outcome neve
   const ups=[],sf3={...sf,async query(q){if(/Epic_Health_Comments__c/.test(q))return {records:[]};return sf.query(q);},async update(o,id,f){ups.push(f);return {success:true};}};
   const r3=await plan.syncEpics(sf3,T,[{gusId:E[0],name:'A',outcome:'x'}]);assert.deepEqual(ups,[{Name:'A'}]);assert.match(r3.results[0].err,/could not be read back/);
 });
+
+test('childParents (r115.29) reads the GUS parent of hidden child items read-only, refuses bad ids and reports a failed read', async () => {
+  const planner = require('../backend/plan'), seen = [];
+  const sf = { query: async q => { seen.push(q); return { records: [{ Child_Work__c: 'a07EE00000STY03AAA', Parent_Work__c: 'a07EE00000WSX00AAA' }, { Child_Work__c: 'a07EE00000STY04AAA', Parent_Work__c: null }] }; } };
+  const r = await planner.childParents(sf, 'a00B0000000w4ZhIAI', ['a07EE00000STY03', "x') OR Id != ('", 'a07EE00000STY04']);
+  assert.deepEqual(r, { parents: { a07EE00000STY03: 'a07EE00000WSX00' } });
+  assert.equal(seen.length, 1); assert.ok(!seen[0].includes('OR Id'), 'a bad id never reaches the query'); assert.match(seen[0], /^SELECT Child_Work__c, Parent_Work__c FROM ADM_Parent_Work__c/);
+  assert.deepEqual(await planner.childParents({ query: async () => { throw Error('no access'); } }, 'a00B0000000w4ZhIAI', ['a07EE00000STY03']), { failed: true });
+});

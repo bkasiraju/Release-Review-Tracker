@@ -183,6 +183,7 @@ async function handleRequest(ctx){
       case 'plan-create-epic':payload=await planner.createEpic(sf,b.teamId,b.epic);break;
       case 'plan-epic-stories':payload=await planner.epicStories(sf,b.teamId,b.epicId);break;
       case 'plan-epic-workstreams':payload=await planner.epicWorkstreams(sf,b.teamId,b.ids);break;
+      case 'plan-child-parents':payload=await planner.childParents(sf,b.teamId,b.ids);break;
       case 'plan-epic-leads':payload=await planner.epicLeads(sf,b.teamId,b.ids);break;
       case 'plan-delete-epic':requireWhy(b);payload=await planner.deleteEpic(sf,b.teamId,b.epic,store);break;
       case 'plan-backlog':payload=await planner.listBacklog(sf,b.teamId);break;

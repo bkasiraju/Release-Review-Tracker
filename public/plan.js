@@ -783,7 +783,7 @@ const wsEngs=w=>w.engIds&&w.engIds.length?w.engIds:(w.engId?[w.engId]:[]);
 /* r115.23: where a hidden child row goes back. `after` is the id of the row above it when it was hidden ('^' = it was first); a neighbour that is itself still hidden is followed up the chain. -1 = append. */
 const kidSlot=(e,a)=>{for(let n=0;a&&n<1000;n++){if(a==='^')return 0;const i=e.workstreams.findIndex(y=>y.id===a);if(i>=0)return i+1;const h=(e.subs||[]).find(y=>y.id===a);a=h&&h.after;}return -1;};
 /* r115.27 (user, 10 Dec 2026): child items are listed under the workstream they are linked to in GUS (x.parent, from ADM_Parent_Work__c), behind its + button. */
-const kidK=x=>String((x&&(x.storyId||x.gusId))||'').slice(0,15),kidsUnder=(e,w)=>{const k=kidK(w);return k?(e.subs||[]).filter(x=>x.parent&&String(x.parent).slice(0,15)===k):[];};
+const kidK=x=>String((x&&(x.storyId||x.gusId))||'').slice(0,15),kidP=x=>String((x&&x.parent)||(P.kidMap&&P.kidMap.get(kidK(x)))||'').slice(0,15),kidsUnder=(e,w)=>{const k=kidK(w);return k?(e.subs||[]).filter(x=>kidP(x)===k):[];};
 /* Display order with child rows: each one after the row it was hidden under (`after`, following the chain), first for '^', else at the end. Rows are wrapped {__kid,w}. */
 const kidMerge=(e,list,kl)=>{const out=list.slice(),pos=x=>{let a=x.after;for(let n=0;a&&n<1000;n++){if(a==='^')return 0;const i=out.findIndex(y=>(y&&y.__kid?y.w.id:y&&y.id)===a);if(i>=0)return i+1;const h=(e.subs||[]).find(y=>y.id===a);a=h&&h.after;}return out.length;};
   for(const x of kl)out.splice(pos(x),0,{__kid:true,w:x});return out;};
@@ -2440,7 +2440,7 @@ function drawPlanner(){
       /* Show workstream child items (r115.24, user 10 Dec 2026): session-only view switch; hidden child rows (e.subs) are listed read-only where they were hidden from. Never counted in totals or capacity. */
       /* r115.27: a child linked to a row in this epic is listed under that row only when its + is open; one whose parent is not a row here (or not known yet) keeps its old place. */
       const kOk=w=>!wsF.length||wsF.every(([k,t])=>k==='ws'?wsKindHit(w,t):wsColText(k,w).includes(t)),rowK=new Set(e.workstreams.map(kidK).filter(Boolean));
-      const kl=V.kids&&e.subs&&e.subs.length?e.subs.filter(x=>kOk(x)&&!(x.parent&&rowK.has(String(x.parent).slice(0,15)))):[],wl1=kl.length?kidMerge(e,wl0,kl):wl0;
+      const kl=V.kids&&e.subs&&e.subs.length?e.subs.filter(x=>kOk(x)&&!(kidP(x)&&rowK.has(kidP(x)))):[],wl1=kl.length?kidMerge(e,wl0,kl):wl0;
       const ws=cE?[null]:[null,...wl1]; // the epic is its own row; every (matching) workstream is listed under it on a row of its own
       ws.forEach((w,j)=>{
         if(w&&w.__kid){rows.push(kidRow(e,w.w,cols,depth));return;}
@@ -2679,7 +2679,15 @@ let fitT=0;const fitSoon=()=>{if(!fitOn()&&!fitOut()&&!(P.el&&P.el.querySelector
 let wswT=0;new MutationObserver(()=>{clearTimeout(wswT);wswT=setTimeout(()=>{const g=H.current==='plan'&&P.el&&P.el.isConnected&&P.el.querySelector('.pl-grid'),w=g&&g.closest('.pl-grid-wrap');if(w)wswSet(g,w);},60);}).observe(document.body,{childList:true,subtree:true});
 addEventListener('resize',fitSoon);
 new MutationObserver(fitSoon).observe(document.body,{childList:true,subtree:true,characterData:true});
-document.addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('[data-kids]');if(!c||!P.el||!P.el.contains(c))return;P.view.kids=c.checked;drawKeep();const n=P.el.querySelector('[data-kids]');if(n)n.focus();});
+/** Child items (r115.29): a hidden child item lists under its workstream when GUS links it there. A child without a saved parent (no Pull since r115.27)
+ *  has its parent read from GUS (read-only, once per team per page) when the switch is on, so it no longer waits for a Pull. A child whose parent is not a row stays as it is. */
+async function kidLink(){const pl=P.plan,tid=H.team&&H.team.Id;if(!pl||!tid)return;if(P.kidBusy)return;
+  const need=[...new Set(pl.epics.flatMap(e=>(e.subs||[]).filter(x=>!kidP(x)).map(kidK)).filter(Boolean))];if(!need.length)return;
+  let r;P.kidBusy=1;try{r=await call('plan-child-parents',{teamId:tid,ids:need});}catch(_){return;}finally{P.kidBusy=0;}
+  if(!r||!r.parents)return;if(P.plan!==pl)return;let n=0;
+  P.kidMap=P.kidMap||new Map();pl.epics.forEach(e=>(e.subs||[]).forEach(x=>{const p=r.parents[kidK(x)];if(p&&!kidP(x)&&/^[a-zA-Z0-9]{15}$/.test(p)){P.kidMap.set(kidK(x),p);n++;}}));   // in memory only: never saved, so a Pull still saves x.parent
+  if(n&&P.view&&P.view.kids)drawKeep();}
+document.addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('[data-kids]');if(!c||!P.el||!P.el.contains(c))return;P.view.kids=c.checked;drawKeep();if(c.checked)kidLink();const n=P.el.querySelector('[data-kids]');if(n)n.focus();});
 document.addEventListener('change',e=>{const c=e.target.closest&&e.target.closest('[data-fit]');if(!c)return;try{localStorage.setItem(FITKEY,c.checked?'1':'0');}catch(_){}fitGrid();});
 /** A full redraw that leaves the page exactly where it was (window and inner scrollers), with no fade-in replay: used after a drag-and-drop so the screen does not jump. */
 function drawKeep(){const pe=P.el.querySelector('#pl-planner'),sx=window.scrollX,sy=window.scrollY,sc=[];for(let n=pe;n;n=n.parentElement)if(n.scrollTop)sc.push([n,n.scrollTop]);const gw=pe&&pe.querySelector('.pl-grid-wrap'),gt=gw?gw.scrollTop:0,gl=gw?gw.scrollLeft:0,back=()=>{const w=pe&&pe.querySelector('.pl-grid-wrap');if(w){w.scrollTop=gt;w.scrollLeft=gl;}};
@@ -2912,11 +2920,15 @@ function sgEvidence(f){
 function sgPrimary(f){const e=f.epic&&findE(f.epic.id);
   if(f.rule==='monthly-draft')return 'draft';
   if(f.rule==='epic-no-owner'&&f.proposal&&f.proposal.ownerId&&e)return 'owner';
+  if(f.rule==='drift-epic'&&sgEffOnly(f,e))return 'effort';   // r115.29: only the planned effort differs, so it can be approved here
   if(/^drift-/.test(f.rule))return 'pull';
   if(f.rule==='gus-stuck')return 'push';
   if(f.rule==='btl-in-release'&&e&&e.gusId&&e.line==='BTL')return 'untag';
   return '';}
-const SG_BULK={untag:'Remove selected from the GUS release',owner:'Set selected owners',draft:'Save selected drafts'};
+// A linked ABL epic of this team whose planned effort differs from GUS (r115.29). sgEffOnly: nothing else differs.
+const sgEff=(f,e)=>!!(f&&f.rule==='drift-epic'&&f.evidence&&f.evidence.plannedEffort&&e&&e.gusId&&!e.foreign&&e.line==='ABL');
+const sgEffOnly=(f,e)=>sgEff(f,e)&&Object.keys(f.evidence).filter(k=>f.evidence[k]&&typeof f.evidence[k]==='object'&&('dashboard' in f.evidence[k]||'gus' in f.evidence[k])).every(k=>k==='plannedEffort');
+const SG_BULK={effort:'Save selected efforts to GUS',untag:'Remove selected from the GUS release',owner:'Set selected owners',draft:'Save selected drafts'};
 const sgFree=f=>{const s=(SG.st.get(f.key)||{}).s;return s!=='busy'&&s!=='ok';};
 // Row suggestions (r115): the Suggestions icon on an epic row (epic-level suggestions) or a workstream row (that workstream's).
 // Only active suggestions (SG.last.findings): dismissed and done ones live in hiddenList and are never shown on a row.
@@ -2950,7 +2962,8 @@ function sgHit(el,done){const k=SG.focus;if(!k||!el)return;const li=el.querySele
   li.classList.add('pl-sg-hit');li.scrollIntoView({block:'center'});(li.querySelector('.pl-sg-acts button')||li.querySelector('input,button'))?.focus();setTimeout(()=>li.classList.remove('pl-sg-hit'),2600);}   // not running and not done: can be selected
 function sgActions(f){
   const b=(a,l,p)=>`<button type="button" class="button small${p?' primary':''}" data-sg-do="${a}" data-sg-key="${esc(f.key)}">${l}</button>`,e=f.epic&&findE(f.epic.id),out=[],a=sgPrimary(f);
-  if(a)out.push(b(a,{draft:'Approve draft',owner:'Approve: owner '+esc(f.proposal&&f.proposal.value||''),pull:'Open Pull from GUS',push:'Resend to GUS',untag:'Approve: remove from the GUS release'}[a],true));
+  if(a)out.push(b(a,{draft:'Approve draft',owner:'Approve: owner '+esc(f.proposal&&f.proposal.value||''),effort:'Save effort to GUS',pull:'Open Pull from GUS',push:'Resend to GUS',untag:'Approve: remove from the GUS release'}[a],true));
+  if(a!=='effort'&&sgEff(f,e))out.push(b('effort','Save effort to GUS'));   // other fields differ too: Pull from GUS stays first
   if(e)out.push(b('goto','Go to row'));
   out.push(b('dismiss','Dismiss'));
   return out.join('');
@@ -3027,6 +3040,16 @@ async function openInbox(opener){
     const F=P.gsFail||new Map(),pend=cadPending();
     await pool(ok,8,async([f,e])=>{const fail=F.has(e.gusId);if(fail||pend.has(e.id)){card(f.key,'err',fail?'GUS did not accept the change for this epic. See the sync messages, then try again.':'It is not in GUS yet: it is still waiting to be sent. Try again in a moment.');return;}
       await finish(f.key,'approved: removed from the GUS planned release',`Done: removed from ${relOf(f)} in GUS.`);});};
+  // Save the dashboard's planned effort (days) to the GUS epic's Planned Story Points (r115.29): only that field is sent, through the same epic sync as an edit.
+  const effortMany=async list=>{const ok=[];
+    for(const f of list){const e=findE(f.epic.id);if(!sgEff(f,e)){card(f.key,'err','The epic is not a linked ABL epic of this team any more. Refresh.');continue;}ok.push([f,e]);}
+    if(!ok.length)return;if(!P.gsnap)snapGus();
+    for(const [f,e] of ok){const sn=gusSnap(e);P.gsnap.set(e.gusId,JSON.stringify({...sn,effort:'gus'}));card(f.key,'busy',`Saving ${fmt(sn.effort)} days to GUS…`);}   // only the effort differs from what GUS last agreed on, so only it is sent
+    try{cadMark(ok.map(([,e])=>'e:'+e.id));queueSave(0);await flush(true);const held=!!(P.run&&P.run.mine&&P.run.state==='running');await gsPush();if(held){ok.forEach(([f])=>card(f.key,'err','A Save to GUS run is in progress. This change is sent when it ends; select Refresh then to confirm.'));return;}}
+    catch(x){ok.forEach(([f])=>card(f.key,'err','Could not send it to GUS: '+String(x&&x.message||x)+'. Try again.'));return;}
+    const F=P.gsFail||new Map(),pend=cadPending();
+    await pool(ok,8,async([f,e])=>{const fail=F.has(e.gusId);if(fail||pend.has(e.id)){card(f.key,'err',fail?'GUS did not accept the change for this epic. See the sync messages, then try again.':'It is not in GUS yet: it is still waiting to be sent. Try again in a moment.');return;}
+      await finish(f.key,'approved: planned effort saved to GUS',`Done: GUS planned effort is now ${fmt(gusSnap(e).effort)}.`);});};
   // Set owners to the GUS Development Lead: one plan save for the whole list.
   const ownerMany=async list=>{const ok=[];
     for(const f of list){const e=findE(f.epic.id);if(!e){card(f.key,'err','The epic is no longer in the plan. Refresh.');continue;}if((e.owners||[]).length){card(f.key,'err','The epic has an owner now. Refresh.');continue;}
@@ -3057,19 +3080,20 @@ async function openInbox(opener){
         if(ks.length){ks.forEach(k=>card(k,'busy','Dismissing…'));try{await write('suggest-dismiss',{teamId:H.team.Id,keys:ks});n=ks.length;await Promise.all(ks.map(k=>drop(k,{kind:'dismissed'})));}catch(x){ks.forEach(k=>card(k,'err','Could not dismiss: '+String(x&&x.message||x)));}}
         const bad=ks.length-n;window.toast?.(bad?`${n} dismissed; ${bad} could not be dismissed (see the card${bad===1?'':'s'}).`:`${n} dismissed. Each one comes back if its evidence changes; Restore is under Dismissed and done.`,!!bad);return;}
       if(act==='bulk-approve'){const fs=[...SG.sel].map(find).filter(x=>x&&sgFree(x)&&SG_BULK[sgPrimary(x)]);if(!fs.length)return;
-        const by=a=>fs.filter(x=>sgPrimary(x)===a),u=by('untag'),o=by('owner'),d=by('draft'),pl=(n,w)=>n+' '+w+(n===1?'':'s'),rest=SG.sel.size-fs.length;
-        const msg=[u.length&&`Remove ${pl(u.length,'BTL epic')} from the GUS planned release. This writes to GUS.`,o.length&&`Set the owner of ${pl(o.length,'epic')} to the GUS Development Lead (saved in ReleaseIQ).`,d.length&&`Save ${pl(d.length,'monthly draft')} as Release Review drafts. Nothing is sent to GUS; a draft that would replace a saved one is skipped.`,rest>0&&`${pl(rest,'other selected suggestion')} ha${rest===1?'s':'ve'} no approve action here and stay${rest===1?'s':''} selected.`].filter(Boolean).join('\n\n');
+        const by=a=>fs.filter(x=>sgPrimary(x)===a),ef=by('effort'),u=by('untag'),o=by('owner'),d=by('draft'),pl=(n,w)=>n+' '+w+(n===1?'':'s'),rest=SG.sel.size-fs.length;
+        const msg=[ef.length&&`Save the dashboard planned effort of ${pl(ef.length,'epic')} to GUS (Planned Story Points only). This writes to GUS.`,u.length&&`Remove ${pl(u.length,'BTL epic')} from the GUS planned release. This writes to GUS.`,o.length&&`Set the owner of ${pl(o.length,'epic')} to the GUS Development Lead (saved in ReleaseIQ).`,d.length&&`Save ${pl(d.length,'monthly draft')} as Release Review drafts. Nothing is sent to GUS; a draft that would replace a saved one is skipped.`,rest>0&&`${pl(rest,'other selected suggestion')} ha${rest===1?'s':'ve'} no approve action here and stay${rest===1?'s':''} selected.`].filter(Boolean).join('\n\n');
         if(!await H.confirm({title:`Approve ${pl(fs.length,'suggestion')}?`,message:msg,ok:'Approve',cancel:'Cancel'}))return;
         // Keep typed draft text, then mark every confirmed card queued at once so nobody can start it twice.
         for(const x of d){const ta=el.querySelector(`[data-sg-text="${CSS.escape(x.key)}"]`);if(ta&&x.evidence)x.evidence.text=ta.value;}
         SG.run=true;fs.forEach(x=>{SG.sel.delete(x.key);card(x.key,'busy','Queued…');});sgBulkSync(el);
-        await untagMany(u);await ownerMany(o);await pool(d,2,async x=>{try{await draftOne(x,false);}catch(e){card(x.key,'err','Could not save the draft: '+String(e&&e.message||e));}});return;}
+        await effortMany(ef);await untagMany(u);await ownerMany(o);await pool(d,2,async x=>{try{await draftOne(x,false);}catch(e){card(x.key,'err','Could not save the draft: '+String(e&&e.message||e));}});return;}
       if(act==='undo'){await write('suggest-dismiss',{teamId:H.team.Id,key:k,undo:true});const li=btn.closest('.pl-sg-it');if(li){li.classList.add('pl-sg-out');await wait(260);}await reload(true);return;}
       if(!f)throw Error('This suggestion is no longer listed. Refresh.');
       if(act==='dismiss'){await write('suggest-dismiss',{teamId:H.team.Id,key:k});await drop(k,{kind:'dismissed'});window.toast?.('Dismissed. It comes back if the evidence changes.',false);return;}
       if(act==='goto'){gotoRow(f.epic.id,f.workstream&&f.workstream.id,f.rule);return;}
       if(act==='pull'){closeModal();document.getElementById('pl-refresh-gus')?.click();return;}
       if(act==='push'){closeModal();cadPush(true);window.toast?.('Resending waiting edits to GUS.',false);return;}
+      if(act==='effort'){await effortMany([f]);return;}
       if(act==='untag'){await untagMany([f]);return;}
       if(act==='owner'){await ownerMany([f]);return;}
       if(act==='draft'){await draftOne(f,true);return;}
@@ -3434,7 +3458,7 @@ async function load(el){
     const g=await call('plan-get',{teamId:id});
     if(vP&&!P.viewDef){P.viewDef=1;const v=await vP;if(v)Object.assign(P.view,v);} // this user's saved default view (Group by), applied once per visit; later changes in the menu are kept for the session
     if(my!==P.seq)return;
-    P.noGusSync=false;P.plan=g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window};setTimeout(()=>{snapGus();gqReclaim();},0);P.rev=g.revision;setBase();ejSeed(g);if(g.edits)maybeCompact(g.edits.n,g.edits.oldest,g.edits.at);P.plan.epics.forEach(deriveLine);if(dedupeWs(P.plan))setTimeout(()=>{if(P.plan)queueSave();},2000);P.refs=noRefs;P.members=[];
+    P.noGusSync=false;P.plan=g.plan.window.start?g.plan:{...g.plan,window:emptyPlan().window};setTimeout(()=>{snapGus();gqReclaim();if(P.view&&P.view.kids)kidLink();},0);P.rev=g.revision;setBase();ejSeed(g);if(g.edits)maybeCompact(g.edits.n,g.edits.oldest,g.edits.at);P.plan.epics.forEach(deriveLine);if(dedupeWs(P.plan))setTimeout(()=>{if(P.plan)queueSave();},2000);P.refs=noRefs;P.members=[];
     {const n=document.getElementById('ri-lastgus');if(n){const lc=P.plan.lastCommit,t=lc&&lc.at?new Date(lc.at):null;n.textContent=t?'GUS saved '+t.toLocaleDateString([],{month:'short',day:'numeric'})+', '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';n.title=t?`Last saved to GUS ${t.toLocaleString()} (${lc.created} created, ${lc.updated} updated)`:'';}}
     fillRel();syncCommitBtn();draw();setState('idle');showSaved(g.updatedAt,false);el.classList.remove('pl-loading');
     el.querySelector('#pl-warn').innerHTML='<p class="note pl-warn">Loading GUS lists…</p>';
