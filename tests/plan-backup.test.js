@@ -37,3 +37,11 @@ test('restoreOps puts back only the missing rows, in the backup order, never dup
   assert.deepEqual(after.epics[1].subs.map(w => w.id), ['w5']);
   assert.deepEqual(B.restoreOps(plan(), plan()).ops, [], 'nothing to do when nothing is missing');
 });
+test('restoreOps keeps a live row that is not in the backup where it is (a row added after the backup is never moved or dropped)', () => {
+  const bak = plan(), cur = plan();
+  cur.epics[0].workstreams = [{ id: 'wN', name: 'Added after the backup', days: 1 }, cur.epics[0].workstreams[0], cur.epics[0].workstreams[2]];   // w2 lost, wN new at the top
+  const { ops, rep } = B.restoreOps(cur, bak);
+  assert.equal(rep.add, 1);
+  const after = applyOps(JSON.parse(JSON.stringify(cur)), ops);
+  assert.deepEqual(after.epics[0].workstreams.map(w => w.id), ['wN', 'w1', 'w2', 'w3'], 'wN keeps its place; w2 goes back between w1 and w3');
+});

@@ -306,6 +306,7 @@ with tempfile.TemporaryDirectory() as tmp:
             # A story linked under a workstream in GUS (a child item) is hidden: its row leaves the grid but stays in the saved plan, a new child story is never offered,
             # and the row comes back when GUS unlinks it (user, 10 Dec 2026, r115.23).
             def sub_ids(): return page.evaluate("""async()=>{const g=await Hub.call('plan-get',{teamId:Hub.team.Id});const e=g.plan.epics.find(x=>x.id==='ex3');return [(e.workstreams||[]).map(w=>w.id),(e.subs||[]).map(w=>w.id)]}""")
+            w_before = sub_ids()[0]
             gst['a3QEE00000EPX003AA'] = [{'gusId': 'a07EE00000STY03AA', 'no': 'W-3', 'ws': False, 'child': True, 'name': 'GUS story', 'status': 'New', 'assigneeId': '', 'assigneeName': '', 'days': 1},
                                          {'gusId': 'a07EE00000STY05AA', 'no': 'W-5', 'ws': False, 'child': True, 'name': 'Child task of a workstream', 'status': 'New', 'assigneeId': '', 'assigneeName': '', 'days': 2}]
             t = pull(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(2500)
@@ -314,7 +315,7 @@ with tempfile.TemporaryDirectory() as tmp:
             gst['a3QEE00000EPX003AA'] = [{**gst['a3QEE00000EPX003AA'][0], 'child': False}]
             pull(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(2500); gst.clear()
             w_s = sub_ids(); shown = page.locator('.pl-grid tbody td.c-ws[data-w="ws3s"]').count()
-            check(shown == 1 and 'ws3s' in w_s[0] and not w_s[1], f'a hidden row comes back when GUS unlinks the story from its parent ({shown}, {w_s})')
+            check(shown == 1 and w_s[0] == w_before and not w_s[1], f'a hidden row comes back to its own place when GUS unlinks the story from its parent ({shown}, {w_s}, was {w_before})')
             # A document link added on the dashboard and later removed from the epic in GUS is reported in Pull from GUS; the dashboard link is kept until a person decides (user, 8 Dec 2026).
             doc1 = 'https://docs.google.com/document/d/MUSTdoc/edit'
             gdoc['a3QEE00000EPX001AA'] = doc1; pull(); page.click('.pl-modal-wide [data-close]'); page.wait_for_timeout(300)   # GUS agrees with the dashboard link

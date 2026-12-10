@@ -20,7 +20,8 @@ function richHtml(v, max = 30000) {
 }
 const text = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 const wsLine = (e, w) => (e.line === 'BTL' ? 'BTL' : (w.line || e.line));
-const effortOf = (e, includeBtl) => Math.round(e.workstreams.filter(w => includeBtl || wsLine(e, w) === 'ABL').reduce((a, w) => a + w.days, 0) * 100) / 100;
+// rows hidden as GUS child items (e.subs, r115.23) still count, so hiding them never lowers the epic's planned effort in GUS
+const effortOf = (e, includeBtl) => Math.round([...e.workstreams, ...(e.subs || [])].filter(w => includeBtl || wsLine(e, w) === 'ABL').reduce((a, w) => a + w.days, 0) * 100) / 100;
 const days = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n * 100) / 100, 1000) : 0; };
 const gid = v => SF_ID.test(String(v || '')) ? String(v) : '';
 /** Extra GUS epic people fields the planner can carry besides the development lead (the owner). Quality Lead is the secondary owner and reviewer. */
@@ -123,7 +124,7 @@ const STATUS = ['Planned', 'In Progress', 'Completed', 'On Hold'];
 function cleanRow(s, j) {
   s = s && typeof s === 'object' ? s : {};
   return {
-      id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 255), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), wi: s.wi === true ? true : undefined, gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 255), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined
+      id: lid(s.id, j, 'w'), gusId: gid(s.gusId), gf: cleanGf(s.gf), name: text(s.name, 255), status: STATUS.includes(s.status) ? s.status : '', engIds: (Array.isArray(s.engIds) ? s.engIds : []).map(gid).filter(Boolean).slice(0, 12), engNames: (Array.isArray(s.engNames) ? s.engNames : []).slice(0, 12).map(n => text(n, 80)), priority: Number.isFinite(Number(s.priority)) && s.priority !== '' && s.priority != null ? Math.min(Math.max(Math.round(Number(s.priority)), 0), 9999) : null, engId: gid(s.engId), engName: text(s.engName, 80), days: days(s.days), line: s.line === 'ABL' || s.line === 'BTL' ? s.line : '', sprint: text(s.sprint, 60), storyId: gid(s.storyId), storyNo: text(s.storyNo, 20), wi: s.wi === true ? true : undefined, gb: s.gb && typeof s.gb === 'object' ? { name: text(s.gb.name, 255), assigneeId: text(s.gb.assigneeId, 18), days: days(s.gb.days) } : undefined, after: typeof s.after === 'string' && s.after ? text(s.after, 60) : undefined
   };
 }
 function cleanPlan(input) {
@@ -742,8 +743,8 @@ async function epicStories(sf, teamId, epicId) {
   if (!id) throw new Error('Not a GUS epic.');
   const rows = (await sf.query(`SELECT Id, Name, Subject__c, Status__c, Story_Points__c, Details__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c = '${id}' AND Parent__c = null AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 200`)).records || [];
   const kids = await childWorkIds(sf, rows.map(r => r.Id));
-  // child stories (linked under a workstream in GUS) are never offered as rows
-  return { stories: rows.filter(r => !(kids && kids.has(String(r.Id).slice(0, 15)))).map(r => ({ r, ws: isWsStory(r) })).sort((a, b) => (b.ws - a.ws)).map(({ r, ws }) => {
+  // child work items (a non-"WS:" story linked under a workstream in GUS) are never offered as rows; a "WS:" story always is
+  return { stories: rows.map(r => ({ r, ws: isWsStory(r) })).filter(({ r, ws }) => ws || !(kids && kids.has(String(r.Id).slice(0, 15)))).sort((a, b) => (b.ws - a.ws)).map(({ r, ws }) => {
     const m = /\(planned ([\d.]+) days\)/.exec(r.Details__c || '');
     return { id: r.Id, no: r.Name || '', ws, name: String(r.Subject__c || '').replace(/^WS:\s*/i, '').trim(), status: r.Status__c || '', assigneeId: r.Assignee__c || '', assigneeName: (r.Assignee__r && r.Assignee__r.Name) || '', days: m ? Number(m[1]) || 0 : Number(r.Story_Points__c) || 0 };
   }) };
@@ -1596,4 +1597,4 @@ async function assignBacklog(sf, teamId, input) {
   return { results: out };
 }
 
-module.exports = { editPlan, planEdits, compactPlan, applyPatch, mergeChange, savePlanChange, __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, withOutcomeDesc, descHead, epicDescription, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };
+module.exports = { effortOf, editPlan, planEdits, compactPlan, applyPatch, mergeChange, savePlanChange, __resetCommon: () => { hrpCache.v = null; hrpCache.t = 0; }, planChanges, listBacklog, resolveItems, reportItems, assignBacklog, moveProject, moveWorkstream, epicDescriptionHtml, adoptEpic, richHtml, teamName, syncWorkstreams, withOutcome, outcomeOf, fiscalQuarter, refreshEpics, saveSmartGoal, generateSmartGoal, withSmartGoal, withOutcomeDesc, descHead, epicDescription, epicWorkstreams, epicStories, epicLeads, deleteEpic, deleteWorkstream, programProjects, importV2mom, resolveProgram, teamProgram, getPlan, savePlan, getRefs, commitPlan, createProject, deleteProject, createEpic, listEpics, findEpics, createWorkstream, syncEpics, review, cleanPlan };

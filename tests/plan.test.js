@@ -207,17 +207,17 @@ test('refreshEpics returns project title/program, epic priority/points/SMART goa
 });
 test('child stories (linked under a workstream in GUS) are tagged child on Pull and never offered on import; a failed child read is reported (r115.23)',async()=>{
   const EP='a0XEE00000EPC0001A',W1='a07EE00000S0001AAA',W2='a07EE00000S0002AAA',W3='a07EE00000S0003AAA';let fail=false;
-  const rows=[{Id:W1,Name:'W-1',Subject__c:'WS: Parent',Epic__c:EP,Status__c:'New',Story_Points__c:0},{Id:W2,Name:'W-2',Subject__c:'Child of W-1',Epic__c:EP,Status__c:'New',Story_Points__c:2},{Id:W3,Name:'W-3',Subject__c:'Top level story',Epic__c:EP,Status__c:'New',Story_Points__c:1}];
+  const W4='a07EE00000S0004AAA',rows=[{Id:W1,Name:'W-1',Subject__c:'WS: Parent',Epic__c:EP,Status__c:'New',Story_Points__c:0},{Id:W2,Name:'W-2',Subject__c:'Child of W-1',Epic__c:EP,Status__c:'New',Story_Points__c:2},{Id:W3,Name:'W-3',Subject__c:'Top level story',Epic__c:EP,Status__c:'New',Story_Points__c:1},{Id:W4,Name:'W-4',Subject__c:'WS: Nested workstream',Epic__c:EP,Status__c:'New',Story_Points__c:1}];
   const sf={async query(q){
-      if(/FROM ADM_Parent_Work__c/.test(q)){if(fail)throw new Error('no access');assert.match(q,/Child_Work__c IN \(/);return {records:q.includes(W2)?[{Child_Work__c:W2}]:[]};}
+      if(/FROM ADM_Parent_Work__c/.test(q)){if(fail)throw new Error('no access');assert.match(q,/Child_Work__c IN \(/);return {records:[W2,W4].filter(w=>q.includes(w)).map(w=>({Child_Work__c:w}))};}
       if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};
       if(/FROM ADM_Epic__c WHERE Id IN/.test(q))return {records:[{Id:EP,Name:'E'}]};
       if(/FROM ADM_Work__c WHERE Epic__c/.test(q))return {records:/WS: %/.test(q)?rows.slice(0,1):rows};
       return {records:[]};}};
   const r=await plan.refreshEpics(sf,T,[EP]);
   assert.equal(r.childOk,true);
-  assert.deepEqual(r.stories[EP].map(x=>[x.gusId,!!x.child]),[[W1,false],[W2,true],[W3,false]],'the child story is listed (so it is never taken as gone) and tagged child');
-  const s=await plan.epicStories(sf,T,EP);assert.deepEqual(s.stories.map(x=>x.id),[W1,W3],'importing an epic never offers its child stories');
+  assert.deepEqual(r.stories[EP].map(x=>[x.gusId,!!x.child,x.ws]),[[W1,false,true],[W2,true,false],[W3,false,false],[W4,true,true]],'the child story is listed (so it is never taken as gone) and tagged child');
+  const s=await plan.epicStories(sf,T,EP);assert.deepEqual(s.stories.map(x=>x.id).sort(),[W1,W3,W4].sort(),'importing an epic never offers its child work items; a "WS:" story is always offered, even under another story');
   fail=true;const r2=await plan.refreshEpics(sf,T,[EP]);assert.equal(r2.childOk,false,'a failed child read is reported, so no row is moved');assert.ok(r2.stories[EP].every(x=>!x.child));
 });
 test('cleanPlan keeps hidden child rows (subs) with the row rules; the GUS delta does not count them as removed (r115.23)',()=>{
@@ -227,6 +227,12 @@ test('cleanPlan keeps hidden child rows (subs) with the row rules; the GUS delta
   const po=require('../backend/plan-ops'),next={...p,epics:[{...e,workstreams:[],subs:[...e.subs,e.workstreams[0]]}]},ops=po.diffOps(p,next);
   assert.deepEqual(ops.map(o=>o.o).sort(),['ef','wd'],'moving a row to subs is one field edit and one row removal');
   const after=po.applyOps(JSON.parse(JSON.stringify(p)),ops);assert.deepEqual(after.epics[0].workstreams,[]);assert.ok(after.epics[0].subs.some(w=>w.id==='w1'),'the hidden row is kept in the saved plan');
+});
+test('rows hidden as child items still count in the epic effort written to GUS, so hiding never lowers Planned_Story_Points__c (r115.23)',()=>{
+  const e={line:'ABL',workstreams:[{id:'w1',days:2,line:'ABL'}],subs:[{id:'w2',days:3,line:'ABL'}]};
+  assert.equal(plan.effortOf(e,false),5);assert.equal(plan.effortOf({line:'ABL',workstreams:[{id:'w1',days:2,line:'ABL'},{id:'w2',days:3,line:'ABL'}]},false),5,'same effort before and after the row is hidden');
+  const p=plan.cleanPlan({epics:[{id:'e1',name:'E',workstreams:[],subs:[{id:'w2',name:'Child',after:'w1'},{id:'w3',name:'First',after:'^'}]}]});
+  assert.deepEqual(p.epics[0].subs.map(w=>w.after),['w1','^'],'cleanPlan keeps where a hidden row goes back');
 });
 test('createWorkstream makes a parent User Story with the R<release>_<team>_Workstream theme, idempotently',async()=>{
   const EP='a0XEE00000EPC0001A',TAG='a1TEE00000TAG0001A',log=[],themes=new Map(),assigned=new Set();let nid=0,work=null;

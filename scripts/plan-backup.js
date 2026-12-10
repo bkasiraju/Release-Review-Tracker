@@ -64,7 +64,7 @@ function restoreOps(cur, bak) {
 function loadKey(create) {
   if (fs.existsSync(KEYFILE)) return Buffer.from(fs.readFileSync(KEYFILE, 'utf8').trim(), 'hex');
   try { const hex = execFileSync('security', ['find-generic-password', '-s', KC, '-w'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); if (/^[0-9a-f]{64}$/.test(hex)) { fs.mkdirSync(LOCAL, { recursive: true }); fs.writeFileSync(KEYFILE, hex + '\n', { mode: 0o600 }); return Buffer.from(hex, 'hex'); } } catch (_) {}
-  if (!create) throw Error('No backup key: ' + path.relative(ROOT, KEYFILE) + ' (or Keychain item ' + KC + ') is missing.');
+  if (!create) throw Error('No backup key: ' + path.relative(ROOT, KEYFILE) + ' (or Keychain item ' + KC + ') is missing. Backups already exist in Git, so put the saved key back; a new key cannot read them.');
   const hex = crypto.randomBytes(32).toString('hex');
   fs.mkdirSync(LOCAL, { recursive: true }); fs.writeFileSync(KEYFILE, hex + '\n', { mode: 0o600 });
   try { execFileSync('security', ['add-generic-password', '-U', '-s', KC, '-a', process.env.USER || 'releaseiq', '-w', hex], { stdio: 'ignore' }); } catch (_) { console.log('note: could not copy the key to the Keychain'); }
@@ -96,8 +96,9 @@ async function capture() {
   return { format: FORMAT, date: today(), capturedAt: new Date().toISOString(), source: 'production GUS Apps store (read-only, sf CLI session)', teams };
 }
 async function daily() {
-  const key = loadKey(true), day = today(), rel = `${DIR}/${day}.enc`;
   syncClone();
+  // a new key is made only for the very first backup: with backups already in Git a missing key means it was lost, and a new one would split the history
+  const key = loadKey(!readIndex().backups.length), day = today(), rel = `${DIR}/${day}.enc`;
   if (process.argv.includes('--catchup') && fs.existsSync(path.join(GITDIR, rel))) { console.log(new Date().toISOString() + ' ' + rel + ' already in Git; nothing to do'); return; }
   const snap = await capture();
   if (!snap.teams.some(t => !t.error && t.plan)) throw Error('no team plan captured; nothing committed');

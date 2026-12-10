@@ -780,6 +780,8 @@ const wsNoteGone=()=>{try{return localStorage.getItem('pl-wsnote-x')==='1';}catc
 const wsEngs=w=>w.engIds&&w.engIds.length?w.engIds:(w.engId?[w.engId]:[]);
 /** Who carries a workstream's days: its own engineers, else the epic's owners (two owners = half each). */
 /** r115.22: a row is a workstream ("WS:" story, or made here, which GUS files as "WS: <name>") unless GUS says it is another work item (w.wi). The GUS epic-points placeholder is neither. */
+/* r115.23: where a hidden child row goes back. `after` is the id of the row above it when it was hidden ('^' = it was first); a neighbour that is itself still hidden is followed up the chain. -1 = append. */
+const kidSlot=(e,a)=>{for(let n=0;a&&n<1000;n++){if(a==='^')return 0;const i=e.workstreams.findIndex(y=>y.id===a);if(i>=0)return i+1;const h=(e.subs||[]).find(y=>y.id===a);a=h&&h.after;}return -1;};
 const isWi=w=>!!(w&&w.wi),isPh=w=>!!(w&&w.name==='Planned in GUS'&&!w.gusId&&!w.storyId),isWs=w=>!!w&&!isWi(w)&&!isPh(w);
 /** Workstream-column search: "WS:" lists workstreams only and "WI:" work items only, each optionally followed by text to match; plain text matches both. */
 const wsKindHit=(w,t)=>{const m=/^\s*(ws|wi)\s*:\s*(.*)$/i.exec(t||'');if(!m)return String(w.name||'').toLowerCase().includes(t);if((m[1].toLowerCase()==='ws')!==isWs(w)||(m[1].toLowerCase()==='wi'&&!isWi(w)))return false;return String(w.name||'').toLowerCase().includes(m[2].trim());};
@@ -1094,7 +1096,7 @@ window.addEventListener('beforeunload',ev=>{if(!P.plan||!P.userEdit||!/^(dirty|s
 const gusProj=e=>((P.plan&&P.plan.projects||[]).find(p=>p.id===e.projectId)||{}).gusId||'';
 // A BTL epic is not in its planned release in GUS: the dashboard keeps the release, GUS gets none, and switching back to ABL tags it again (r111).
 const gusRel=e=>e.line==='BTL'?'':(e.releaseId||'');
-const gusSnap=e=>({name:e.name||'',projectId:gusProj(e),leadId:(e.owners&&e.owners[0])||'',releaseId:gusRel(e),roles:Object.fromEntries(Object.keys(ROLES).map(k=>[k,(e.roles&&e.roles[k]&&e.roles[k].id)||''])),effort:Math.round(e.workstreams.reduce((a,w)=>a+(Number(w.days)||0),0)*100)/100,outcome:(e.outcome||'').trim(),doc:docOk(e.doc)?String(e.doc).trim():''});
+const gusSnap=e=>({name:e.name||'',projectId:gusProj(e),leadId:(e.owners&&e.owners[0])||'',releaseId:gusRel(e),roles:Object.fromEntries(Object.keys(ROLES).map(k=>[k,(e.roles&&e.roles[k]&&e.roles[k].id)||''])),effort:Math.round([...e.workstreams,...(e.subs||[])].reduce((a,w)=>a+(Number(w.days)||0),0)*100)/100,outcome:(e.outcome||'').trim(),doc:docOk(e.doc)?String(e.doc).trim():''});
 // A teammate's edit that arrived by merge is synced to GUS by their browser: mark it as already sent here, so ten open copies do not all write it again.
 function adoptGs(oldBase,mine,saved){try{if(!P.gsnap)snapGus();const ob=new Map(((oldBase&&oldBase.epics)||[]).map(e=>[e.id,e])),mm=new Map(((mine&&mine.epics)||[]).map(e=>[e.id,e]));
   for(const e of (saved.epics||[])){if(!e.gusId)continue;const b=ob.get(e.id),m=mm.get(e.id);if(!b||!m)continue;const bj=JSON.stringify(gusSnap(b)),sj=JSON.stringify(gusSnap(e));
@@ -1470,10 +1472,10 @@ async function refreshFromGusRun0(btn,auto,dry){
     /* r115.23 (user, 10 Dec 2026): a story linked under a workstream in GUS (a child item) is not a plan row. Its row moves quietly to e.subs: hidden from the grid,
        counts, capacity and exports but kept in the saved plan, and moved back if GUS unlinks it. A child story is never added. */
     const ofEpic=m=>(m&&(m[e.gusId]||m[Object.keys(m).find(k=>k15(k)===k15(e.gusId))||'']))||[],gAll=[...ofEpic(r.stories),...ofEpic(r.workstreams)];
-    const kids=new Set(gAll.filter(x=>x.child).map(x=>k15(x.gusId))),rk=x=>k15(x.storyId||x.gusId);
-    if(!dry){if(kids.size){const out=e.workstreams.filter(x=>rk(x)&&kids.has(rk(x)));if(out.length){e.workstreams=e.workstreams.filter(x=>!out.includes(x));e.subs=(e.subs||[]).concat(out);gfDirty=true;kidMoved=true;}}
+    const kids=new Set(gAll.filter(x=>x.child&&x.ws===false).map(x=>k15(x.gusId))),rk=x=>k15(x.storyId||x.gusId);
+    if(!dry){if(kids.size){const out=e.workstreams.filter(x=>rk(x)&&kids.has(rk(x)));if(out.length){out.forEach(x=>{const i=e.workstreams.indexOf(x);x.after=i>0?e.workstreams[i-1].id:'^';});e.workstreams=e.workstreams.filter(x=>!out.includes(x));e.subs=(e.subs||[]).concat(out);gfDirty=true;kidMoved=true;}}
       if(r.childOk&&e.subs&&e.subs.length){const known=new Set(gAll.map(x=>k15(x.gusId))),back=e.subs.filter(x=>known.has(rk(x))&&!kids.has(rk(x)));
-        if(back.length){e.subs=e.subs.filter(x=>!back.includes(x));e.workstreams=e.workstreams.concat(back);if(!e.subs.length)delete e.subs;gfDirty=true;kidMoved=true;}}}
+        if(back.length){back.forEach(x=>{const at=kidSlot(e,x.after);delete x.after;if(at<0)e.workstreams.push(x);else e.workstreams.splice(at,0,x);});e.subs=e.subs.filter(x=>!back.includes(x));if(!e.subs.length)delete e.subs;gfDirty=true;kidMoved=true;}}}
     const cur=pl.projects.find(p=>p.id===e.projectId),pn=cur?cur.name:'—',rn=e.releaseName||(P.refs&&P.refs.releases.find(x=>x.id===e.releaseId)||{}).name||'—',who=e.name||'(unnamed)';
     if(g.gf&&mirrorGf(e,g.gf))gfDirty=true;
     if(g.name&&g.name!==e.name)ch.push({e,who,f:'name',label:'Epic name',from:e.name||'—',to:g.name,g});
@@ -1533,7 +1535,7 @@ async function refreshFromGusRun0(btn,auto,dry){
        else addNew(e,who,'wnews',newLbl(st),st);}}}
   {const moved=new Set(ch.filter(c=>c.f==='wmove').map(c=>c.w));ch=ch.filter(c=>!(c.f==='wgone'&&moved.has(c.w)));}
   if(gfDirty)queueSave();
-  if(kidMoved)requestAnimationFrame(()=>{if(P.el&&P.el.isConnected&&P.plan===pl)draw();}); // rows hidden or shown again (r115.23)
+  if(kidMoved)requestAnimationFrame(()=>{if(P.el&&P.el.isConnected&&P.plan===pl)drawKeep();}); // rows hidden or shown again (r115.23)
   const applyIdx=on=>{let n=0;const touched=new Set();
     ch.forEach((c,i)=>{if(!on.has(i))return;const e=c.e,g=c.g,w=c.w,gw=c.gw;n++;
       if(c.f==='pname'){const old=c.p.name||'';if(!c.p.short||c.p.short===shortProj(old))c.p.short=shortProj(g.name);c.p.name=g.name;}
