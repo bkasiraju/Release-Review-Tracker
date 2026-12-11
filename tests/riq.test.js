@@ -168,3 +168,11 @@ test('planned effort (user, 11 Dec 2026): the planner sync (gusEff), the Save to
   assert.equal(de && de.evidence.plannedEffort, undefined, 'GUS equal to what the sync sends is not drift');
   assert.equal(gusEff({ line: 'BTL', workstreams: e.workstreams, subs: e.subs }), 17.75, 'a BTL epic keeps all its days');
 });
+
+test('planned effort (review r115.30): a BTL epic never gets an effort card (drift-epic is ABL-only), and Save to GUS with BTL included sends all its days, like gusEff', () => {
+  const planner = require('../backend/plan');
+  const setBtl = pts => { const p = plan(); Object.assign(p.epics[0], { line: 'BTL', workstreams: [{ id: 'a', name: 'a', days: 2, line: 'BTL', engIds: ['005EE00000ENG01'] }, { id: 'b', name: 'b', days: 3, line: 'BTL', engIds: ['005EE00000ENG01'] }], subs: [{ id: 'k', days: 1, line: 'BTL' }] });
+    const g = gusRows(); g.epics.get('a3QEE00000EPX00').Planned_Story_Points__c = pts; return hygiene(p, g, { now: NOW, hasMonth }).findings.filter(f => f.rule === 'drift-epic'); };
+  for (const pts of [6, 0]) assert.deepEqual(setBtl(pts), [], 'no planned-effort card for a BTL epic (GUS ' + pts + ')');
+  assert.equal(planner.effortOf({ line: 'BTL', workstreams: [{ days: 2 }, { days: 3 }], subs: [{ days: 1 }] }, true), 6);
+});
