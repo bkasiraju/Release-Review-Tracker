@@ -1109,7 +1109,10 @@ window.addEventListener('beforeunload',ev=>{if(!P.plan||!P.userEdit||!/^(dirty|s
 const gusProj=e=>((P.plan&&P.plan.projects||[]).find(p=>p.id===e.projectId)||{}).gusId||'';
 // A BTL epic is not in its planned release in GUS: the dashboard keeps the release, GUS gets none, and switching back to ABL tags it again (r111).
 const gusRel=e=>e.line==='BTL'?'':(e.releaseId||'');
-const gusSnap=e=>({name:e.name||'',projectId:gusProj(e),leadId:(e.owners&&e.owners[0])||'',releaseId:gusRel(e),roles:Object.fromEntries(Object.keys(ROLES).map(k=>[k,(e.roles&&e.roles[k]&&e.roles[k].id)||''])),effort:Math.round([...e.workstreams,...(e.subs||[])].reduce((a,w)=>a+(Number(w.days)||0),0)*100)/100,outcome:(e.outcome||'').trim(),doc:docOk(e.doc)?String(e.doc).trim():''});
+// Planned effort sent to GUS (user, 11 Dec 2026): an ABL epic sends its ABL workstreams plus its ABL child items (hidden rows keep their days: in GUS the
+// workstream they sit under usually has none), never BTL rows. The backend Save to GUS review (effortOf(e,false)) and hygiene count the same. A BTL epic keeps all its days.
+const gusEff=e=>{const abl=e.line!=='BTL';return Math.round([...e.workstreams,...(e.subs||[])].filter(w=>!abl||(w.line||e.line)==='ABL').reduce((a,w)=>a+(Number(w.days)||0),0)*100)/100;};
+const gusSnap=e=>({name:e.name||'',projectId:gusProj(e),leadId:(e.owners&&e.owners[0])||'',releaseId:gusRel(e),roles:Object.fromEntries(Object.keys(ROLES).map(k=>[k,(e.roles&&e.roles[k]&&e.roles[k].id)||''])),effort:gusEff(e),outcome:(e.outcome||'').trim(),doc:docOk(e.doc)?String(e.doc).trim():''});
 // A teammate's edit that arrived by merge is synced to GUS by their browser: mark it as already sent here, so ten open copies do not all write it again.
 function adoptGs(oldBase,mine,saved){try{if(!P.gsnap)snapGus();const ob=new Map(((oldBase&&oldBase.epics)||[]).map(e=>[e.id,e])),mm=new Map(((mine&&mine.epics)||[]).map(e=>[e.id,e]));
   for(const e of (saved.epics||[])){if(!e.gusId)continue;const b=ob.get(e.id),m=mm.get(e.id);if(!b||!m)continue;const bj=JSON.stringify(gusSnap(b)),sj=JSON.stringify(gusSnap(e));
@@ -2912,7 +2915,7 @@ function sgEvidence(f){
   if(f.rule==='monthly-draft'){const xs=ev.evidence||[];return xs.length?`<details class="pl-sg-evd"><summary>From ${xs.length} work item${xs.length===1?'':'s'} that moved in ${esc(ev.month||'')}</summary><ul>${xs.map(x=>`<li>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.label)} ↗</a>`:esc(x.label)}</li>`).join('')}</ul></details>`:'';}
   if(/^drift-/.test(f.rule)){
     const pairs=Object.entries(ev).filter(([,v])=>v&&typeof v==='object'&&!Array.isArray(v)&&('dashboard' in v||'gus' in v));
-    return pairs.map(([k,v])=>`<span class="pl-sg-kv"><b>${esc(SG_LBL[k]||k)}</b> Dashboard: ${esc(sgVal(v.dashboard))}${v.dashboardWithBtl!=null&&v.dashboardWithBtl!==v.dashboard?` (${esc(sgVal(v.dashboardWithBtl))} with BTL)`:''}${v.toGus!=null&&v.toGus!==v.dashboard&&v.toGus!==v.dashboardWithBtl?` (${esc(sgVal(v.toGus))} with BTL and child items: what Save to GUS sends)`:''} · GUS: ${esc(sgVal(v.gus))}</span>`);
+    return pairs.map(([k,v])=>`<span class="pl-sg-kv"><b>${esc(SG_LBL[k]||k)}</b> Dashboard: ${esc(sgVal(v.dashboard))}${v.dashboardWithBtl!=null&&v.dashboardWithBtl!==v.dashboard?` (${esc(sgVal(v.dashboardWithBtl))} with BTL)`:''}${v.toGus!=null&&v.toGus!==v.dashboard?` (${esc(sgVal(v.toGus))} with child items: what Save to GUS sends)`:''} · GUS: ${esc(sgVal(v.gus))}</span>`);
   }
   return [sgSide('Dashboard',ev.dashboard),sgSide('GUS',ev.gus)].filter(Boolean).map(esc);
 }

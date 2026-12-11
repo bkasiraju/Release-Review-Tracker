@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 d = json.loads(r.request.post_data or '{}'); a = d.get('action')
                 if a == 'suggest-list' and on:
                     ev = lambda **k: {'key': k['key'], 'rule': 'drift-epic', 'severity': 'high', 'what': 'differs from GUS', 'epic': {'id': k['e'], 'name': k['n'], 'gusId': k['g'], 'link': ''}, 'workstream': None, 'evidence': k['ev'], 'proposal': {'action': 'Open Pull from GUS / Save to GUS'}}
-                    fs = [ev(key='k-eff', e='ee1', n='Effort epic', g='a3QEE00000EFF001AA', ev={'plannedEffort': {'dashboard': 5, 'gus': 0, 'dashboardWithBtl': 6, 'toGus': 7}}),
+                    fs = [ev(key='k-eff', e='ee1', n='Effort epic', g='a3QEE00000EFF001AA', ev={'plannedEffort': {'dashboard': 5, 'gus': 0, 'dashboardWithBtl': 6, 'toGus': 6}}),
                           ev(key='k-mix', e='ee2', n='Mixed epic', g='a3QEE00000EFF002AA', ev={'plannedEffort': {'dashboard': 2, 'gus': 0}, 'name': {'dashboard': 'Mixed epic', 'gus': 'Old name'}})]
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'month': '2026-12', 'findings': fs, 'counts': {}, 'hidden': 0, 'hiddenList': [], 'skipped': []}})); return
                 if a == 'plan-sync-epics' and down: r.abort(); return   # GUS unreachable: the doc edit below stays pending
@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp:
             pg.route('**/*handler*', route); pg.route('https://avatars.slack-edge.com/**', lambda r: r.abort())
             pg.goto(base + '/#/plan'); pg.wait_for_timeout(1500); pg.evaluate("Hub.go('plan')"); pg.wait_for_selector('.pl-grid', timeout=15000)
             pg.evaluate("""async()=>{const t=Hub.team.Id,g=await Hub.call('plan-get',{teamId:t}),pl=g.plan;if(!pl.projects.length)pl.projects=[{id:'p1',name:'M1: Baseline'}];const pid=pl.projects[0].id;
-              pl.epics=[{id:'ee1',gusId:'a3QEE00000EFF001AA',projectId:pid,name:'Effort epic',line:'ABL',workstreams:[{id:'ew1',name:'A',days:2,line:"ABL"},{id:'ew2',name:'B',days:3,line:"ABL"},{id:'ew5',name:'Later',days:1,line:"BTL"}],subs:[{id:'ek1',name:'Child',days:1,storyId:'a07EE00000KID01AAA'}]},
+              pl.epics=[{id:'ee1',gusId:'a3QEE00000EFF001AA',projectId:pid,name:'Effort epic',line:'ABL',workstreams:[{id:'ew1',name:'A',days:2,line:"ABL"},{id:'ew2',name:'B',days:3,line:"ABL"},{id:'ew5',name:'Later',days:1,line:"BTL"}],subs:[{id:'ek1',name:'Child',days:1,line:"ABL",storyId:'a07EE00000KID01AAA'},{id:'ek2',name:'BTL child',days:4,line:"BTL",storyId:'a07EE00000KID02AAA'}]},
                         {id:'ee2',gusId:'a3QEE00000EFF002AA',projectId:pid,name:'Mixed epic',line:'ABL',workstreams:[{id:'ew3',name:'C',days:2,line:"ABL"}]},
                         {id:'ee3',gusId:'a3QEE00000EFF003AA',projectId:pid,name:'Other epic',line:'ABL',workstreams:[{id:'ew4',name:'D',days:7,line:"ABL"}]}];
               await Hub.call('plan-save',{teamId:t,plan:pl,revision:g.revision});}""")
@@ -61,9 +61,9 @@ with tempfile.TemporaryDirectory() as tmp:
             st = pg.evaluate("(document.querySelector('.pl-modal.pl-inbx [data-sg-item=\"k-eff\"] .pl-sg-st')||{}).textContent||''")
             ids = [x.get('gusId') for x in sent]; got = next((x for x in sent if x.get('gusId') == 'a3QEE00000EFF001AA'), {})
             card = pg.evaluate("(document.querySelector('.pl-modal.pl-inbx [data-sg-item=\"k-eff\"]')||{}).textContent||''")
-            check('7 with BTL and child items' in card, f'the card shows what Save to GUS sends when it differs from the ABL total ({card[:200]!r})')
-            check('Done: GUS planned effort is now 7' in st and ids == ['a3QEE00000EFF001AA'] and got.get('effort') == 7 and got.get('doc') == doc,
-                  f'approving sends only that epic, with the effort the epic sync always sends (7: ABL, BTL and child days) and the doc link edit that had not reached GUS yet, and says Done ({st!r}; sent {ids}; effort {got.get("effort")}; doc {got.get("doc")})')
+            check('6 with child items' in card, f'the card shows what Save to GUS sends when it differs from the ABL total ({card[:200]!r})')
+            check('Done: GUS planned effort is now 6' in st and ids == ['a3QEE00000EFF001AA'] and got.get('effort') == 6 and got.get('doc') == doc,
+                  f'approving sends only that epic, with the effort the epic sync always sends (6: ABL workstreams 5 + ABL child 1; the BTL workstream and BTL child are not counted, user 11 Dec 2026) and the doc link edit that had not reached GUS yet, and says Done ({st!r}; sent {ids}; effort {got.get("effort")}; doc {got.get("doc")})')
             check(not errs, f'no page errors ({errs[:1]})')
             b.close()
     finally:

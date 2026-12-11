@@ -116,10 +116,10 @@ test('hygiene: unreadable GUS records and completed epics', () => {
   assert.ok(r.findings.some(f => f.rule === 'gus-missing' && !f.workstream && f.epic.id === 'e1'));
 });
 
-test('hygiene: GUS points that match the total with BTL workstreams are not drift', () => {
-  const p = plan(); p.epics[0].workstreams.push({ id: 'w9', name: 'Later', days: 2, line: 'BTL', engIds: ['005EE00000ENG01'] });
-  const de = hygiene(p, gusRows(), { now: NOW, hasMonth }).findings.find(f => f.rule === 'drift-epic');
-  assert.equal(de.evidence.plannedEffort, undefined);
+test('hygiene (user, 11 Dec 2026): GUS planned effort counts ABL work only, so GUS points that include a BTL workstream are drift', () => {
+  const p = plan(); p.epics[0].workstreams.push({ id: 'w9', name: 'Later', days: 2, line: 'BTL', engIds: ['005EE00000ENG01'] });   // 3 ABL + 2 BTL = GUS 5
+  const pe = hygiene(p, gusRows(), { now: NOW, hasMonth }).findings.find(f => f.rule === 'drift-epic').evidence.plannedEffort;
+  assert.equal(pe.dashboard, 3); assert.equal(pe.dashboardWithBtl, 5); assert.equal(pe.toGus, 3); assert.equal(pe.gus, 5);
 });
 
 test('hygiene: a BTL epic still tagged to a GUS planned release is flagged with both values', () => {
@@ -145,10 +145,26 @@ test('linkedIds, prevMonth and the plan view', () => {
   assert.equal(v.epics[1].workstreams[0].line, 'BTL');
 });
 
-test('hygiene (r115.29): GUS points that match what Save to GUS sends (every workstream and hidden child item) are not drift; otherwise the card says what would be sent', () => {
-  const p = plan(); p.epics[0].subs = [{ id: 'k1', name: 'Child', days: 2, storyId: 'a07EE00000KID01AAA' }];   // 3 ABL days + 2 child days = GUS 5
+test('hygiene (r115.29, 11 Dec 2026): GUS points that match what Save to GUS sends (ABL workstreams and ABL hidden child items) are not drift; otherwise the card says what would be sent', () => {
+  const p = plan(); p.epics[0].subs = [{ id: 'k1', name: 'Child', days: 2, line: 'ABL', storyId: 'a07EE00000KID01AAA' }, { id: 'k2', name: 'BTL child', days: 4, line: 'BTL', storyId: 'a07EE00000KID02AAA' }];   // 3 ABL + 2 ABL child = GUS 5; the BTL child is not counted
   assert.equal(hygiene(p, gusRows(), { now: NOW, hasMonth }).findings.find(f => f.rule === 'drift-epic').evidence.plannedEffort, undefined);
   p.epics[0].subs[0].days = 1;
   const pe = hygiene(p, gusRows(), { now: NOW, hasMonth }).findings.find(f => f.rule === 'drift-epic').evidence.plannedEffort;
   assert.equal(pe.dashboard, 3); assert.equal(pe.gus, 5); assert.equal(pe.toGus, 4);
+});
+
+test('planned effort (user, 11 Dec 2026): the planner sync (gusEff), the Save to GUS review (effortOf) and hygiene count the same days', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../public/plan.js'), 'utf8');
+  const line = src.split('\n').find(l => l.startsWith('const gusEff='));
+  assert.ok(line, 'gusEff is defined on one line in public/plan.js');
+  const gusEff = new Function(line.replace(/^const gusEff=/, 'return ').replace(/;\s*$/, ''))();
+  const planner = require('../backend/plan');
+  const e = { line: 'ABL', workstreams: [{ id: 'a', days: 2, line: 'ABL' }, { id: 'b', days: 3.25, line: 'ABL' }, { id: 'c', days: 4, line: 'BTL' }],
+    subs: [{ id: 'k', days: 1.5, line: 'ABL' }, { id: 'kb', days: 7, line: 'BTL' }] };
+  assert.equal(gusEff(e), 6.75); assert.equal(planner.effortOf(e, false), 6.75);
+  const p = plan(); Object.assign(p.epics[0], { workstreams: e.workstreams.map(w => ({ ...w, name: w.id, engIds: ['005EE00000ENG01'] })), subs: e.subs });
+  const g = gusRows(); g.epics.get('a3QEE00000EPX00').Planned_Story_Points__c = 6.75;
+  const de = hygiene(p, g, { now: NOW, hasMonth }).findings.find(f => f.rule === 'drift-epic');
+  assert.equal(de && de.evidence.plannedEffort, undefined, 'GUS equal to what the sync sends is not drift');
+  assert.equal(gusEff({ line: 'BTL', workstreams: e.workstreams, subs: e.subs }), 17.75, 'a BTL epic keeps all its days');
 });

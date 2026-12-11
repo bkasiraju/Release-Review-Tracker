@@ -79,9 +79,10 @@ function hygiene(plan, gus, opts = {}) {
       if (String(ge.Name || '').trim() !== String(e.name || '').trim()) diffs.name = { dashboard: e.name, gus: ge.Name };
       if (e.releaseId && ge.Planned_Release__c && id15(ge.Planned_Release__c) !== id15(e.releaseId)) diffs.plannedRelease = { dashboard: e.releaseName || e.releaseId, gus: (ge.Planned_Release__r && ge.Planned_Release__r.Name) || ge.Planned_Release__c };
       const eff = effortOf(e), pts = ge.Planned_Story_Points__c == null ? null : r2(ge.Planned_Story_Points__c);
-      const all = r2((e.workstreams || []).reduce((a, w) => a + (Number(w.days) || 0), 0));   // Save to GUS can include BTL workstreams; a match with that total is not drift
-      const sent = r2([...(e.workstreams || []), ...(e.subs || [])].reduce((a, w) => a + (Number(w.days) || 0), 0));   // what Save to GUS sends (r115.29): every workstream and hidden child item
-      if (pts !== null && eff !== pts && all !== pts && sent !== pts) diffs.plannedEffort = { dashboard: eff, gus: pts, dashboardWithBtl: all, toGus: sent, unit: 'days (ABL workstreams) vs GUS planned story points' };
+      const all = r2((e.workstreams || []).reduce((a, w) => a + (Number(w.days) || 0), 0));   // shown on the card only (dashboardWithBtl); since 11 Dec 2026 a GUS value equal to it is drift
+      // what Save to GUS sends (user, 11 Dec 2026): ABL workstreams plus ABL hidden child items, never BTL rows. A GUS value that includes BTL days is drift.
+      const sent = r2([...(e.workstreams || []), ...(e.subs || [])].filter(w => wsLine(e, w) === 'ABL').reduce((a, w) => a + (Number(w.days) || 0), 0));
+      if (pts !== null && sent !== pts) diffs.plannedEffort = { dashboard: eff, gus: pts, dashboardWithBtl: all, toGus: sent, unit: 'days (ABL workstreams) vs GUS planned story points' };
       if (pj && pj.gusId && ge.Project__c && id15(pj.gusId) !== id15(ge.Project__c)) diffs.project = { dashboard: pj.name, gus: (ge.Project__r && ge.Project__r.Name) || ge.Project__c };
       if (Object.keys(diffs).length) add('drift-epic', e, null, `“${e.name}” differs from GUS: ${Object.keys(diffs).join(', ')}`, diffs, { action: 'Open Pull from GUS / Save to GUS in the planner and choose, per field, which side is right' });
     }
