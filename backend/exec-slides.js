@@ -18,26 +18,52 @@ function latestUpdate(raw){
   try{const secs=(parseComments(txt,new Date().getFullYear()).sections||[]).filter(x=>x&&x.text&&x.text.trim()),last=secs.slice().sort((a,b)=>String(b.effectiveMonth||b.month||'').localeCompare(String(a.effectiveMonth||a.month||'')))[0];if(last)return clip(last.text,900);}catch(_){/* fall through */}
   return clip(plainText(txt),900);
 }
+/** A release name holds the release number as its own number ("268 - CARE", "[268] Scale Center", "GCP BDS-268"), not inside another (2680, 1268). */
+const relHas=(name,n)=>new RegExp('(^|[^0-9])'+n+'([^0-9]|$)').test(String(name||''));
+const DONE=/^(closed|completed|fixed)/i,MOVING=/in progress|code review|ready for review|qa in progress|waiting|triaged|integrate|pending release|qa complete/i;
+/** Work-item evidence of one epic: counts, the latest closed titles and what is in progress (newest first; titles only, no people). */
+function workOf(list){
+  list=list||[];if(!list.length)return null;
+  const done=list.filter(w=>DONE.test(w.Status__c||'')),moving=list.filter(w=>!DONE.test(w.Status__c||'')&&MOVING.test(w.Status__c||''));
+  const t=w=>clip(plainText(w.Subject__c||'').replace(/^\s*(?:WS|WI)\s*:\s*/i,''),140);
+  return {total:list.length,closed:done.length,inProgress:moving.length,closedTitles:[...new Set(done.map(t).filter(Boolean))].slice(0,5),openTitles:[...new Set(moving.map(t).filter(Boolean))].slice(0,3)};
+}
 async function source({sf,store,planner},b){
   const teamId=String(b&&b.teamId||''),wins=String(b&&b.wins||''),plans=String(b&&b.plans||'');
   if(!SF_ID.test(teamId))throw Error('Unknown team.');if(!REL.test(wins)||!REL.test(plans))throw Error('Releases must be three digits, e.g. 266 and 268.');
-  const rel=await rows(sf,`SELECT Id, Name FROM ADM_Planned_Release__c WHERE Team__c = '${teamId}' AND (Name LIKE '% ${wins}' OR Name LIKE '% ${plans}') LIMIT 50`);
-  const winRel=rel.filter(r=>r.Name.endsWith(' '+wins)),planRel=rel.filter(r=>r.Name.endsWith(' '+plans));
+  // The release number may sit anywhere in the name (user, 13 Dec 2026): "MQ 266", "268 - CARE", "GCP BDS-268", "[268] Scale Center",
+  // "Warden AIOps Platform 266 Planned Release". Matching only names ending in " 266" left 6 teams with no slide content.
+  const rel=await rows(sf,`SELECT Id, Name FROM ADM_Planned_Release__c WHERE Team__c = '${teamId}' AND (Name LIKE '%${wins}%' OR Name LIKE '%${plans}%') LIMIT 50`);
+  const winRel=rel.filter(r=>relHas(r.Name,wins)),planRel=rel.filter(r=>relHas(r.Name,plans));
   let epics=[];
   if(winRel.length)epics=await rows(sf,`SELECT Id, Name, toLabel(Health__c), Priority__c, Epic_Health_Comments__c, Path_to_Green__c, Project__r.Name, Planned_Release__r.Name FROM ADM_Epic__c WHERE Planned_Release__c IN (${winRel.map(r=>`'${r.Id}'`).join(',')}) ORDER BY Priority__c NULLS LAST, Name LIMIT 60`);
   // Saved AI summaries, 8 reads at a time (GUS Apps rate-limits bursts; the whole request must finish inside 25 s).
   const summaries=new Array(epics.length).fill(null);let at=0;
   const t0=Date.now();let skipped=0,readErrors=0;
   await Promise.all(Array.from({length:Math.min(8,epics.length)},async()=>{while(at<epics.length){if(Date.now()-t0>12000){skipped=epics.length-at;at=epics.length;break;}const k=at++;try{const d=await store.get('settings','eas-'+epics[k].Id.slice(0,15));if(d&&d.epicSummary&&d.epicSummary.summary)summaries[k]={...d.epicSummary.summary,generatedAt:d.epicSummary.generatedAt};}catch(_){readErrors++;}}}));
-  const winsOut=epics.map((e,i)=>{const s=summaries[i]||{};return {id:e.Id,name:e.Name||'',health:e.Health__c||'',priority:e.Priority__c||'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||'',
+  // Work items under each wins epic (read-only): what moved, for an epic with no monthly update or saved AI summary (user, 13 Dec 2026).
+  const work=new Map();let workNote='';
+  if(epics.length&&Date.now()-t0<16000)try{
+    const wi=await rows(sf,`SELECT Epic__c, Subject__c, Status__c, LastModifiedDate FROM ADM_Work__c WHERE Epic__c IN (${epics.map(e=>`'${e.Id}'`).join(',')}) AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY LastModifiedDate DESC LIMIT 3000`);
+    for(const w of wi)if(w.Epic__c){const k=String(w.Epic__c).slice(0,15);if(!work.has(k))work.set(k,[]);work.get(k).push(w);}
+  }catch(e){workNote='Work items could not be read ('+clip(e.message,120)+'); epics without an update use their GUS health only.';}
+  const winsOut=epics.map((e,i)=>{const s=summaries[i]||{};return {id:e.Id,work:workOf(work.get(String(e.Id).slice(0,15))),name:e.Name||'',health:e.Health__c||'',priority:e.Priority__c||'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||'',
     update:latestUpdate(e.Epic_Health_Comments__c),pathToGreen:clip(plainText(e.Path_to_Green__c||''),600),
     ai:summaries[i]?{headline:clip(s.headline,300),accomplishments:(s.accomplishments||[]).slice(0,6).map(x=>clip(tx(x),300)),inProgress:(s.inProgress||[]).slice(0,4).map(x=>clip(tx(x),300)),planForward:(s.planForward||[]).slice(0,4).map(x=>clip(tx(x),300)),learnings:(s.learnings||[]).slice(0,3).map(x=>clip(tx(x),300)),generatedAt:s.generatedAt||''}:null};});
   let plansOut=[],planError='';
   try{const r=await planner.getPlan(store,teamId,null,false),pl=r&&r.plan;
-    if(pl){const prj=new Map((pl.projects||[]).map(p=>[p.id,p.name||'']));plansOut=(pl.epics||[]).filter(e=>String(e.releaseName||'').trim().endsWith(' '+plans)||planRel.some(x=>String(x.Id).slice(0,15)===String(e.releaseId||'').slice(0,15)))
+    if(pl){const prj=new Map((pl.projects||[]).map(p=>[p.id,p.name||'']));plansOut=(pl.epics||[]).filter(e=>relHas(e.releaseName,plans)||planRel.some(x=>String(x.Id).slice(0,15)===String(e.releaseId||'').slice(0,15)))
       .map((e,i)=>({rank:i+1,id:e.id,gusId:e.gusId||'',name:e.name||'',smartGoal:clip(String(e.smartGoal||'').replace(/^\s*SMART Goal:\s*/i,''),500),priority:e.priority==null?'':e.priority,line:e.line==='ABL'?'ATL':'BTL',outcome:clip(e.outcome,200),project:prj.get(e.projectId)||'',release:e.releaseName||''}));}}
   catch(e){planError=clip(e.message,200);}
-  return {teamId,wins,plans,winReleases:winRel.map(r=>r.Name),planReleases:planRel.map(r=>r.Name),winsEpics:winsOut,planEpics:plansOut,planError,summaryNote:skipped||readErrors?`${skipped+readErrors} AI summar${skipped+readErrors===1?'y':'ies'} could not be read in time${readErrors?' (read errors)':''}; those epics use their GUS update only.`:''};
+  // No ReleaseIQ plan for this release (user, 13 Dec 2026: Scale Platform, Proactive Intelligence, Trust 360 plan in GUS only): use the GUS
+  // epics of the plans release, read-only, in GUS priority order. A GUS planned release holds ABL epics only (BTL epics are untagged).
+  let planFrom=plansOut.length?'plan':'';
+  if(!plansOut.length&&planRel.length)try{
+    const ge=await rows(sf,`SELECT Id, Name, Priority__c, Description__c, Project__r.Name, Planned_Release__r.Name FROM ADM_Epic__c WHERE Planned_Release__c IN (${planRel.map(r=>`'${r.Id}'`).join(',')}) ORDER BY Priority__c NULLS LAST, Name LIMIT 60`);
+    plansOut=ge.map((e,i)=>({rank:i+1,id:e.Id,gusId:e.Id,name:e.Name||'',smartGoal:clip(plainText(e.Description__c||'').replace(/^\s*SMART Goal:\s*/i,''),500),priority:e.Priority__c==null?'':e.Priority__c,line:'ATL',outcome:'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||''}));
+    if(plansOut.length)planFrom='gus';
+  }catch(e){planError=planError||clip(e.message,200);}
+  return {teamId,wins,plans,planFrom,winReleases:winRel.map(r=>r.Name),planReleases:planRel.map(r=>r.Name),winsEpics:winsOut,planEpics:plansOut,planError,workNote,summaryNote:skipped||readErrors?`${skipped+readErrors} AI summar${skipped+readErrors===1?'y':'ies'} could not be read in time${readErrors?' (read errors)':''}; those epics use their GUS update only.`:''};
 }
 
 const OK_TAG=/^(b|strong|i|em|u|br|ul|ol|li|p|div|span)$/i;
@@ -95,4 +121,4 @@ async function save(store,b,user){
   const now=await store.get('settings',k);
   return {saved:true,revision:(now&&now.revision)||(r&&r.revision)||null,updatedAt:(now&&now.updatedAt)||new Date().toISOString()};
 }
-module.exports={source,get,save,cleanHtml,cleanDeck};
+module.exports={source,get,save,cleanHtml,cleanDeck,relHas,workOf};

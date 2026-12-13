@@ -32,7 +32,8 @@
     ],
     "browser": [
       "browser_must_planner.py",
-      "browser_goto_window.py"
+      "browser_goto_window.py",
+      "browser_must_slides.py"
     ]
   },
   "goodToHave": {

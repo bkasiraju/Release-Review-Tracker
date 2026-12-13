@@ -55,3 +55,41 @@ t('V2 executive review deck keeps only its typed fields, cleaned like V1',()=>{
   a.equal(d.slides[3].kind,'x2cards');
   a.equal(x.cleanDeck({slides:[]}).format,'v1');
 });
+/* MUST (user, 13 Dec 2026): slides for 1 or many teams find the team's releases whatever the name format, and an epic with no monthly update
+   or saved AI summary is summarised from its GUS work items and their status. */
+t('release names: the number may sit anywhere, but never inside a longer number',()=>{
+  for(const n of ['MQ 268','268 - CARE','GCP BDS-268','[268] Scale Center','268 Warden AIOps Platform','Warden AIOps Platform 268 Planned Release'])a.ok(x.relHas(n,'268'),n);
+  for(const n of ['MQ 266','12680','MQ 2681','[2268] X'])a.ok(!x.relHas(n,'268'),n);
+});
+t('source: "266 - CARE" style releases are found, and an epic with no update or AI summary carries its work items',async()=>{
+  const q=[];const sf={query:async s=>{q.push(s);
+    if(/FROM ADM_Planned_Release__c/.test(s))return {records:[{Id:'aBQEE0000008aaaAAA',Name:'266 - CARE'},{Id:'aBQEE0000008bbbAAA',Name:'268 - CARE'},{Id:'aBQEE0000008cccAAA',Name:'2660 other'}]};
+    if(/FROM ADM_Epic__c/.test(s))return {records:[{Id:'a3QEE00000EP001AAA',Name:'Quiet epic',Health__c:'On Track',Epic_Health_Comments__c:''}]};
+    if(/FROM ADM_Work__c/.test(s))return {records:[{Epic__c:'a3QEE00000EP001AAA',Subject__c:'WS: Ship the cache',Status__c:'Closed'},{Epic__c:'a3QEE00000EP001AAA',Subject__c:'Tune limits',Status__c:'In Progress'},{Epic__c:'a3QEE00000EP001AAA',Subject__c:'Later',Status__c:'New'}]};
+    return {records:[]};}};
+  const store={get:async()=>null},planner={getPlan:async()=>({plan:{projects:[],epics:[{id:'e1',name:'Plan epic',releaseName:'268 - CARE',line:'ABL'},{id:'e2',name:'Other',releaseName:'270 - CARE'}]}})};
+  const r=await x.source({sf,store,planner},{teamId:TEAM,wins:'266',plans:'268'});
+  a.deepEqual(r.winReleases,['266 - CARE']);a.deepEqual(r.planReleases,['268 - CARE']);
+  a.ok(/Name LIKE '%266%'/.test(q[0]),q[0]);a.ok(/IN \('aBQEE0000008aaaAAA'\)/.test(q[1]),'only the 266 release, not 2660');
+  a.deepEqual(r.winsEpics[0].work,{total:3,closed:1,inProgress:1,closedTitles:['Ship the cache'],openTitles:['Tune limits']});
+  a.deepEqual(r.planEpics.map(e=>e.name),['Plan epic']);a.equal(r.workNote,'');
+});
+t('source: a failed work-item read is reported, and the slide still drafts from the epics',async()=>{
+  const sf={query:async s=>{if(/FROM ADM_Planned_Release__c/.test(s))return {records:[{Id:'aBQEE0000008aaaAAA',Name:'MQ 266'}]};if(/FROM ADM_Epic__c/.test(s))return {records:[{Id:'a3QEE00000EP001AAA',Name:'E'}]};if(/FROM ADM_Work__c/.test(s))throw Error('timeout');return {records:[]};}};
+  const r=await x.source({sf,store:{get:async()=>null},planner:{getPlan:async()=>null}},{teamId:TEAM,wins:'266',plans:'268'});
+  a.equal(r.winsEpics.length,1);a.equal(r.winsEpics[0].work,null);a.match(r.workNote,/Work items could not be read/);
+});
+t('source: a team with no ReleaseIQ plan for the plans release gets the GUS epics of that release as plans (user, 13 Dec 2026)',async()=>{
+  const q=[];const sf={query:async s=>{q.push(s);
+    if(/FROM ADM_Planned_Release__c/.test(s))return {records:[{Id:'aBQEE0000008aaaAAA',Name:'266 - Scale360'},{Id:'aBQEE0000008bbbAAA',Name:'268 - Scale360'}]};
+    if(/FROM ADM_Epic__c/.test(s)&&/bbbAAA/.test(s))return {records:[{Id:'a3QEE00000PL001AAA',Name:'GUS plan epic',Priority__c:'P1',Description__c:'SMART Goal: Cut p99 by half.',Project__r:{Name:'Proj'},Planned_Release__r:{Name:'268 - Scale360'}}]};
+    return {records:[]};}};
+  const r=await x.source({sf,store:{get:async()=>null},planner:{getPlan:async()=>null}},{teamId:TEAM,wins:'266',plans:'268'});
+  a.equal(r.planFrom,'gus');a.equal(r.planEpics.length,1);
+  a.deepEqual({n:r.planEpics[0].name,g:r.planEpics[0].smartGoal,l:r.planEpics[0].line,r:r.planEpics[0].rank},{n:'GUS plan epic',g:'Cut p99 by half.',l:'ATL',r:1});
+  a.ok(q.some(s=>/FROM ADM_Epic__c WHERE Planned_Release__c IN \('aBQEE0000008bbbAAA'\)/.test(s)),'only the 268 release');
+  // a team with planner epics in the release keeps them and never reads GUS plans
+  const q2=[];const sf2={query:async s=>{q2.push(s);return /FROM ADM_Planned_Release__c/.test(s)?{records:[{Id:'aBQEE0000008bbbAAA',Name:'268 - Scale360'}]}:{records:[{Id:'a3QEE00000PL001AAA',Name:'GUS plan epic'}]};}};
+  const r2=await x.source({sf:sf2,store:{get:async()=>null},planner:{getPlan:async()=>({plan:{projects:[],epics:[{id:'e1',name:'Plan epic',releaseName:'268 - Scale360',line:'ABL'}]}})}},{teamId:TEAM,wins:'266',plans:'268'});
+  a.equal(r2.planFrom,'plan');a.deepEqual(r2.planEpics.map(e=>e.name),['Plan epic']);a.ok(!q2.some(s=>/FROM ADM_Epic__c/.test(s)));
+});
