@@ -1,9 +1,11 @@
 'use strict';
 /* Executive Slides (release readout deck).
  *   xs-source {teamId, wins:'266', plans:'268'}  evidence for one team slide (read-only):
- *     wins  = GUS epics in the team's planned release(s) named "<anything> <wins>": health, Path to Green, the latest dated update, and the
- *             latest saved AI summary (any fingerprint: the slide wants the newest text, not a cache hit)
- *     plans = planner epics whose release name ends in " <plans>", in plan order (order is never changed)
+ *     wins  = GUS epics in the team's planned release(s) whose name holds <wins> as its own number (relHas: "MQ 266", "266 - CARE",
+ *             "[266] Scale Center"): health, Path to Green, the latest dated update, the latest saved AI summary (any fingerprint: the slide
+ *             wants the newest text, not a cache hit) and `work` (workOf: what the epic's GUS work items show, for epics with no update)
+ *     plans = planner epics whose release name holds <plans>, in plan order (order is never changed); when the team has no planner
+ *             epics there, the GUS epics of that release in GUS priority order (planFrom 'gus')
  *   xs-get / xs-save {deckId, deck, revision}  the edited deck, shared with the team (ContentStore 'settings', key xs-<deckId>).
  * Two formats: V1 readout template (deck id r<wins>-<plans>) and V2 executive review (deck id v2-r<wins>-<plans>, kinds x2title/x2cards/x2issue).
  * Slide text is stored as a small HTML subset (b/strong/i/em/u/br/ul/ol/li/p/div/span, no attributes); everything else is stripped here. */
@@ -20,10 +22,13 @@ function latestUpdate(raw){
 }
 /** A release name holds the release number as its own number ("268 - CARE", "[268] Scale Center", "GCP BDS-268"), not inside another (2680, 1268). */
 const relHas=(name,n)=>new RegExp('(^|[^0-9])'+n+'([^0-9]|$)').test(String(name||''));
+// Closed without delivering (Closed - Duplicate / Defunct / No Fix ...) is never a win (review r115.31).
+const NOT_DONE=/duplicate|defunct|no fix|never|not a bug|not reproducible|won'?t fix|cancel/i;
 const DONE=/^(closed|completed|fixed)/i,MOVING=/in progress|code review|ready for review|qa in progress|waiting|triaged|integrate|pending release|qa complete/i;
 /** Work-item evidence of one epic: counts, the latest closed titles and what is in progress (newest first; titles only, no people). */
 function workOf(list){
   list=list||[];if(!list.length)return null;
+  list=list.filter(w=>!NOT_DONE.test(w.Status__c||''));if(!list.length)return null;
   const done=list.filter(w=>DONE.test(w.Status__c||'')),moving=list.filter(w=>!DONE.test(w.Status__c||'')&&MOVING.test(w.Status__c||''));
   const t=w=>clip(plainText(w.Subject__c||'').replace(/^\s*(?:WS|WI)\s*:\s*/i,''),140);
   return {total:list.length,closed:done.length,inProgress:moving.length,closedTitles:[...new Set(done.map(t).filter(Boolean))].slice(0,5),openTitles:[...new Set(moving.map(t).filter(Boolean))].slice(0,3)};
@@ -45,12 +50,13 @@ async function source({sf,store,planner},b){
   const work=new Map();let workNote='';
   if(epics.length&&Date.now()-t0<16000)try{
     const wi=await rows(sf,`SELECT Epic__c, Subject__c, Status__c, LastModifiedDate FROM ADM_Work__c WHERE Epic__c IN (${epics.map(e=>`'${e.Id}'`).join(',')}) AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY LastModifiedDate DESC LIMIT 3000`);
+    if(wi.length>=3000)workNote='Over 3000 work items: the counts cover the 3000 changed most recently only.';
     for(const w of wi)if(w.Epic__c){const k=String(w.Epic__c).slice(0,15);if(!work.has(k))work.set(k,[]);work.get(k).push(w);}
   }catch(e){workNote='Work items could not be read ('+clip(e.message,120)+'); epics without an update use their GUS health only.';}
   const winsOut=epics.map((e,i)=>{const s=summaries[i]||{};return {id:e.Id,work:workOf(work.get(String(e.Id).slice(0,15))),name:e.Name||'',health:e.Health__c||'',priority:e.Priority__c||'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||'',
     update:latestUpdate(e.Epic_Health_Comments__c),pathToGreen:clip(plainText(e.Path_to_Green__c||''),600),
     ai:summaries[i]?{headline:clip(s.headline,300),accomplishments:(s.accomplishments||[]).slice(0,6).map(x=>clip(tx(x),300)),inProgress:(s.inProgress||[]).slice(0,4).map(x=>clip(tx(x),300)),planForward:(s.planForward||[]).slice(0,4).map(x=>clip(tx(x),300)),learnings:(s.learnings||[]).slice(0,3).map(x=>clip(tx(x),300)),generatedAt:s.generatedAt||''}:null};});
-  let plansOut=[],planError='';
+  let plansOut=[],planError='';if(Date.now()-t0>=20000)planError='Plans were not read in time; generate again.';else
   try{const r=await planner.getPlan(store,teamId,null,false),pl=r&&r.plan;
     if(pl){const prj=new Map((pl.projects||[]).map(p=>[p.id,p.name||'']));plansOut=(pl.epics||[]).filter(e=>relHas(e.releaseName,plans)||planRel.some(x=>String(x.Id).slice(0,15)===String(e.releaseId||'').slice(0,15)))
       .map((e,i)=>({rank:i+1,id:e.id,gusId:e.gusId||'',name:e.name||'',smartGoal:clip(String(e.smartGoal||'').replace(/^\s*SMART Goal:\s*/i,''),500),priority:e.priority==null?'':e.priority,line:e.line==='ABL'?'ATL':'BTL',outcome:clip(e.outcome,200),project:prj.get(e.projectId)||'',release:e.releaseName||''}));}}
@@ -58,7 +64,7 @@ async function source({sf,store,planner},b){
   // No ReleaseIQ plan for this release (user, 13 Dec 2026: Scale Platform, Proactive Intelligence, Trust 360 plan in GUS only): use the GUS
   // epics of the plans release, read-only, in GUS priority order. A GUS planned release holds ABL epics only (BTL epics are untagged).
   let planFrom=plansOut.length?'plan':'';
-  if(!plansOut.length&&planRel.length)try{
+  if(!plansOut.length&&planRel.length&&!planError&&Date.now()-t0<20000)try{
     const ge=await rows(sf,`SELECT Id, Name, Priority__c, Description__c, Project__r.Name, Planned_Release__r.Name FROM ADM_Epic__c WHERE Planned_Release__c IN (${planRel.map(r=>`'${r.Id}'`).join(',')}) ORDER BY Priority__c NULLS LAST, Name LIMIT 60`);
     plansOut=ge.map((e,i)=>({rank:i+1,id:e.Id,gusId:e.Id,name:e.Name||'',smartGoal:clip(plainText(e.Description__c||'').replace(/^\s*SMART Goal:\s*/i,''),500),priority:e.Priority__c==null?'':e.Priority__c,line:'ATL',outcome:'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||''}));
     if(plansOut.length)planFrom='gus';

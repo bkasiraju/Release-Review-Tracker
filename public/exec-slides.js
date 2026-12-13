@@ -39,8 +39,8 @@ const sentencesWith=(s,re)=>String(s||'').split(/(?<=[.!?])\s+|\s*\d+\.\s+/).map
 /* ---------- drafting ---------- */
 /* Work items of an epic (user, 13 Dec 2026): when an epic has no monthly update and no saved AI summary, its GUS work items and their status say what moved. */
 const workEv=w=>w?`work items: ${w.closed} of ${w.total} closed${w.inProgress?`, ${w.inProgress} in progress`:''}${w.closedTitles.length?`; closed: ${w.closedTitles.map(x=>clip(x,90)).join('; ')}`:''}${w.openTitles.length?`; in progress: ${w.openTitles.map(x=>clip(x,90)).join('; ')}`:''}`:'';
-const workText=w=>!w||!w.total?'':w.closedTitles.length?`${w.closed} of ${w.total} work items closed, including ${w.closedTitles.slice(0,2).join('; ')}.`:`${w.inProgress||0} of ${w.total} work items in progress${w.openTitles.length?': '+w.openTitles.slice(0,2).join('; '):''}.`;
-const hasEv=e=>!!(e.ai||e.update||(e.work&&e.work.total));
+const workText=w=>!w||!(w.closed||w.inProgress)?'':w.closedTitles.length?`${w.closed} of ${w.total} work items closed, including ${w.closedTitles.slice(0,2).join('; ')}.`:`${w.inProgress||0} of ${w.total} work items in progress${w.openTitles.length?': '+w.openTitles.slice(0,2).join('; '):''}.`;
+const hasEv=e=>!!(e.ai||e.update||(e.work&&(e.work.closed||e.work.inProgress)));   // work items count as evidence only when something closed or moved (review r115.31)
 function draftNoAi(src){
   const done=e=>/complete/i.test(e.health),ok=e=>/on track|complete/i.test(e.health);
   const wins=src.winsEpics.filter(hasEv).sort((a,b)=>(done(b)-done(a))||(ok(b)-ok(a))).slice(0,5).map(e=>({lead:clip(strip(e.name),70),text:clip(e.ai&&e.ai.headline?e.ai.headline:e.update?firstSentence(e.update):workText(e.work),210)}));
@@ -79,7 +79,7 @@ async function draftTeam(t,useAi,note){
   if(!d)d=draftNoAi(src);if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);if(src.workNote)note(LABEL(t)+': '+src.workNote);
   const stats=`${src.winsEpics.length} epics in ${src.winReleases.join(', ')||'no '+S.wins+' release'} · ${src.planEpics.length} planned in ${src.planReleases.join(', ')||S.plans}${src.planFrom==='gus'?' (GUS epics: no ReleaseIQ plan for this release)':''}`;
   return {kind:'team',teamId:t.Id,title:LABEL(t),subtitle:stats,winsTitle:`${S.wins} Wins 🏆`,plansTitle:`${S.plans} Plans 🚀`,riskTitle:'Dependencies and Risks',
-    wins:li(d.wins,src.winReleases.length?`No epics with GUS evidence in ${src.winReleases.join(', ')} yet.`:`No GUS release with ${S.wins} in its name for this team.`),plans:li(d.plans,src.planReleases.length?`No planner or GUS epics in ${src.planReleases.join(', ')} yet.`:`No GUS release with ${S.plans} in its name and no planner epics for it yet.`),deps:li(d.deps.slice(0,2),'None reported in the GUS updates.'),risks:li(d.risks.slice(0,2),'None reported in the GUS updates.'),_how:how};
+    wins:li(d.wins,src.winReleases.length?`No epics with GUS evidence in ${src.winReleases.join(', ')} yet.`:`No GUS release with ${S.wins} in its name for this team.`),plans:li(d.plans,src.planError?`Plans could not be read (${src.planError}); generate again.`:src.planReleases.length?`No planner or GUS epics in ${src.planReleases.join(', ')} yet.`:`No GUS release with ${S.plans} in its name and no planner epics for it yet.`),deps:li(d.deps.slice(0,2),'None reported in the GUS updates.'),risks:li(d.risks.slice(0,2),'None reported in the GUS updates.'),_how:how};
 }
 
 /* ---------- rendering ---------- */

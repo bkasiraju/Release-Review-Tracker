@@ -93,3 +93,13 @@ t('source: a team with no ReleaseIQ plan for the plans release gets the GUS epic
   const r2=await x.source({sf:sf2,store:{get:async()=>null},planner:{getPlan:async()=>({plan:{projects:[],epics:[{id:'e1',name:'Plan epic',releaseName:'268 - Scale360',line:'ABL'}]}})}},{teamId:TEAM,wins:'266',plans:'268'});
   a.equal(r2.planFrom,'plan');a.deepEqual(r2.planEpics.map(e=>e.name),['Plan epic']);a.ok(!q2.some(s=>/FROM ADM_Epic__c/.test(s)));
 });
+t('workOf: closed without delivering (duplicate, defunct, no fix) is never counted as a win (review r115.31)',()=>{
+  const w=x.workOf([{Subject__c:'Real fix',Status__c:'Closed'},{Subject__c:'Dup',Status__c:'Closed - Duplicate'},{Subject__c:'Gone',Status__c:'Closed - Defunct'},{Subject__c:'WAD',Status__c:'Closed - No Fix - Working as Designed'},{Subject__c:'Tune',Status__c:'In Progress'}]);
+  a.deepEqual(w,{total:2,closed:1,inProgress:1,closedTitles:['Real fix'],openTitles:['Tune']});
+  a.equal(x.workOf([{Subject__c:'Dup',Status__c:'Closed - Duplicate'}]),null,'only non-delivered closes: no work evidence');
+});
+t('source: a failed plan read is reported and never replaced by GUS plans',async()=>{
+  const q=[];const sf={query:async s=>{q.push(s);return /FROM ADM_Planned_Release__c/.test(s)?{records:[{Id:'aBQEE0000008bbbAAA',Name:'268 - X'}]}:{records:[{Id:'a3QEE00000PL001AAA',Name:'GUS plan epic'}]};}};
+  const r=await x.source({sf,store:{get:async()=>null},planner:{getPlan:async()=>{throw Error('store down');}}},{teamId:TEAM,wins:'266',plans:'268'});
+  a.equal(r.planEpics.length,0);a.match(r.planError,/store down/);a.equal(r.planFrom,'');a.ok(!q.some(s=>/FROM ADM_Epic__c/.test(s)));
+});

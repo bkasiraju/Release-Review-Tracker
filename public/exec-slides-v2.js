@@ -155,7 +155,7 @@ window.XS_V2_INIT=function(ctx){
       if(e.ai&&e.ai.headline)items.push({ic:'💡',text:brief(noLine(e.ai.headline),180)});
       for(const a of (e.ai&&e.ai.accomplishments)||[])if(items.length<3)items.push({ic:'✅',text:brief(noLine(a),180)});
       if(items.length<2)for(const x of sentences(e.update))if(items.length<3&&!items.some(y=>y.text===brief(noLine(x),180)))items.push({ic:'📌',text:brief(noLine(x),180)});
-      if(!items.length&&e.work)for(const x of [ctx.workText(e.work),...(e.work.openTitles.length&&e.work.closedTitles.length?['In progress: '+e.work.openTitles.slice(0,2).join('; ')]:[])].filter(Boolean))items.push({ic:items.length?'⏳':'✅',text:brief(noLine(x),180)});   // no update or AI summary: what the GUS work items show (user, 13 Dec 2026)
+      if(!items.length&&e.work)for(const x of [ctx.workText(e.work),...(e.work.openTitles.length&&e.work.closedTitles.length?['In progress: '+e.work.openTitles.slice(0,2).join('; ')]:[])].filter(Boolean))items.push({ic:items.length||!e.work.closedTitles.length?'⏳':'✅',text:brief(noLine(x),180)});   // no update or AI summary: what the GUS work items show (user, 13 Dec 2026)
       return {tone:TONES[j%3],icon:'🎯',title:clip(strip(e.name),70),tag:'',statV:'',statL:'',body:ul(distinct(strip(e.name),items))};});
   }
   function planCardsNoAi(src){
