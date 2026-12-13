@@ -71,7 +71,7 @@ t('source: "266 - CARE" style releases are found, and an epic with no update or 
   const store={get:async()=>null},planner={getPlan:async()=>({plan:{projects:[],epics:[{id:'e1',name:'Plan epic',releaseName:'268 - CARE',line:'ABL'},{id:'e2',name:'Other',releaseName:'270 - CARE'}]}})};
   const r=await x.source({sf,store,planner},{teamId:TEAM,wins:'266',plans:'268'});
   a.deepEqual(r.winReleases,['266 - CARE']);a.deepEqual(r.planReleases,['268 - CARE']);
-  a.ok(/Name LIKE '%266%'/.test(q[0]),q[0]);a.ok(/IN \('aBQEE0000008aaaAAA'\)/.test(q[1]),'only the 266 release, not 2660');
+  a.ok(/Name LIKE '%266%'/.test(q[0]),q[0]);const qe=q.find(s=>/FROM ADM_Epic__c/.test(s));a.ok(/IN \('aBQEE0000008aaaAAA'\)/.test(qe),'only the 266 release, not 2660');
   a.deepEqual(r.winsEpics[0].work,{total:3,closed:1,inProgress:1,closedTitles:['Ship the cache'],openTitles:['Tune limits'],closedDetails:['Moves reads to the new cache tier, see ask'],openDetails:['']});
   a.ok(!JSON.stringify(r).includes('_ids'),'work item ids stay on the server');a.ok(q.some(s=>/SELECT Id, Details__c FROM ADM_Work__c WHERE Id IN \('a07EE00000WI001AAA','a07EE00000WI002AAA'\)/.test(s)),'details of the listed items only');
   a.deepEqual(r.planEpics.map(e=>e.name),['Plan epic']);a.equal(r.workNote,'');
@@ -112,4 +112,33 @@ t('AI wins: a clause that only counts work items is removed, the outcome stays (
   a.equal(noCounts('Opt-out settings are On Track with 17 of 18 work items closed; only the settings page gate remains open.'),'Opt-out settings are On Track; only the settings page gate remains open.');
   a.equal(noCounts('The PSL limit per org rose from 5 to 20, with the core work item closed.'),'The PSL limit per org rose from 5 to 20.');
   a.equal(noCounts('Customers can now opt out from Settings.'),'Customers can now opt out from Settings.');
+});
+/* MUST (user, 13 Dec 2026): "dont generate same slides for every user ... fetch the deltas everytime". GUS is read on every Generate; the AI
+   draft of a team is reused (no AI call) only while the evidence fingerprint, the prompt version and the 7-day TTL all still match. */
+t('draft cache: same evidence reuses the draft; a GUS change, a new prompt, an old draft or a partial read do not',async()=>{
+  let upd='Shipped the cache tier.',workFails=false;const mem=new Map();
+  const sf={query:async s=>{if(/FROM ADM_Planned_Release__c/.test(s))return {records:[{Id:'aBQEE0000008aaaAAA',Name:'MQ 266'}]};
+    if(/FROM ADM_Epic__c/.test(s))return {records:[{Id:'a3QEE00000EP001AAA',Name:'E',Health__c:'On Track',Epic_Health_Comments__c:upd}]};
+    if(/FROM ADM_Work__c/.test(s)){if(workFails)throw Error('timeout');return {records:[]};}return {records:[]};}};
+  const store={get:async(_,k)=>mem.get(k)||null,put:async(_,k,v,rev)=>{const o=mem.get(k);if((o?o.revision:null)!==rev)throw Error('conflict');mem.set(k,{...v,revision:String(Math.random())});return {};}};
+  const ctx={sf,store,planner:{getPlan:async()=>null}},b={teamId:TEAM,wins:'266',plans:'268',fmt:'v1',rv:'abc1'};
+  const r1=await x.source(ctx,b);a.equal(r1.complete,true);a.match(r1.fp,/^[a-f0-9]{64}$/);a.equal(r1.cached,undefined);
+  await x.draftPut(store,{...b,fp:r1.fp,draft:{wins:[{lead:'Cache tier',text:'Reads are faster.'}]}});
+  const r2=await x.source(ctx,b);a.equal(r2.fp,r1.fp,'same evidence, same fingerprint');a.deepEqual(r2.cached.draft.wins[0].lead,'Cache tier');
+  a.equal((await x.source(ctx,{...b,fmt:'v2'})).cached,undefined,'V1 and V2 drafts are separate');
+  a.equal((await x.source(ctx,{...b,rv:'abc2'})).cached,undefined,'a new prompt version writes a new draft');
+  const k=[...mem.keys()][0];mem.get(k).xsDraft.at=new Date(Date.now()-x.DRAFT_TTL-1000).toISOString();a.equal((await x.source(ctx,b)).cached,undefined,'past the TTL');
+  mem.get(k).xsDraft.at=new Date().toISOString();upd='Shipped the cache tier to all regions.';
+  const r3=await x.source(ctx,b);a.notEqual(r3.fp,r1.fp);a.equal(r3.cached,undefined,'a GUS update (the delta) means a new draft');
+  upd='Shipped the cache tier.';workFails=true;const r4=await x.source(ctx,b);a.equal(r4.complete,false);a.equal(r4.cached,undefined,'a partial read is never served from the cache');
+  for(const bad of [{...b,fp:'x'},{...b,fp:r1.fp,fmt:'v3'},{...b,fp:r1.fp,rv:'A B'},{...b,fp:r1.fp,draft:[1]},{...b,fp:r1.fp,draft:{x:'y'.repeat(70000)}}])await a.rejects(x.draftPut(store,{draft:{},...bad}));
+});
+t('GUS text on slides never names team members (user, 13 Dec 2026: no team members on slides)',()=>{const nn=x.noNames(['Ravi Kumar','Jane Doe']);
+  a.equal(nn('Ravi Kumar shipped the cache tier.'),'The team shipped the cache tier.');
+  a.equal(nn("Owner: Jane Doe. Fixed by Ravi's change."),"Fixed by the team's change.");
+  a.equal(nn('Moved reads (Jane Doe) to the cache.'),'Moved reads to the cache.');
+  a.ok(!/jdoe|@/.test(nn('Shipped it, thanks @jdoe and @[Jane Doe].')));
+  a.equal(nn('Shipped it, thanks @jdoe and Jane Doe.'),'Shipped it.','thank-you clauses go with the names');
+  a.equal(nn('Will review the Kafka plan.'),'Will review the Kafka plan.','ordinary words are kept');
+  a.equal(x.noNames([])('Ravi shipped it.'),'Ravi shipped it.','no roster: text unchanged except mentions');
 });

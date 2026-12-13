@@ -37,6 +37,21 @@ function workOf(list){
   Object.defineProperty(r,'_ids',{value:{c:c.map(w=>w.Id).filter(Boolean),o:o.map(w=>w.Id).filter(Boolean)},enumerable:false});
   return r;
 }
+/* Removes people from slide evidence: @mentions, the team members' full names, and their first names when written as a name (capitalised,
+ * not a common word). What the person did stays, told about "the team". */
+const NOT_NAME=new Set('will mark may june april august grace hope joy bill pat max art rich chase case lane dawn sky rose faith summer win wins plan plans team page sam'.split(' '));
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function noNames(names){
+  const full=[...new Set((names||[]).map(n=>String(n||'').replace(/\s+/g,' ').trim()).filter(n=>n.length>=4&&/\s/.test(n)))].sort((a,b)=>b.length-a.length);
+  const first=[...new Set(full.map(n=>n.split(' ')[0]).filter(f=>f.length>=3&&/^[A-Z][a-z]+$/.test(f)&&!NOT_NAME.has(f.toLowerCase())))];
+  const reFull=full.length?new RegExp('\\b(?:'+full.map(reEsc).join('|')+')\\b','gi'):null,reFirst=first.length?new RegExp('\\b(?:'+first.map(reEsc).join('|')+')\\b(?:\'s)?','g'):null;
+  return t=>{t=String(t==null?'':t);if(!t)return t;
+    t=t.replace(/@\[[^\]]{1,60}\]|@[A-Za-z][\w.'-]*(?:\s[A-Z][\w'-]+)?/g,'the team');
+    if(reFull)t=t.replace(reFull,'the team');if(reFirst)t=t.replace(reFirst,m=>/'s$/.test(m)?"the team's":'the team');
+    return t.replace(/\bthe team(?:\s*(?:,|&|and|\/)\s*the team)+/gi,'the team').replace(/\(\s*the team\s*\)/gi,'')
+      .replace(/\b(?:owners?|assignees?|cc|dri|poc)\s*:?\s*the team\s*[.;,]?\s*/gi,'').replace(/[,;]?\s*\b(?:thanks|thank you|kudos|shout-?outs?)\b(?:\s+to)?\s+the team\b/gi,'')   // "Owner: <name>." / "cc @x" lines say nothing once the name is gone
+      .replace(/\s+([.;,])/g,'$1').replace(/^[\s.;,:]+/,'').replace(/^the team\b/,'The team').replace(/\s{2,}/g,' ').trim();};
+}
 const detailText=h=>clip(plainText(String(h||'')).replace(/https?:\/\/\S+/g,'').replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,'').replace(/\b(?:TD|Link|Links?)\s*:\s*/gi,'').replace(/\s*[()]\s*[()]\s*/g,' '),220);
 async function source({sf,store,planner},b){
   const teamId=String(b&&b.teamId||''),wins=String(b&&b.wins||''),plans=String(b&&b.plans||'');
@@ -45,6 +60,9 @@ async function source({sf,store,planner},b){
   // "Warden AIOps Platform 266 Planned Release". Matching only names ending in " 266" left 6 teams with no slide content.
   const rel=await rows(sf,`SELECT Id, Name FROM ADM_Planned_Release__c WHERE Team__c = '${teamId}' AND (Name LIKE '%${wins}%' OR Name LIKE '%${plans}%') LIMIT 50`);
   const winRel=rel.filter(r=>relHas(r.Name,wins)),planRel=rel.filter(r=>relHas(r.Name,plans));
+  // Slides never name people (user, 13 Dec 2026): the team's GUS member names and @mentions are taken out of every text before it is sent.
+  const members=await rows(sf,`SELECT Member_Name__r.Name FROM ADM_Scrum_Team_Member__c WHERE Scrum_Team__c = '${teamId}' LIMIT 200`).catch(()=>[]);
+  const nn=noNames(members.map(m=>(m.Member_Name__r||{}).Name));
   let epics=[];
   if(winRel.length)epics=await rows(sf,`SELECT Id, Name, toLabel(Health__c), Priority__c, Description__c, Epic_Health_Comments__c, Path_to_Green__c, Project__r.Name, Planned_Release__r.Name FROM ADM_Epic__c WHERE Planned_Release__c IN (${winRel.map(r=>`'${r.Id}'`).join(',')}) ORDER BY Priority__c NULLS LAST, Name LIMIT 60`);
   // Saved AI summaries, 8 reads at a time (GUS Apps rate-limits bursts; the whole request must finish inside 25 s).
@@ -66,23 +84,50 @@ async function source({sf,store,planner},b){
     await Promise.all(parts.map(async p=>{for(const r of await rows(sf,`SELECT Id, Details__c FROM ADM_Work__c WHERE Id IN (${p.map(x=>`'${x}'`).join(',')})`))det.set(r.Id,detailText(r.Details__c));}));
   }catch(e){workNote=workNote||'Work item details could not be read ('+clip(e.message,120)+'); the slides use their titles only.';}
   for(const w of wk)if(w){w.closedDetails=w._ids.c.map(i=>det.get(i)||'');w.openDetails=w._ids.o.map(i=>det.get(i)||'');}
-  const winsOut=epics.map((e,i)=>{const s=summaries[i]||{};return {id:e.Id,work:wk[i],goal:clip(plainText(e.Description__c||'').replace(/^\s*(?:SMART Goal|Deliverables)\s*:\s*/i,''),400),name:e.Name||'',health:e.Health__c||'',priority:e.Priority__c||'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||'',
-    update:latestUpdate(e.Epic_Health_Comments__c),pathToGreen:clip(plainText(e.Path_to_Green__c||''),600),
-    ai:summaries[i]?{headline:clip(s.headline,300),accomplishments:(s.accomplishments||[]).slice(0,6).map(x=>clip(tx(x),300)),inProgress:(s.inProgress||[]).slice(0,4).map(x=>clip(tx(x),300)),planForward:(s.planForward||[]).slice(0,4).map(x=>clip(tx(x),300)),learnings:(s.learnings||[]).slice(0,3).map(x=>clip(tx(x),300)),generatedAt:s.generatedAt||''}:null};});
+  for(const w of wk)if(w){for(const k of ['closedTitles','openTitles','closedDetails','openDetails'])w[k]=w[k].map(nn);}
+  const winsOut=epics.map((e,i)=>{const s=summaries[i]||{};return {id:e.Id,work:wk[i],goal:clip(nn(plainText(e.Description__c||'').replace(/^\s*(?:SMART Goal|Deliverables)\s*:\s*/i,''),400)),name:e.Name||'',health:e.Health__c||'',priority:e.Priority__c||'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||'',
+    update:nn(latestUpdate(e.Epic_Health_Comments__c)),pathToGreen:nn(clip(plainText(e.Path_to_Green__c||''),600)),
+    ai:summaries[i]?{headline:nn(clip(s.headline,300)),accomplishments:(s.accomplishments||[]).slice(0,6).map(x=>nn(clip(tx(x),300))),inProgress:(s.inProgress||[]).slice(0,4).map(x=>nn(clip(tx(x),300))),planForward:(s.planForward||[]).slice(0,4).map(x=>nn(clip(tx(x),300))),learnings:(s.learnings||[]).slice(0,3).map(x=>nn(clip(tx(x),300))),generatedAt:s.generatedAt||''}:null};});
   let plansOut=[],planError='';if(Date.now()-t0>=20000)planError='Plans were not read in time; generate again.';else
   try{const r=await planner.getPlan(store,teamId,null,false),pl=r&&r.plan;
     if(pl){const prj=new Map((pl.projects||[]).map(p=>[p.id,p.name||'']));plansOut=(pl.epics||[]).filter(e=>relHas(e.releaseName,plans)||planRel.some(x=>String(x.Id).slice(0,15)===String(e.releaseId||'').slice(0,15)))
-      .map((e,i)=>({rank:i+1,id:e.id,gusId:e.gusId||'',name:e.name||'',smartGoal:clip(String(e.smartGoal||'').replace(/^\s*SMART Goal:\s*/i,''),500),priority:e.priority==null?'':e.priority,line:e.line==='ABL'?'ATL':'BTL',outcome:clip(e.outcome,200),project:prj.get(e.projectId)||'',release:e.releaseName||''}));}}
+      .map((e,i)=>({rank:i+1,id:e.id,gusId:e.gusId||'',name:e.name||'',smartGoal:nn(clip(String(e.smartGoal||'').replace(/^\s*SMART Goal:\s*/i,''),500)),priority:e.priority==null?'':e.priority,line:e.line==='ABL'?'ATL':'BTL',outcome:nn(clip(e.outcome,200)),project:prj.get(e.projectId)||'',release:e.releaseName||''}));}}
   catch(e){planError=clip(e.message,200);}
   // No ReleaseIQ plan for this release (user, 13 Dec 2026: Scale Platform, Proactive Intelligence, Trust 360 plan in GUS only): use the GUS
   // epics of the plans release, read-only, in GUS priority order. A GUS planned release holds ABL epics only (BTL epics are untagged).
   let planFrom=plansOut.length?'plan':'';
   if(!plansOut.length&&planRel.length&&!planError&&Date.now()-t0<20000)try{
     const ge=await rows(sf,`SELECT Id, Name, Priority__c, Description__c, Project__r.Name, Planned_Release__r.Name FROM ADM_Epic__c WHERE Planned_Release__c IN (${planRel.map(r=>`'${r.Id}'`).join(',')}) ORDER BY Priority__c NULLS LAST, Name LIMIT 60`);
-    plansOut=ge.map((e,i)=>({rank:i+1,id:e.Id,gusId:e.Id,name:e.Name||'',smartGoal:clip(plainText(e.Description__c||'').replace(/^\s*SMART Goal:\s*/i,''),500),priority:e.Priority__c==null?'':e.Priority__c,line:'ATL',outcome:'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||''}));
+    plansOut=ge.map((e,i)=>({rank:i+1,id:e.Id,gusId:e.Id,name:e.Name||'',smartGoal:nn(clip(plainText(e.Description__c||'').replace(/^\s*SMART Goal:\s*/i,''),500)),priority:e.Priority__c==null?'':e.Priority__c,line:'ATL',outcome:'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||''}));
     if(plansOut.length)planFrom='gus';
   }catch(e){planError=planError||clip(e.message,200);}
-  return {teamId,wins,plans,planFrom,winReleases:winRel.map(r=>r.Name),planReleases:planRel.map(r=>r.Name),winsEpics:winsOut,planEpics:plansOut,planError,workNote,summaryNote:skipped||readErrors?`${skipped+readErrors} AI summar${skipped+readErrors===1?'y':'ies'} could not be read in time${readErrors?' (read errors)':''}; those epics use their GUS update only.`:''};
+  const out={teamId,wins,plans,planFrom,winReleases:winRel.map(r=>r.Name),planReleases:planRel.map(r=>r.Name),winsEpics:winsOut,planEpics:plansOut,planError,workNote,summaryNote:skipped||readErrors?`${skipped+readErrors} AI summar${skipped+readErrors===1?'y':'ies'} could not be read in time${readErrors?' (read errors)':''}; those epics use their GUS update only.`:''};
+  // Draft cache (user, 13 Dec 2026: "dont generate same slides for every user ... fetch the deltas every time"): GUS is read fresh on every
+  // Generate; fp is a hash of exactly the evidence the AI sees. When it equals the fp of the last AI draft for this team, release pair and
+  // format (and the prompt version rv, and the draft is under DRAFT_TTL old), that draft comes back as `cached` and no AI call is needed.
+  // A partial read (skipped summaries, failed work or plan read) is never cached or served from the cache.
+  out.complete=!skipped&&!readErrors&&!workNote&&!planError;
+  out.fp=fpOf(out);
+  const fmt=String(b&&b.fmt||''),rv=String(b&&b.rv||'');
+  if(out.complete&&FMT.test(fmt)&&RV.test(rv))try{const c=await store.get('settings',draftKey(fmt,teamId,wins,plans));
+    if(c&&c.xsDraft&&c.xsDraft.fp===out.fp&&c.xsDraft.rv===rv&&Date.now()-Date.parse(c.xsDraft.at)<DRAFT_TTL)out.cached={draft:c.xsDraft.draft,at:c.xsDraft.at};}catch(_){/* no cache: write a new draft */}
+  return out;
+}
+const crypto=require('crypto');
+const FMT=/^v[12]$/,RV=/^[a-z0-9]{1,16}$/,FP=/^[a-f0-9]{64}$/,DRAFT_TTL=7*24*3600e3;
+const draftKey=(fmt,teamId,wins,plans)=>`xsd-${fmt}-${wins}-${plans}-${String(teamId).slice(0,15)}`;
+/** Hash of the evidence the slides are drafted from (not the notes about how it was read, which only say whether it is complete). */
+const fpOf=s=>crypto.createHash('sha256').update(JSON.stringify([s.teamId.slice(0,15),s.wins,s.plans,s.planFrom,s.winReleases,s.planReleases,s.winsEpics,s.planEpics])).digest('hex');
+/** Saves the AI draft of one team slide under the evidence fingerprint it was written from. The draft is only ever read back by the
+ *  browser, which runs it through the same checks as a fresh AI reply (parseAi / aiCards grounding, escaping), so it is stored as data. */
+async function draftPut(store,b){
+  const fmt=String(b&&b.fmt||''),teamId=String(b&&b.teamId||''),wins=String(b&&b.wins||''),plans=String(b&&b.plans||''),fp=String(b&&b.fp||''),rv=String(b&&b.rv||'');
+  if(!FMT.test(fmt)||!SF_ID.test(teamId)||!REL.test(wins)||!REL.test(plans)||!FP.test(fp)||!RV.test(rv))throw Error('Bad draft cache request.');
+  const draft=b&&b.draft;if(!draft||typeof draft!=='object'||Array.isArray(draft))throw Error('Bad draft.');
+  if(JSON.stringify(draft).length>60000)throw Error('Draft too large.');
+  const k=draftKey(fmt,teamId,wins,plans),old=await store.get('settings',k).catch(()=>null);
+  await store.put('settings',k,{id:k,xsDraft:{fp,rv,at:new Date().toISOString(),draft}},old&&old.revision!==undefined?old.revision:null);
+  return {saved:true};
 }
 
 const OK_TAG=/^(b|strong|i|em|u|br|ul|ol|li|p|div|span)$/i;
@@ -140,4 +185,4 @@ async function save(store,b,user){
   const now=await store.get('settings',k);
   return {saved:true,revision:(now&&now.revision)||(r&&r.revision)||null,updatedAt:(now&&now.updatedAt)||new Date().toISOString()};
 }
-module.exports={source,get,save,cleanHtml,cleanDeck,relHas,workOf};
+module.exports={source,get,save,draftPut,noNames,cleanHtml,cleanDeck,relHas,workOf,DRAFT_TTL};

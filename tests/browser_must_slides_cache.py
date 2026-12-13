@@ -1,0 +1,81 @@
+"""MUST (user, 13 Dec 2026): "If same teams users generate multiple copies of slides ... fetch the deltas everytime you generate the slides,
+basically dont generate same slides for every user as it's wastage of tokens have some kind of TTL or cache so that fresh updates are included".
+Every Generate reads the GUS evidence again (xs-source). A team whose evidence fingerprint did not change reuses its last AI draft (no AI
+call); a team whose evidence changed is written again; "Write fresh with AI" rewrites every team; V1 and V2 keep separate drafts.
+Fixture backend only; xs-source and the draft cache are mocked (the backend rules are in tests/exec-slides.test.js)."""
+import json, os, socket, subprocess, sys, tempfile, threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ROOT = Path(__file__).resolve().parent.parent
+fails = []
+def check(ok, what):
+    print(('PASS ' if ok else 'FAIL ') + what)
+    if not ok: fails.append(what)
+def src(team, fp):
+    return {'teamId': team, 'wins': '266', 'plans': '268', 'planError': '', 'summaryNote': '', 'workNote': '', 'planFrom': 'plan', 'complete': True, 'fp': fp,
+            'winReleases': ['T 266'], 'planReleases': ['T 268'],
+            'winsEpics': [{'id': 'a3QEE00000UPD01AAA', 'name': 'Updated epic', 'health': 'Completed', 'priority': '', 'project': '', 'release': 'T 266', 'update': 'Shipped the queue upgrade to all regions. Message delivery for every tenant now runs on the new queue with no downtime.', 'pathToGreen': '', 'goal': '', 'ai': None, 'work': None}],
+            'planEpics': [{'rank': 1, 'id': 'p2', 'gusId': '', 'name': 'Team plan epic', 'smartGoal': 'Deliver outcome.', 'priority': '', 'line': 'ATL', 'outcome': '', 'project': '', 'release': 'T 268'}]}
+V1 = {'wins': [{'lead': 'Faster queue', 'text': 'The queue upgrade now runs in all regions.'}], 'plans': [{'lead': 'Next tier', 'text': 'Deliver outcome.'}], 'dependencies': [], 'risks': []}
+V2 = {'wins': [{'theme': 'Platform', 'cards': [{'icon': '🚀', 'epic': 'Updated epic', 'title': 'Queue upgrade', 'tag': '', 'stat': {'v': '', 'l': ''}, 'bullets': [{'ic': '🚀', 'text': 'Shipped the queue upgrade to all regions, thanks @jdoe.'}]}]}], 'priorities': []}
+with tempfile.TemporaryDirectory() as tmp:
+    data = Path(tmp) / 'd.json'
+    data.write_text(subprocess.check_output(['node', '-e', 'process.stdout.write(JSON.stringify(require("./scripts/fixture").seed()))'], cwd=ROOT).decode())
+    with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
+    srv = subprocess.Popen(['node', 'server.js', '--fixture'], cwd=ROOT, env={**os.environ, 'PORT': str(port), 'CFS_FIXTURE_FILE': str(data)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        srv.stdout.readline(); threading.Thread(target=lambda: [None for _ in srv.stdout], daemon=True).start()
+        with sync_playwright() as p:
+            b = p.chromium.launch(); pg = b.new_context(viewport={'width': 1400, 'height': 1000}).new_page(); errs = []
+            pg.on('pageerror', lambda e: errs.append(str(e)))
+            fps, cache, reads, puts = {}, {}, [], []
+            def route(r):
+                d = json.loads(r.request.post_data or '{}')
+                if d.get('action') == 'xs-source':
+                    t = d['teamId']; reads.append(t); out = src(t, fps[t]); c = cache.get((d.get('fmt'), t))
+                    if c and c['fp'] == fps[t] and c['rv'] == d.get('rv'): out['cached'] = {'draft': c['draft'], 'at': '2026-12-13T10:00:00Z'}
+                    r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': out})); return
+                if d.get('action') == 'xs-draft-put':
+                    puts.append(d); cache[(d['fmt'], d['teamId'])] = {'fp': d['fp'], 'rv': d['rv'], 'draft': d['draft']}
+                    r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'saved': True}})); return
+                r.continue_()
+            pg.route('**/*handler*', route); pg.route('https://avatars.slack-edge.com/**', lambda r: r.abort())
+            pg.goto(f'http://127.0.0.1:{port}/'); pg.wait_for_function('window.Hub && Hub.teams && Hub.teams.length>=2', timeout=20000)
+            ids = pg.evaluate("Hub.teams.slice(0,2).map(t=>t.Id)"); A, B = ids
+            for t in ids: fps[t] = 'a' * 64
+            pg.evaluate("Hub.go('xslides')"); pg.wait_for_function('window.RI_XS && !RI_XS.busy', timeout=15000)
+            pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids)); pg.wait_for_function('!RI_XS.busy', timeout=15000)
+            pg.evaluate("""(a)=>{window._calls=0;window.AppletAI={isAvailable:()=>true,complete:async(k,o)=>{if(/one slide of an executive release readout|slides of an executive review deck/.test(o.systemPromptOverride))window._calls++;   // slide prompts only: other pages of the app make their own AI calls
+              return {text:JSON.stringify(/one slide of an executive release readout/.test(o.systemPromptOverride)?a[0]:a[1])};}}}""", [V1, V2])
+            def gen(ver, fresh=False):
+                n0 = len(puts)
+                pg.click('#xs-gen'); pg.wait_for_selector('.xs-pick', timeout=5000); pg.check(f'.xs-pick input[value="{ver}"]')
+                if fresh: pg.check('#xs-pk-fresh')
+                pg.click('[data-pk="1"]')
+                try:
+                    pg.wait_for_selector('.hub-confirm-ov [data-hc="1"]', timeout=1500); pg.click('.hub-confirm-ov [data-hc="1"]')
+                except Exception: pass
+                pg.wait_for_function("!RI_XS.busy && RI_XS.deck && !RI_XS.dirty", timeout=30000); pg.wait_for_timeout(300)
+                return pg.evaluate('window._calls'), len(puts) - n0
+            c1, p1 = gen('v1')
+            check(c1 == 2 and p1 == 2, f'first Generate: AI writes both teams and their drafts are cached (calls {c1}, cached {p1})')
+            r0 = len(reads); c2, p2 = gen('v1'); txt = pg.evaluate("document.body.innerText")
+            w = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='team').map(s=>s.wins).join(' ')")
+            check(len(reads) - r0 == 2, 'every Generate reads GUS again for each team (the deltas)')
+            check(c2 == c1 and p2 == 0 and '2 reused' in txt and 'Faster queue' in w, f'same evidence: no AI call, the cached draft is on the slides (calls {c2 - c1}, puts {p2}, reused {"2 reused" in txt}, {w[:90]!r})')
+            fps[A] = 'b' * 64; c3, p3 = gen('v1')
+            check(c3 - c2 == 1 and p3 == 1, f'a GUS change on one team rewrites that team only (calls {c3 - c2})')
+            c4, _ = gen('v1', fresh=True)
+            check(c4 - c3 == 2, f'"Write fresh with AI" rewrites every team (calls {c4 - c3})')
+            c5, p5 = gen('v2')
+            check(c5 - c4 == 2 and p5 == 2, f'V2 has its own drafts: first V2 Generate calls the AI (calls {c5 - c4})')
+            c6, _ = gen('v2')
+            check(c6 == c5, f'V2 with the same evidence: no AI call (calls {c6 - c5})')
+            body = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards').flatMap(s=>s.cards||[]).filter(c=>c.title==='Queue upgrade').map(c=>c.body).join(' | ')")
+            check(body.count('<li') >= 2 and 'no downtime' in body, f'a one-bullet AI tile is topped up from its own epic in GUS ({body[:160]!r})')
+            check('@' not in body and 'jdoe' not in body, 'no @mention or team member on a V2 tile')
+            check(not errs, f'no page errors ({errs[:1]})')
+            b.close()
+    finally:
+        srv.kill()
+sys.exit(1 if fails else 0)

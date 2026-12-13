@@ -155,24 +155,26 @@ window.XS_V2_INIT=function(ctx){
       if(e.ai&&e.ai.headline)items.push({ic:'💡',text:brief(noLine(e.ai.headline),180)});
       for(const a of (e.ai&&e.ai.accomplishments)||[])if(items.length<3)items.push({ic:'✅',text:brief(noLine(a),180)});
       if(items.length<2)for(const x of sentences(e.update))if(items.length<3&&!items.some(y=>y.text===brief(noLine(x),180)))items.push({ic:'📌',text:brief(noLine(x),180)});
-      if(!items.length&&e.work)for(const x of [ctx.workText(e.work),...(e.work.openTitles.length&&e.work.closedTitles.length?['In progress: '+e.work.openTitles.slice(0,2).join('; ')]:[])].filter(Boolean))items.push({ic:items.length||!e.work.closedTitles.length?'⏳':'✅',text:brief(noLine(x),180)});   // no update or AI summary: what the GUS work items show (user, 13 Dec 2026)
+      if(items.length<2&&e.work)for(const x of [ctx.workText(e.work),...(e.work.openTitles.length&&e.work.closedTitles.length?['In progress: '+e.work.openTitles.slice(0,2).join('; ')]:[])].filter(Boolean))if(items.length<3)items.push({ic:items.length||!e.work.closedTitles.length?'⏳':'✅',text:brief(noLine(x),180)});   // no update or AI summary: what the GUS work items show (user, 13 Dec 2026)
       return {tone:TONES[j%3],icon:'🎯',title:clip(strip(e.name),70),tag:'',statV:'',statL:'',body:ul(distinct(strip(e.name),items))};});
   }
   function planCardsNoAi(src){
     return src.planEpics.slice(0,11).map((e,j)=>({tone:j===0?'flag':TONES[(j-1)%3],icon:'🎯',title:clip(strip(e.name),80),
       tag:'',statV:'',statL:'',
-      body:ul(distinct(strip(e.name),[{ic:'📈',text:brief(e.outcome||'',180)},{ic:'🎯',text:brief(e.smartGoal||'',180)}]).slice(0,2))}));
+      body:ul(distinct(strip(e.name),planLines(e)).slice(0,3))}));   // up to 3 sentences of the outcome and SMART goal, never a single line when GUS has more
   }
   const SYS='You write slides of an executive review deck for VP / SVP leadership. Use ONLY the supplied evidence; never invent work, numbers, dates, customers, teams or people. '+
     'Reply with one JSON object only: {"wins":[{"theme":"","cards":[CARD]}],"priorities":[{"theme":"","cards":[CARD]}]} where CARD is '+
     '{"icon":"one emoji","title":"","tag":"","stat":{"v":"","l":""},"bullets":[{"ic":"one emoji","lead":"","text":"","sub":[""]}]}. '+
-    'wins: 1-2 slides, each with a short theme (e.g. "Powering the Platform") and 2-4 cards, one card per significant delivered or near-delivered result of the wins release (prefer Completed / On Track epics and AI summarised accomplishments; each card states the OUTCOME and IMPACT and the actual work delivered, inferred from the epic goal, its updates and the titles and details of its delivered work items; NEVER report counts of work items and never list work-item titles verbatim as the result). '+
+    'wins: 1-2 slides, each with a short theme (e.g. "Powering the Platform") and 3-4 cards (never more than 4 on a slide), one card per significant delivered or near-delivered result of the wins release (prefer Completed / On Track epics and AI summarised accomplishments; each card states the OUTCOME and IMPACT and the actual work delivered, inferred from the epic goal, its updates and the titles and details of its delivered work items; NEVER report counts of work items and never list work-item titles verbatim as the result); every wins CARD also has "epic": the name of the wins epic it is about, copied exactly; merge small related results into one card instead of making thin cards. '+
     'priorities: 1-2 slides of 3-5 cards from the plans list, KEEPING THE GIVEN ORDER; the first card of the first slide is the top-ranked item (shown as the flagship); every priority CARD also has "rank": the number of its line in the plans list, and "epic": that line\'s epic name copied exactly (without the number or the [ATL P0] part). '+
     '"title" 3-6 words; "tag" is always an empty string: NEVER report a status or health (no Completed, On Track, Watch, At Risk, Not Started, Green, Yellow, Red) anywhere on a slide, state what was delivered or what will be delivered instead; "stat" only when the evidence states that number (copy it exactly), else {"v":"","l":""}; '+
-    'OUTCOME-DRIVEN: every bullet states a result or impact (what is delivered, what improves, for whom, by when) and never restates the goal or the card title; no two bullets or cards repeat the same content; use a different fitting emoji for each bullet (e.g. 🚀 delivered, 📈 measured gain, 🛡️ security, 👥 customers, ⚠️ risk). THIRD PERSON: write inferred updates as an executive briefing about the team ("The team delivered…", "Large payloads up to 1 MB are now supported…"), never first person, never status labels. QUARTER VIEW: the evidence holds monthly updates; synthesise them into ONE view of the whole quarter and never name a month or write labels such as "Sept:"; merge repeated updates into a single outcome. QUALITY: write each bullet as a complete, polished sentence in the voice of a senior TPM briefing executives (a strong verb, the result delivered or the impact, never a fragment, never cut off, no ellipsis, never trailing off with "and…" or "as…"; short, crisp and fact-based: only facts, updates and summaries from the evidence), inferring only what the evidence directly supports (for example work stated as completed and delivered is done; never add facts). MINIMAL WORDING: 2-3 bullets per card, no "lead" and no "sub", "text" one sentence of at most 20 words; a card "title" of at most 6 words and a "tag" of at most 3 words; a slide "theme" of at most 4 words. Cover every significant result in the evidence, in fewer words. Never mention ABL, BTL or ATL, priority labels (P0, P1) or line labels. No markdown.';
+    'OUTCOME-DRIVEN: every bullet states a result or impact (what is delivered, what improves, for whom, by when) and never restates the goal or the card title; no two bullets or cards repeat the same content; use a different fitting emoji for each bullet (e.g. 🚀 delivered, 📈 measured gain, 🛡️ security, 👥 customers, ⚠️ risk). THIRD PERSON: write inferred updates as an executive briefing about the team ("The team delivered…", "Large payloads up to 1 MB are now supported…"), never first person, never status labels. QUARTER VIEW: the evidence holds monthly updates; synthesise them into ONE view of the whole quarter and never name a month or write labels such as "Sept:"; merge repeated updates into a single outcome. QUALITY: write each bullet as a complete, polished sentence in the voice of a senior TPM briefing executives (a strong verb, the result delivered or the impact, never a fragment, never cut off, no ellipsis, never trailing off with "and…" or "as…"; short, crisp and fact-based: only facts, updates and summaries from the evidence), inferring only what the evidence directly supports (for example work stated as completed and delivered is done; never add facts). BALANCED WORDING: every card has 2-3 bullets (never just one), no "lead" and no "sub"; each "text" is ONE complete sentence of 12-24 words that says what was delivered (or will be) and why it matters, with the concrete detail from the evidence (never a bare label or fragment, never a paragraph); a card "title" of at most 6 words and a "tag" of at most 3 words; a slide "theme" of at most 4 words. Cover every significant result in the evidence, in fewer words. Never mention ABL, BTL or ATL, priority labels (P0, P1) or line labels. PEOPLE: never name a person (no engineers, owners, assignees, @mentions or initials); credit "the team". No markdown.';
   const SYS_ISSUE='You turn the user\'s notes about recent production issues into executive "recent issue" slides. Use ONLY the notes; never add facts, numbers, customers or causes. '+
     'Reply with one JSON object only: {"issues":[{"kicker":"","headline":"one short sentence, at most 14 words","steps":[{"e":"emoji","h":"2-3 words","p":"one short sentence, at most 18 words"}],"stabilized":[{"ic":"emoji","text":""}],"next":[{"ic":"emoji","text":""}],"lesson":"one short sentence, may be empty"}]}. '+
     '"kicker": the customer and severity exactly as the notes name them, else "". One issue per issue described in the notes (at most 4); 1-3 steps that tell how it happened (the last one the impact), only what the notes say. No markdown.';
+  /* Draft cache version (changes with the prompt or the card rules): an older cached reply is never reused. */
+  const RV2=ctx.tag(SYS+'|cards-2');
   /* Grounding text: only the evidence prose (names, AI summaries, updates, goals): no record IDs, ranks, timestamps or release lists. */
   const evText=src=>[...src.winsEpics.flatMap(e=>[e.name,e.ai&&e.ai.headline,...((e.ai&&e.ai.accomplishments)||[]),e.update,e.pathToGreen,e.goal,...((e.work&&[...e.work.closedTitles,...e.work.openTitles,...(e.work.closedDetails||[]),...(e.work.openDetails||[])])||[])]),...src.planEpics.flatMap(e=>[e.name,e.smartGoal,e.outcome])].filter(Boolean).join(' \n ').toLowerCase();
   const words=s=>String(s||'').toLowerCase().match(/[a-z]{4,}/g)||[];
@@ -186,17 +188,24 @@ window.XS_V2_INIT=function(ctx){
   /* A bullet is always a complete statement: text is never cut (a cut can drop a caveat); it is only tidied and ends with a full stop. Card shrink-to-fit handles long text. The n argument is kept for callers. */
   const brief=(t,n)=>{t=String(t==null?'':t).replace(/\s+/g,' ').trim().replace(/[\s,;:–—-]+$/,'');return /[.!?)…"”]$/.test(t)||!t?t:t+'.';};
   const noMonth=t=>String(t==null?'':t).replace(new RegExp('^(?:\\s*(?:'+MON+'\\.?(?:\\s+\\d{4})?|Q[1-4](?:\\s+\\d{4})?)\\s*[:\\u2013-]\\s*)+','i'),'').replace(new RegExp('\\s*\\((?:'+MON+'\\.?(?:\\s+\\d{4})?)\\)','gi'),'');   /* the deck summarises the whole quarter: no month call-outs */
-  const noLine=t=>ctx.noCounts(noMonth(String(t==null?'':t))).replace(/\[?\b(?:ABL|BTL|ATL)\b(?:\s*[,·-]?\s*P\d+)?\]?/g,'').replace(/\s{2,}/g,' ').replace(/^[\s·,:;-]+|[\s·,:;-]+$/g,'');   /* ABL / BTL / ATL labels are not shown on slides */
+  const noLine=t=>ctx.noCounts(noMonth(String(t==null?'':t))).replace(/[,;]?\s*\b(?:thanks|thank you|kudos|shout-?outs?)\b(?:\s+to)?(?:\s*(?:,|and)?\s*(?:@\[[^\]]*\]|@[\w.-]+))+/gi,'').replace(/@\[[^\]]*\]|(^|\s)@[\w.-]+/g,'$1the team').replace(/\[?\b(?:ABL|BTL|ATL)\b(?:\s*[,·-]?\s*P\d+)?\]?/g,'').replace(/\s{2,}/g,' ').replace(/^[\s·,:;-]+|[\s·,:;-]+$/g,'');   /* ABL / BTL / ATL labels are not shown on slides */
   /* Outcome-driven, non-repeating text: a bullet that restates the card title or another bullet is dropped, and each bullet gets an icon that fits its meaning. */
   const wset=t=>new Set((String(t||'').toLowerCase().match(/[a-z0-9]{4,}/g)||[]));
   const similar=(a,b)=>{const x=wset(a),y=wset(b);if(!x.size||!y.size)return false;let n=0;x.forEach(w=>{if(y.has(w))n++;});return n/x.size>=0.8&&x.size>=3;};   /* a (the bullet) adds almost nothing beyond b */
   const iconFor=t=>/\b(risk|block|delay|slip|depend|wait)/i.test(t)?'⚠️':/\b(\d+\s?%|\d+x|latency|throughput|faster|reduc|improv|cost|scal|capacity)/i.test(t)?'📈':/\b(ga\b|launch|releas|ship|deliver|live\b|rollout|complet)/i.test(t)?'🚀':/\b(secur|vulnerab|cve|complian|patch)/i.test(t)?'🛡️':/\b(customer|user|adopt|onboard|partner)/i.test(t)?'👥':/\b(automat|self-serve|simplif|streamlin)/i.test(t)?'⚙️':'🎯';
   const distinct=(title,items)=>{const out=[],all=items.filter(it=>it.text);for(const it of all){if(similar(it.text,title)||out.some(o=>similar(o.text,it.text)||similar(it.text,o.text)))continue;out.push(it.ic?it:{...it,ic:iconFor(it.text)});}return out.length||!all.length?out:[all[0].ic?all[0]:{...all[0],ic:iconFor(all[0].text)}];};   /* never leaves a card empty */
-  function aiCards(list,h,fallbackTone){
-    return (Array.isArray(list)?list:[]).slice(0,8).map((c,j)=>{const st=c&&c.stat||{},keep=grounded(st.v,h,st.l);
-      return {rank:c&&c.rank,epic:clip(c&&c.epic,200),tone:fallbackTone(j),icon:clip(c&&c.icon,8),title:clip(noLine(c&&c.title),70),tag:'',statV:keep?clip(st.v,30):'',statL:keep?clip(st.l,90):'',
-        body:ul(distinct(noLine(c&&c.title),(Array.isArray(c&&c.bullets)?c.bullets:[]).slice(0,4).map(b=>({ic:clip(b&&b.ic,8),lead:clip(noLine(b&&b.lead),24),text:brief(noLine(b&&b.text),180),sub:[]}))).slice(0,3))};}).filter(c=>c.title);
+  /* A card with fewer than 2 bullets is topped up from its own epic's GUS evidence (user, 13 Dec 2026: "not just 1-liners in tiles"); more(c) gives those lines. */
+  function aiCards(list,h,fallbackTone,more){
+    return (Array.isArray(list)?list:[]).slice(0,8).map((c,j)=>{const st=c&&c.stat||{},keep=grounded(st.v,h,st.l),title=noLine(c&&c.title);
+      let items=distinct(title,(Array.isArray(c&&c.bullets)?c.bullets:[]).slice(0,4).map(b=>({ic:clip(b&&b.ic,8),lead:clip(noLine(b&&b.lead),24),text:brief(noLine(b&&b.text),180),sub:[]})).filter(b=>b.text)).slice(0,3);
+      if(more&&items.length<2){const ex=more(c)||[];if(ex.length)items=distinct(title,items.concat(ex)).slice(0,3);}
+      return {rank:c&&c.rank,epic:clip(c&&c.epic,200),tone:fallbackTone(j),icon:clip(c&&c.icon,8),title:clip(title,70),tag:'',statV:keep?clip(st.v,30):'',statL:keep?clip(st.l,90):'',body:ul(items)};}).filter(c=>c.title);
   }
+  const nrm=x=>String(x||'').toLowerCase().replace(/\s+/g,' ').trim();
+  /* GUS evidence lines of one epic for a card: AI summary, update sentences, what its work items show (already free of names, backend noNames). */
+  const winLines=e=>e?[...(e.ai&&e.ai.headline?[e.ai.headline]:[]),...((e.ai&&e.ai.accomplishments)||[]),...sentences(e.update),ctx.workText(e.work)].filter(Boolean).map(x=>({ic:'',text:brief(noLine(x),180)})):[];
+  const planLines=e=>e?[...sentences(e.outcome),...sentences(e.smartGoal)].concat(sentences(e.outcome).length||sentences(e.smartGoal).length?[]:[e.outcome,e.smartGoal].filter(Boolean)).map(x=>({ic:'',text:brief(noLine(x),180)})):[];
+  const epicFor=(list,c)=>list.find(e=>nrm(strip(e.name))===nrm(c&&c.epic))||list.find(e=>nrm(strip(e.name))===nrm(c&&c.title));
   const parseJson=out=>{const t=String(out&&(out.text||out.content||out.message)||out||''),m=t.match(/\{[\s\S]*\}/);if(!m)throw Error('no JSON');return JSON.parse(m[0]);};
   async function ask(sys,msg){let last;for(let n=0;n<2;n++){try{const m=msg+(n?'\n\nYour previous reply was not valid JSON. Reply with the JSON object only.':''),out=await window.AppletAI.complete('release-summary',{message:m,systemPromptOverride:sys});window.XS_USE&&window.XS_USE.rec(sys+m,String(out&&(out.text||out.content||out.message)||out||''));return parseJson(out);}catch(e){last=e;}}throw last||Error('AI failed');}
   /* AI priority cards are put back in plan order by their "rank" (unknown or repeated ranks are dropped); the flagship is always the
@@ -206,7 +215,7 @@ window.XS_V2_INIT=function(ctx){
     /* A card must name its ranked epic: the AI copies the epic name of its plans line into "epic", and it has to equal the plan epic at that rank
        (case and spacing aside). A card naming another epic, or none, is dropped, never relabelled. */
     const norm=x=>String(x||'').toLowerCase().replace(/\s+/g,' ').trim(),names=(c,j)=>!!norm(c.epic)&&norm(c.epic)===norm(strip(src.planEpics[j].name));
-    const cs=(Array.isArray(list)?list:[]).slice(0,2).flatMap(w=>{themes.push(clip(w&&w.theme,80));return aiCards(w&&w.cards,h,()=>'blue');})
+    const cs=(Array.isArray(list)?list:[]).slice(0,2).flatMap(w=>{themes.push(clip(w&&w.theme,80));return aiCards(w&&w.cards,h,()=>'blue',c=>planLines(epicFor(src.planEpics,c)));})
       .map(c=>({c,j:ranks.indexOf(String(c.rank).replace(/\D/g,''))})).filter(x=>x.j>=0&&names(x.c,x.j)&&!seen.has(x.j)&&seen.add(x.j)).sort((a,b)=>a.j-b.j);
     if(!cs.length||cs[0].j!==0)return null;
     const out=cs.map(({c,j},k)=>{const {rank,epic,...rest}=c;return {...rest,title:clip(strip(src.planEpics[j].name),80)||rest.title,tone:k===0?'flag':TONES[(k-1)%3]};});   // matched cards show the plan epic's own name
@@ -215,10 +224,13 @@ window.XS_V2_INIT=function(ctx){
   const chunk=(a,n)=>{const out=[];for(let j=0;j<a.length;j+=n)out.push(a.slice(j,j+n));return out;};
   async function teamSlides(t,src,useAi,note){
     const name=LABEL(t);let wins=null,pri=null,aiPri=null,answered=false,how='draft';
-    if(useAi){note(`${name}: writing the V2 slides with AI…`);try{const j=await ask(SYS,ctx.evidence(name,src)),h=evText(src);answered=true;
-      wins=(Array.isArray(j.wins)?j.wins:[]).slice(0,2).map(w=>({theme:clip(w&&w.theme,80),cards:aiCards(w&&w.cards,h,k=>TONES[k%3]).slice(0,4).map(({rank,epic,...c})=>c)})).filter(w=>w.cards.length);
+    // reuse the last AI reply for this team when its GUS evidence is unchanged (any user); it goes through the same checks as a new reply
+    const hit=useAi&&!ctx.S.fresh&&src.cached&&src.cached.draft&&typeof src.cached.draft==='object'?src.cached.draft:null;
+    if(useAi){if(hit)note(`${name}: no GUS change since the AI draft of ${ctx.when(src.cached.at)}, reusing it (no AI call).`);else note(`${name}: writing the V2 slides with AI…`);try{const j=hit||await ask(SYS,ctx.evidence(name,src)),h=evText(src);answered=true;
+      if(!hit&&src.complete&&src.fp)ctx.call('xs-draft-put',{fmt:'v2',teamId:t.Id,wins:ctx.S.wins,plans:ctx.S.plans,fp:src.fp,rv:RV2,draft:j}).catch(()=>{/* not cached: written again next time */});
+      wins=(Array.isArray(j.wins)?j.wins:[]).slice(0,2).map(w=>({theme:clip(w&&w.theme,80),cards:aiCards(w&&w.cards,h,k=>TONES[k%3],c=>winLines(epicFor(src.winsEpics,c))).slice(0,4).map(({rank,epic,...c})=>c)})).filter(w=>w.cards.length);
       pri=aiPri=aiPriorities(j.priorities,src,h);
-      if(wins.length||pri)how='ai';}catch(_){wins=pri=null;}}
+      if(wins.length||pri)how=hit?'cache':'ai';}catch(_){wins=pri=null;}}
     if(!wins||!wins.length){const c=winCardsNoAi(src);wins=chunk(c,4).slice(0,2).map(cs=>({theme:'',cards:cs}));}
     // epics with no evidence: one "Review and update in GUS" card, never a win (user, 13 Dec 2026)
     const nr=ctx.needsReview(src);
@@ -260,16 +272,16 @@ window.XS_V2_INIT=function(ctx){
   }
   /* Whole deck: title, every team's accomplishments, recent issues (from the user's notes), every team's priorities. */
   async function draft(pick,notes,useAi,note,title){
-    const acc=[],pr=[],fails=[];let nAi=0,priFb=0;
-    for(const t of pick){try{note(`${LABEL(t)}: reading GUS and the planner…`);const src=await ctx.call('xs-source',{teamId:t.Id,wins:ctx.S.wins,plans:ctx.S.plans});
-      if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);const r=await teamSlides(t,src,useAi,note);if(r.how==='ai')nAi++;if(r.priFb)priFb++;acc.push(...r.acc);pr.push(...r.pr);}
+    const acc=[],pr=[],fails=[];let nAi=0,nCache=0,priFb=0;
+    for(const t of pick){try{note(`${LABEL(t)}: reading GUS and the planner…`);const src=await ctx.call('xs-source',{teamId:t.Id,wins:ctx.S.wins,plans:ctx.S.plans,fmt:'v2',rv:RV2});
+      if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);const r=await teamSlides(t,src,useAi,note);if(r.how==='ai')nAi++;if(r.how==='cache')nCache++;if(r.priFb)priFb++;acc.push(...r.acc);pr.push(...r.pr);}
       catch(e){fails.push(LABEL(t)+': '+e.message);}}
     const iss=await issueSlides(notes,useAi,note),names=pick.map(LABEL),W=ctx.S.wins,P=ctx.S.plans;
     const agenda=[`🏆 ${W} Accomplishments`,...(iss.length?['🔥 Recent Issues']:[]),`🎯 ${P} Priorities`];
     /* Regenerate keeps the user's title slide text (like V1); the agenda follows the new deck */
     const t0=title?{...title,kind:'x2title',agenda}:{kind:'x2title',kicker:names.join(' · '),title:`${names.length===1?names[0].replace(/\s*\(.*\)$/,'')+' ':''}${W} Accomplishments${iss.length?', Recent Issues':''} & ${P} Top Priorities`,
       subtitle:'Executive review',agenda,meta:names.join(', ')};
-    return {slides:[t0,...acc,...iss,...pr],nAi,priFb,fails,teams:pick.length,issues:iss.length};
+    return {slides:[t0,...acc,...iss,...pr],nAi,nCache,priFb,fails,teams:pick.length,issues:iss.length};
   }
 
   /* ---------- standalone HTML (one file: the slides, this CSS, keyboard / click navigation, print = one slide per page) ---------- */

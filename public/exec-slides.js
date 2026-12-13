@@ -24,7 +24,7 @@ const scopeTeams=tm=>{const teams=H.teams||[];if(tm&&tm.multi)return tm.multi.ma
 const tag=s=>{let h=0x811c9dc5;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h.toString(36);}; // FNV-1a: deck ids allow [a-z0-9-] only
 const deckId=(ver=S.ver)=>(ver==='v2'?'v2-r':'r')+S.wins+'-'+S.plans+(S.scope&&S.scope!=='all'?'-t'+tag(S.scope):'');
 const isV2=()=>!!(S.deck&&S.deck.format==='v2');
-let V2=null;const v2=()=>V2||(V2=window.XS_V2_INIT?window.XS_V2_INIT({esc,clip,strip,firstSentence,LABEL,call,S,evidence,workText,hasEv,needsReview,REVIEW_ASK,noCounts,wd}):null);
+let V2=null;const v2=()=>V2||(V2=window.XS_V2_INIT?window.XS_V2_INIT({esc,clip,strip,firstSentence,LABEL,call,S,evidence,workText,hasEv,needsReview,REVIEW_ASK,noCounts,wd,tag,when}):null);
 const VERS={v1:'V1 · Readout template',v2:'V2 · Executive review'};
 /* Field paths ("title", "cards.2.body", "steps.0.p") into a slide object. */
 const setF=(o,path,v)=>{const k=String(path).split('.');if(k.some(x=>x==='__proto__'||x==='constructor'||x==='prototype'))return;for(let j=0;j<k.length-1;j++){o=o&&o[k[j]];if(o==null||typeof o!=='object')return;}if(o)o[k[k.length-1]]=v;};
@@ -80,6 +80,9 @@ function evidence(team,src){
   const p=src.planEpics.slice(0,30).map(e=>`${e.rank}. [${e.line}${e.priority!==''?' P'+e.priority:''}] ${strip(e.name)}${e.smartGoal?` | goal: ${clip(e.smartGoal,260)}`:''}${e.outcome?` | outcome: ${clip(e.outcome,160)}`:''}`).join('\n');
   return `TEAM: ${team}\nWINS RELEASE ${src.wins} (${src.winReleases.join(', ')||'none'}), GUS epics:\n${w||'(none)'}\n\nPLANS RELEASE ${src.plans} (planner, in plan order):\n${p||'(none)'}`;
 }
+/* Draft cache version: changes whenever the prompt or the reply rules change, so an old draft is never reused under new rules. */
+const RV1=tag(SYSTEM+'|parse-1');
+const when=iso=>{const d=new Date(iso);return isNaN(d)?'earlier':d.toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});};
 function parseAi(out){
   const t=String(out&&(out.text||out.content||out.message)||out||''),m=t.match(/\{[\s\S]*\}/);if(!m)throw Error('no JSON');const j=JSON.parse(m[0]);
   const L=(a,n)=>(Array.isArray(a)?a:[]).map(x=>({lead:clip(x&&x.lead,80),text:clip(noCounts(x&&x.text),260)})).filter(x=>x.lead||x.text).slice(0,n);
@@ -87,9 +90,12 @@ function parseAi(out){
 }
 async function draftTeam(t,useAi,note){
   note(`${LABEL(t)}: reading GUS and the planner…`);
-  const src=await call('xs-source',{teamId:t.Id,wins:S.wins,plans:S.plans});
+  const src=await call('xs-source',{teamId:t.Id,wins:S.wins,plans:S.plans,fmt:'v1',rv:RV1});
   let d=null,how='draft';
-  if(useAi){note(`${LABEL(t)}: writing with AI…`);for(let n=0;n<2&&!d;n++){try{const m=evidence(LABEL(t),src)+(n?'\n\nYour previous reply was not valid JSON. Reply with the JSON object only.':''),out=await window.AppletAI.complete('release-summary',{message:m,systemPromptOverride:SYSTEM});window.XS_USE&&window.XS_USE.rec(SYSTEM+m,String(out&&(out.text||out.content||out.message)||out||''));d=parseAi(out);how='ai';}catch(_){/* retry, then draft */}}}
+  // GUS is read fresh every time; when nothing the AI sees changed since the last AI draft (any user), that draft is reused: no tokens (user, 13 Dec 2026)
+  if(useAi&&!S.fresh&&src.cached&&src.cached.draft){try{d=parseAi(JSON.stringify(src.cached.draft));how='cache';note(`${LABEL(t)}: no GUS change since the AI draft of ${when(src.cached.at)}, reusing it (no AI call).`);}catch(_){d=null;}}
+  if(useAi&&!d){note(`${LABEL(t)}: writing with AI…`);for(let n=0;n<2&&!d;n++){try{const m=evidence(LABEL(t),src)+(n?'\n\nYour previous reply was not valid JSON. Reply with the JSON object only.':''),out=await window.AppletAI.complete('release-summary',{message:m,systemPromptOverride:SYSTEM});window.XS_USE&&window.XS_USE.rec(SYSTEM+m,String(out&&(out.text||out.content||out.message)||out||''));d=parseAi(out);how='ai';}catch(_){/* retry, then draft */}}
+    if(how==='ai'&&src.complete&&src.fp)call('xs-draft-put',{fmt:'v1',teamId:t.Id,wins:S.wins,plans:S.plans,fp:src.fp,rv:RV1,draft:{wins:d.wins,plans:d.plans,dependencies:d.deps,risks:d.risks}}).catch(()=>{/* not cached: the next Generate writes it again */});}
   if(!d)d=draftNoAi(src);const rv=reviewItems(src);if(rv.length){d.wins=d.wins.concat(rv);note(`${LABEL(t)}: ${needsReview(src).length} epic${needsReview(src).length===1?'':'s'} with no GUS update or work-item movement are marked ⚠️ Review on the slide.`);}if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);if(src.workNote)note(LABEL(t)+': '+src.workNote);
   const stats=`${src.winsEpics.length} epics in ${src.winReleases.join(', ')||'no '+S.wins+' release'} · ${src.planEpics.length} planned in ${src.planReleases.join(', ')||S.plans}${src.planFrom==='gus'?' (GUS epics: no ReleaseIQ plan for this release)':''}`;
   return {kind:'team',teamId:t.Id,title:LABEL(t),subtitle:stats,winsTitle:`${S.wins} Wins 🏆`,plansTitle:`${S.plans} Plans 🚀`,riskTitle:'Dependencies and Risks',
@@ -252,14 +258,15 @@ async function generate(){if(S.busy)return;
   if(!pick.length){status('Pick at least one team.',true);return;}
   const ch=await pickFormat();if(!ch)return;
   if(ch.ver!==S.ver){if(S.dirty&&!(await H.confirm({title:'Unsaved changes',message:'Switching to '+VERS[ch.ver]+' drops the edits you have not saved on this deck. Continue?',ok:'Switch',cancel:'Stay',danger:true})))return;S.ver=ch.ver;await load();}
+  S.fresh=!!ch.fresh;   // session-only: write every team with AI even when its GUS evidence did not change
   if(ch.typed||ch.notes||S.ver!=='v2')S.notes=ch.notes;   // an untouched, still-empty box (notes fetch not back yet) keeps the notes loaded with the V2 deck
   if(S.ver==='v2')return generateV2(pick);
   if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces the text on every slide with a new draft. The new draft is saved at once and replaces the saved deck for everyone.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
   readBack();const title=S.deck&&S.deck.slides.find(s=>s.kind==='title');
   window.XS_USE&&window.XS_USE.reset();S.busy=true;paint();const useAi=ai(),slides=[title?{...title}:{kind:'title',title:S.scope&&S.scope!=='all'?pick.map(LABEL).join(', '):'CFS Teams',subtitle:`${S.wins} Release Readout`}],fails=[];let nAi=0;
-  for(const t of pick){try{const s=await draftTeam(t,useAi,m=>status(m));if(s._how==='ai')nAi++;delete s._how;slides.push(s);}catch(e){fails.push(LABEL(t)+': '+e.message);}}
+  let nCache=0;for(const t of pick){try{const s=await draftTeam(t,useAi,m=>status(m));if(s._how==='ai')nAi++;if(s._how==='cache')nCache++;delete s._how;slides.push(s);}catch(e){fails.push(LABEL(t)+': '+e.message);}}
   S.deck={wins:S.wins,plans:S.plans,slides,usage:window.XS_USE?window.XS_USE.get():undefined};S.busy=false;S.dirty=true;paint();
-  const what=`${slides.length-1} team slide${slides.length===2?'':'s'} drafted${useAi?` (${nAi} with AI${nAi<slides.length-1?', the rest from the GUS evidence':''})`:' from the GUS evidence'}.${fails.length?' Not drafted: '+fails.join('; ')+'.':''}`;
+  const what=`${slides.length-1} team slide${slides.length===2?'':'s'} drafted${useAi?` (${nAi} with AI${nCache?`, ${nCache} reused: no GUS change since their last AI draft`:''}${nAi+nCache<slides.length-1?', the rest from the GUS evidence':''})`:' from the GUS evidence'}.${fails.length?' Not drafted: '+fails.join('; ')+'.':''}`;
   if(slides.length<2){status(what,true);return;}
   status(what+' Saving…',!!fails.length);await save(what+' ');   // saved for everyone straight away; edit and Save again any time
 }
@@ -270,7 +277,7 @@ async function generateV2(pick){
   window.XS_USE&&window.XS_USE.reset();S.busy=true;paint();const useAi=ai();let r;
   try{r=await V2.draft(pick,S.notes,useAi,m=>status(m),t0?{...t0}:null);}catch(e){S.busy=false;paint();status('Not drafted: '+e.message,true);return;}
   S.deck={format:'v2',wins:S.wins,plans:S.plans,notes:S.notes,slides:r.slides,usage:window.XS_USE?window.XS_USE.get():undefined};S.busy=false;S.dirty=true;paint();
-  const what=`${r.slides.length} V2 slides drafted for ${r.teams-r.fails.length} team${r.teams-r.fails.length===1?'':'s'}${useAi?` (${r.nAi} with AI${r.nAi<r.teams-r.fails.length?', the rest from the GUS evidence':''})`:' from the GUS evidence'}${r.priFb?` (priorities for ${r.priFb} team${r.priFb===1?'':'s'} follow the plan-order draft: the AI cards did not match the plan epics)`:''}${r.issues?`, ${r.issues} recent issue${r.issues===1?'':'s'} from your notes`:''}.${r.fails.length?' Not drafted: '+r.fails.join('; ')+'.':''}`;
+  const what=`${r.slides.length} V2 slides drafted for ${r.teams-r.fails.length} team${r.teams-r.fails.length===1?'':'s'}${useAi?` (${r.nAi} with AI${r.nCache?`, ${r.nCache} reused: no GUS change since their last AI draft`:''}${r.nAi+(r.nCache||0)<r.teams-r.fails.length?', the rest from the GUS evidence':''})`:' from the GUS evidence'}${r.priFb?` (priorities for ${r.priFb} team${r.priFb===1?'':'s'} follow the plan-order draft: the AI cards did not match the plan epics)`:''}${r.issues?`, ${r.issues} recent issue${r.issues===1?'':'s'} from your notes`:''}.${r.fails.length?' Not drafted: '+r.fails.join('; ')+'.':''}`;
   if(r.fails.length===r.teams){status(what,true);return;}
   status(what+' Saving…',!!r.fails.length);await save(what+' ');
 }
@@ -284,9 +291,10 @@ function pickFormat(){
       <div class="xs-pk-notes" ${S.ver==='v2'?'':'hidden'}><label for="xs-pk-n"><b>Recent issues (optional)</b></label>
         <textarea id="xs-pk-n" maxlength="4000" placeholder="One issue per paragraph, e.g.&#10;Customer A (Sev 1): what happened, why, and the impact.&#10;Stabilized: what was done&#10;Next: what comes next&#10;Bottom line: the lesson">${esc(S.notes)}</textarea>
         <p class="xs-hint">GUS has no record of these, so they come only from what you type here. Leave empty for no recent issue slides.</p></div>
+      <label class="xs-fresh" style="display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px"><input type="checkbox" id="xs-pk-fresh"><span><b>Write fresh with AI</b>: GUS is always read again; a team whose epics, updates and work items did not change since its last AI draft reuses that draft (no AI tokens, up to 7 days). Tick to rewrite every team anyway.</span></label>
       <div class="hub-confirm-b"><button type="button" class="button" data-pk="0">Cancel</button><button type="button" class="button primary" data-pk="1">Generate</button></div></div>`;
     const val=()=>(ov.querySelector('input[name=xs-v]:checked')||{}).value||S.ver;
-    const done=ok=>{document.removeEventListener('keydown',key,true);const r=ok?{ver:val(),notes:String(ov.querySelector('#xs-pk-n').value||'').slice(0,4000),typed}:null;ov.remove();try{prev&&prev.focus&&prev.focus();}catch(_){}res(r);};
+    const done=ok=>{document.removeEventListener('keydown',key,true);const r=ok?{ver:val(),notes:String(ov.querySelector('#xs-pk-n').value||'').slice(0,4000),typed,fresh:!!(ov.querySelector('#xs-pk-fresh')||{}).checked}:null;ov.remove();try{prev&&prev.focus&&prev.focus();}catch(_){}res(r);};
     const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false);}};
     /* Picking V2 from a V1 session fills the box with the notes saved on the V2 deck (unless the user already typed some), so they are not lost on Regenerate */
     const ta=ov.querySelector('#xs-pk-n');let typed=false,asked=false;ta.addEventListener('input',()=>{typed=true;});
