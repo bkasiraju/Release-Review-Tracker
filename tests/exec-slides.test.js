@@ -65,13 +65,15 @@ t('source: "266 - CARE" style releases are found, and an epic with no update or 
   const q=[];const sf={query:async s=>{q.push(s);
     if(/FROM ADM_Planned_Release__c/.test(s))return {records:[{Id:'aBQEE0000008aaaAAA',Name:'266 - CARE'},{Id:'aBQEE0000008bbbAAA',Name:'268 - CARE'},{Id:'aBQEE0000008cccAAA',Name:'2660 other'}]};
     if(/FROM ADM_Epic__c/.test(s))return {records:[{Id:'a3QEE00000EP001AAA',Name:'Quiet epic',Health__c:'On Track',Epic_Health_Comments__c:''}]};
-    if(/FROM ADM_Work__c/.test(s))return {records:[{Epic__c:'a3QEE00000EP001AAA',Subject__c:'WS: Ship the cache',Status__c:'Closed'},{Epic__c:'a3QEE00000EP001AAA',Subject__c:'Tune limits',Status__c:'In Progress'},{Epic__c:'a3QEE00000EP001AAA',Subject__c:'Later',Status__c:'New'}]};
+    if(/SELECT Id, Details__c FROM ADM_Work__c/.test(s))return {records:[{Id:'a07EE00000WI001AAA',Details__c:'<p>Moves reads to the new cache tier, see https://x.example/doc</p>'},{Id:'a07EE00000WI002AAA',Details__c:''}]};
+    if(/FROM ADM_Work__c/.test(s))return {records:[{Id:'a07EE00000WI001AAA',Epic__c:'a3QEE00000EP001AAA',Subject__c:'WS: Ship the cache',Status__c:'Closed'},{Id:'a07EE00000WI002AAA',Epic__c:'a3QEE00000EP001AAA',Subject__c:'Tune limits',Status__c:'In Progress'},{Id:'a07EE00000WI003AAA',Epic__c:'a3QEE00000EP001AAA',Subject__c:'Later',Status__c:'New'}]};
     return {records:[]};}};
   const store={get:async()=>null},planner={getPlan:async()=>({plan:{projects:[],epics:[{id:'e1',name:'Plan epic',releaseName:'268 - CARE',line:'ABL'},{id:'e2',name:'Other',releaseName:'270 - CARE'}]}})};
   const r=await x.source({sf,store,planner},{teamId:TEAM,wins:'266',plans:'268'});
   a.deepEqual(r.winReleases,['266 - CARE']);a.deepEqual(r.planReleases,['268 - CARE']);
   a.ok(/Name LIKE '%266%'/.test(q[0]),q[0]);a.ok(/IN \('aBQEE0000008aaaAAA'\)/.test(q[1]),'only the 266 release, not 2660');
-  a.deepEqual(r.winsEpics[0].work,{total:3,closed:1,inProgress:1,closedTitles:['Ship the cache'],openTitles:['Tune limits']});
+  a.deepEqual(r.winsEpics[0].work,{total:3,closed:1,inProgress:1,closedTitles:['Ship the cache'],openTitles:['Tune limits'],closedDetails:['Moves reads to the new cache tier, see'],openDetails:['']});
+  a.ok(!JSON.stringify(r).includes('_ids'),'work item ids stay on the server');a.ok(q.some(s=>/SELECT Id, Details__c FROM ADM_Work__c WHERE Id IN \('a07EE00000WI001AAA','a07EE00000WI002AAA'\)/.test(s)),'details of the listed items only');
   a.deepEqual(r.planEpics.map(e=>e.name),['Plan epic']);a.equal(r.workNote,'');
 });
 t('source: a failed work-item read is reported, and the slide still drafts from the epics',async()=>{
@@ -102,4 +104,12 @@ t('source: a failed plan read is reported and never replaced by GUS plans',async
   const q=[];const sf={query:async s=>{q.push(s);return /FROM ADM_Planned_Release__c/.test(s)?{records:[{Id:'aBQEE0000008bbbAAA',Name:'268 - X'}]}:{records:[{Id:'a3QEE00000PL001AAA',Name:'GUS plan epic'}]};}};
   const r=await x.source({sf,store:{get:async()=>null},planner:{getPlan:async()=>{throw Error('store down');}}},{teamId:TEAM,wins:'266',plans:'268'});
   a.equal(r.planEpics.length,0);a.match(r.planError,/store down/);a.equal(r.planFrom,'');a.ok(!q.some(s=>/FROM ADM_Epic__c/.test(s)));
+});
+t('AI wins: a clause that only counts work items is removed, the outcome stays (user, 13 Dec 2026)',()=>{
+  const src=require('fs').readFileSync(require('path').join(__dirname,'../public/exec-slides.js'),'utf8'),m=src.match(/const noCounts=(t=>[^\n]+);/);a.ok(m);
+  const noCounts=eval(m[1]);
+  a.equal(noCounts('Governor Limit Insights cleared pilot and GA rollout gates, with all 3 work items closed.'),'Governor Limit Insights cleared pilot and GA rollout gates.');
+  a.equal(noCounts('Opt-out settings are On Track with 17 of 18 work items closed; only the settings page gate remains open.'),'Opt-out settings are On Track; only the settings page gate remains open.');
+  a.equal(noCounts('The PSL limit per org rose from 5 to 20, with the core work item closed.'),'The PSL limit per org rose from 5 to 20.');
+  a.equal(noCounts('Customers can now opt out from Settings.'),'Customers can now opt out from Settings.');
 });

@@ -16,7 +16,8 @@ def src(team, kind):
     if kind == 'quiet':   # "266 - CARE" style release, epics with work items only
         w = {'total': 3, 'closed': 1, 'inProgress': 1, 'closedTitles': ['Ship the cache tier'], 'openTitles': ['Tune connection limits']}
         return {**base, 'winReleases': ['266 - CARE'], 'planReleases': ['268 - CARE'],
-                'winsEpics': [{'id': 'a3QEE00000QUI01AAA', 'name': 'Quiet epic', 'health': 'On Track', 'priority': '', 'project': '', 'release': '266 - CARE', 'update': '', 'pathToGreen': '', 'ai': None, 'work': w}],
+                'winsEpics': [{'id': 'a3QEE00000QUI01AAA', 'name': 'Quiet epic', 'health': 'On Track', 'priority': '', 'project': '', 'release': '266 - CARE', 'update': '', 'pathToGreen': '', 'ai': None, 'work': w},
+                              {'id': 'a3QEE00000QUI02AAA', 'name': 'Silent epic', 'health': 'Not Started', 'priority': '', 'project': '', 'release': '266 - CARE', 'update': '', 'pathToGreen': '', 'ai': None, 'work': {'total': 2, 'closed': 0, 'inProgress': 0, 'closedTitles': [], 'openTitles': []}}],
                 'planEpics': [{'rank': 1, 'id': 'p1', 'gusId': '', 'name': 'Care plan epic', 'smartGoal': 'Deliver the next tier.', 'priority': '', 'line': 'ATL', 'outcome': '', 'project': '', 'release': '268 - CARE'}]}
     if kind == 'none':
         return {**base, 'winReleases': [], 'planReleases': [], 'winsEpics': [], 'planEpics': []}
@@ -52,15 +53,19 @@ with tempfile.TemporaryDirectory() as tmp:
             check(sorted(asked) == sorted(ids) and len(sl) == len(ids), f'every picked team gets its own slide ({len(sl)} of {len(ids)})')
             if U: check('Shipped the queue upgrade' in by[U]['w'], 'a team with monthly updates: wins from the update')
             q = by[Q]['w']
-            check('Quiet epic' in q and '1 of 3 work items closed, including Ship the cache tier' in q and 'Care plan epic' in by[Q]['p'],
+            check('Quiet epic' in q and 'Delivered Ship the cache tier.' in q and 'work items' not in q.split('Silent')[0] and 'Care plan epic' in by[Q]['p'],
                   f'an epic with no update and no AI summary is summarised from its work items and status; a "266 - CARE" release team gets content ({q[:160]!r})')
+            check('⚠️ Review: Silent epic' in q and 'GUS health Not Started; no GUS update or work-item movement yet. Please review and update in GUS if required.' in q,
+                  f'an epic with no evidence stays on the slide, marked for the team to review and update (user, 13 Dec 2026) ({q[-220:]!r})')
             n = by[N]
             check('No GUS release with 266 in its name for this team' in n['w'] and 'No GUS release with 268 in its name and no planner epics for it yet' in n['p'], f'a team with no matching release says why, not an empty bullet ({n["w"][:120]!r})')
             # V2 executive review: the same work-item fallback
             pg.click('#xs-gen'); pg.wait_for_selector('.xs-pick', timeout=5000); pg.check('.xs-pick input[value="v2"]'); pg.click('[data-pk="1"]')
             pg.wait_for_function("!RI_XS.busy && RI_XS.deck && RI_XS.deck.format==='v2'", timeout=30000)
             v2 = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards'&&s.teamId===%s).map(s=>s.cards.map(c=>c.title+' '+c.body).join(' ')).join(' ')" % json.dumps(Q))
-            check('Quiet epic' in v2 and '1 of 3 work items closed' in v2 and 'Tune connection limits' in v2, f'V2: the accomplishment card for that epic comes from its work items ({v2[:200]!r})')
+            check('Quiet epic' in v2 and 'Delivered Ship the cache tier' in v2 and 'Tune connection limits' in v2, f'V2: the accomplishment card for that epic comes from its work items ({v2[:200]!r})')
+            rv = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards'&&s.teamId===%s).flatMap(s=>s.cards).filter(c=>/Review and update in GUS/.test(c.title)).map(c=>c.title+' '+c.body).join(' ')" % json.dumps(Q))
+            check('Review and update in GUS (1)' in rv and 'Silent epic' in rv and 'review and update if required' in rv, f'V2: a "Review and update in GUS" card lists the epic with no evidence ({rv[:200]!r})')
             check(not errs, f'no page errors ({errs[:1]})')
             b.close()
     finally:

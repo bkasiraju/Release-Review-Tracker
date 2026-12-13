@@ -24,7 +24,7 @@ const scopeTeams=tm=>{const teams=H.teams||[];if(tm&&tm.multi)return tm.multi.ma
 const tag=s=>{let h=0x811c9dc5;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h.toString(36);}; // FNV-1a: deck ids allow [a-z0-9-] only
 const deckId=(ver=S.ver)=>(ver==='v2'?'v2-r':'r')+S.wins+'-'+S.plans+(S.scope&&S.scope!=='all'?'-t'+tag(S.scope):'');
 const isV2=()=>!!(S.deck&&S.deck.format==='v2');
-let V2=null;const v2=()=>V2||(V2=window.XS_V2_INIT?window.XS_V2_INIT({esc,clip,strip,firstSentence,LABEL,call,S,evidence,workText,hasEv}):null);
+let V2=null;const v2=()=>V2||(V2=window.XS_V2_INIT?window.XS_V2_INIT({esc,clip,strip,firstSentence,LABEL,call,S,evidence,workText,hasEv,needsReview,REVIEW_ASK,noCounts,wd}):null);
 const VERS={v1:'V1 · Readout template',v2:'V2 · Executive review'};
 /* Field paths ("title", "cards.2.body", "steps.0.p") into a slide object. */
 const setF=(o,path,v)=>{const k=String(path).split('.');if(k.some(x=>x==='__proto__'||x==='constructor'||x==='prototype'))return;for(let j=0;j<k.length-1;j++){o=o&&o[k[j]];if(o==null||typeof o!=='object')return;}if(o)o[k[k.length-1]]=v;};
@@ -38,9 +38,23 @@ const sentencesWith=(s,re)=>String(s||'').split(/(?<=[.!?])\s+|\s*\d+\.\s+/).map
 
 /* ---------- drafting ---------- */
 /* Work items of an epic (user, 13 Dec 2026): when an epic has no monthly update and no saved AI summary, its GUS work items and their status say what moved. */
-const workEv=w=>w?`work items: ${w.closed} of ${w.total} closed${w.inProgress?`, ${w.inProgress} in progress`:''}${w.closedTitles.length?`; closed: ${w.closedTitles.map(x=>clip(x,90)).join('; ')}`:''}${w.openTitles.length?`; in progress: ${w.openTitles.map(x=>clip(x,90)).join('; ')}`:''}`:'';
-const workText=w=>!w||!(w.closed||w.inProgress)?'':w.closedTitles.length?`${w.closed} of ${w.total} work items closed, including ${w.closedTitles.slice(0,2).join('; ')}.`:`${w.inProgress||0} of ${w.total} work items in progress${w.openTitles.length?': '+w.openTitles.slice(0,2).join('; '):''}.`;
+/* Wins are told as outcome, impact and the actual work, never as counts of work items (user, 13 Dec 2026). The evidence gives the AI each
+   listed item's title and GUS details; counts are not sent. */
+const wd=(t,d)=>clip(t,100)+(d?` (${clip(d,160)})`:'');
+const workEv=w=>w?`${w.closedTitles.length?`work delivered: ${w.closedTitles.map((x,j)=>wd(x,(w.closedDetails||[])[j])).join('; ')}`:''}${w.openTitles.length?`${w.closedTitles.length?' | ':''}work in progress: ${w.openTitles.map((x,j)=>wd(x,(w.openDetails||[])[j])).join('; ')}`:''}`:'';
+const workText=w=>!w||!(w.closed||w.inProgress)?'':w.closedTitles.length?`Delivered ${w.closedTitles.slice(0,2).join('; ')}.`:`In progress: ${w.openTitles.slice(0,2).join('; ')}.`;
+/* AI safety net: a clause that only counts work items ("with all 4 work items closed") is removed; the outcome sentence stays. */
+const noCounts=t=>String(t||'').replace(/[,;]?\s*(?:with\s+|and\s+)?(?:all\s+|only\s+)?(?:\d+|the)(?:\s+of\s+\d+)?\s+(?:core\s+|remaining\s+)?work[\s-]?items?\s+(?:were\s+|are\s+)?(?:closed|done|completed?|in progress|remain(?:s|ing)? open)(?:,?\s+including\b[^.;]*)?/gi,'').replace(/\s+([.;,])/g,'$1').replace(/^[\s,;:]+/,'').trim();
 const hasEv=e=>!!(e.ai||e.update||(e.work&&(e.work.closed||e.work.inProgress)));   // work items count as evidence only when something closed or moved (review r115.31)
+/* Epics with no evidence (no update, no AI summary, no work item closed or moving) stay on the slide, marked for the team to review and
+   update in GUS (user, 13 Dec 2026: "rather add them as ask user to review and update if required"). Never drafted as a win. */
+const needsReview=src=>src.winsEpics.filter(e=>!hasEv(e));
+const REVIEW_ASK='no GUS update or work-item movement yet. Please review and update in GUS if required.';
+function reviewItems(src){
+  const n=needsReview(src),out=n.slice(0,3).map(e=>({lead:'⚠️ Review: '+clip(strip(e.name),60),text:(e.health?`GUS health ${e.health}; `:'')+REVIEW_ASK}));
+  if(n.length>3)out.push({lead:`⚠️ ${n.length-3} more to review`,text:clip(n.slice(3).map(e=>strip(e.name)).join('; '),240)});
+  return out;
+}
 function draftNoAi(src){
   const done=e=>/complete/i.test(e.health),ok=e=>/on track|complete/i.test(e.health);
   const wins=src.winsEpics.filter(hasEv).sort((a,b)=>(done(b)-done(a))||(ok(b)-ok(a))).slice(0,5).map(e=>({lead:clip(strip(e.name),70),text:clip(e.ai&&e.ai.headline?e.ai.headline:e.update?firstSentence(e.update):workText(e.work),210)}));
@@ -56,19 +70,19 @@ function draftNoAi(src){
 const SYSTEM='You write one slide of an executive release readout for engineering leadership. Use ONLY the supplied evidence; never invent work, numbers, dates, teams or people. '+
  'Reply with a JSON object only: {"wins":[{"lead":"","text":""}],"plans":[...],"dependencies":[...],"risks":[...]}. '+
  '"lead" is a 2-6 word bold phrase naming the item; "text" is one crisp sentence (at most 22 words) with the concrete outcome or metric from the evidence. '+
- 'wins: 3-5 most significant delivered or near-delivered results of the wins release (prefer Completed / On Track epics and the AI summarised accomplishments). When an epic has no update and no AI summary, summarise what its listed work items show was closed or is in progress (use their titles and counts only). '+
+ 'wins: 3-5 most significant delivered or near-delivered results of the wins release (prefer Completed / On Track epics and the AI summarised accomplishments). Write each win as the OUTCOME and IMPACT (what now works, for whom, what improved) and the actual work delivered, inferred from the epic goal, its updates and the titles and details of its delivered work items. NEVER report counts of work items (no "N of M work items", "all work items closed", "with the core work item closed") and never list work-item titles verbatim as the result. '+
  'plans: 3-4 items from the plans list, keeping the given order (ATL items first as listed), stated as the goal. '+
  'dependencies: 0-2 items only where the evidence names a dependency on another team, service or decision; empty array otherwise. '+
  'risks: 0-2 items only where the evidence shows Watch/Blocked health, a slip, a regression or an open concern; empty array otherwise. '+
  'For dependencies and risks the panel is small and must stay as readable as the wins and plans panels: "lead" at most 4 words and "text" ONE short sentence of at most 14 words (the blocker and what it affects, no background). No markdown.';
 function evidence(team,src){
-  const w=src.winsEpics.slice(0,24).map(e=>`- ${strip(e.name)} | health: ${e.health||'n/a'}${e.ai&&e.ai.headline?` | AI headline: ${clip(e.ai.headline,240)}`:''}${e.ai&&e.ai.accomplishments.length?` | AI accomplishments: ${e.ai.accomplishments.map(x=>clip(x,200)).join(' ; ')}`:''}${e.update?` | latest update: ${clip(e.update,420)}`:''}${e.pathToGreen?` | path to green: ${clip(e.pathToGreen,220)}`:''}${e.work?` | ${workEv(e.work)}`:''}`).join('\n');
+  const w=src.winsEpics.slice(0,24).map(e=>`- ${strip(e.name)} | health: ${e.health||'n/a'}${e.goal?` | goal: ${clip(e.goal,240)}`:''}${e.ai&&e.ai.headline?` | AI headline: ${clip(e.ai.headline,240)}`:''}${e.ai&&e.ai.accomplishments.length?` | AI accomplishments: ${e.ai.accomplishments.map(x=>clip(x,200)).join(' ; ')}`:''}${e.update?` | latest update: ${clip(e.update,420)}`:''}${e.pathToGreen?` | path to green: ${clip(e.pathToGreen,220)}`:''}${e.work?` | ${workEv(e.work)}`:''}`).join('\n');
   const p=src.planEpics.slice(0,30).map(e=>`${e.rank}. [${e.line}${e.priority!==''?' P'+e.priority:''}] ${strip(e.name)}${e.smartGoal?` | goal: ${clip(e.smartGoal,260)}`:''}${e.outcome?` | outcome: ${clip(e.outcome,160)}`:''}`).join('\n');
   return `TEAM: ${team}\nWINS RELEASE ${src.wins} (${src.winReleases.join(', ')||'none'}), GUS epics:\n${w||'(none)'}\n\nPLANS RELEASE ${src.plans} (planner, in plan order):\n${p||'(none)'}`;
 }
 function parseAi(out){
   const t=String(out&&(out.text||out.content||out.message)||out||''),m=t.match(/\{[\s\S]*\}/);if(!m)throw Error('no JSON');const j=JSON.parse(m[0]);
-  const L=(a,n)=>(Array.isArray(a)?a:[]).map(x=>({lead:clip(x&&x.lead,80),text:clip(x&&x.text,260)})).filter(x=>x.lead||x.text).slice(0,n);
+  const L=(a,n)=>(Array.isArray(a)?a:[]).map(x=>({lead:clip(x&&x.lead,80),text:clip(noCounts(x&&x.text),260)})).filter(x=>x.lead||x.text).slice(0,n);
   const short=a=>a.map(x=>({lead:clip(x.lead,50),text:clip(x.text,115)})),r={wins:L(j.wins,6),plans:L(j.plans,6),deps:short(L(j.dependencies||j.deps,2)),risks:short(L(j.risks,2))};if(!r.wins.length&&!r.plans.length)throw Error('empty');return r;
 }
 async function draftTeam(t,useAi,note){
@@ -76,7 +90,7 @@ async function draftTeam(t,useAi,note){
   const src=await call('xs-source',{teamId:t.Id,wins:S.wins,plans:S.plans});
   let d=null,how='draft';
   if(useAi){note(`${LABEL(t)}: writing with AI…`);for(let n=0;n<2&&!d;n++){try{const m=evidence(LABEL(t),src)+(n?'\n\nYour previous reply was not valid JSON. Reply with the JSON object only.':''),out=await window.AppletAI.complete('release-summary',{message:m,systemPromptOverride:SYSTEM});window.XS_USE&&window.XS_USE.rec(SYSTEM+m,String(out&&(out.text||out.content||out.message)||out||''));d=parseAi(out);how='ai';}catch(_){/* retry, then draft */}}}
-  if(!d)d=draftNoAi(src);if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);if(src.workNote)note(LABEL(t)+': '+src.workNote);
+  if(!d)d=draftNoAi(src);const rv=reviewItems(src);if(rv.length){d.wins=d.wins.concat(rv);note(`${LABEL(t)}: ${needsReview(src).length} epic${needsReview(src).length===1?'':'s'} with no GUS update or work-item movement are marked ⚠️ Review on the slide.`);}if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);if(src.workNote)note(LABEL(t)+': '+src.workNote);
   const stats=`${src.winsEpics.length} epics in ${src.winReleases.join(', ')||'no '+S.wins+' release'} · ${src.planEpics.length} planned in ${src.planReleases.join(', ')||S.plans}${src.planFrom==='gus'?' (GUS epics: no ReleaseIQ plan for this release)':''}`;
   return {kind:'team',teamId:t.Id,title:LABEL(t),subtitle:stats,winsTitle:`${S.wins} Wins 🏆`,plansTitle:`${S.plans} Plans 🚀`,riskTitle:'Dependencies and Risks',
     wins:li(d.wins,src.winReleases.length?`No epics with GUS evidence in ${src.winReleases.join(', ')} yet.`:`No GUS release with ${S.wins} in its name for this team.`),plans:li(d.plans,src.planError?`Plans could not be read (${src.planError}); generate again.`:src.planReleases.length?`No planner or GUS epics in ${src.planReleases.join(', ')} yet.`:`No GUS release with ${S.plans} in its name and no planner epics for it yet.`),deps:li(d.deps.slice(0,2),'None reported in the GUS updates.'),risks:li(d.risks.slice(0,2),'None reported in the GUS updates.'),_how:how};

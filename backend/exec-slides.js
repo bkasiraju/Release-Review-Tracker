@@ -31,8 +31,13 @@ function workOf(list){
   list=list.filter(w=>!NOT_DONE.test(w.Status__c||''));if(!list.length)return null;
   const done=list.filter(w=>DONE.test(w.Status__c||'')),moving=list.filter(w=>!DONE.test(w.Status__c||'')&&MOVING.test(w.Status__c||''));
   const t=w=>clip(plainText(w.Subject__c||'').replace(/^\s*(?:WS|WI)\s*:\s*/i,''),140);
-  return {total:list.length,closed:done.length,inProgress:moving.length,closedTitles:[...new Set(done.map(t).filter(Boolean))].slice(0,5),openTitles:[...new Set(moving.map(t).filter(Boolean))].slice(0,3)};
+  const pick=(a,n)=>{const seen=new Set(),out=[];for(const w of a){const k=t(w);if(k&&!seen.has(k)&&out.length<n){seen.add(k);out.push(w);}}return out;};
+  const c=pick(done,5),o=pick(moving,3),r={total:list.length,closed:done.length,inProgress:moving.length,closedTitles:c.map(t),openTitles:o.map(t)};
+  // ids of the listed items (not sent to the browser): their GUS details give the AI the context of what was delivered (user, 13 Dec 2026)
+  Object.defineProperty(r,'_ids',{value:{c:c.map(w=>w.Id).filter(Boolean),o:o.map(w=>w.Id).filter(Boolean)},enumerable:false});
+  return r;
 }
+const detailText=h=>clip(plainText(String(h||'')).replace(/https?:\/\/\S+/g,'').replace(/\b(?:TD|Link|Links?)\s*:\s*/gi,'').replace(/\s*[()]\s*[()]\s*/g,' '),220);
 async function source({sf,store,planner},b){
   const teamId=String(b&&b.teamId||''),wins=String(b&&b.wins||''),plans=String(b&&b.plans||'');
   if(!SF_ID.test(teamId))throw Error('Unknown team.');if(!REL.test(wins)||!REL.test(plans))throw Error('Releases must be three digits, e.g. 266 and 268.');
@@ -41,7 +46,7 @@ async function source({sf,store,planner},b){
   const rel=await rows(sf,`SELECT Id, Name FROM ADM_Planned_Release__c WHERE Team__c = '${teamId}' AND (Name LIKE '%${wins}%' OR Name LIKE '%${plans}%') LIMIT 50`);
   const winRel=rel.filter(r=>relHas(r.Name,wins)),planRel=rel.filter(r=>relHas(r.Name,plans));
   let epics=[];
-  if(winRel.length)epics=await rows(sf,`SELECT Id, Name, toLabel(Health__c), Priority__c, Epic_Health_Comments__c, Path_to_Green__c, Project__r.Name, Planned_Release__r.Name FROM ADM_Epic__c WHERE Planned_Release__c IN (${winRel.map(r=>`'${r.Id}'`).join(',')}) ORDER BY Priority__c NULLS LAST, Name LIMIT 60`);
+  if(winRel.length)epics=await rows(sf,`SELECT Id, Name, toLabel(Health__c), Priority__c, Description__c, Epic_Health_Comments__c, Path_to_Green__c, Project__r.Name, Planned_Release__r.Name FROM ADM_Epic__c WHERE Planned_Release__c IN (${winRel.map(r=>`'${r.Id}'`).join(',')}) ORDER BY Priority__c NULLS LAST, Name LIMIT 60`);
   // Saved AI summaries, 8 reads at a time (GUS Apps rate-limits bursts; the whole request must finish inside 25 s).
   const summaries=new Array(epics.length).fill(null);let at=0;
   const t0=Date.now();let skipped=0,readErrors=0;
@@ -49,11 +54,19 @@ async function source({sf,store,planner},b){
   // Work items under each wins epic (read-only): what moved, for an epic with no monthly update or saved AI summary (user, 13 Dec 2026).
   const work=new Map();let workNote='';
   if(epics.length&&Date.now()-t0<16000)try{
-    const wi=await rows(sf,`SELECT Epic__c, Subject__c, Status__c, LastModifiedDate FROM ADM_Work__c WHERE Epic__c IN (${epics.map(e=>`'${e.Id}'`).join(',')}) AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY LastModifiedDate DESC LIMIT 3000`);
+    const wi=await rows(sf,`SELECT Id, Epic__c, Subject__c, Status__c, LastModifiedDate FROM ADM_Work__c WHERE Epic__c IN (${epics.map(e=>`'${e.Id}'`).join(',')}) AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY LastModifiedDate DESC LIMIT 3000`);
     if(wi.length>=3000)workNote='Over 3000 work items: the counts cover the 3000 changed most recently only.';
     for(const w of wi)if(w.Epic__c){const k=String(w.Epic__c).slice(0,15);if(!work.has(k))work.set(k,[]);work.get(k).push(w);}
   }catch(e){workNote='Work items could not be read ('+clip(e.message,120)+'); epics without an update use their GUS health only.';}
-  const winsOut=epics.map((e,i)=>{const s=summaries[i]||{};return {id:e.Id,work:workOf(work.get(String(e.Id).slice(0,15))),name:e.Name||'',health:e.Health__c||'',priority:e.Priority__c||'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||'',
+  const wk=epics.map(e=>workOf(work.get(String(e.Id).slice(0,15))));
+  // GUS details of the listed work items (read-only, at most 8 per epic), so wins can say what was delivered and why it matters, not a count.
+  const ids=[...new Set(wk.flatMap(w=>w?[...w._ids.c,...w._ids.o]:[]))].filter(x=>SF_ID.test(x)),det=new Map();
+  if(ids.length&&Date.now()-t0<15000)try{
+    const parts=[];for(let i=0;i<ids.length;i+=100)parts.push(ids.slice(i,i+100));
+    await Promise.all(parts.map(async p=>{for(const r of await rows(sf,`SELECT Id, Details__c FROM ADM_Work__c WHERE Id IN (${p.map(x=>`'${x}'`).join(',')})`))det.set(r.Id,detailText(r.Details__c));}));
+  }catch(e){workNote=workNote||'Work item details could not be read ('+clip(e.message,120)+'); the slides use their titles only.';}
+  for(const w of wk)if(w){w.closedDetails=w._ids.c.map(i=>det.get(i)||'');w.openDetails=w._ids.o.map(i=>det.get(i)||'');}
+  const winsOut=epics.map((e,i)=>{const s=summaries[i]||{};return {id:e.Id,work:wk[i],goal:clip(plainText(e.Description__c||'').replace(/^\s*(?:SMART Goal|Deliverables)\s*:\s*/i,''),400),name:e.Name||'',health:e.Health__c||'',priority:e.Priority__c||'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||'',
     update:latestUpdate(e.Epic_Health_Comments__c),pathToGreen:clip(plainText(e.Path_to_Green__c||''),600),
     ai:summaries[i]?{headline:clip(s.headline,300),accomplishments:(s.accomplishments||[]).slice(0,6).map(x=>clip(tx(x),300)),inProgress:(s.inProgress||[]).slice(0,4).map(x=>clip(tx(x),300)),planForward:(s.planForward||[]).slice(0,4).map(x=>clip(tx(x),300)),learnings:(s.learnings||[]).slice(0,3).map(x=>clip(tx(x),300)),generatedAt:s.generatedAt||''}:null};});
   let plansOut=[],planError='';if(Date.now()-t0>=20000)planError='Plans were not read in time; generate again.';else
