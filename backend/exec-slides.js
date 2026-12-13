@@ -39,14 +39,15 @@ function workOf(list){
 }
 /* Removes people from slide evidence: @mentions, the team members' full names, and their first names when written as a name (capitalised,
  * not a common word). What the person did stays, told about "the team". */
-const NOT_NAME=new Set('will mark may june april august grace hope joy bill pat max art rich chase case lane dawn sky rose faith summer win wins plan plans team page sam'.split(' '));
+const NOT_NAME=new Set(('will mark may june april august grace hope joy bill pat max art rich chase case lane dawn sky rose faith summer win wins plan plans team page sam grant frank ruby aurora iris jade victor hunter ray sterling chip gene ivy amber hazel jasper sage cliff dean drew rob guy king '+
+  'kafka redis mesh nova atlas apollo phoenix orion titan falcon helix spark storm flash echo delta sigma').split(' '));
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function noNames(names){
   const full=[...new Set((names||[]).map(n=>String(n||'').replace(/\s+/g,' ').trim()).filter(n=>n.length>=4&&/\s/.test(n)))].sort((a,b)=>b.length-a.length);
   const first=[...new Set(full.map(n=>n.split(' ')[0]).filter(f=>f.length>=3&&/^[A-Z][a-z]+$/.test(f)&&!NOT_NAME.has(f.toLowerCase())))];
   const reFull=full.length?new RegExp('\\b(?:'+full.map(reEsc).join('|')+')\\b','gi'):null,reFirst=first.length?new RegExp('\\b(?:'+first.map(reEsc).join('|')+')\\b(?:\'s)?','g'):null;
   return t=>{t=String(t==null?'':t);if(!t)return t;
-    t=t.replace(/@\[[^\]]{1,60}\]|@[A-Za-z][\w.'-]*(?:\s[A-Z][\w'-]+)?/g,'the team');
+    t=t.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,'').replace(/@\[[^\]]{1,60}\]|(?<![\w.])@[A-Za-z][\w.'-]*(?:\s[A-Z][\w'-]+)?/g,'the team');
     if(reFull)t=t.replace(reFull,'the team');if(reFirst)t=t.replace(reFirst,m=>/'s$/.test(m)?"the team's":'the team');
     return t.replace(/\bthe team(?:\s*(?:,|&|and|\/)\s*the team)+/gi,'the team').replace(/\(\s*the team\s*\)/gi,'')
       .replace(/\b(?:owners?|assignees?|cc|dri|poc)\s*:?\s*the team\s*[.;,]?\s*/gi,'').replace(/[,;]?\s*\b(?:thanks|thank you|kudos|shout-?outs?)\b(?:\s+to)?\s+the team\b/gi,'')   // "Owner: <name>." / "cc @x" lines say nothing once the name is gone
@@ -61,7 +62,8 @@ async function source({sf,store,planner},b){
   const rel=await rows(sf,`SELECT Id, Name FROM ADM_Planned_Release__c WHERE Team__c = '${teamId}' AND (Name LIKE '%${wins}%' OR Name LIKE '%${plans}%') LIMIT 50`);
   const winRel=rel.filter(r=>relHas(r.Name,wins)),planRel=rel.filter(r=>relHas(r.Name,plans));
   // Slides never name people (user, 13 Dec 2026): the team's GUS member names and @mentions are taken out of every text before it is sent.
-  const members=await rows(sf,`SELECT Member_Name__r.Name FROM ADM_Scrum_Team_Member__c WHERE Scrum_Team__c = '${teamId}' LIMIT 200`).catch(()=>[]);
+  let rosterErr=false;
+  const members=await rows(sf,`SELECT Member_Name__r.Name FROM ADM_Scrum_Team_Member__c WHERE Scrum_Team__c = '${teamId}' LIMIT 200`).catch(()=>{rosterErr=true;return [];});   // a failed read is reported and never cached (review r115.33)
   const nn=noNames(members.map(m=>(m.Member_Name__r||{}).Name));
   let epics=[];
   if(winRel.length)epics=await rows(sf,`SELECT Id, Name, toLabel(Health__c), Priority__c, Description__c, Epic_Health_Comments__c, Path_to_Green__c, Project__r.Name, Planned_Release__r.Name FROM ADM_Epic__c WHERE Planned_Release__c IN (${winRel.map(r=>`'${r.Id}'`).join(',')}) ORDER BY Priority__c NULLS LAST, Name LIMIT 60`);
@@ -102,15 +104,16 @@ async function source({sf,store,planner},b){
     if(plansOut.length)planFrom='gus';
   }catch(e){planError=planError||clip(e.message,200);}
   const out={teamId,wins,plans,planFrom,winReleases:winRel.map(r=>r.Name),planReleases:planRel.map(r=>r.Name),winsEpics:winsOut,planEpics:plansOut,planError,workNote,summaryNote:skipped||readErrors?`${skipped+readErrors} AI summar${skipped+readErrors===1?'y':'ies'} could not be read in time${readErrors?' (read errors)':''}; those epics use their GUS update only.`:''};
+  if(rosterErr)out.summaryNote=(out.summaryNote?out.summaryNote+' ':'')+'The team member list could not be read, so names may remain: check the slides before sharing.';
   // Draft cache (user, 13 Dec 2026: "dont generate same slides for every user ... fetch the deltas every time"): GUS is read fresh on every
   // Generate; fp is a hash of exactly the evidence the AI sees. When it equals the fp of the last AI draft for this team, release pair and
   // format (and the prompt version rv, and the draft is under DRAFT_TTL old), that draft comes back as `cached` and no AI call is needed.
   // A partial read (skipped summaries, failed work or plan read) is never cached or served from the cache.
-  out.complete=!skipped&&!readErrors&&!workNote&&!planError;
+  out.complete=!skipped&&!readErrors&&!workNote&&!planError&&!rosterErr;
   out.fp=fpOf(out);
   const fmt=String(b&&b.fmt||''),rv=String(b&&b.rv||'');
   if(out.complete&&FMT.test(fmt)&&RV.test(rv))try{const c=await store.get('settings',draftKey(fmt,teamId,wins,plans));
-    if(c&&c.xsDraft&&c.xsDraft.fp===out.fp&&c.xsDraft.rv===rv&&Date.now()-Date.parse(c.xsDraft.at)<DRAFT_TTL)out.cached={draft:c.xsDraft.draft,at:c.xsDraft.at};}catch(_){/* no cache: write a new draft */}
+    if(c&&c.xsDraft&&c.xsDraft.fp===out.fp&&c.xsDraft.rv===rv&&Date.now()-Date.parse(c.xsDraft.at)<DRAFT_TTL)out.cached={draft:c.xsDraft.draft,at:c.xsDraft.at,by:String(c.xsDraft.by||'').slice(0,80)};}catch(_){/* no cache: write a new draft */}
   return out;
 }
 const crypto=require('crypto');
@@ -120,13 +123,13 @@ const draftKey=(fmt,teamId,wins,plans)=>`xsd-${fmt}-${wins}-${plans}-${String(te
 const fpOf=s=>crypto.createHash('sha256').update(JSON.stringify([s.teamId.slice(0,15),s.wins,s.plans,s.planFrom,s.winReleases,s.planReleases,s.winsEpics,s.planEpics])).digest('hex');
 /** Saves the AI draft of one team slide under the evidence fingerprint it was written from. The draft is only ever read back by the
  *  browser, which runs it through the same checks as a fresh AI reply (parseAi / aiCards grounding, escaping), so it is stored as data. */
-async function draftPut(store,b){
+async function draftPut(store,b,by){
   const fmt=String(b&&b.fmt||''),teamId=String(b&&b.teamId||''),wins=String(b&&b.wins||''),plans=String(b&&b.plans||''),fp=String(b&&b.fp||''),rv=String(b&&b.rv||'');
   if(!FMT.test(fmt)||!SF_ID.test(teamId)||!REL.test(wins)||!REL.test(plans)||!FP.test(fp)||!RV.test(rv))throw Error('Bad draft cache request.');
   const draft=b&&b.draft;if(!draft||typeof draft!=='object'||Array.isArray(draft))throw Error('Bad draft.');
   if(JSON.stringify(draft).length>60000)throw Error('Draft too large.');
   const k=draftKey(fmt,teamId,wins,plans),old=await store.get('settings',k).catch(()=>null);
-  await store.put('settings',k,{id:k,xsDraft:{fp,rv,at:new Date().toISOString(),draft}},old&&old.revision!==undefined?old.revision:null);
+  await store.put('settings',k,{id:k,xsDraft:{fp,rv,at:new Date().toISOString(),by:String(by||'').slice(0,80),draft}},old&&old.revision!==undefined?old.revision:null);
   return {saved:true};
 }
 

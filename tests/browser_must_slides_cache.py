@@ -17,7 +17,7 @@ def src(team, fp):
             'winsEpics': [{'id': 'a3QEE00000UPD01AAA', 'name': 'Updated epic', 'health': 'Completed', 'priority': '', 'project': '', 'release': 'T 266', 'update': 'Shipped the queue upgrade to all regions. Message delivery for every tenant now runs on the new queue with no downtime.', 'pathToGreen': '', 'goal': '', 'ai': None, 'work': None}],
             'planEpics': [{'rank': 1, 'id': 'p2', 'gusId': '', 'name': 'Team plan epic', 'smartGoal': 'Deliver outcome.', 'priority': '', 'line': 'ATL', 'outcome': '', 'project': '', 'release': 'T 268'}]}
 V1 = {'wins': [{'lead': 'Faster queue', 'text': 'The queue upgrade now runs in all regions.'}], 'plans': [{'lead': 'Next tier', 'text': 'Deliver outcome.'}], 'dependencies': [], 'risks': []}
-V2 = {'wins': [{'theme': 'Platform', 'cards': [{'icon': '🚀', 'epic': 'Updated epic', 'title': 'Queue upgrade', 'tag': '', 'stat': {'v': '', 'l': ''}, 'bullets': [{'ic': '🚀', 'text': 'Shipped the queue upgrade to all regions, thanks @jdoe.'}]}]}], 'priorities': []}
+V2 = {'wins': [{'theme': 'Platform', 'cards': [{'icon': '🚀', 'epic': 'Updated epic', 'title': 'Queue upgrade', 'tag': '', 'stat': {'v': '', 'l': ''}, 'bullets': [{'ic': '🚀', 'text': 'Shipped the queue upgrade to all regions, thanks @jdoe.'}]}]}], 'priorities': [{'theme': 'Next', 'cards': [{'icon': '🎯', 'rank': 1, 'epic': 'Team plan epic', 'title': 'Team plan epic', 'tag': '', 'stat': {'v': '', 'l': ''}, 'bullets': [{'ic': '🎯', 'text': 'Deliver the outcome the plan describes for every tenant next release.'}]}]}]}
 with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / 'd.json'
     data.write_text(subprocess.check_output(['node', '-e', 'process.stdout.write(JSON.stringify(require("./scripts/fixture").seed()))'], cwd=ROOT).decode())
@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory() as tmp:
             pg.evaluate("Hub.go('xslides')"); pg.wait_for_function('window.RI_XS && !RI_XS.busy', timeout=15000)
             pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids)); pg.wait_for_function('!RI_XS.busy', timeout=15000)
             pg.evaluate("""(a)=>{window._calls=0;window.AppletAI={isAvailable:()=>true,complete:async(k,o)=>{if(/one slide of an executive release readout|slides of an executive review deck/.test(o.systemPromptOverride))window._calls++;   // slide prompts only: other pages of the app make their own AI calls
-              return {text:JSON.stringify(/one slide of an executive release readout/.test(o.systemPromptOverride)?a[0]:a[1])};}}}""", [V1, V2])
+              return {text:JSON.stringify(/one slide of an executive release readout/.test(o.systemPromptOverride)?a[0]:(window._v2||a[1]))};}}}""", [V1, V2])
             def gen(ver, fresh=False):
                 n0 = len(puts)
                 pg.click('#xs-gen'); pg.wait_for_selector('.xs-pick', timeout=5000); pg.check(f'.xs-pick input[value="{ver}"]')
@@ -74,6 +74,10 @@ with tempfile.TemporaryDirectory() as tmp:
             body = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards').flatMap(s=>s.cards||[]).filter(c=>c.title==='Queue upgrade').map(c=>c.body).join(' | ')")
             check(body.count('<li') >= 2 and 'no downtime' in body, f'a one-bullet AI tile is topped up from its own epic in GUS ({body[:160]!r})')
             check('@' not in body and 'jdoe' not in body, 'no @mention or team member on a V2 tile')
+            fps[A] = 'c' * 64; pg.evaluate("window._v2={wins:[],priorities:[]}"); c7, p7 = gen('v2')
+            check(c7 - c6 == 1 and p7 == 0, f'a V2 reply that fails the checks is not cached (calls {c7 - c6}, cached {p7})')
+            c8, _ = gen('v2'); check(c8 - c7 == 1, f'so the next Generate asks the AI again instead of reusing the fallback (calls {c8 - c7})')
+            pg.evaluate("window._v2=null")
             check(not errs, f'no page errors ({errs[:1]})')
             b.close()
     finally:

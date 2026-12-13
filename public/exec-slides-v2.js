@@ -226,10 +226,11 @@ window.XS_V2_INIT=function(ctx){
     const name=LABEL(t);let wins=null,pri=null,aiPri=null,answered=false,how='draft';
     // reuse the last AI reply for this team when its GUS evidence is unchanged (any user); it goes through the same checks as a new reply
     const hit=useAi&&!ctx.S.fresh&&src.cached&&src.cached.draft&&typeof src.cached.draft==='object'?src.cached.draft:null;
-    if(useAi){if(hit)note(`${name}: no GUS change since the AI draft of ${ctx.when(src.cached.at)}, reusing it (no AI call).`);else note(`${name}: writing the V2 slides with AI…`);try{const j=hit||await ask(SYS,ctx.evidence(name,src)),h=evText(src);answered=true;
-      if(!hit&&src.complete&&src.fp)ctx.call('xs-draft-put',{fmt:'v2',teamId:t.Id,wins:ctx.S.wins,plans:ctx.S.plans,fp:src.fp,rv:RV2,draft:j}).catch(()=>{/* not cached: written again next time */});
+    if(useAi){if(hit)note(`${name}: no GUS change since the AI draft of ${ctx.when(src.cached.at)}${src.cached.by?' by '+src.cached.by:''}, reusing it (no AI call).`);else note(`${name}: writing the V2 slides with AI…`);try{const j=hit||await ask(SYS,ctx.evidence(name,src)),h=evText(src);answered=true;
       wins=(Array.isArray(j.wins)?j.wins:[]).slice(0,2).map(w=>({theme:clip(w&&w.theme,80),cards:aiCards(w&&w.cards,h,k=>TONES[k%3],c=>winLines(epicFor(src.winsEpics,c))).slice(0,4).map(({rank,epic,...c})=>c)})).filter(w=>w.cards.length);
       pri=aiPri=aiPriorities(j.priorities,src,h);
+      // cache only a reply that passed the checks (wins cards and plan-ordered priorities), never one the slides fell back from (review r115.33)
+      if(!hit&&wins.length&&pri&&src.complete&&src.fp)ctx.call('xs-draft-put',{fmt:'v2',teamId:t.Id,wins:ctx.S.wins,plans:ctx.S.plans,fp:src.fp,rv:RV2,draft:j}).catch(()=>{/* not cached: written again next time */});
       if(wins.length||pri)how=hit?'cache':'ai';}catch(_){wins=pri=null;}}
     if(!wins||!wins.length){const c=winCardsNoAi(src);wins=chunk(c,4).slice(0,2).map(cs=>({theme:'',cards:cs}));}
     // epics with no evidence: one "Review and update in GUS" card, never a win (user, 13 Dec 2026)

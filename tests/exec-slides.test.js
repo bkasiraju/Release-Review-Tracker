@@ -116,21 +116,23 @@ t('AI wins: a clause that only counts work items is removed, the outcome stays (
 /* MUST (user, 13 Dec 2026): "dont generate same slides for every user ... fetch the deltas everytime". GUS is read on every Generate; the AI
    draft of a team is reused (no AI call) only while the evidence fingerprint, the prompt version and the 7-day TTL all still match. */
 t('draft cache: same evidence reuses the draft; a GUS change, a new prompt, an old draft or a partial read do not',async()=>{
-  let upd='Shipped the cache tier.',workFails=false;const mem=new Map();
+  let upd='Shipped the cache tier.',workFails=false,rosterFails=false;const mem=new Map();
   const sf={query:async s=>{if(/FROM ADM_Planned_Release__c/.test(s))return {records:[{Id:'aBQEE0000008aaaAAA',Name:'MQ 266'}]};
     if(/FROM ADM_Epic__c/.test(s))return {records:[{Id:'a3QEE00000EP001AAA',Name:'E',Health__c:'On Track',Epic_Health_Comments__c:upd}]};
+    if(/ADM_Scrum_Team_Member__c/.test(s)&&rosterFails)throw Error('timeout');
     if(/FROM ADM_Work__c/.test(s)){if(workFails)throw Error('timeout');return {records:[]};}return {records:[]};}};
   const store={get:async(_,k)=>mem.get(k)||null,put:async(_,k,v,rev)=>{const o=mem.get(k);if((o?o.revision:null)!==rev)throw Error('conflict');mem.set(k,{...v,revision:String(Math.random())});return {};}};
   const ctx={sf,store,planner:{getPlan:async()=>null}},b={teamId:TEAM,wins:'266',plans:'268',fmt:'v1',rv:'abc1'};
   const r1=await x.source(ctx,b);a.equal(r1.complete,true);a.match(r1.fp,/^[a-f0-9]{64}$/);a.equal(r1.cached,undefined);
-  await x.draftPut(store,{...b,fp:r1.fp,draft:{wins:[{lead:'Cache tier',text:'Reads are faster.'}]}});
-  const r2=await x.source(ctx,b);a.equal(r2.fp,r1.fp,'same evidence, same fingerprint');a.deepEqual(r2.cached.draft.wins[0].lead,'Cache tier');
+  await x.draftPut(store,{...b,fp:r1.fp,draft:{wins:[{lead:'Cache tier',text:'Reads are faster.'}]}},'Test Reviewer');
+  const r2=await x.source(ctx,b);a.equal(r2.fp,r1.fp,'same evidence, same fingerprint');a.deepEqual(r2.cached.draft.wins[0].lead,'Cache tier');a.equal(r2.cached.by,'Test Reviewer','who saved the draft is recorded');
   a.equal((await x.source(ctx,{...b,fmt:'v2'})).cached,undefined,'V1 and V2 drafts are separate');
   a.equal((await x.source(ctx,{...b,rv:'abc2'})).cached,undefined,'a new prompt version writes a new draft');
   const k=[...mem.keys()][0];mem.get(k).xsDraft.at=new Date(Date.now()-x.DRAFT_TTL-1000).toISOString();a.equal((await x.source(ctx,b)).cached,undefined,'past the TTL');
   mem.get(k).xsDraft.at=new Date().toISOString();upd='Shipped the cache tier to all regions.';
   const r3=await x.source(ctx,b);a.notEqual(r3.fp,r1.fp);a.equal(r3.cached,undefined,'a GUS update (the delta) means a new draft');
   upd='Shipped the cache tier.';workFails=true;const r4=await x.source(ctx,b);a.equal(r4.complete,false);a.equal(r4.cached,undefined,'a partial read is never served from the cache');
+  workFails=false;rosterFails=true;const r5=await x.source(ctx,b);a.equal(r5.complete,false,'a failed team member read is never cached (names may remain)');a.ok(/member list could not be read/.test(r5.summaryNote));
   for(const bad of [{...b,fp:'x'},{...b,fp:r1.fp,fmt:'v3'},{...b,fp:r1.fp,rv:'A B'},{...b,fp:r1.fp,draft:[1]},{...b,fp:r1.fp,draft:{x:'y'.repeat(70000)}}])await a.rejects(x.draftPut(store,{draft:{},...bad}));
 });
 t('GUS text on slides never names team members (user, 13 Dec 2026: no team members on slides)',()=>{const nn=x.noNames(['Ravi Kumar','Jane Doe']);
@@ -139,6 +141,8 @@ t('GUS text on slides never names team members (user, 13 Dec 2026: no team membe
   a.equal(nn('Moved reads (Jane Doe) to the cache.'),'Moved reads to the cache.');
   a.ok(!/jdoe|@/.test(nn('Shipped it, thanks @jdoe and @[Jane Doe].')));
   a.equal(nn('Shipped it, thanks @jdoe and Jane Doe.'),'Shipped it.','thank-you clauses go with the names');
+  a.equal(x.noNames(['Grant Lee'])('Grant access to the queue.'),'Grant access to the queue.','a first name that is also a word is kept');
+  a.equal(nn('Mail jo@example.com about it.'),'Mail about it.','an email address is removed, never turned into a mention');
   a.equal(nn('Will review the Kafka plan.'),'Will review the Kafka plan.','ordinary words are kept');
   a.equal(x.noNames([])('Ravi shipped it.'),'Ravi shipped it.','no roster: text unchanged except mentions');
 });
