@@ -37,7 +37,7 @@ function workOf(list){
   Object.defineProperty(r,'_ids',{value:{c:c.map(w=>w.Id).filter(Boolean),o:o.map(w=>w.Id).filter(Boolean)},enumerable:false});
   return r;
 }
-const detailText=h=>clip(plainText(String(h||'')).replace(/https?:\/\/\S+/g,'').replace(/\b(?:TD|Link|Links?)\s*:\s*/gi,'').replace(/\s*[()]\s*[()]\s*/g,' '),220);
+const detailText=h=>clip(plainText(String(h||'')).replace(/https?:\/\/\S+/g,'').replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,'').replace(/\b(?:TD|Link|Links?)\s*:\s*/gi,'').replace(/\s*[()]\s*[()]\s*/g,' '),220);
 async function source({sf,store,planner},b){
   const teamId=String(b&&b.teamId||''),wins=String(b&&b.wins||''),plans=String(b&&b.plans||'');
   if(!SF_ID.test(teamId))throw Error('Unknown team.');if(!REL.test(wins)||!REL.test(plans))throw Error('Releases must be three digits, e.g. 266 and 268.');

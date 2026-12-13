@@ -225,7 +225,7 @@ window.XS_V2_INIT=function(ctx){
     if(nr.length){const its=nr.slice(0,2).map(e=>({ic:'⚠️',text:clip(strip(e.name),90)+(e.health?` (GUS health ${e.health})`:'')}));
       its.push({ic:'✏️',text:(nr.length>2?`${nr.length-2} more: ${clip(nr.slice(2).map(e=>strip(e.name)).join('; '),120)}. `:'')+'No GUS update or work-item movement yet; review and update if required.'});
       const card={tone:'orange',icon:'⚠️',title:`Review and update in GUS (${nr.length})`,tag:'',statV:'',statL:'',body:ul(its)},last=wins[wins.length-1];
-      if(last&&last.cards.length<4)last.cards.push(card);else if(wins.length<2)wins.push({theme:'',cards:[card]});else{last.cards[last.cards.length-1]=card;}}
+      if(last&&last.cards.length<4)last.cards.push(card);else wins.push({theme:'',cards:[card]});}   // never replaces a win card (review r115.32)
     if(!pri||!pri.length){const c=planCardsNoAi(src);pri=c.length?[{theme:'',cards:c.slice(0,5)}].concat(c.length>5?[{theme:'',cards:c.slice(5,11)}]:[]):[];}
     const projects=cs=>[...new Set(cs.map(c=>(c.tag||'').split(' · ')[1]).filter(Boolean))].slice(0,2).join(' · ');
     const acc=wins.map((w,k)=>({kind:'x2cards',teamId:t.Id,title:`${name} ${ctx.S.wins} Accomplishments`,subtitle:w.theme||projects(w.cards)||(wins.length>1?`Highlights (${k+1} of ${wins.length})`:'Highlights'),cards:w.cards}));

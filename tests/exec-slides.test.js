@@ -65,14 +65,14 @@ t('source: "266 - CARE" style releases are found, and an epic with no update or 
   const q=[];const sf={query:async s=>{q.push(s);
     if(/FROM ADM_Planned_Release__c/.test(s))return {records:[{Id:'aBQEE0000008aaaAAA',Name:'266 - CARE'},{Id:'aBQEE0000008bbbAAA',Name:'268 - CARE'},{Id:'aBQEE0000008cccAAA',Name:'2660 other'}]};
     if(/FROM ADM_Epic__c/.test(s))return {records:[{Id:'a3QEE00000EP001AAA',Name:'Quiet epic',Health__c:'On Track',Epic_Health_Comments__c:''}]};
-    if(/SELECT Id, Details__c FROM ADM_Work__c/.test(s))return {records:[{Id:'a07EE00000WI001AAA',Details__c:'<p>Moves reads to the new cache tier, see https://x.example/doc</p>'},{Id:'a07EE00000WI002AAA',Details__c:''}]};
+    if(/SELECT Id, Details__c FROM ADM_Work__c/.test(s))return {records:[{Id:'a07EE00000WI001AAA',Details__c:'<p>Moves reads to the new cache tier, see https://x.example/doc ask jo.doe@example.com</p>'},{Id:'a07EE00000WI002AAA',Details__c:''}]};
     if(/FROM ADM_Work__c/.test(s))return {records:[{Id:'a07EE00000WI001AAA',Epic__c:'a3QEE00000EP001AAA',Subject__c:'WS: Ship the cache',Status__c:'Closed'},{Id:'a07EE00000WI002AAA',Epic__c:'a3QEE00000EP001AAA',Subject__c:'Tune limits',Status__c:'In Progress'},{Id:'a07EE00000WI003AAA',Epic__c:'a3QEE00000EP001AAA',Subject__c:'Later',Status__c:'New'}]};
     return {records:[]};}};
   const store={get:async()=>null},planner={getPlan:async()=>({plan:{projects:[],epics:[{id:'e1',name:'Plan epic',releaseName:'268 - CARE',line:'ABL'},{id:'e2',name:'Other',releaseName:'270 - CARE'}]}})};
   const r=await x.source({sf,store,planner},{teamId:TEAM,wins:'266',plans:'268'});
   a.deepEqual(r.winReleases,['266 - CARE']);a.deepEqual(r.planReleases,['268 - CARE']);
   a.ok(/Name LIKE '%266%'/.test(q[0]),q[0]);a.ok(/IN \('aBQEE0000008aaaAAA'\)/.test(q[1]),'only the 266 release, not 2660');
-  a.deepEqual(r.winsEpics[0].work,{total:3,closed:1,inProgress:1,closedTitles:['Ship the cache'],openTitles:['Tune limits'],closedDetails:['Moves reads to the new cache tier, see'],openDetails:['']});
+  a.deepEqual(r.winsEpics[0].work,{total:3,closed:1,inProgress:1,closedTitles:['Ship the cache'],openTitles:['Tune limits'],closedDetails:['Moves reads to the new cache tier, see ask'],openDetails:['']});
   a.ok(!JSON.stringify(r).includes('_ids'),'work item ids stay on the server');a.ok(q.some(s=>/SELECT Id, Details__c FROM ADM_Work__c WHERE Id IN \('a07EE00000WI001AAA','a07EE00000WI002AAA'\)/.test(s)),'details of the listed items only');
   a.deepEqual(r.planEpics.map(e=>e.name),['Plan epic']);a.equal(r.workNote,'');
 });

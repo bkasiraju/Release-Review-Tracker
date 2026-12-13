@@ -42,7 +42,7 @@ const sentencesWith=(s,re)=>String(s||'').split(/(?<=[.!?])\s+|\s*\d+\.\s+/).map
    listed item's title and GUS details; counts are not sent. */
 const wd=(t,d)=>clip(t,100)+(d?` (${clip(d,160)})`:'');
 const workEv=w=>w?`${w.closedTitles.length?`work delivered: ${w.closedTitles.map((x,j)=>wd(x,(w.closedDetails||[])[j])).join('; ')}`:''}${w.openTitles.length?`${w.closedTitles.length?' | ':''}work in progress: ${w.openTitles.map((x,j)=>wd(x,(w.openDetails||[])[j])).join('; ')}`:''}`:'';
-const workText=w=>!w||!(w.closed||w.inProgress)?'':w.closedTitles.length?`Delivered ${w.closedTitles.slice(0,2).join('; ')}.`:`In progress: ${w.openTitles.slice(0,2).join('; ')}.`;
+const workText=w=>!w||!(w.closed||w.inProgress)||!(w.closedTitles.length||w.openTitles.length)?'':w.closedTitles.length?`Delivered ${w.closedTitles.slice(0,2).join('; ')}.`:`In progress: ${w.openTitles.slice(0,2).join('; ')}.`;
 /* AI safety net: a clause that only counts work items ("with all 4 work items closed") is removed; the outcome sentence stays. */
 const noCounts=t=>String(t||'').replace(/[,;]?\s*(?:with\s+|and\s+)?(?:all\s+|only\s+)?(?:\d+|the)(?:\s+of\s+\d+)?\s+(?:core\s+|remaining\s+)?work[\s-]?items?\s+(?:were\s+|are\s+)?(?:closed|done|completed?|in progress|remain(?:s|ing)? open)(?:,?\s+including\b[^.;]*)?/gi,'').replace(/\s+([.;,])/g,'$1').replace(/^[\s,;:]+/,'').trim();
 const hasEv=e=>!!(e.ai||e.update||(e.work&&(e.work.closed||e.work.inProgress)));   // work items count as evidence only when something closed or moved (review r115.31)
