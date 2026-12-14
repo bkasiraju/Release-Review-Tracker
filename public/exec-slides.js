@@ -43,7 +43,7 @@ const goalVoice=t=>{t=String(t==null?'':t).replace(/\s+/g,' ').trim().replace(/\
   const m=t.match(/^(?:this|the)\s+epics?\s+(?:involves|is about|focuses on|aims to|will|is to|is for|delivers?)\s+(?:the\s+)?(?:(?:work|effort|changes?)\s+(?:required|needed|necessary)\s+to\s+)?/i);
   if(m&&new RegExp('^(?:'+VERBS+')\\b','i').test(t.slice(m[0].length)))t=cap(t.slice(m[0].length));
   return t.replace(/\b([Aa])\s+epic\b/g,'$1n initiative').replace(/\bEpics\b/g,'Initiatives').replace(/\bepics\b/gi,'initiatives').replace(/\bEpic\b/g,'Initiative').replace(/\bepic\b/gi,'initiative');};
-const segments=s=>String(s||'').replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).flatMap(x=>x.split(new RegExp('(?<=[a-z0-9)])\\s+(?=(?:'+VERBS+')\\s)'))).map(x=>x.trim()).filter(Boolean);
+const segments=s=>String(s||'').replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).flatMap(x=>x.split(new RegExp('(?<=[a-z0-9)])\\s+(?=(?:'+VERBS+')\\s)')).reduce((o,p)=>{if(o.length&&o[o.length-1].split(' ').length<4)o[o.length-1]+=' '+p;else o.push(p);return o;},[])).map(x=>x.trim()).filter(Boolean);   // a lead-in under 4 words ("Delivered") stays with its text
 const STOPW=/^(?:and|or|but|to|the|of|for|with|a|an|in|on|by|as|at|from|that|which|so|also|into|via|is|are|be|will|their|its|our|this|these|when|where|while)$/i;
 const crisp=(t,max=24)=>{t=goalVoice(t);t=(segments(t)[0]||'').replace(/[\s,;:–—-]+$/,'');if(!t)return '';
   const w=t.split(' ');if(w.length>max){let cut=0;
