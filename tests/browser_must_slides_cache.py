@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 d = json.loads(r.request.post_data or '{}')
                 if d.get('action') == 'xs-source':
                     t = d['teamId']; reads.append(t); out = src(t, fps[t]); c = cache.get((d.get('fmt'), t))
-                    if c and c['fp'] == fps[t] and c['rv'] == d.get('rv'): out['cached'] = {'draft': c['draft'], 'at': '2026-12-13T10:00:00Z'}
+                    if c and c['fp'] == fps[t] and c['rv'] == d.get('rv'): out['cached'] = {'draft': c['draft'], 'at': '2026-12-13T10:00:00Z', 'by': 'Test User'}
                     r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': out})); return
                 if d.get('action') == 'xs-draft-put':
                     puts.append(d); cache[(d['fmt'], d['teamId'])] = {'fp': d['fp'], 'rv': d['rv'], 'draft': d['draft']}
@@ -47,30 +47,52 @@ with tempfile.TemporaryDirectory() as tmp:
             pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids)); pg.wait_for_function('!RI_XS.busy', timeout=15000)
             pg.evaluate("""(a)=>{window._calls=0;window.AppletAI={isAvailable:()=>true,complete:async(k,o)=>{if(/one slide of an executive release readout|slides of an executive review deck/.test(o.systemPromptOverride))window._calls++;   // slide prompts only: other pages of the app make their own AI calls
               return {text:JSON.stringify(/one slide of an executive release readout/.test(o.systemPromptOverride)?a[0]:(window._v2||a[1]))};}}}""", [V1, V2])
-            def gen(ver, fresh=False):
-                n0 = len(puts)
+            seen = {}
+            def gen(ver, fresh=False, choice='cache'):
+                n0 = len(puts); seen.clear()
                 pg.click('#xs-gen'); pg.wait_for_selector('.xs-pick', timeout=5000); pg.check(f'.xs-pick input[value="{ver}"]')
                 if fresh: pg.check('#xs-pk-fresh')
                 pg.click('[data-pk="1"]')
                 try:
                     pg.wait_for_selector('.hub-confirm-ov [data-hc="1"]', timeout=1500); pg.click('.hub-confirm-ov [data-hc="1"]')
                 except Exception: pass
+                try:
+                    pg.wait_for_selector('.xs-cache [data-cc]', timeout=4000); seen['text'] = pg.inner_text('.xs-cache')
+                    seen['cf'] = pg.evaluate("document.querySelectorAll('.xs-cache tbody tr').length===document.querySelectorAll('.xs-cache tbody tr td:first-child:not(:empty)').length && !document.querySelector('.xs-cache input')")
+                    if not seen.get('shot'): pg.screenshot(path='/tmp/xs-cache-dialog.png'); seen['shot'] = 1
+                    seen['focus'] = pg.evaluate("document.activeElement&&document.activeElement.dataset.cc")
+                    if choice == 'cancel':
+                        pg.keyboard.press('Escape'); pg.wait_for_function("!RI_XS.busy", timeout=10000); pg.wait_for_timeout(200)
+                        return pg.evaluate('window._calls'), len(puts) - n0
+                    pg.click(f'.xs-cache [data-cc="{choice}"]')
+                except Exception: pass
                 pg.wait_for_function("!RI_XS.busy && RI_XS.deck && !RI_XS.dirty", timeout=30000); pg.wait_for_timeout(300)
                 return pg.evaluate('window._calls'), len(puts) - n0
             c1, p1 = gen('v1')
+            check('text' not in seen, 'first Generate: no saved drafts, so no cache question')
             check(c1 == 2 and p1 == 2, f'first Generate: AI writes both teams and their drafts are cached (calls {c1}, cached {p1})')
             r0 = len(reads); c2, p2 = gen('v1'); txt = pg.evaluate("document.body.innerText")
             w = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='team').map(s=>s.wins).join(' ')")
             check(len(reads) - r0 == 2, 'every Generate reads GUS again for each team (the deltas)')
+            t = seen.get('text', '')
+            check('Saved slides found' in t and '2026' in t and 'Test User' in t and 'ago' in t and seen.get('focus') == 'cache' and seen.get('cf'), f'Regenerate asks: cache found, with date, time, age and who generated it; Use cached is the default ({t!r})')
             check(c2 == c1 and p2 == 0 and '2 reused' in txt and 'Faster queue' in w, f'same evidence: no AI call, the cached draft is on the slides (calls {c2 - c1}, puts {p2}, reused {"2 reused" in txt}, {w[:90]!r})')
             fps[A] = 'b' * 64; c3, p3 = gen('v1')
+            t = seen.get('text', '')
             check(c3 - c2 == 1 and p3 == 1, f'a GUS change on one team rewrites that team only (calls {c3 - c2})')
+            check('GUS changed' in t, 'the question names the team whose GUS changed (written again either way)')
+            dk = pg.evaluate("JSON.stringify(RI_XS.deck)"); cx, _ = gen('v1', choice='cancel')
+            check(cx == c3 and pg.evaluate("JSON.stringify(RI_XS.deck)") == dk and 'cancelled' in pg.evaluate("document.body.innerText"), 'Cancel on the cache question leaves the slides as they were (no AI call)')
+            cf, pf = gen('v1', choice='fresh')
+            check(cf - c3 == 2 and pf == 2, f'"Fetch new updates and rewrite" writes every team again from GUS (calls {cf - c3})')
+            c3 = cf
             c4, _ = gen('v1', fresh=True)
+            check('text' not in seen, '"Write fresh with AI" ticked: no cache question')
             check(c4 - c3 == 2, f'"Write fresh with AI" rewrites every team (calls {c4 - c3})')
             c5, p5 = gen('v2')
             check(c5 - c4 == 2 and p5 == 2, f'V2 has its own drafts: first V2 Generate calls the AI (calls {c5 - c4})')
             c6, _ = gen('v2')
-            check(c6 == c5, f'V2 with the same evidence: no AI call (calls {c6 - c5})')
+            check(c6 == c5 and 'Saved slides found' in seen.get('text', ''), f'V2 asks too, and Use cached makes no AI call (calls {c6 - c5})')
             body = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards').flatMap(s=>s.cards||[]).filter(c=>c.title==='Queue upgrade').map(c=>c.body).join(' | ')")
             check(body.count('<li') >= 2 and 'no downtime' in body, f'a one-bullet AI tile is topped up from its own epic in GUS ({body[:160]!r})')
             check('@' not in body and 'jdoe' not in body, 'no @mention or team member on a V2 tile')

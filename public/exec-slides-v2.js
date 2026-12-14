@@ -272,9 +272,9 @@ window.XS_V2_INIT=function(ctx){
     return issuesNoAi(notes);
   }
   /* Whole deck: title, every team's accomplishments, recent issues (from the user's notes), every team's priorities. */
-  async function draft(pick,notes,useAi,note,title){
+  async function draft(pick,notes,useAi,note,title,reads){
     const acc=[],pr=[],fails=[];let nAi=0,nCache=0,priFb=0;
-    for(const t of pick){try{note(`${LABEL(t)}: reading GUS and the planner…`);const src=await ctx.call('xs-source',{teamId:t.Id,wins:ctx.S.wins,plans:ctx.S.plans,fmt:'v2',rv:RV2});
+    for(const t of pick){try{const pre=reads&&reads.get(t.Id);if(pre&&pre.err)throw pre.err;if(!pre)note(`${LABEL(t)}: reading GUS and the planner…`);const src=pre&&pre.src||await ctx.call('xs-source',{teamId:t.Id,wins:ctx.S.wins,plans:ctx.S.plans,fmt:'v2',rv:RV2});
       if(src.summaryNote)note(LABEL(t)+': '+src.summaryNote);const r=await teamSlides(t,src,useAi,note);if(r.how==='ai')nAi++;if(r.how==='cache')nCache++;if(r.priFb)priFb++;acc.push(...r.acc);pr.push(...r.pr);}
       catch(e){fails.push(LABEL(t)+': '+e.message);}}
     const iss=await issueSlides(notes,useAi,note),names=pick.map(LABEL),W=ctx.S.wins,P=ctx.S.plans;
@@ -307,6 +307,6 @@ window.XS_V2_INIT=function(ctx){
 ${(deck.slides||[]).map((s,i)=>slideHtml(s,i,deck,true)).join('\n')}
 </div><div id="progress"></div><script>${js}</script></body></html>`;
   }
-  return {css:CSS,slideHtml,draft,exportHtml,issuesNoAi,grounded};
+  return {css:CSS,slideHtml,draft,exportHtml,issuesNoAi,grounded,rv:RV2};
 };
 })();
