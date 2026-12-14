@@ -146,3 +146,31 @@ t('GUS text on slides never names team members (user, 13 Dec 2026: no team membe
   a.equal(nn('Will review the Kafka plan.'),'Will review the Kafka plan.','ordinary words are kept');
   a.equal(x.noNames([])('Ravi shipped it.'),'Ravi shipped it.','no roster: text unchanged except mentions');
 });
+/* MUST (user, 14 Dec 2026): "No cutting off text with ...", "short and crisp", "Eng owners / Priority is not required", "no epic words, these are
+   priorities", and a priority tile is never empty. */
+t('slide text: no ellipsis, no plan header fields, crisp goal-driven lines',()=>{
+  a.equal(x.clip('One sentence here. Two is longer than the limit allows for sure',40),'One sentence here.');
+  a.ok(!/…/.test(x.clip('word '.repeat(200),500)));
+  a.equal(x.noMeta('Eng owners (text only): the team | Priority: High\nOutcome: Implementation Health covers Data Model.'),'Implementation Health covers Data Model.');
+  a.equal(x.noMeta('Eng owners (text only): Jane Doe, Ravi | Priority: P1 Outcome: Cut p99 by half.'),'Cut p99 by half.');
+  a.equal(x.noMeta('Goal: Map runtime metrics to org metadata.'),'Map runtime metrics to org metadata.');
+  a.equal(x.noMeta('Priority is to cut latency by half.'),'Priority is to cut latency by half.','ordinary text is kept');
+  const src=require('fs').readFileSync(require('path').join(__dirname,'../public/exec-slides.js'),'utf8'),i=src.indexOf('const VERBS='),j=src.indexOf('\n',src.indexOf('const andList='));
+  const f=new Function(src.slice(i,j)+';return {crisp,segments,goalVoice};')();
+  const raw='Description This epic involves the work required to support the existing features and users and also enable on demand metadata collection when the user requests for the report in the Core Slack integration of trust 360 where we need to trigger a emoticon Enhance error messaging on the Slack agent to show the user what error is happening Delete metadata aft…';
+  a.equal(f.crisp(raw),'Support the existing features and users and also enable on demand metadata collection.');
+  a.deepEqual(f.segments(f.goalVoice(raw)).slice(1,2).map(s=>f.crisp(s)),['Enhance error messaging on the Slack agent to show the user what error is happening.']);
+  a.equal(f.crisp('This epic covers Data Model and Reliability.'),'This initiative covers Data Model and Reliability.');
+  for(const t of [raw,'Goal: Automatically map runtime metrics to org metadata so the team can explain every spike, join-ability across all tenants, with qualified findings for each customer…'])
+    {const c=f.crisp(t);a.ok(!/…|\.\.\.|\bepic\b/i.test(c)&&c.split(' ').length<=24&&/\.$/.test(c),c);}
+});
+t('source: plan header fields are dropped, workstreams are sent, and a linked epic with no goal takes its GUS Description',async()=>{
+  const q=[];const sf={query:async s=>{q.push(s);if(/FROM ADM_Planned_Release__c/.test(s))return {records:[{Id:'aBQEE0000008bbbAAA',Name:'268 - X'}]};
+    if(/SELECT Id, Description__c FROM ADM_Epic__c WHERE Id IN/.test(s))return {records:[{Id:'a3QEE00000PL002AAA',Description__c:'<p>SMART Goal: Cut API p99 latency by half for every tenant.</p>'}]};return {records:[]};}};
+  const planner={getPlan:async()=>({plan:{projects:[],epics:[
+    {id:'e1',name:'Health',releaseName:'268 - X',line:'ABL',outcome:'Eng owners (text only): Jane Doe | Priority: High\nOutcome: Implementation Health covers Data Model.',workstreams:[{name:'WS: Data model checks'},{name:'Tune',wi:true}]},
+    {id:'e2',gusId:'a3QEE00000PL002AAA',name:'Latency',releaseName:'268 - X',line:'ABL',workstreams:[]}]}})};
+  const r=await x.source({sf,store:{get:async()=>null},planner},{teamId:TEAM,wins:'266',plans:'268'});
+  a.equal(r.planEpics[0].outcome,'Implementation Health covers Data Model.');a.deepEqual(r.planEpics[0].ws,['Data model checks'],'workstreams only, prefix dropped');
+  a.equal(r.planEpics[1].smartGoal,'Cut API p99 latency by half for every tenant.');a.ok(q.some(s=>/WHERE Id IN \('a3QEE00000PL002AAA'\)/.test(s)));a.equal(r.complete,true);
+});

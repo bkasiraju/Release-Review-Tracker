@@ -24,14 +24,33 @@ const scopeTeams=tm=>{const teams=H.teams||[];if(tm&&tm.multi)return tm.multi.ma
 const tag=s=>{let h=0x811c9dc5;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h.toString(36);}; // FNV-1a: deck ids allow [a-z0-9-] only
 const deckId=(ver=S.ver)=>(ver==='v2'?'v2-r':'r')+S.wins+'-'+S.plans+(S.scope&&S.scope!=='all'?'-t'+tag(S.scope):'');
 const isV2=()=>!!(S.deck&&S.deck.format==='v2');
-let V2=null;const v2=()=>V2||(V2=window.XS_V2_INIT?window.XS_V2_INIT({esc,clip,strip,firstSentence,LABEL,call,S,evidence,workText,hasEv,needsReview,REVIEW_ASK,noCounts,wd,tag,when}):null);
+let V2=null;const v2=()=>V2||(V2=window.XS_V2_INIT?window.XS_V2_INIT({esc,clip,strip,firstSentence,LABEL,call,S,evidence,workText,hasEv,needsReview,REVIEW_ASK,noCounts,wd,tag,when,crisp,segments,andList}):null);
 const VERS={v1:'V1 · Readout template',v2:'V2 · Executive review'};
 /* Field paths ("title", "cards.2.body", "steps.0.p") into a slide object. */
 const setF=(o,path,v)=>{const k=String(path).split('.');if(k.some(x=>x==='__proto__'||x==='constructor'||x==='prototype'))return;for(let j=0;j<k.length-1;j++){o=o&&o[k[j]];if(o==null||typeof o!=='object')return;}if(o)o[k[k.length-1]]=v;};
 const edVal=n=>n.classList.contains('xs-ed1')?n.textContent.replace(/\s+/g,' ').trim():n.innerHTML;
 const ai=()=>{try{return typeof window.AppletAI?.complete==='function'&&window.AppletAI.isAvailable()===true;}catch(_){return false;}};
 const li=(items,none)=>items.length?'<ul>'+items.map(x=>`<li>${x.lead?`<b>${esc(x.lead)}</b>${x.text?': ':''}`:''}${esc(x.text||'')}</li>`).join('')+'</ul>':`<ul><li>${esc(none||'')}</li></ul>`;
-const clip=(s,n)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1).replace(/\s+\S*$/,'')+'…':s;};
+const clip=(s,n)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n).replace(/\s+\S*$/,'').replace(/[\s,;:|–—-]+$/,''):s;};   // never an ellipsis on a slide (user, 14 Dec 2026)
+/* Short, crisp, goal-driven slide text (user, 14 Dec 2026: "no cutting off text with ...", "short and crisp", "no epic words, these are
+   priorities"). goalVoice drops label prefixes and "This epic involves the work required to ..." (the plan's verb leads instead) and calls
+   an epic an initiative. segments splits run-on GUS text (no full stops) before a capitalised action verb. crisp keeps one sentence of at
+   most max words, cutting at a clause boundary (or a whole word) and ending with a full stop: never an ellipsis. */
+const VERBS='Add|Allow|Automate|Build|Change|Create|Define|Deliver|Delete|Design|Enable|Enhance|Ensure|Expand|Extend|Fix|Implement|Improve|Increase|Integrate|Introduce|Launch|Migrate|Monitor|Move|Onboard|Optimi[sz]e|Provide|Publish|Reduce|Refactor|Remove|Replace|Run|Ship|Show|Support|Track|Trigger|Update|Upgrade|Validate';
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+const goalVoice=t=>{t=String(t==null?'':t).replace(/\s+/g,' ').trim().replace(/\s*(?:…|\.{3,})/g,' ').trim()
+    .replace(/^(?:description|summary|overview|goal|smart goal|objective|outcome|purpose)\s*[:–-]\s*/i,'').replace(/^[Dd]escription\s+(?=[A-Z])/,'');
+  const m=t.match(/^(?:this|the)\s+epics?\s+(?:involves|is about|focuses on|aims to|will|is to|is for|delivers?)\s+(?:the\s+)?(?:(?:work|effort|changes?)\s+(?:required|needed|necessary)\s+to\s+)?/i);
+  if(m&&new RegExp('^(?:'+VERBS+')\\b','i').test(t.slice(m[0].length)))t=cap(t.slice(m[0].length));
+  return t.replace(/\b([Aa])\s+epic\b/g,'$1n initiative').replace(/\bEpics\b/g,'Initiatives').replace(/\bepics\b/gi,'initiatives').replace(/\bEpic\b/g,'Initiative').replace(/\bepic\b/gi,'initiative');};
+const segments=s=>String(s||'').replace(/\s+/g,' ').split(/(?<=[.!?])\s+/).flatMap(x=>x.split(new RegExp('(?<=[a-z0-9)])\\s+(?=(?:'+VERBS+')\\s)'))).map(x=>x.trim()).filter(Boolean);
+const STOPW=/^(?:and|or|but|to|the|of|for|with|a|an|in|on|by|as|at|from|that|which|so|also|into|via|is|are|be|will|their|its|our|this|these|when|where|while)$/i;
+const crisp=(t,max=24)=>{t=goalVoice(t);t=(segments(t)[0]||'').replace(/[\s,;:–—-]+$/,'');if(!t)return '';
+  const w=t.split(' ');if(w.length>max){let cut=0;
+    for(let i=8;i<=max&&i<w.length;i++){if(/[,;:)]$/.test(w[i-1])||/^(?:when|where|which|while|so|because|including|alongside|plus|whereas|–|—|-)$/i.test(w[i]))cut=i;}
+    let k=cut||max;while(k>4&&STOPW.test(w[k-1].replace(/[,;:]$/,'')))k--;t=w.slice(0,k).join(' ').replace(/[\s,;:–—-]+$/,'');}
+  return /[.!?)"”]$/.test(t)?t:t+'.';};
+const andList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const strip=s=>String(s||'').replace(/^\s*\[[^\]]*\]\s*/,'').replace(/^\s*\[[^\]]*\]\s*/,'').trim();   // "[MQ 266] [GA] Name" -> "Name"
 const firstSentence=s=>{s=String(s||'').replace(/^\s*(?:[A-Z][a-z]+(?: \d{4})?:\s*)/,'').trim();const m=s.match(/^(.{20,260}?[.!?])(\s|$)/);return m?m[1]:clip(s,220);};
 const sentencesWith=(s,re)=>String(s||'').split(/(?<=[.!?])\s+|\s*\d+\.\s+/).map(x=>x.trim()).filter(x=>x.length>15&&re.test(x));
@@ -58,7 +77,7 @@ function reviewItems(src){
 function draftNoAi(src){
   const done=e=>/complete/i.test(e.health),ok=e=>/on track|complete/i.test(e.health);
   const wins=src.winsEpics.filter(hasEv).sort((a,b)=>(done(b)-done(a))||(ok(b)-ok(a))).slice(0,5).map(e=>({lead:clip(strip(e.name),70),text:clip(e.ai&&e.ai.headline?e.ai.headline:e.update?firstSentence(e.update):workText(e.work),210)}));
-  const plans=src.planEpics.filter(e=>e.line==='ATL').concat(src.planEpics.filter(e=>e.line!=='ATL')).slice(0,4).map(e=>({lead:clip(strip(e.name),70),text:clip(e.smartGoal||e.outcome||'',140)}));
+  const plans=src.planEpics.filter(e=>e.line==='ATL').concat(src.planEpics.filter(e=>e.line!=='ATL')).slice(0,4).map(e=>({lead:clip(strip(e.name),70),text:crisp(e.outcome||e.smartGoal||'',22)||(e.ws&&e.ws.length?crisp('Planned work: '+andList(e.ws.slice(0,3)),22):'No goal or outcome in the plan yet: add the SMART goal.')}));
   const deps=[],risks=[];
   for(const e of src.winsEpics.concat([])){
     for(const s of sentencesWith(e.update+' '+e.pathToGreen,/\bdepend|\bblocked on|\bwaiting (?:on|for)|\bneeds? (?:from|support)|\bpartner team|\bupstream/i))if(deps.length<2&&!deps.some(d=>d.text===s))deps.push({lead:clip(strip(e.name),50),text:clip(s,115)});
@@ -71,17 +90,17 @@ const SYSTEM='You write one slide of an executive release readout for engineerin
  'Reply with a JSON object only: {"wins":[{"lead":"","text":""}],"plans":[...],"dependencies":[...],"risks":[...]}. '+
  '"lead" is a 2-6 word bold phrase naming the item; "text" is one crisp sentence (at most 22 words) with the concrete outcome or metric from the evidence. '+
  'wins: 3-5 most significant delivered or near-delivered results of the wins release (prefer Completed / On Track epics and the AI summarised accomplishments). Write each win as the OUTCOME and IMPACT (what now works, for whom, what improved) and the actual work delivered, inferred from the epic goal, its updates and the titles and details of its delivered work items. NEVER report counts of work items (no "N of M work items", "all work items closed", "with the core work item closed") and never list work-item titles verbatim as the result. '+
- 'plans: 3-4 items from the plans list, keeping the given order (ATL items first as listed), stated as the goal. '+
+ 'plans: 3-4 items from the plans list, keeping the given order (ATL items first as listed), stated as the goal or outcome this initiative will achieve (from its goal, outcome and workstreams; e.g. "The goal is to…", or a strong verb), never "This epic covers/involves" and never the word epic. '+
  'dependencies: 0-2 items only where the evidence names a dependency on another team, service or decision; empty array otherwise. '+
  'risks: 0-2 items only where the evidence shows Watch/Blocked health, a slip, a regression or an open concern; empty array otherwise. '+
  'For dependencies and risks the panel is small and must stay as readable as the wins and plans panels: "lead" at most 4 words and "text" ONE short sentence of at most 14 words (the blocker and what it affects, no background). No markdown.';
 function evidence(team,src){
   const w=src.winsEpics.slice(0,24).map(e=>`- ${strip(e.name)} | health: ${e.health||'n/a'}${e.goal?` | goal: ${clip(e.goal,240)}`:''}${e.ai&&e.ai.headline?` | AI headline: ${clip(e.ai.headline,240)}`:''}${e.ai&&e.ai.accomplishments.length?` | AI accomplishments: ${e.ai.accomplishments.map(x=>clip(x,200)).join(' ; ')}`:''}${e.update?` | latest update: ${clip(e.update,420)}`:''}${e.pathToGreen?` | path to green: ${clip(e.pathToGreen,220)}`:''}${e.work?` | ${workEv(e.work)}`:''}`).join('\n');
-  const p=src.planEpics.slice(0,30).map(e=>`${e.rank}. [${e.line}${e.priority!==''?' P'+e.priority:''}] ${strip(e.name)}${e.smartGoal?` | goal: ${clip(e.smartGoal,260)}`:''}${e.outcome?` | outcome: ${clip(e.outcome,160)}`:''}`).join('\n');
+  const p=src.planEpics.slice(0,30).map(e=>`${e.rank}. [${e.line}${e.priority!==''?' P'+e.priority:''}] ${strip(e.name)}${e.smartGoal?` | goal: ${clip(e.smartGoal,260)}`:''}${e.outcome?` | outcome: ${clip(e.outcome,200)}`:''}${e.ws&&e.ws.length?` | workstreams: ${e.ws.join('; ')}`:''}`).join('\n');
   return `TEAM: ${team}\nWINS RELEASE ${src.wins} (${src.winReleases.join(', ')||'none'}), GUS epics:\n${w||'(none)'}\n\nPLANS RELEASE ${src.plans} (planner, in plan order):\n${p||'(none)'}`;
 }
 /* Draft cache version: changes whenever the prompt or the reply rules change, so an old draft is never reused under new rules. */
-const RV1=tag(SYSTEM+'|parse-1');
+const RV1=tag(SYSTEM+'|parse-2');
 /* Full date and time of a cached draft, with its age, for the cache question (user, 14 Dec 2026). */
 const whenFull=iso=>{const d=new Date(iso);if(isNaN(d))return 'an earlier date';const m=Math.max(0,Math.round((Date.now()-d)/60000)),age=m<60?`${m} min ago`:m<2880?`${Math.round(m/60)} h ago`:`${Math.round(m/1440)} days ago`;
   return d.toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+` (${age})`;};
@@ -92,7 +111,7 @@ async function readAll(pick,fmt,rv,note){const out=new Map();
 /* Asked on Regenerate when saved AI drafts exist for some picked teams (user, 14 Dec 2026): use them, or fetch the new GUS updates and rewrite.
    GUS was just read: a team only has a usable draft when nothing the AI sees changed since then. Resolves 'cache', 'fresh' or null (cancel). */
 function askCache(pick,reads){
-  const hits=pick.filter(t=>{const r=reads.get(t.Id);return r&&r.src&&r.src.cached&&r.src.cached.draft;}),rest=pick.filter(t=>!hits.includes(t)&&reads.get(t.Id)&&reads.get(t.Id).src);
+  const hits=pick.filter(t=>{const r=reads.get(t.Id);return r&&r.src&&r.src.cached&&r.src.cached.draft;}),rest=pick.filter(t=>!hits.includes(t)&&reads.get(t.Id)&&reads.get(t.Id).src),bad=pick.filter(t=>!reads.get(t.Id)||reads.get(t.Id).err);
   if(!hits.length)return Promise.resolve('fresh');
   return new Promise(res=>{
     const prev=document.activeElement,ov=document.createElement('div');ov.className='hub-confirm-ov';
@@ -101,19 +120,20 @@ function askCache(pick,reads){
       <div class="hub-confirm-m" id="xs-cc-m"><p>GUS was read again just now. ${hits.length===1?'This team has':'These teams have'} an AI draft from before, and nothing on ${hits.length===1?'its':'their'} epics, updates or work items changed since then:</p>
       <table class="xs-cc-t" data-nocf style="width:100%;border-collapse:collapse;font-size:12.5px;margin:0 0 8px"><thead><tr><th style="text-align:left">Team</th><th style="text-align:left">Cached on</th><th style="text-align:left">Generated by</th></tr></thead><tbody>${hits.map(row).join('')}</tbody></table>
       ${rest.length?`<p>${esc(rest.map(LABEL).join(', '))}: GUS changed (or no saved draft), so ${rest.length===1?'it is':'they are'} written again from the new updates either way.</p>`:''}
-      <p><b>Use cached slides</b> reuses ${hits.length===1?'that draft':'those drafts'} (no AI tokens). <b>Fetch new updates and rewrite</b> writes ${hits.length===1?'it':'them'} again with AI from the GUS evidence just read.</p></div>
+      ${bad.length?`<p>Could not read GUS for ${esc(bad.map(LABEL).join(', '))}: ${bad.length===1?'it is':'they are'} reported as not drafted.</p>`:''}
+      <p><b>Use cached slides</b> reuses ${hits.length===1?'that draft':'those drafts'} (no AI tokens). <b>Fetch new updates and rewrite</b> reads GUS once more and writes ${hits.length===1?'it':'them'} again with AI.</p></div>
       <div class="hub-confirm-b"><button type="button" class="button" data-cc="0">Cancel</button><button type="button" class="button" data-cc="fresh">Fetch new updates and rewrite</button><button type="button" class="button primary" data-cc="cache">Use cached slides</button></div></div>`;
     const done=v=>{document.removeEventListener('keydown',key,true);ov.remove();try{prev&&prev.focus&&prev.focus();}catch(_){}res(v);};
     const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(null);}
-      else if(e.key==='Tab'){const b=[...ov.querySelectorAll('button')],i=b.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();b[b.length-1].focus();}else if(!e.shiftKey&&i===b.length-1){e.preventDefault();b[0].focus();}}};
-    ov.addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(b)done(b.dataset.cc==='0'?null:b.dataset.cc);else if(e.target===ov)done(null);});
+      else if(e.key==='Tab'){const b=[...ov.querySelectorAll('button')],i=b.indexOf(document.activeElement);if(i<0){e.preventDefault();b[e.shiftKey?b.length-1:0].focus();}else if(e.shiftKey&&i===0){e.preventDefault();b[b.length-1].focus();}else if(!e.shiftKey&&i===b.length-1){e.preventDefault();b[0].focus();}}};
+    ov.addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(b)done(b.dataset.cc==='0'?null:b.dataset.cc);});   // a click outside the dialog does nothing (review r115.34)
     document.addEventListener('keydown',key,true);document.body.appendChild(ov);ov.querySelector('[data-cc="cache"]').focus();
   });}
 const when=iso=>{const d=new Date(iso);return isNaN(d)?'earlier':d.toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});};
 function parseAi(out){
   const t=String(out&&(out.text||out.content||out.message)||out||''),m=t.match(/\{[\s\S]*\}/);if(!m)throw Error('no JSON');const j=JSON.parse(m[0]);
-  const L=(a,n)=>(Array.isArray(a)?a:[]).map(x=>({lead:clip(x&&x.lead,80),text:clip(noCounts(x&&x.text),260)})).filter(x=>x.lead||x.text).slice(0,n);
-  const short=a=>a.map(x=>({lead:clip(x.lead,50),text:clip(x.text,115)})),r={wins:L(j.wins,6),plans:L(j.plans,6),deps:short(L(j.dependencies||j.deps,2)),risks:short(L(j.risks,2))};if(!r.wins.length&&!r.plans.length)throw Error('empty');return r;
+  const L=(a,n)=>(Array.isArray(a)?a:[]).map(x=>({lead:clip(x&&x.lead,80),text:crisp(noCounts(x&&x.text),26)})).filter(x=>x.lead||x.text).slice(0,n);
+  const short=a=>a.map(x=>({lead:clip(x.lead,50),text:crisp(x.text,16)})),r={wins:L(j.wins,6),plans:L(j.plans,6),deps:short(L(j.dependencies||j.deps,2)),risks:short(L(j.risks,2))};if(!r.wins.length&&!r.plans.length)throw Error('empty');return r;
 }
 async function draftTeam(t,useAi,note,pre){
   if(pre&&pre.err)throw pre.err;
@@ -291,8 +311,8 @@ async function generate(){if(S.busy)return;
   if(S.ver==='v2')return generateV2(pick);
   if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces the text on every slide with a new draft. The new draft is saved at once and replaces the saved deck for everyone.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
   readBack();const title=S.deck&&S.deck.slides.find(s=>s.kind==='title');
-  window.XS_USE&&window.XS_USE.reset();S.busy=true;paint();const useAi=ai(),reads=await readAll(pick,'v1',RV1,m=>status(m));
-  if(useAi&&!S.fresh){status('GUS read for every team. Saved slides found: choose to use them or rewrite…');const c=await askCache(pick,reads);if(!c){S.busy=false;paint();status('Generate cancelled: the slides were not changed.');return;}S.fresh=c==='fresh';}
+  window.XS_USE&&window.XS_USE.reset();S.busy=true;paint();const useAi=ai();let reads=await readAll(pick,'v1',RV1,m=>status(m));
+  if(useAi&&!S.fresh){status('GUS read for every team. Saved slides found: choose to use them or rewrite…');const c=await askCache(pick,reads);if(!c){S.busy=false;paint();status('Generate cancelled: the slides were not changed.');return;}S.fresh=c==='fresh';if(S.fresh)reads=await readAll(pick,'v1',RV1,m=>status(m));}
   const slides=[title?{...title}:{kind:'title',title:S.scope&&S.scope!=='all'?pick.map(LABEL).join(', '):'CFS Teams',subtitle:`${S.wins} Release Readout`}],fails=[];let nAi=0;
   let nCache=0;for(const t of pick){try{const s=await draftTeam(t,useAi,m=>status(m),reads.get(t.Id));if(s._how==='ai')nAi++;if(s._how==='cache')nCache++;delete s._how;slides.push(s);}catch(e){fails.push(LABEL(t)+': '+e.message);}}
   S.deck={wins:S.wins,plans:S.plans,slides,usage:window.XS_USE?window.XS_USE.get():undefined};S.busy=false;S.dirty=true;paint();
@@ -305,8 +325,8 @@ async function generateV2(pick){
   if(S.deck&&(S.dirty||S.savedAt)&&!(await H.confirm({title:'Regenerate slides?',message:'This replaces every V2 slide with a new draft. The new draft is saved at once and replaces the saved deck for everyone.',ok:'Regenerate',cancel:'Keep my slides',danger:true})))return;
   readBack();const t0=S.deck&&S.deck.format==='v2'&&S.deck.slides.find(s=>s.kind==='x2title');
   window.XS_USE&&window.XS_USE.reset();S.busy=true;paint();const useAi=ai();let r;
-  const reads=await readAll(pick,'v2',V2.rv,m=>status(m));
-  if(useAi&&!S.fresh){status('GUS read for every team. Saved slides found: choose to use them or rewrite…');const c=await askCache(pick,reads);if(!c){S.busy=false;paint();status('Generate cancelled: the slides were not changed.');return;}S.fresh=c==='fresh';}
+  let reads=await readAll(pick,'v2',V2.rv,m=>status(m));
+  if(useAi&&!S.fresh){status('GUS read for every team. Saved slides found: choose to use them or rewrite…');const c=await askCache(pick,reads);if(!c){S.busy=false;paint();status('Generate cancelled: the slides were not changed.');return;}S.fresh=c==='fresh';if(S.fresh)reads=await readAll(pick,'v2',V2.rv,m=>status(m));}
   try{r=await V2.draft(pick,S.notes,useAi,m=>status(m),t0?{...t0}:null,reads);}catch(e){S.busy=false;paint();status('Not drafted: '+e.message,true);return;}
   S.deck={format:'v2',wins:S.wins,plans:S.plans,notes:S.notes,slides:r.slides,usage:window.XS_USE?window.XS_USE.get():undefined};S.busy=false;S.dirty=true;paint();
   const what=`${r.slides.length} V2 slides drafted for ${r.teams-r.fails.length} team${r.teams-r.fails.length===1?'':'s'}${useAi?` (${r.nAi} with AI${r.nCache?`, ${r.nCache} reused: no GUS change since their last AI draft`:''}${r.nAi+(r.nCache||0)<r.teams-r.fails.length?', the rest from the GUS evidence':''})`:' from the GUS evidence'}${r.priFb?` (priorities for ${r.priFb} team${r.priFb===1?'':'s'} follow the plan-order draft: the AI cards did not match the plan epics)`:''}${r.issues?`, ${r.issues} recent issue${r.issues===1?'':'s'} from your notes`:''}.${r.fails.length?' Not drafted: '+r.fails.join('; ')+'.':''}`;

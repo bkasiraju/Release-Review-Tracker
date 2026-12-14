@@ -12,7 +12,16 @@
 const {parseComments,plainText}=require('./comments');
 const SF_ID=/^[a-zA-Z0-9]{15,18}$/,REL=/^[0-9]{3}$/,DECK=/^[a-z0-9-]{1,40}$/;
 const tx=v=>typeof v==='string'?v:(v&&v.text)||'';
-const clip=(s,n)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s;};
+/* Slide text is never cut off with an ellipsis (user, 14 Dec 2026): a long text ends at its last full sentence inside n, else at a word. */
+const clip=(s,n)=>{s=String(s||'').replace(/\s+/g,' ').trim();if(s.length<=n)return s;const c=s.slice(0,n),se=Math.max(c.lastIndexOf('. '),c.lastIndexOf('! '),c.lastIndexOf('? '));if(se>n*0.4)return c.slice(0,se+1);const sp=c.lastIndexOf(' ');return (sp>0?c.slice(0,sp):c).replace(/[\s,;:|–—-]+$/,'');};
+/* Plan header fields typed into a goal or outcome ("Eng owners (text only): A, B | Priority: High", "Outcome:", "Description") are not
+   content: the tile shows only what the work delivers (user, 14 Dec 2026). */
+const META_END='(?=\\s*(?:\\||\\n|$)|\\s+(?:priority|outcome|goal|smart goal|description|status|objective)\\s*:)';
+const noMeta=s=>String(s==null?'':s)
+  .replace(new RegExp('(^|\\||\\n)[ \\t]*(?:eng(?:ineering)?\\s+)?(?:owners?|dri|pm|em|tpm|assignees?|leads?)\\b[^:|\\n]{0,30}:[^|\\n]*?'+META_END,'gi'),'$1')
+  .replace(new RegExp('(^|\\||\\n)[ \\t]*(?:priority|status|health|theme|line)\\s*:[ \\t]*(?:P\\d|high(?:est)?|medium|low(?:est)?|critical|normal|major|minor|on track|at risk|watch|blocked|not started|completed?|ABL|BTL|ATL)\\b\\.?'+META_END,'gi'),'$1')
+  .replace(/\s*\|\s*/g,'\n').replace(/(^|\n)[ \t]*(?:outcome|goal|smart goal|objective|purpose|summary|overview|deliverables|description)[ \t]*[:–-][ \t]*/gi,'$1').replace(/^\s*[Dd]escription\s+(?=[A-Z])/,'').trim();
+const wsNames=(e,nn)=>(Array.isArray(e.workstreams)?e.workstreams:[]).filter(w=>w&&w.name&&!w.wi).slice(0,6).map(w=>nn(clip(String(w.name).replace(/^\s*(?:WS|WI)\s*:\s*/i,''),90))).filter(Boolean);
 
 async function rows(sf,soql){let p=await sf.query(soql);const out=[...(p.records||[])];while(p.done===false&&p.nextRecordsUrl&&sf.queryMore){p=await sf.queryMore(p.nextRecordsUrl);out.push(...(p.records||[]));}return out;}
 function latestUpdate(raw){
@@ -87,20 +96,24 @@ async function source({sf,store,planner},b){
   }catch(e){workNote=workNote||'Work item details could not be read ('+clip(e.message,120)+'); the slides use their titles only.';}
   for(const w of wk)if(w){w.closedDetails=w._ids.c.map(i=>det.get(i)||'');w.openDetails=w._ids.o.map(i=>det.get(i)||'');}
   for(const w of wk)if(w){for(const k of ['closedTitles','openTitles','closedDetails','openDetails'])w[k]=w[k].map(nn);}
-  const winsOut=epics.map((e,i)=>{const s=summaries[i]||{};return {id:e.Id,work:wk[i],goal:clip(nn(plainText(e.Description__c||'').replace(/^\s*(?:SMART Goal|Deliverables)\s*:\s*/i,''),400)),name:e.Name||'',health:e.Health__c||'',priority:e.Priority__c||'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||'',
+  const winsOut=epics.map((e,i)=>{const s=summaries[i]||{};return {id:e.Id,work:wk[i],goal:clip(nn(noMeta(plainText(e.Description__c||'').replace(/^\s*(?:SMART Goal|Deliverables)\s*:\s*/i,''))),400),name:e.Name||'',health:e.Health__c||'',priority:e.Priority__c||'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||'',
     update:nn(latestUpdate(e.Epic_Health_Comments__c)),pathToGreen:nn(clip(plainText(e.Path_to_Green__c||''),600)),
     ai:summaries[i]?{headline:nn(clip(s.headline,300)),accomplishments:(s.accomplishments||[]).slice(0,6).map(x=>nn(clip(tx(x),300))),inProgress:(s.inProgress||[]).slice(0,4).map(x=>nn(clip(tx(x),300))),planForward:(s.planForward||[]).slice(0,4).map(x=>nn(clip(tx(x),300))),learnings:(s.learnings||[]).slice(0,3).map(x=>nn(clip(tx(x),300))),generatedAt:s.generatedAt||''}:null};});
   let plansOut=[],planError='';if(Date.now()-t0>=20000)planError='Plans were not read in time; generate again.';else
   try{const r=await planner.getPlan(store,teamId,null,false),pl=r&&r.plan;
     if(pl){const prj=new Map((pl.projects||[]).map(p=>[p.id,p.name||'']));plansOut=(pl.epics||[]).filter(e=>relHas(e.releaseName,plans)||planRel.some(x=>String(x.Id).slice(0,15)===String(e.releaseId||'').slice(0,15)))
-      .map((e,i)=>({rank:i+1,id:e.id,gusId:e.gusId||'',name:e.name||'',smartGoal:nn(clip(String(e.smartGoal||'').replace(/^\s*SMART Goal:\s*/i,''),500)),priority:e.priority==null?'':e.priority,line:e.line==='ABL'?'ATL':'BTL',outcome:nn(clip(e.outcome,200)),project:prj.get(e.projectId)||'',release:e.releaseName||''}));}}
+      .map((e,i)=>({rank:i+1,id:e.id,gusId:e.gusId||'',name:e.name||'',smartGoal:nn(clip(noMeta(String(e.smartGoal||'').replace(/^\s*SMART Goal:\s*/i,'')),700)),priority:e.priority==null?'':e.priority,line:e.line==='ABL'?'ATL':'BTL',outcome:nn(clip(noMeta(e.outcome),400)),ws:wsNames(e,nn),project:prj.get(e.projectId)||'',release:e.releaseName||''}));}}
   catch(e){planError=clip(e.message,200);}
+  // A linked planner epic with no SMART goal and no outcome takes its GUS Description (read-only), so its priority tile is never empty (user, 14 Dec 2026).
+  let goalErr=false;const bare=plansOut.filter(e=>!e.smartGoal&&!e.outcome&&SF_ID.test(e.gusId)).slice(0,60);
+  if(bare.length&&Date.now()-t0<20000)try{const g=new Map((await rows(sf,`SELECT Id, Description__c FROM ADM_Epic__c WHERE Id IN (${[...new Set(bare.map(e=>e.gusId))].map(i=>`'${i}'`).join(',')})`)).map(r=>[String(r.Id).slice(0,15),r.Description__c]));
+    for(const e of bare){const d=g.get(e.gusId.slice(0,15));if(d)e.smartGoal=nn(clip(noMeta(plainText(d).replace(/^\s*SMART Goal:\s*/i,'')),700));}}catch(_){goalErr=true;}
   // No ReleaseIQ plan for this release (user, 13 Dec 2026: Scale Platform, Proactive Intelligence, Trust 360 plan in GUS only): use the GUS
   // epics of the plans release, read-only, in GUS priority order. A GUS planned release holds ABL epics only (BTL epics are untagged).
   let planFrom=plansOut.length?'plan':'';
   if(!plansOut.length&&planRel.length&&!planError&&Date.now()-t0<20000)try{
     const ge=await rows(sf,`SELECT Id, Name, Priority__c, Description__c, Project__r.Name, Planned_Release__r.Name FROM ADM_Epic__c WHERE Planned_Release__c IN (${planRel.map(r=>`'${r.Id}'`).join(',')}) ORDER BY Priority__c NULLS LAST, Name LIMIT 60`);
-    plansOut=ge.map((e,i)=>({rank:i+1,id:e.Id,gusId:e.Id,name:e.Name||'',smartGoal:nn(clip(plainText(e.Description__c||'').replace(/^\s*SMART Goal:\s*/i,''),500)),priority:e.Priority__c==null?'':e.Priority__c,line:'ATL',outcome:'',project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||''}));
+    plansOut=ge.map((e,i)=>({rank:i+1,id:e.Id,gusId:e.Id,name:e.Name||'',smartGoal:nn(clip(noMeta(plainText(e.Description__c||'').replace(/^\s*SMART Goal:\s*/i,'')),700)),priority:e.Priority__c==null?'':e.Priority__c,line:'ATL',outcome:'',ws:[],project:(e.Project__r||{}).Name||'',release:(e.Planned_Release__r||{}).Name||''}));
     if(plansOut.length)planFrom='gus';
   }catch(e){planError=planError||clip(e.message,200);}
   const out={teamId,wins,plans,planFrom,winReleases:winRel.map(r=>r.Name),planReleases:planRel.map(r=>r.Name),winsEpics:winsOut,planEpics:plansOut,planError,workNote,summaryNote:skipped||readErrors?`${skipped+readErrors} AI summar${skipped+readErrors===1?'y':'ies'} could not be read in time${readErrors?' (read errors)':''}; those epics use their GUS update only.`:''};
@@ -109,7 +122,7 @@ async function source({sf,store,planner},b){
   // Generate; fp is a hash of exactly the evidence the AI sees. When it equals the fp of the last AI draft for this team, release pair and
   // format (and the prompt version rv, and the draft is under DRAFT_TTL old), that draft comes back as `cached` and no AI call is needed.
   // A partial read (skipped summaries, failed work or plan read) is never cached or served from the cache.
-  out.complete=!skipped&&!readErrors&&!workNote&&!planError&&!rosterErr;
+  out.complete=!skipped&&!readErrors&&!workNote&&!planError&&!rosterErr&&!goalErr;
   out.fp=fpOf(out);
   const fmt=String(b&&b.fmt||''),rv=String(b&&b.rv||'');
   if(out.complete&&FMT.test(fmt)&&RV.test(rv))try{const c=await store.get('settings',draftKey(fmt,teamId,wins,plans));
@@ -188,4 +201,4 @@ async function save(store,b,user){
   const now=await store.get('settings',k);
   return {saved:true,revision:(now&&now.revision)||(r&&r.revision)||null,updatedAt:(now&&now.updatedAt)||new Date().toISOString()};
 }
-module.exports={source,get,save,draftPut,noNames,cleanHtml,cleanDeck,relHas,workOf,DRAFT_TTL};
+module.exports={noMeta,clip,source,get,save,draftPut,noNames,cleanHtml,cleanDeck,relHas,workOf,DRAFT_TTL};

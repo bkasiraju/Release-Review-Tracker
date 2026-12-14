@@ -15,9 +15,11 @@ def src(team, fp):
     return {'teamId': team, 'wins': '266', 'plans': '268', 'planError': '', 'summaryNote': '', 'workNote': '', 'planFrom': 'plan', 'complete': True, 'fp': fp,
             'winReleases': ['T 266'], 'planReleases': ['T 268'],
             'winsEpics': [{'id': 'a3QEE00000UPD01AAA', 'name': 'Updated epic', 'health': 'Completed', 'priority': '', 'project': '', 'release': 'T 266', 'update': 'Shipped the queue upgrade to all regions. Message delivery for every tenant now runs on the new queue with no downtime.', 'pathToGreen': '', 'goal': '', 'ai': None, 'work': None}],
-            'planEpics': [{'rank': 1, 'id': 'p2', 'gusId': '', 'name': 'Team plan epic', 'smartGoal': 'Deliver outcome.', 'priority': '', 'line': 'ATL', 'outcome': '', 'project': '', 'release': 'T 268'}]}
+            'planEpics': [{'rank': 1, 'id': 'p2', 'gusId': '', 'name': 'Team plan epic', 'smartGoal': 'Deliver outcome.', 'priority': '', 'line': 'ATL', 'outcome': '', 'project': '', 'release': 'T 268'},
+                          {'rank': 2, 'id': 'p3', 'gusId': '', 'name': 'Bare plan epic', 'smartGoal': '', 'priority': '', 'line': 'ATL', 'outcome': '', 'project': '', 'release': 'T 268', 'ws': ['Investigate platform limits', 'Review the async API']}]}
 V1 = {'wins': [{'lead': 'Faster queue', 'text': 'The queue upgrade now runs in all regions.'}], 'plans': [{'lead': 'Next tier', 'text': 'Deliver outcome.'}], 'dependencies': [], 'risks': []}
-V2 = {'wins': [{'theme': 'Platform', 'cards': [{'icon': '🚀', 'epic': 'Updated epic', 'title': 'Queue upgrade', 'tag': '', 'stat': {'v': '', 'l': ''}, 'bullets': [{'ic': '🚀', 'text': 'Shipped the queue upgrade to all regions, thanks @jdoe.'}]}]}], 'priorities': [{'theme': 'Next', 'cards': [{'icon': '🎯', 'rank': 1, 'epic': 'Team plan epic', 'title': 'Team plan epic', 'tag': '', 'stat': {'v': '', 'l': ''}, 'bullets': [{'ic': '🎯', 'text': 'Deliver the outcome the plan describes for every tenant next release.'}]}]}]}
+V2 = {'wins': [{'theme': 'Platform', 'cards': [{'icon': '🚀', 'epic': 'Updated epic', 'title': 'Queue upgrade', 'tag': '', 'stat': {'v': '', 'l': ''}, 'bullets': [{'ic': '🚀', 'text': 'Shipped the queue upgrade to all regions, thanks @jdoe.'}]}]}], 'priorities': [{'theme': 'Next', 'cards': [{'icon': '🎯', 'rank': 1, 'epic': 'Team plan epic', 'title': 'Team plan epic', 'tag': '', 'stat': {'v': '', 'l': ''}, 'bullets': [{'ic': '🎯', 'text': 'This epic covers delivering the outcome the plan describes for every tenant next release across all regions, partner orgs and sandboxes with qualified findings…'}]},
+    {'icon': '🎯', 'rank': 2, 'epic': 'Bare plan epic', 'title': 'Bare plan epic', 'tag': '', 'stat': {'v': '', 'l': ''}, 'bullets': []}]}]}
 with tempfile.TemporaryDirectory() as tmp:
     data = Path(tmp) / 'd.json'
     data.write_text(subprocess.check_output(['node', '-e', 'process.stdout.write(JSON.stringify(require("./scripts/fixture").seed()))'], cwd=ROOT).decode())
@@ -59,7 +61,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 try:
                     pg.wait_for_selector('.xs-cache [data-cc]', timeout=4000); seen['text'] = pg.inner_text('.xs-cache')
                     seen['cf'] = pg.evaluate("document.querySelectorAll('.xs-cache tbody tr').length===document.querySelectorAll('.xs-cache tbody tr td:first-child:not(:empty)').length && !document.querySelector('.xs-cache input')")
-                    if not seen.get('shot'): pg.screenshot(path='/tmp/xs-cache-dialog.png'); seen['shot'] = 1
+                    if not seen.get('shot'): pg.screenshot(path=str(Path(tmp) / 'xs-cache-dialog.png')); seen['shot'] = 1
                     seen['focus'] = pg.evaluate("document.activeElement&&document.activeElement.dataset.cc")
                     if choice == 'cancel':
                         pg.keyboard.press('Escape'); pg.wait_for_function("!RI_XS.busy", timeout=10000); pg.wait_for_timeout(200)
@@ -83,7 +85,8 @@ with tempfile.TemporaryDirectory() as tmp:
             check('GUS changed' in t, 'the question names the team whose GUS changed (written again either way)')
             dk = pg.evaluate("JSON.stringify(RI_XS.deck)"); cx, _ = gen('v1', choice='cancel')
             check(cx == c3 and pg.evaluate("JSON.stringify(RI_XS.deck)") == dk and 'cancelled' in pg.evaluate("document.body.innerText"), 'Cancel on the cache question leaves the slides as they were (no AI call)')
-            cf, pf = gen('v1', choice='fresh')
+            r1 = len(reads); cf, pf = gen('v1', choice='fresh')
+            check(len(reads) - r1 == 4, f'"Fetch new updates" reads GUS once more before rewriting (reads {len(reads) - r1})')
             check(cf - c3 == 2 and pf == 2, f'"Fetch new updates and rewrite" writes every team again from GUS (calls {cf - c3})')
             c3 = cf
             c4, _ = gen('v1', fresh=True)
@@ -96,6 +99,13 @@ with tempfile.TemporaryDirectory() as tmp:
             body = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards').flatMap(s=>s.cards||[]).filter(c=>c.title==='Queue upgrade').map(c=>c.body).join(' | ')")
             check(body.count('<li') >= 2 and 'no downtime' in body, f'a one-bullet AI tile is topped up from its own epic in GUS ({body[:160]!r})')
             check('@' not in body and 'jdoe' not in body, 'no @mention or team member on a V2 tile')
+            pri = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards'&&/Priorities/.test(s.title)).flatMap(s=>s.cards||[]).map(c=>[c.title,c.body])")
+            bare = [b for t, b in pri if t == 'Bare plan epic']
+            check(bare and '<li' in bare[0] and 'Planned work' in bare[0], f'a priority with no goal or outcome is never an empty tile: its workstreams are shown ({bare[:1]!r})')
+            allb = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards').flatMap(s=>s.cards||[]).map(c=>c.body).join(' ')")
+            check('…' not in allb and '...' not in allb, 'no tile text is cut off with an ellipsis')
+            pb = ' '.join(b for _, b in pri)
+            check('This initiative covers' in pb and not __import__('re').search(r'\bepic\b', pb, 2), f'priority bullets are goal-driven, with no "epic" wording ({pb[:200]!r})')
             fps[A] = 'c' * 64; pg.evaluate("window._v2={wins:[],priorities:[]}"); c7, p7 = gen('v2')
             check(c7 - c6 == 1 and p7 == 0, f'a V2 reply that fails the checks is not cached (calls {c7 - c6}, cached {p7})')
             c8, _ = gen('v2'); check(c8 - c7 == 1, f'so the next Generate asks the AI again instead of reusing the fallback (calls {c8 - c7})')
