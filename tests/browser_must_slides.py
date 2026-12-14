@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as tmp:
             pg.click('#xs-gen'); pg.wait_for_selector('.xs-pick', timeout=5000); pg.check('.xs-pick input[value="v2"]'); pg.click('[data-pk="1"]')
             pg.wait_for_function("!RI_XS.busy && RI_XS.deck && RI_XS.deck.format==='v2'", timeout=30000)
             v2 = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards'&&s.teamId===%s).map(s=>s.cards.map(c=>c.title+' '+c.body).join(' ')).join(' ')" % json.dumps(Q))
-            check('Quiet epic' in v2 and 'Delivered Ship the cache tier' in v2 and 'Tune connection limits' in v2, f'V2: the accomplishment card for that epic comes from its work items ({v2[:200]!r})')
+            check('Quiet epic' in v2 and 'The team shipped the cache tier' in v2 and 'The team is now tuning connection limits' in v2, f'V2: the accomplishment card for that epic comes from its work items ({v2[:200]!r})')
             rv = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards'&&s.teamId===%s).flatMap(s=>s.cards).filter(c=>/Review and update in GUS/.test(c.title)).map(c=>c.title+' '+c.body).join(' ')" % json.dumps(Q))
             check('Review and update in GUS (1)' in rv and 'Silent epic' in rv and 'review and update if required' in rv, f'V2: a "Review and update in GUS" card lists the epic with no evidence ({rv[:200]!r})')
             check(not errs, f'no page errors ({errs[:1]})')

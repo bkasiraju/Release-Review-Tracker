@@ -154,7 +154,12 @@ window.XS_V2_INIT=function(ctx){
   /* Executive wording (user, 14 Dec 2026: "updates are still based on workitems and status ... I want updates like in v1"): a sentence that reports
      work-item counts or tracker status (DONE, closed as, awaiting review, "six of ten …") is never put on a tile; work-item lines read in the third person. */
   const statusy=t=>/\bwork[\s-]?items?\b|\bDONE\b|\bclosed (?:as|out)\b|\bawait(?:s|ing)? (?:code )?review\b|\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|all|both)\s+(?:of\s+(?:the\s+)?(?:\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+)?[\w\s-]{0,40}?\b(?:are|were|is)\s+(?:now\s+)?(?:done|closed|complete[d]?|in progress|open)\b/i.test(String(t||''));
-  const third=t=>String(t||'').replace(/^Delivered\s+/,'The team delivered ').replace(/^In progress:\s*/,'The team is now working on ');
+  /* A work-item title that starts with a verb reads as a sentence: "Ship the cache tier" -> "The team shipped the cache tier", "Tune limits" -> "The team is now tuning limits". */
+  const WV='add|allow|automate|build|change|create|define|deliver|delete|design|enable|enhance|ensure|expand|extend|fix|implement|improve|increase|integrate|introduce|investigate|launch|migrate|monitor|move|onboard|optimi[sz]e|provide|publish|reduce|refactor|remove|replace|review|run|ship|show|support|test|track|trigger|tune|update|upgrade|validate|write';
+  const IRR={build:['built','building'],run:['ran','running'],ship:['shipped','shipping'],write:['wrote','writing'],show:['showed','showing']};
+  const vform=(v,ing)=>{const w=v.toLowerCase();if(IRR[w])return IRR[w][ing?1:0];if(ing)return /[^e]e$/.test(w)?w.slice(0,-1)+'ing':w+'ing';return /e$/.test(w)?w+'d':/[^aeiou]y$/.test(w)?w.slice(0,-1)+'ied':w+'ed';};
+  const workSay=(t,ing)=>{const m=String(t).match(new RegExp('^('+WV+')\\b\\s*(.*)$','i'));return m?`The team ${ing?'is now ':''}${vform(m[1],ing)} ${m[2]}`.trim():ing?'The team is now working on '+t:'The team delivered '+t;};
+  const third=t=>{t=String(t||'');let m=t.match(/^Delivered\s+(.*)$/);if(m)return workSay(m[1],false);m=t.match(/^In progress:\s*(.*)$/);return m?workSay(m[1],true):t;};
   const evLine=(x,ic)=>statusy(x)?null:line(third(x),ic);
   function winCardsNoAi(src){
     const done=e=>/complete/i.test(e.health),ok=e=>/on track|complete/i.test(e.health);
