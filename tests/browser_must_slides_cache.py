@@ -14,7 +14,7 @@ def check(ok, what):
 def src(team, fp):
     return {'teamId': team, 'wins': '266', 'plans': '268', 'planError': '', 'summaryNote': '', 'workNote': '', 'planFrom': 'plan', 'complete': True, 'fp': fp,
             'winReleases': ['T 266'], 'planReleases': ['T 268'],
-            'winsEpics': [{'id': 'a3QEE00000UPD01AAA', 'name': 'Updated epic', 'health': 'Completed', 'priority': '', 'project': '', 'release': 'T 266', 'update': 'Shipped the queue upgrade to all regions. Message delivery for every tenant now runs on the new queue with no downtime.', 'pathToGreen': '', 'goal': '', 'ai': None, 'work': None}],
+            'winsEpics': [{'id': 'a3QEE00000UPD01AAA', 'name': 'Updated epic', 'health': 'Completed', 'priority': '', 'project': '', 'release': 'T 266', 'update': 'Shipped the queue upgrade to all regions. Message delivery for every tenant now runs on the new queue with no downtime. All four work items are DONE, including the rollout.', 'pathToGreen': '', 'goal': '', 'ai': None, 'work': None}],
             'planEpics': [{'rank': 1, 'id': 'p2', 'gusId': '', 'name': 'Team plan epic', 'smartGoal': 'Deliver outcome.', 'priority': '', 'line': 'ATL', 'outcome': '', 'project': '', 'release': 'T 268'},
                           {'rank': 2, 'id': 'p3', 'gusId': '', 'name': 'Bare plan epic', 'smartGoal': '', 'priority': '', 'line': 'ATL', 'outcome': '', 'project': '', 'release': 'T 268', 'ws': ['Investigate platform limits', 'Review the async API']}]}
 V1 = {'wins': [{'lead': 'Faster queue', 'text': 'The queue upgrade now runs in all regions.'}], 'plans': [{'lead': 'Next tier', 'text': 'Deliver outcome.'}], 'dependencies': [], 'risks': []}
@@ -48,6 +48,7 @@ with tempfile.TemporaryDirectory() as tmp:
             pg.evaluate("Hub.go('xslides')"); pg.wait_for_function('window.RI_XS && !RI_XS.busy', timeout=15000)
             pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids)); pg.wait_for_function('!RI_XS.busy', timeout=15000)
             pg.evaluate("""(a)=>{window._calls=0;window.AppletAI={isAvailable:()=>true,complete:async(k,o)=>{if(/one slide of an executive release readout|slides of an executive review deck/.test(o.systemPromptOverride))window._calls++;   // slide prompts only: other pages of the app make their own AI calls
+              if(/wins of an executive release review/.test(o.systemPromptOverride)){window._wcalls=(window._wcalls||0)+1;return {text:JSON.stringify(window._w2||{wins:[]})};}
               return {text:JSON.stringify(/one slide of an executive release readout/.test(o.systemPromptOverride)?a[0]:(window._v2||a[1]))};}}}""", [V1, V2])
             seen = {}
             def gen(ver, fresh=False, choice='cache'):
@@ -104,12 +105,17 @@ with tempfile.TemporaryDirectory() as tmp:
             check(bare and '<li' in bare[0] and 'Planned work' in bare[0], f'a priority with no goal or outcome is never an empty tile: its workstreams are shown ({bare[:1]!r})')
             allb = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards').flatMap(s=>s.cards||[]).map(c=>c.body).join(' ')")
             check('…' not in allb and '...' not in allb, 'no tile text is cut off with an ellipsis')
+            check('DONE' not in allb and 'work items' not in allb, f'no tile reports work-item counts or tracker status (user, 14 Dec 2026) ({allb[:160]!r})')
             pb = ' '.join(b for _, b in pri)
             check('This initiative covers' in pb and not __import__('re').search(r'\bepic\b', pb, 2), f'priority bullets are goal-driven, with no "epic" wording ({pb[:200]!r})')
             fps[A] = 'c' * 64; pg.evaluate("window._v2={wins:[],priorities:[]}"); c7, p7 = gen('v2')
             check(c7 - c6 == 1 and p7 == 0, f'a V2 reply that fails the checks is not cached (calls {c7 - c6}, cached {p7})')
             c8, _ = gen('v2'); check(c8 - c7 == 1, f'so the next Generate asks the AI again instead of reusing the fallback (calls {c8 - c7})')
-            pg.evaluate("window._v2=null")
+            # user, 14 Dec 2026 ("I want updates like in v1"): V2 wins that fail the checks are asked again with the V1 rules, never the raw GUS summary
+            fps[A] = 'd' * 64; pg.evaluate("(p)=>{window._v2={wins:[],priorities:p};window._wcalls=0;window._w2={wins:[{epic:'Updated epic',icon:'🚀',title:'Queue upgrade everywhere',bullets:[{ic:'🚀',text:'The team moved message delivery for every tenant onto the new queue with no downtime.'},{ic:'📈',text:'The queue upgrade now runs in all regions, giving every tenant the same delivery path.'}]}]}}", V2['priorities']); gen('v2')
+            wb = pg.evaluate("RI_XS.deck.slides.filter(s=>s.kind==='x2cards'&&/Accomplishments/.test(s.title)).flatMap(s=>s.cards||[]).map(c=>c.title+' '+c.body).join(' | ')")
+            check(pg.evaluate('window._wcalls') >= 1 and 'Queue upgrade everywhere' in wb and 'The team moved message delivery' in wb and 'DONE' not in wb, f'V2 wins that fail the checks are written again with the V1 rules, in the third person ({wb[:160]!r})')
+            pg.evaluate("window._v2=null;window._w2=null")
             check(not errs, f'no page errors ({errs[:1]})')
             b.close()
     finally:

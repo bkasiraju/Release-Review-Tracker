@@ -60,6 +60,14 @@ with tempfile.TemporaryDirectory() as tmp:
             page.goto(base + '/#/plan'); page.wait_for_timeout(1500); page.evaluate("Hub.go('plan')")
             page.wait_for_selector('.pl-grid', timeout=15000)
             check(not errors, 'Hub and planner load with no page errors')
+            # user, 14 Dec 2026: opening and closing Engineer bandwidth left the plan table shorter (a refit while the panel was open kept its height)
+            page.set_viewport_size({'width': 1500, 'height': 1500}); page.evaluate("dispatchEvent(new Event('resize'))"); page.wait_for_timeout(500)
+            gh = "Math.round(document.querySelector('.pl-grid-wrap').getBoundingClientRect().height)"; h0 = page.evaluate(gh)
+            page.click('[data-fold="eng"]'); page.wait_for_timeout(400); page.evaluate("dispatchEvent(new Event('resize'))"); page.wait_for_timeout(400); h1 = page.evaluate(gh)
+            page.click('[data-fold="eng"]'); page.wait_for_timeout(500); h2 = page.evaluate(gh)
+            page.evaluate("dispatchEvent(new Event('resize'))"); page.wait_for_timeout(500); h3 = page.evaluate(gh)   # the full height a plain refit gives (the first fit runs before the content below the table has loaded)
+            check(h1 < h2 and abs(h2 - h3) <= 2, f'closing Engineer bandwidth gives the plan table its full height back (open {h1} -> closed {h2}, full {h3})')
+            page.set_viewport_size({'width': 1500, 'height': 900}); page.evaluate("dispatchEvent(new Event('resize'))"); page.wait_for_timeout(400)
             check(page.evaluate("(()=>{const w=document.querySelector('.pl-grid-wrap');return !w||(parseFloat(getComputedStyle(w,'::after').height)||0)<2&&(parseFloat(getComputedStyle(w).paddingBottom)||0)<2})()"), 'no empty space after the last grid row')
 
             page.evaluate("""async()=>{const t=Hub.team.Id,g=await Hub.call('plan-get',{teamId:t}),pl=g.plan;if(!pl.projects.length)pl.projects=[{id:'p1',name:'M1: Baseline'}];const pid=pl.projects[0].id;pl.extraEng=[{id:'005EE00000ENG01AAA',name:'Test Engineer'}];

@@ -151,14 +151,20 @@ window.XS_V2_INIT=function(ctx){
   const sentences=s=>ctx.segments(s).filter(x=>x.length>15&&x.split(' ').length>=4);
   /* One crisp bullet: goal-driven, at most 24 words, no ellipsis (user, 14 Dec 2026). */
   const line=(x,ic)=>({ic:ic||'',text:brief(ctx.crisp(noLine(x),24),180)});
+  /* Executive wording (user, 14 Dec 2026: "updates are still based on workitems and status ... I want updates like in v1"): a sentence that reports
+     work-item counts or tracker status (DONE, closed as, awaiting review, "six of ten …") is never put on a tile; work-item lines read in the third person. */
+  const statusy=t=>/\bwork[\s-]?items?\b|\bDONE\b|\bclosed (?:as|out)\b|\bawait(?:s|ing)? (?:code )?review\b|\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|all|both)\s+(?:of\s+(?:the\s+)?(?:\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+)?[\w\s-]{0,40}?\b(?:are|were|is)\s+(?:now\s+)?(?:done|closed|complete[d]?|in progress|open)\b/i.test(String(t||''));
+  const third=t=>String(t||'').replace(/^Delivered\s+/,'The team delivered ').replace(/^In progress:\s*/,'The team is now working on ');
+  const evLine=(x,ic)=>statusy(x)?null:line(third(x),ic);
   function winCardsNoAi(src){
     const done=e=>/complete/i.test(e.health),ok=e=>/on track|complete/i.test(e.health);
     return src.winsEpics.filter(ctx.hasEv).sort((a,b)=>(done(b)-done(a))||(ok(b)-ok(a))).slice(0,8).map((e,j)=>{
       const items=[];
-      if(e.ai&&e.ai.headline)items.push(line(e.ai.headline,'💡'));
-      for(const a of (e.ai&&e.ai.accomplishments)||[])if(items.length<3)items.push(line(a,'✅'));
-      if(items.length<2)for(const x of sentences(e.update))if(items.length<3&&!items.some(y=>y.text===line(x).text))items.push(line(x,'📌'));
-      if(items.length<2&&e.work)for(const x of [ctx.workText(e.work),...(e.work.openTitles.length&&e.work.closedTitles.length?['In progress: '+e.work.openTitles.slice(0,2).join('; ')]:[])].filter(Boolean))if(items.length<3)items.push(line(x,items.length||!e.work.closedTitles.length?'⏳':'✅'));   // no update or AI summary: what the GUS work items show (user, 13 Dec 2026)
+      const add=it=>{if(it&&it.text&&items.length<3&&!items.some(y=>y.text===it.text))items.push(it);};
+      if(e.ai&&e.ai.headline)add(evLine(e.ai.headline,'💡'));
+      for(const a of (e.ai&&e.ai.accomplishments)||[])add(evLine(a,'✅'));
+      if(items.length<2)for(const x of sentences(e.update))add(evLine(x,'📌'));
+      if(items.length<2&&e.work)for(const x of [ctx.workText(e.work),...(e.work.openTitles.length&&e.work.closedTitles.length?['In progress: '+e.work.openTitles.slice(0,2).join('; ')]:[])].filter(Boolean))add(evLine(x,items.length||!e.work.closedTitles.length?'⏳':'✅'));   // no update or AI summary: what the GUS work items deliver (user, 13 Dec 2026), in the third person
       return {tone:TONES[j%3],icon:'🎯',title:clip(strip(e.name),70),tag:'',statV:'',statL:'',body:ul(distinct(strip(e.name),items))};});
   }
   function planCardsNoAi(src){
@@ -169,15 +175,22 @@ window.XS_V2_INIT=function(ctx){
   const SYS='You write slides of an executive review deck for VP / SVP leadership. Use ONLY the supplied evidence; never invent work, numbers, dates, customers, teams or people. '+
     'Reply with one JSON object only: {"wins":[{"theme":"","cards":[CARD]}],"priorities":[{"theme":"","cards":[CARD]}]} where CARD is '+
     '{"icon":"one emoji","title":"","tag":"","stat":{"v":"","l":""},"bullets":[{"ic":"one emoji","lead":"","text":"","sub":[""]}]}. '+
-    'wins: 1-2 slides, each with a short theme (e.g. "Powering the Platform") and 3-4 cards (never more than 4 on a slide), one card per significant delivered or near-delivered result of the wins release (prefer Completed / On Track epics and AI summarised accomplishments; each card states the OUTCOME and IMPACT and the actual work delivered, inferred from the epic goal, its updates and the titles and details of its delivered work items; NEVER report counts of work items and never list work-item titles verbatim as the result); every wins CARD also has "epic": the name of the wins epic it is about, copied exactly; merge small related results into one card instead of making thin cards. '+
+    'wins: 1-2 slides, each with a short theme (e.g. "Powering the Platform") and 3-4 cards (never more than 4 on a slide), one card per significant delivered or near-delivered result of the wins release (prefer Completed / On Track epics and AI summarised accomplishments; each card states the OUTCOME and IMPACT and the actual work delivered, inferred from the epic goal, its updates and the titles and details of its delivered work items; NEVER report counts of work items or tracker status (no "N of M", "all four work items are DONE", "closed as DONE", "awaiting review"): the AI headline and accomplishments in the evidence may be written that way, so restate them as what now works and for whom (e.g. "Governor Limit Insights moved from pilot to GA, giving Scale Center users a new insight area."), and never list work-item titles verbatim as the result); every wins CARD also has "epic": the name of the wins epic it is about, copied exactly; merge small related results into one card instead of making thin cards. '+
     'priorities: 1-2 slides of 3-5 cards from the plans list, KEEPING THE GIVEN ORDER; each priority bullet is GOAL-DRIVEN: what this initiative will achieve and why it matters (e.g. "The goal is to…", "This initiative will…" or a strong verb), inferred from its goal, outcome and workstreams; never write "This epic covers/involves", never use the word epic, and never copy the description verbatim; the first card of the first slide is the top-ranked item (shown as the flagship); every priority CARD also has "rank": the number of its line in the plans list, and "epic": that line\'s epic name copied exactly (without the number or the [ATL P0] part). '+
     '"title" 3-6 words; "tag" is always an empty string: NEVER report a status or health (no Completed, On Track, Watch, At Risk, Not Started, Green, Yellow, Red) anywhere on a slide, state what was delivered or what will be delivered instead; "stat" only when the evidence states that number (copy it exactly), else {"v":"","l":""}; '+
     'OUTCOME-DRIVEN: every bullet states a result or impact (what is delivered, what improves, for whom, by when) and never restates the goal or the card title; no two bullets or cards repeat the same content; use a different fitting emoji for each bullet (e.g. 🚀 delivered, 📈 measured gain, 🛡️ security, 👥 customers, ⚠️ risk). THIRD PERSON: write inferred updates as an executive briefing about the team ("The team delivered…", "Large payloads up to 1 MB are now supported…"), never first person, never status labels. QUARTER VIEW: the evidence holds monthly updates; synthesise them into ONE view of the whole quarter and never name a month or write labels such as "Sept:"; merge repeated updates into a single outcome. QUALITY: write each bullet as a complete, polished sentence in the voice of a senior TPM briefing executives (a strong verb, the result delivered or the impact, never a fragment, never cut off, no ellipsis, never trailing off with "and…" or "as…"; short, crisp and fact-based: only facts, updates and summaries from the evidence), inferring only what the evidence directly supports (for example work stated as completed and delivered is done; never add facts). BALANCED WORDING: every card has 2-3 bullets (never just one), no "lead" and no "sub"; each "text" is ONE short, crisp, complete sentence of 10-20 words that fits the tile that says what was delivered (or will be) and why it matters, with the concrete detail from the evidence (never a bare label or fragment, never a paragraph); a card "title" of at most 6 words and a "tag" of at most 3 words; a slide "theme" of at most 4 words. Cover every significant result in the evidence, in fewer words. Never mention ABL, BTL or ATL, priority labels (P0, P1) or line labels. PEOPLE: never name a person (no engineers, owners, assignees, @mentions or initials); credit "the team". No markdown.';
+  /* Wins only, with the V1 rules: asked when the full V2 reply gave no usable wins, so the wins are never the raw GUS summary text (user, 14 Dec 2026: "I want updates like in v1"). */
+  const SYS_WINS='You write the wins of an executive release review for VP / SVP leadership. Use ONLY the supplied evidence; never invent work, numbers, dates, customers, teams or people. '+
+    'Reply with one JSON object only: {"wins":[{"epic":"","icon":"one emoji","title":"","bullets":[{"ic":"one emoji","text":""}]}]}. '+
+    '3-8 cards, one per significant delivered or near-delivered result of the wins release (prefer Completed / On Track epics and AI summarised accomplishments); "epic" is the wins epic name copied exactly; "title" 3-6 words naming the result. '+
+    'Every card has 2-3 bullets; each "text" is ONE complete third-person sentence of 10-20 words stating the OUTCOME and IMPACT (what now works, for whom, what improved) and the actual work delivered, e.g. "Governor Limit Insights moved from pilot to GA, giving Scale Center users a new insight area." '+
+    'NEVER report counts of work items or tracker status (no "N of M", "work items are DONE", "closed as DONE", "awaiting review", Completed, On Track); the AI headline and accomplishments may be written that way, so restate them as outcomes. '+
+    'Never name a person (credit "the team"), never name a month, never mention ABL, BTL, ATL or P0/P1, no first person, no ellipsis, no markdown.';
   const SYS_ISSUE='You turn the user\'s notes about recent production issues into executive "recent issue" slides. Use ONLY the notes; never add facts, numbers, customers or causes. '+
     'Reply with one JSON object only: {"issues":[{"kicker":"","headline":"one short sentence, at most 14 words","steps":[{"e":"emoji","h":"2-3 words","p":"one short sentence, at most 18 words"}],"stabilized":[{"ic":"emoji","text":""}],"next":[{"ic":"emoji","text":""}],"lesson":"one short sentence, may be empty"}]}. '+
     '"kicker": the customer and severity exactly as the notes name them, else "". One issue per issue described in the notes (at most 4); 1-3 steps that tell how it happened (the last one the impact), only what the notes say. No markdown.';
   /* Draft cache version (changes with the prompt or the card rules): an older cached reply is never reused. */
-  const RV2=ctx.tag(SYS+'|cards-3');
+  const RV2=ctx.tag(SYS+SYS_WINS+'|cards-4');
   /* Grounding text: only the evidence prose (names, AI summaries, updates, goals): no record IDs, ranks, timestamps or release lists. */
   const evText=src=>[...src.winsEpics.flatMap(e=>[e.name,e.ai&&e.ai.headline,...((e.ai&&e.ai.accomplishments)||[]),e.update,e.pathToGreen,e.goal,...((e.work&&[...e.work.closedTitles,...e.work.openTitles,...(e.work.closedDetails||[]),...(e.work.openDetails||[])])||[])]),...src.planEpics.flatMap(e=>[e.name,e.smartGoal,e.outcome,...(e.ws||[])])].filter(Boolean).join(' \n ').toLowerCase();
   const words=s=>String(s||'').toLowerCase().match(/[a-z]{4,}/g)||[];
@@ -206,7 +219,7 @@ window.XS_V2_INIT=function(ctx){
   }
   const nrm=x=>String(x||'').toLowerCase().replace(/\s+/g,' ').trim();
   /* GUS evidence lines of one epic for a card: AI summary, update sentences, what its work items show (already free of names, backend noNames). */
-  const winLines=e=>e?[...(e.ai&&e.ai.headline?[e.ai.headline]:[]),...((e.ai&&e.ai.accomplishments)||[]),...sentences(e.update),ctx.workText(e.work)].filter(Boolean).map(x=>line(x)):[];
+  const winLines=e=>e?[...(e.ai&&e.ai.headline?[e.ai.headline]:[]),...((e.ai&&e.ai.accomplishments)||[]),...sentences(e.update),ctx.workText(e.work)].filter(Boolean).map(x=>evLine(x)).filter(Boolean):[];
   /* Priority lines: the outcome and SMART goal sentences, then the planned workstreams; a plan with none of them gets a review line,
      never an empty tile (user, 14 Dec 2026: Scale Center priorities came out as titles only). */
   const planLines=e=>{if(!e)return [];let segs=[...sentences(e.outcome),...sentences(e.smartGoal)];if(!segs.length)segs=[e.outcome,e.smartGoal].filter(Boolean);
@@ -241,6 +254,10 @@ window.XS_V2_INIT=function(ctx){
       // cache only a reply that passed the checks (wins cards and plan-ordered priorities), never one the slides fell back from (review r115.33)
       if(!hit&&wins.length&&pri&&src.complete&&src.fp)ctx.call('xs-draft-put',{fmt:'v2',teamId:t.Id,wins:ctx.S.wins,plans:ctx.S.plans,fp:src.fp,rv:RV2,draft:j}).catch(()=>{/* not cached: written again next time */});
       if(wins.length||pri)how=hit?'cache':'ai';}catch(_){wins=pri=null;}}
+    if(useAi&&!hit&&(!wins||!wins.length)&&src.winsEpics.some(ctx.hasEv)){note(`${name}: writing the wins again with the V1 rules…`);
+      try{const j2=await ask(SYS_WINS,ctx.evidence(name,src)),h=evText(src);
+        const cs=aiCards(j2.wins,h,k=>TONES[k%3],c=>winLines(epicFor(src.winsEpics,c))).map(({rank,epic,...c})=>c);
+        wins=chunk(cs,4).slice(0,2).map(cs=>({theme:'',cards:cs}));if(wins.length&&how==='draft')how='ai';}catch(_){wins=null;}}
     if(!wins||!wins.length){const c=winCardsNoAi(src);wins=chunk(c,4).slice(0,2).map(cs=>({theme:'',cards:cs}));}
     // epics with no evidence: one "Review and update in GUS" card, never a win (user, 13 Dec 2026)
     const nr=ctx.needsReview(src);
