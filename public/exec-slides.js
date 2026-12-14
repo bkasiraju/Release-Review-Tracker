@@ -252,20 +252,58 @@ function buildPptx(tpl,deck,scale,media){
   ct.push('</Types>');files.unshift(['[Content_Types].xml',enc.encode(ct.join(''))]);
   return window.PlanIO.zip(files);
 }
-async function downloadPptx(){
-  if(!S.deck)return;readBack();const b=S.el.querySelector('#xs-ppt');if(b){b.disabled=true;b.textContent='Building…';}
+/* Download formats (user, 14 Dec 2026: "Provide option to download slides (both v1 and v2) as google slides/pptx format as user to select the format n download").
+   PowerPoint: V1 fills the CFS readout template, V2 is built from its slides (window.XSPptx: every box, text and picture an editable shape).
+   Google Slides: ReleaseIQ has no Google sign-in, so it cannot create the deck in the user's Drive; it downloads the same .pptx, named for
+   Google Slides, and links to Google Slides, where Upload converts it into a Google Slides deck. HTML (V2): the standalone presentation. */
+const GSLIDES='https://docs.google.com/presentation/u/0/';
+const fileName=(base,ext,gs)=>(String(base||'Release-Readout').replace(/[^\w.-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'')||'Release-Readout').slice(0,80)+(gs?'-Google-Slides':'')+ext;
+function saveFile(bytes,name,type){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([bytes],{type}));
+  a.href=url;a.download=name;a.rel='noopener';a.style.display='none';a.addEventListener('click',e=>e.stopPropagation());document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+const PPTX='application/vnd.openxmlformats-officedocument.presentationml.presentation';
+function gsDone(name,n){status(`Downloaded ${name} (${n} slides) for Google Slides. In Google Slides choose Open file picker (the folder icon) > Upload and pick this file: Google turns it into an editable Google Slides deck.`);
+  const st=S.el&&S.el.querySelector('#xs-status');if(st){const a=document.createElement('a');a.href=GSLIDES;a.target='_blank';a.rel='noopener noreferrer';a.className='xs-gs-link';a.textContent=' Open Google Slides ↗';st.appendChild(a);}}
+const FMTS={pptx:['PowerPoint (.pptx)','Opens in PowerPoint and Keynote; every text box can be edited.'],gslides:['Google Slides','Downloads a .pptx made for Google Slides, then links to Google Slides: Upload the file there and Google turns it into an editable Google Slides deck.'],html:['HTML presentation (.html)','One file that opens in any browser: arrows to move, F for full screen.']};
+function askFormat(){
+  const keys=isV2()?['pptx','gslides','html']:['pptx','gslides'],cur=keys.includes(S.dlFmt)?S.dlFmt:'pptx';
+  return new Promise(res=>{
+    const prev=document.activeElement,ov=document.createElement('div');ov.className='hub-confirm-ov';
+    ov.innerHTML=`<div class="hub-confirm xs-pick xs-dlg" role="dialog" aria-modal="true" aria-labelledby="xs-dl-t"><h2 id="xs-dl-t">Download slides</h2>
+      <div class="hub-confirm-m"><p>${esc(isV2()?VERS.v2:VERS.v1)}: choose a format.</p><div role="radiogroup" aria-label="Format">${keys.map(k=>`<label class="xs-opt"><input type="radio" name="xs-dl" value="${k}" ${k===cur?'checked':''}><div><b>${esc(FMTS[k][0])}</b><span>${esc(FMTS[k][1])}</span></div></label>`).join('')}</div></div>
+      <div class="hub-confirm-b"><button type="button" class="button" data-dl="0">Cancel</button><button type="button" class="button primary" data-dl="1">Download</button></div></div>`;
+    const done=v=>{document.removeEventListener('keydown',key,true);ov.remove();try{prev&&prev.focus&&prev.focus();}catch(_){}res(v);};
+    const pick=()=>{const r=ov.querySelector('input[name=xs-dl]:checked');return r?r.value:null;};
+    const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(null);}
+      else if(e.key==='Enter'&&e.target.matches&&e.target.matches('input[name=xs-dl]')){e.preventDefault();done(pick());}
+      else if(e.key==='Tab'){const b=[ov.querySelector('input[name=xs-dl]:checked'),...ov.querySelectorAll('button')].filter(Boolean),i=b.indexOf(document.activeElement);if(i<0){e.preventDefault();b[0].focus();}else if(e.shiftKey&&i===0){e.preventDefault();b[b.length-1].focus();}else if(!e.shiftKey&&i===b.length-1){e.preventDefault();b[0].focus();}}};
+    ov.addEventListener('click',e=>{const b=e.target.closest('[data-dl]');if(b)done(b.dataset.dl==='1'?pick():null);});
+    document.addEventListener('keydown',key,true);(H.popHost?H.popHost():document.body).appendChild(ov);ov.querySelector('input[name=xs-dl]:checked')?.focus();
+  });}
+async function download(){
+  if(!S.deck||S.busy)return;const f=await askFormat();if(!f)return;S.dlFmt=f;   // session only: no stored preference
+  if(f==='html')return downloadHtml();
+  return isV2()?downloadPptxV2(f==='gslides'):downloadPptx(f==='gslides');
+}
+async function downloadPptxV2(gs){
+  if(!S.deck||!isV2()||!v2())return;readBack();const b=S.el.querySelector('#xs-dl');if(b){b.disabled=true;b.textContent='Building…';}
+  try{if(!window.XSPptx||!window.PlanIO||typeof window.PlanIO.zip!=='function')throw Error('the file writer is not loaded');
+    const t=S.deck.slides.find(x=>x.kind==='x2title'),r=await window.XSPptx.fromHtml(V2.exportHtml(S.deck),t&&t.title),name=fileName((t&&t.title)||'Executive review '+S.wins,'.pptx',gs);
+    saveFile(r.bytes,name,PPTX);if(gs)gsDone(name,r.slides);else status(`Downloaded ${name} (${r.slides} slides, V2 executive review, widescreen; every box and text can be edited).`);}
+  catch(e){status((gs?'Google Slides file':'PowerPoint')+' not built: '+e.message,true);}
+  finally{if(b){b.disabled=false;b.textContent='Download';}}
+}
+async function downloadPptx(gs){
+  if(!S.deck)return;readBack();const b=S.el.querySelector('#xs-dl');if(b){b.disabled=true;b.textContent='Building…';}
   try{
     if(!window.PlanIO||typeof window.PlanIO.zip!=='function')throw Error('the file writer is not loaded');
     const tpl=await loadTpl(),media={};
     await Promise.all(tpl.media.map(async m=>{const r=await fetch('./'+m+(VER?'?v='+encodeURIComponent(VER):''),{credentials:'same-origin'});if(!r.ok)throw Error('picture '+m+' did not load ('+r.status+')');media[m]=new Uint8Array(await r.arrayBuffer());}));
     const scale=(i,p)=>{const n=S.el.querySelector(`.xs-slide[data-xi="${i}"] [data-p="${p}"]`);return n?n.dataset.k:1;};
     const bytes=buildPptx(tpl,S.deck,scale,media),t=S.deck.slides.find(x=>x.kind==='title');
-    const name=((t?t.title+' '+t.subtitle:'Release Readout '+S.wins).replace(/[^\w.-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'')||'Release-Readout').slice(0,80)+'.pptx';
-    const a=document.createElement('a'),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}));
-    a.href=url;a.download=name;a.rel='noopener';a.style.display='none';a.addEventListener('click',e=>e.stopPropagation());document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-    status(`Downloaded ${name} (${S.deck.slides.length+1} slides on the readout template, widescreen).`);
-  }catch(e){status('PowerPoint not built: '+e.message,true);}
-  finally{if(b){b.disabled=false;b.textContent='Download PowerPoint';}}
+    const name=fileName(t?t.title+' '+t.subtitle:'Release Readout '+S.wins,'.pptx',gs);
+    saveFile(bytes,name,PPTX);if(gs)gsDone(name,S.deck.slides.length+1);else status(`Downloaded ${name} (${S.deck.slides.length+1} slides on the readout template, widescreen).`);
+  }catch(e){status((gs?'Google Slides file':'PowerPoint')+' not built: '+e.message,true);}
+  finally{if(b){b.disabled=false;b.textContent='Download';}}
 }
 function status(msg,bad){const n=S.el&&S.el.querySelector('#xs-status');if(n){n.textContent=msg||'';n.classList.toggle('bad',!!bad);}if(msg&&!bad)S.busyMsg=msg;const m=S.el&&S.el.querySelector('#xs-busy-msg');if(m&&msg)m.textContent=msg;} // the busy card on the slide area repeats the progress line
 function savedLine(){return S.dirty?'Unsaved changes':S.savedAt?`Saved ${new Date(S.savedAt).toLocaleString()}${S.savedBy?' by '+S.savedBy:''}`:S.deck?'Not saved yet':'';}
@@ -281,7 +319,7 @@ function paint(){
     <button class="button primary" id="xs-gen" ${S.busy?'disabled':''}>${S.deck?'Regenerate':'Generate slides'}</button>
     <button class="button" id="xs-save" ${S.deck&&S.dirty&&!S.busy?'':'disabled'}>Save</button>
     <button class="button" id="xs-show" ${S.deck?'':'disabled'}>Present</button>
-    ${S.ver==='v2'?`<button class="button" id="xs-html" ${S.deck?'':'disabled'}>Download HTML</button>`:`<button class="button" id="xs-ppt" ${S.deck?'':'disabled'}>Download PowerPoint</button>`}
+    <button class="button" id="xs-dl" aria-haspopup="dialog" title="PowerPoint, Google Slides${S.ver==='v2'?' or HTML':''}" ${S.deck&&!S.busy?'':'disabled'}>Download</button>
     <button class="button" id="xs-print" ${S.deck?'':'disabled'}>Print / PDF</button></div>
   <div class="xs-state"><span id="xs-status" role="status" aria-live="polite"></span><span id="xs-saved">${esc(savedLine())}</span>${ai()?'':'<span class="xs-noai">AI is not available here: Generate builds a draft from the same GUS evidence.</span>'}</div>
   <div class="xs-deck" id="xs-deck"${S.busy?' inert aria-busy="true"':''}>${S.busy?`<div class="xs-busy" role="status" aria-live="polite"><span class="executive-spinner" aria-hidden="true"></span><b id="xs-busy-msg">${esc(S.busyMsg||'Working…')}</b></div>`:''}${!XL()?'<div class="empty-state hub-empty"><h3>The slide template did not load</h3><p>Reload the page.</p></div>':S.deck?(isV2()?(V2?S.deck.slides.map((s,i)=>V2.slideHtml(s,i,S.deck)).join(''):'<div class="empty-state hub-empty"><h3>The V2 slide format did not load</h3><p>Reload the page.</p></div>'):S.deck.slides.map(slideHtml).join('')+thanksHtml()+(window.XS_USE&&window.XS_USE.line(S.deck)?`<p class="xs-use" style="font-size:11px;color:#706E6B;margin:6px 2px">${esc(window.XS_USE.line(S.deck))}</p>`:'')):`<div class="empty-state hub-empty"><h3>No saved ${esc(VERS[S.ver])} deck for ${esc(S.wins)} / ${esc(S.plans)} yet</h3><p>Pick the releases and teams, then Generate slides (you choose V1 or V2 there).</p></div>`}</div>`;
@@ -338,8 +376,8 @@ function pickFormat(){
   return new Promise(res=>{
     const prev=document.activeElement,ov=document.createElement('div');ov.className='hub-confirm-ov';
     ov.innerHTML=`<div class="hub-confirm xs-pick" role="dialog" aria-modal="true" aria-labelledby="xs-pk-t"><h2 id="xs-pk-t">Generate slides: pick the format</h2>
-      <label class="xs-opt"><input type="radio" name="xs-v" value="v1" ${S.ver==='v1'?'checked':''}><div><b>${esc(VERS.v1)}</b><span>The CFS readout PowerPoint template: a title slide, one slide per team (${esc(S.wins)} wins, ${esc(S.plans)} plans, dependencies and risks), Thank you. Download as PowerPoint.</span></div></label>
-      <label class="xs-opt"><input type="radio" name="xs-v" value="v2" ${S.ver==='v2'?'checked':''}><div><b>${esc(VERS.v2)}</b><span>The executive review deck: title with agenda, ${esc(S.wins)} accomplishment cards per team, recent issues, ${esc(S.plans)} priorities with a flagship card. Download as HTML.</span></div></label>
+      <label class="xs-opt"><input type="radio" name="xs-v" value="v1" ${S.ver==='v1'?'checked':''}><div><b>${esc(VERS.v1)}</b><span>The CFS readout PowerPoint template: a title slide, one slide per team (${esc(S.wins)} wins, ${esc(S.plans)} plans, dependencies and risks), Thank you. Download as PowerPoint or Google Slides.</span></div></label>
+      <label class="xs-opt"><input type="radio" name="xs-v" value="v2" ${S.ver==='v2'?'checked':''}><div><b>${esc(VERS.v2)}</b><span>The executive review deck: title with agenda, ${esc(S.wins)} accomplishment cards per team, recent issues, ${esc(S.plans)} priorities with a flagship card. Download as PowerPoint, Google Slides or HTML.</span></div></label>
       <div class="xs-pk-notes" ${S.ver==='v2'?'':'hidden'}><label for="xs-pk-n"><b>Recent issues (optional)</b></label>
         <textarea id="xs-pk-n" maxlength="4000" placeholder="One issue per paragraph, e.g.&#10;Customer A (Sev 1): what happened, why, and the impact.&#10;Stabilized: what was done&#10;Next: what comes next&#10;Bottom line: the lesson">${esc(S.notes)}</textarea>
         <p class="xs-hint">GUS has no record of these, so they come only from what you type here. Leave empty for no recent issue slides.</p></div>
@@ -359,8 +397,7 @@ function pickFormat(){
 function downloadHtml(){
   if(!S.deck||!isV2()||!v2())return;readBack();
   const t=S.deck.slides.find(x=>x.kind==='x2title'),name=((t&&t.title)||'Executive review '+S.wins).replace(/[^\w.-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').slice(0,80)+'.html';
-  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([V2.exportHtml(S.deck)],{type:'text/html'}));
-  a.href=url;a.download=name;a.rel='noopener';a.style.display='none';a.addEventListener('click',e=>e.stopPropagation());document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+  saveFile(V2.exportHtml(S.deck),name,'text/html');
   status(`Downloaded ${name} (${S.deck.slides.length} slides, V2 executive review: open it in a browser; arrows to move, F for full screen, print for PDF).`);
 }
 async function save(pre){pre=typeof pre==='string'?pre:'';
@@ -383,7 +420,7 @@ function present(){
 }
 function bind(el){
   el.addEventListener('click',e=>{const t=e.target;
-    if(t.closest('#xs-gen'))generate();else if(t.closest('#xs-save'))save();else if(t.closest('#xs-show'))present();else if(t.closest('#xs-ppt'))downloadPptx();else if(t.closest('#xs-html'))downloadHtml();
+    if(t.closest('#xs-gen'))generate();else if(t.closest('#xs-save'))save();else if(t.closest('#xs-show'))present();else if(t.closest('#xs-dl'))download();
     else if(t.closest('[data-xv]')){const v=t.closest('[data-xv]').dataset.xv;if(v!==S.ver&&!S.busy)(async()=>{if(S.dirty&&!(await H.confirm({title:'Unsaved changes',message:'Switching format drops the edits you have not saved. Continue?',ok:'Switch',cancel:'Stay',danger:true})))return;S.ver=v;load();})();}
     else if(t.closest('#xs-print')){readBack();document.body.classList.add('xs-printing');window.print();setTimeout(()=>document.body.classList.remove('xs-printing'),500);}
     else if(S.present>=0&&t.closest('.xs-show')&&!t.closest('[contenteditable]')){const n=el.querySelectorAll('.xs-slide').length;S.present=(S.present+1)%n;el.querySelectorAll('.xs-slide').forEach((s,i)=>s.classList.toggle('on',i===S.present));}});

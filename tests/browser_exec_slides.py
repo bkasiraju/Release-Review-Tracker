@@ -55,6 +55,8 @@ with tempfile.TemporaryDirectory() as tmp:
             page.goto(f'http://127.0.0.1:{port}/'); page.wait_for_function('window.Hub && Hub.teams && Hub.teams.length', timeout=20000)
             bar = "(()=>{const e=document.getElementById('gus-links');return !!e&&!e.hidden&&e.offsetParent!==null;})()"
             hid = "(()=>{const e=document.getElementById('gus-links');return !e||e.hidden;})()"
+            def pick_fmt(f):   # Download opens the format dialog (r115.36)
+                page.click('#xs-dl'); page.wait_for_selector('.xs-dlg'); page.check(f'.xs-dlg input[value="{f}"]'); page.click('.xs-dlg [data-dl="1"]')
             seen = {}
             for pid in ('home', 'sprints', 'audit', 'plan', 'epics'):
                 page.evaluate("Hub.go('%s')" % pid); page.wait_for_timeout(500); seen[pid] = page.evaluate(hid)
@@ -101,7 +103,7 @@ with tempfile.TemporaryDirectory() as tmp:
             check('EDITED-TEXT' in page.inner_text('#xs-deck'), 'edit + Save survives leaving and reopening the page')
 
             with page.expect_download(timeout=30000) as dl:
-                page.click('#xs-ppt')
+                pick_fmt('pptx')
             blob = Path(dl.value.path()).read_bytes(); name = dl.value.suggested_filename
             check(name.endswith('.pptx') and '266' in name, 'PowerPoint download: ' + name)
             z = zipfile.ZipFile(io.BytesIO(blob)); names = set(z.namelist())
@@ -162,7 +164,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 for j in range(min(len(kinds), 8)):
                     page.locator('#xs-deck .xs-slide').nth(j).screenshot(path=os.path.join(os.environ['XS_KEEP_SHOTS'], 'v2-%d.png' % j))
             with page.expect_download(timeout=15000) as dl:
-                page.click('#xs-html')
+                pick_fmt('html')
             html = Path(dl.value.path()).read_text(); hname = dl.value.suggested_filename
             check(hname.endswith('.html') and html.count('<section class="xs-slide') == len(kinds) and 'contenteditable' not in html and html.count('<script') == 1 and 'V2-EDIT &amp; more' in html, 'Download HTML: standalone deck, %d slides, read-only, our one script' % len(kinds))
             if os.environ.get('XS_KEEP_HTML'):
@@ -193,7 +195,7 @@ with tempfile.TemporaryDirectory() as tmp:
             page.goto(f'http://127.0.0.1:{port}/'); page.wait_for_function('window.Hub && Hub.teams && Hub.teams.length', timeout=20000)
             page.evaluate("Hub.setTeam('all')"); page.evaluate("Hub.go('xslides')"); page.wait_for_function('!RI_XS.busy && RI_XS.deck', timeout=15000)  # the decks above were saved for All teams
             page.click('[data-xv="v1"]'); page.wait_for_function("!RI_XS.busy && RI_XS.ver==='v1' && RI_XS.deck", timeout=15000)
-            check(page.evaluate("RI_XS.deck.format") == 'v1' and 'EDITED-TEXT' in page.inner_text('#xs-deck') and page.is_visible('#xs-ppt'), 'V1 deck is kept separately; switching back shows it with Download PowerPoint')
+            check(page.evaluate("RI_XS.deck.format") == 'v1' and 'EDITED-TEXT' in page.inner_text('#xs-deck') and page.is_visible('#xs-dl'), 'V1 deck is kept separately; switching back shows it with Download')
             # a save that fails after the page was re-rendered while saving must not leave the controls locked
             page.evaluate("(()=>{const n=document.querySelector('#xs-deck [data-xf]');n.textContent='LOCK-TEST';n.dispatchEvent(new Event('input',{bubbles:true}));})()")
             fail_save.append(1); page.evaluate("document.getElementById('xs-save').click()"); page.wait_for_timeout(100)

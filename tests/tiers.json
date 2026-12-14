@@ -34,7 +34,8 @@
       "browser_must_planner.py",
       "browser_goto_window.py",
       "browser_must_slides.py",
-      "browser_must_slides_cache.py"
+      "browser_must_slides_cache.py",
+      "browser_must_slides_download.py"
     ]
   },
   "goodToHave": {
