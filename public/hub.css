@@ -5388,3 +5388,16 @@ html body .pl-grid .pl-nmw.pl-kidw{display:flex;align-items:center;gap:6px;min-w
 html body .pl-grid .pl-nmw.pl-kidw>.pl-kidk{flex:none;box-sizing:border-box;height:16px;margin:0 0 0 104px;padding:0 4px;font:600 9.5px/14px 'Salesforce Sans',Arial,sans-serif;color:#5f7186;background:#f3f5f8;border:1px dashed #cdd6e0;border-radius:3px;cursor:help}
 html body .pl-grid .pl-nmw.pl-kidw>.pl-kidn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 13px 'Salesforce Sans',Arial,sans-serif}
 html body .pl-grid tr.pl-kid .pl-kidv{font-size:12px;color:#5b6b7b}
+/* r115.37 V2MOM release checklist (multi-team scope) */
+#executive-panel .v2-relf{position:relative}
+#executive-panel .v2-rels-btn{height:30px;min-width:200px;max-width:300px;font-size:13px;padding:2px 28px 2px 8px;border:1px solid #c9ced6;border-radius:6px;background:#fff;color:#181818;text-align:left;cursor:pointer;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+#executive-panel .v2-rels-btn::after{content:"";position:absolute;right:10px;top:11px;width:6px;height:6px;border-right:1.5px solid #555;border-bottom:1.5px solid #555;transform:rotate(45deg)}
+#executive-panel .v2-rels-btn:focus-visible{outline:2px solid #0176d3;outline-offset:1px}
+#executive-panel .v2-rels-pop{position:absolute;top:100%;left:0;z-index:60;margin-top:4px;width:380px;max-width:90vw;background:#fff;border:1px solid #d0d5dd;border-radius:10px;box-shadow:0 10px 30px rgba(16,24,40,.16);padding:10px;color:#181818;font-weight:400}
+#executive-panel .v2-rels-pop.hidden{display:none}
+#executive-panel .v2-rels-act{display:flex;gap:6px;margin-bottom:6px}
+#executive-panel .v2-rels-note{margin:0 0 6px;font-size:12px;color:#555}
+#executive-panel .v2-rels-list{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+#executive-panel .v2-rels-opt{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;font-size:13px;cursor:pointer}
+#executive-panel .v2-rels-opt:hover{background:#f3f6f9}
+#executive-panel .v2-rels-opt em{margin-left:auto;font-style:normal;font-size:11px;color:#6b4e00;background:#fff4d6;border:1px solid #f0d58a;border-radius:10px;padding:0 6px}

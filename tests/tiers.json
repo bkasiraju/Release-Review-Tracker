@@ -35,7 +35,7 @@
       "browser_goto_window.py",
       "browser_must_slides.py",
       "browser_must_slides_cache.py",
-      "browser_must_slides_download.py"
+      "browser_must_slides_download.py", "browser_must_v2mom_releases.py"
     ]
   },
   "goodToHave": {
