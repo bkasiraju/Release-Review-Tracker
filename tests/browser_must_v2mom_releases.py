@@ -50,13 +50,26 @@ with tempfile.TemporaryDirectory() as tmp:
             check(pg.is_visible('#v2-rels-pop'), 'the list stays open while ticking')
             pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
             check(pg.is_hidden('#v2-rels-pop') and pg.evaluate("document.activeElement.id") == 'v2-rels-btn', 'Escape closes the list and returns focus to the button')
-            plans.clear(); pg.click('#generate-executive'); pg.wait_for_function("!document.querySelector('#generate-executive').disabled && document.querySelector('#method-summary .v2u')", timeout=60000)
+            plans.clear()
+            # r115.38: tick a release the moment Generate starts: the run keeps the set it started with and the list is locked
+            pg.evaluate("""(()=>{const b=document.getElementById('v2-rels-btn');window.__lk=[];new MutationObserver(()=>__lk.push(b.disabled)).observe(b,{attributes:true});
+              document.getElementById('generate-executive').click();const i=document.querySelector('#v2-rels-pop input[data-v2rel="11111111-1111-4111-8111-111111111111"]');i.checked=true;i.dispatchEvent(new Event('change',{bubbles:true}));window.__lbl=b.textContent.trim();})()""")
+            pg.wait_for_function("!document.querySelector('#generate-executive').disabled && document.querySelector('#method-summary .v2u')", timeout=60000)
             sent = {x for q in plans for x in (q.get('releaseIds') or [])}
             check(plans and sent == {'22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'}, f'Generate consolidates only the ticked releases ({sorted(sent)})')
+            lk = pg.evaluate("[__lk.includes(true), document.getElementById('v2-rels-btn').disabled, __lbl, document.getElementById('v2-rels-btn').textContent.trim()]")
+            check(lk[0] and not lk[1] and lk[2] == '2 of 4 releases' and lk[3] == '2 of 4 releases', f'a tick during Generate is ignored and the list is locked until it ends ({lk})')
             pg.click('#v2-rels-btn'); pg.click('#v2-rels-pop [data-v2rels="all"]'); pg.wait_for_timeout(300)
             check(pg.inner_text('#v2-rels-btn').strip() == 'All 4 releases' and '6 epics are planned' in pg.inner_text('#executive-status'), 'Select all ticks the future release too')
             pg.click('#v2-rels-pop [data-v2rels="none"]'); pg.wait_for_timeout(300)
             check(pg.inner_text('#v2-rels-btn').strip() == 'Select releases', 'Clear all unticks every release')
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
+            # the same [data-do] button an epic drawer shows; app.js is wrapped, so drive it through the page's click delegation
+            n0 = len(errs)
+            ok0 = pg.evaluate("(()=>{const b=document.createElement('button');b.dataset.do='edit-mapping';b.dataset.id=%s;document.getElementById('executive-panel').appendChild(b);b.click();b.remove();return true;})()" % json.dumps(eps[0])); pg.wait_for_timeout(400)
+            ok0 = (len(errs) == n0 and pg.evaluate("!!document.querySelector('.drawer-body')")) or errs[n0:]
+            check(ok0 is True, f'no release ticked: the mapping editor still opens for an epic ({ok0})')
+            pg.click('.drawer [data-do="close"]'); pg.wait_for_selector('#overlay', state='hidden', timeout=5000); pg.click('#v2-rels-btn')
             pg.mouse.click(5, 5); pg.wait_for_timeout(150); check(pg.is_hidden('#v2-rels-pop'), 'a click outside closes the list')
             pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids[0])); pg.wait_for_timeout(400)
             check(pg.is_hidden('#v2-relf') and pg.is_visible('#v2-release'), 'one team: the single Release select comes back')
