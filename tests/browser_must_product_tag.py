@@ -1,7 +1,7 @@
 """MUST (r115.39, multi-select r115.42): the Product Tag filter (phase 1) and the side-menu handle animation.
 User: "This slider bar/arrow animation must be improved so that users know there is a sidebar.. Show some cool floating or dragging animation".
 Product Tag: with one team, a PRODUCT TAG select sits beside TEAM; picking a tag sends tagId on the tagged Hub/Sprint reads (never on sprint
-history, which is team-wide and says so); several teams hide it and send no tag; the tag is session-only (nothing in localStorage) and comes back
+history, which is team-wide and says so); several teams hide it and send no tag; the tag is this user's saved setting per team (r115.44: browser + backend copy, survives a reload) and comes back
 when the team is picked again. The fixture GUS stub has no product tags, so hub-tags is answered at the network layer. Fixture backend only."""
 import json, os, socket, subprocess, sys
 from pathlib import Path
@@ -13,6 +13,7 @@ def check(ok, what):
     if not ok: fails.append(what)
 TAGS = [{'id': 'a1Bxx0000000001AAA', 'name': 'Kafka'}, {'id': 'a1Bxx0000000002AAA', 'name': 'Pulsar'}]
 LIVE = {'tags': TAGS}
+PREF = {'tags': {}}
 ROSTER = {'hidden': [], 'hiddenRev': None, 'hiddenBy': '', 'hiddenAt': ''}
 SPRINTS = [{'Id': 'a0Sxx0000000001AAA', 'Name': '2026.12a'}, {'Id': 'a0Sxx0000000002AAA', 'Name': '2026.11b'}]  # what hub-tags answers; the inactive-tag check swaps it
 with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
@@ -24,6 +25,10 @@ try:
         pg.on('pageerror', lambda e: errs.append(str(e)))
         def route(r):
             d = json.loads(r.request.post_data or '{}'); sent.append(d)
+            if d.get('action') == 'pref-set' and 'tags' in d:  # r115.44: the fixture has no signed-in user, so the per-user backend copy is answered here
+                PREF['tags'] = d['tags']; return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'defaultTeam': None, 'planView': None, 'tags': PREF['tags']}}))
+            if d.get('action') == 'pref-get':
+                return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'defaultTeam': None, 'planView': None, 'tags': PREF['tags']}}))
             if d.get('action') == 'hub-tags': return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'tags': LIVE['tags']}}))
             if d.get('action') == 'sprint-initial':  # the fixture team has no sprints: give it two so a tag change can keep a non-default one
                 return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'sprints': SPRINTS, 'defaultSprintId': SPRINTS[0]['Id'], 'sprint': SPRINTS[0], 'members': []}}))
@@ -125,7 +130,21 @@ try:
         si = [d for d in sent if d.get('action') in ('sprint-initial', 'sprint-data')]; sh = [d for d in sent if d.get('action') == 'sprint-history']
         check(si and all(d.get('tagId') == TAGS[0]['id'] for d in si), f'Sprints reads carry the tag ({[(d["action"], d.get("tagId")) for d in si]})')
         check(all('tagId' not in d for d in sh), 'sprint history is never sent a tag (it is team-wide)')
-        check(not pg.evaluate("Object.keys(localStorage).some(k=>k.startsWith('cfs.hub.tag'))"), 'the tag is session-only: nothing in localStorage')
+        # r115.44 (user, 22 Dec 2026: "Keep this as user saved configuration"): the tag is this user's saved setting per team (browser + backend copy)
+        pg.wait_for_timeout(700); k15 = ids[0][:15]
+        saved = pg.evaluate("JSON.parse(localStorage.getItem('cfs.hub.tags')||'null')")
+        check(saved == {k15: TAGS[0]['id']} and PREF['tags'] == {k15: TAGS[0]['id']}, f'the tag is saved for this user and team, in the browser and the backend copy ({saved}, {PREF["tags"]})')
+        check(not pg.evaluate("Object.keys(localStorage).some(k=>k.startsWith('cfs.hub.tag')&&k!=='cfs.hub.tags')"), 'only the one tag setting is stored in the browser')
+        pg.reload(); pg.wait_for_function('window.Hub && Hub.teams && Hub.teams.length>=2', timeout=20000)
+        pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids[0])); pg.wait_for_function("document.getElementById('hub-tag')&&document.getElementById('hub-tag').value===%s" % json.dumps(TAGS[0]['id']), timeout=10000)
+        check(pg.evaluate('Hub.tagId') == TAGS[0]['id'], 'after a reload the saved tag comes back for that team')
+        pg.evaluate("localStorage.removeItem('cfs.hub.tags')"); sent.clear(); pg.reload(); pg.wait_for_function('window.Hub && Hub.teams && Hub.teams.length>=2', timeout=20000)
+        pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids[0]))
+        try: pg.wait_for_function("Hub.tagId===%s" % json.dumps(TAGS[0]['id']), timeout=10000); ok = True
+        except Exception: ok = False
+        pg.wait_for_timeout(800)
+        rd = [(d.get('action'), d.get('tagId')) for d in sent if d.get('action') in ('sprint-initial', 'sprint-data')]
+        check(ok and rd and rd[-1][1] == TAGS[0]['id'], f'with browser storage cleared, the backend copy brings the tag back and the page (Sprints) reloads filtered ({rd})')
         for page, act in (('sprints', ('sprint-initial', 'sprint-data')), ('bugs', ('hub-bugs',)), ('tds', ('hub-tds',)), ('tests', ('hub-tests',))):
             pg.evaluate("Hub.go('%s')" % page); pg.wait_for_timeout(900); pg.wait_for_selector('#hub-tagl:not([hidden])', timeout=5000)
             pick = None

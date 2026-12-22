@@ -95,6 +95,18 @@ test('default team preference is kept per user in the settings journal',async()=
   assert.equal((await call({action:'pref-set',planView:{group:'theme<script>'}})).ok,false);
   assert.equal((await call({action:'pref-set',planView:null})).ok,true);
   p=(await call({action:'pref-get'})).payload;assert.equal(p.planView,null);
+  // r115.44 (user, 22 Dec 2026): Product Tag per team is this user's own saved setting; saved on its own, the other settings are kept
+  const A='a1Bxx0000000002AAA',B='a1Bxx0000000001AAA',TM='0TEEE0000000001';
+  assert.deepEqual((await call({action:'pref-get'})).payload.tags,{});
+  assert.equal((await call({action:'pref-set',defaultTeam:T})).ok,true);assert.equal((await call({action:'pref-set',planView:{group:'theme'}})).ok,true);
+  assert.equal((await call({action:'pref-set',tags:{[TM]:A+','+B+','+A,'0TEEE0000000002':''}})).ok,true);
+  p=(await call({action:'pref-get'})).payload;assert.deepEqual(p.tags,{[TM]:B+','+A},'sorted, deduplicated, empty values dropped');assert.equal(p.defaultTeam,T);assert.deepEqual(p.planView,{group:'theme'});
+  assert.equal((await call({action:'pref-set',defaultTeam:null})).ok,true);assert.equal((await call({action:'pref-set',planView:null})).ok,true);
+  assert.deepEqual((await call({action:'pref-get'})).payload.tags,{[TM]:B+','+A},'other settings never wipe the tags');
+  for(const bad of [{[TM]:"x' OR 1"},{'bad key':A},{[TM]:Array(21).fill(0).map((_,i)=>'a1Bxx00000000'+String(i).padStart(2,'0')+'AAA').join(',')},[A]])
+    assert.equal((await call({action:'pref-set',tags:bad})).ok,false,'refused: '+JSON.stringify(bad).slice(0,60));
+  assert.deepEqual((await call({action:'pref-get'})).payload.tags,{[TM]:B+','+A},'a refused save changes nothing');
+  assert.equal((await call({action:'pref-set',tags:{}})).ok,true);assert.deepEqual((await call({action:'pref-get'})).payload.tags,{});
 });
 
 test('cleanPlan keeps workstream priority', () => {

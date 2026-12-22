@@ -67,14 +67,27 @@ H.syncUrl=()=>{
 /** A team choice from several team ids: a synthetic "all teams" narrowed to the ticked teams (one team when only one is valid). */
 const multiOf=id=>{const ts=id.map(i=>H.teams.find(t=>t.Id===i)).filter(Boolean);return ts.length>1?{Id:'all',Name:ts.map(t=>t.short||t.Name).join(', '),short:ts.length>2?(ts[0].short||ts[0].Name)+' + '+(ts.length-1)+' more':ts.map(t=>t.short||t.Name).join(' + '),multi:ts}:ts[0]||ALL;};
 H.hashTeams=()=>{const m=location.hash.match(/[?&]teams=([A-Za-z0-9,%]+)/);return m?decodeURIComponent(m[1]).split(',').filter(Boolean):[];};
-// ── Product Tag filter (r115.39, phase 1): narrows Team Hub, Sprints, Team Dependencies, Test Failures and Bugs to work items with this tag. Session-only (per team, in memory); sprint history stays team-wide (GUS sprint totals are not split by tag) ──
+// ── Product Tag filter (r115.39, phase 1): narrows Team Hub, Sprints, Team Dependencies, Test Failures and Bugs to work items with this tag. Per team; sprint history stays team-wide (GUS sprint totals are not split by tag).
+// r115.44 (user, 22 Dec 2026: "Keep this as user saved configuration"): the choice is this user's own saved setting per team: localStorage cfs.hub.tags first, the backend pref copy (pref-set {tags}) when storage is blocked or cleared. Never shared with other users. ──
 const TAGS=new Map(),TAGGED_PAGES=/^(home|sprints|tds|tests|bugs)$/,TAGGED=/^(hub-(home|tests|bugs|bug-trend|bug-trend-items|sla|tds|members)|sprint-(initial|data))$/,validTag=v=>{const ps=String(typeof v==='string'?v:'').split(',').map(x=>x.trim()).filter(Boolean);return ps.length&&ps.length<=TAG_MAX&&ps.every(x=>/^[a-zA-Z0-9]{15,18}$/.test(x))?[...new Set(ps)].sort().join(','):'';},TAG_MAX=20; /* r115.42 (user, 22 Dec 2026): several tags = a sorted comma list (backend hub.tagIds, at most 20); any bad part = no filter */
 H.tagId='';H.tagList=[];
 H.tagOn=()=>H.hasTeam()&&!H.team.multi&&TAGGED_PAGES.test(H.current||'home');
 H.tag=()=>H.tagOn()?H.tagId:'';
 H.tagIds=()=>H.tag()?H.tag().split(','):[];
 H.tagName=()=>{const ns=H.tagIds().map(i=>(H.tagList.find(x=>x.id===i)||{}).name).filter(Boolean);return ns.length>2?ns[0]+' + '+(ns.length-1)+' more':ns.join(' + ');};
-const tagSave=()=>{H.tagId?TAGS.set(H.team.Id,H.tagId):TAGS.delete(H.team.Id);};
+const tagSave=()=>{TAGS.set(H.team.Id,H.tagId);}; /* r115.44: '' is kept too, so a cleared choice is not replaced by the saved one later in the visit */
+const LST='cfs.hub.tags',T15=id=>String(id||'').slice(0,15);let memTags=null,tagsLoad=null,tagsTimer=0;
+const okTags=o=>{const r={};if(o&&typeof o==='object'&&!Array.isArray(o))for(const [k,v] of Object.entries(o).slice(0,200)){const t=validTag(v);if(/^[a-zA-Z0-9]{15}$/.test(k)&&t)r[k]=t;}return r;};
+/** This user's saved tags: this browser first; the backend copy only when the browser has none (blocked or cleared storage). */
+function loadTags(){if(tagsLoad)return tagsLoad;
+  if(storageOk){try{const raw=localStorage.getItem(LST);if(raw!=null)memTags=okTags(JSON.parse(raw));}catch{/* bad or blocked */}}
+  tagsLoad=memTags?Promise.resolve(memTags):call('pref-get',{}).then(r=>memTags=okTags(r&&r.tags),()=>memTags=memTags||{});
+  return tagsLoad;}
+const savedTag=id=>memTags&&memTags[T15(id)]||'';
+/** Save the user's choice for this team (browser at once, backend copy 400 ms later, retried). An inactive tag dropped by the team check is not saved. */
+function tagPersist(id,v){if(!memTags)memTags={};const k=T15(id);if(!/^[a-zA-Z0-9]{15}$/.test(k))return;v?memTags[k]=v:delete memTags[k];
+  if(storageOk){try{localStorage.setItem(LST,JSON.stringify(memTags));}catch{storageOk=false;}}
+  clearTimeout(tagsTimer);tagsTimer=setTimeout(async()=>{for(let i=0;i<3;i++){try{await call('pref-set',{tags:memTags});return;}catch(e){if(i===2){if(!storageOk)window.toast?.('Could not save your product tag: '+e.message,true);return;}await new Promise(r=>setTimeout(r,700*(i+1)));}}},400);}
 function tagPaint(){
   const l=$('hub-tagl'),sel=$('hub-tag');if(!l||!sel)return;
   const show=H.tagOn()&&H.tagList.length>0;l.hidden=!show;if(!show)return;
@@ -83,20 +96,21 @@ function tagPaint(){
   const t=$('hub-team');if(t&&l.previousElementSibling!==t.closest('label'))t.closest('label').after(l);
 }
 H.tagPaint=tagPaint;
-/** Switch teams: restore this team's tag from this session at once (so the first draw is already filtered), then validate it against the team's active tags. */
+/** Switch teams: restore this team's tag (this visit's choice, else the user's saved one) at once (so the first draw is already filtered), then validate it against the team's active tags. */
 function tagTeam(){
-  const v=validTag(TAGS.get(H.team.Id));
-  H.tagId=H.hasTeam()&&!H.team.multi?v:'';H.tagList=[];tagPaint();
+  const lt=loadTags(),pick=()=>validTag(TAGS.has(H.team.Id)?TAGS.get(H.team.Id):savedTag(H.team.Id));
+  H.tagId=H.hasTeam()&&!H.team.multi?pick():'';H.tagList=[];tagPaint();
   if(!H.hasTeam()||H.team.multi)return;
   const id=H.team.Id;
-  call('hub-tags',{teamId:id}).then(r=>{
+  Promise.all([call('hub-tags',{teamId:id}),lt]).then(([r])=>{
     if(H.team.Id!==id)return;H.tagList=r.tags||[];
-    const ok=H.tagId?H.tagId.split(',').filter(i=>H.tagList.some(t=>t.id===i)).join(','):'';
+    const want=TAGS.has(id)?H.tagId:(H.tagId||pick()); /* the backend copy may arrive after the first draw */
+    const ok=want?want.split(',').filter(i=>H.tagList.some(t=>t.id===i)).join(','):'';
     if(ok!==H.tagId){H.tagId=ok;tagSave();H.bustTagged();membersCache=new Map();tagPaint();window.dispatchEvent(new Event('hub:tag'));renderCurrent();return;} /* r115.39: a saved tag that is no longer active also reaches Sprints */
     tagPaint();
   }).catch(()=>{if(H.team.Id===id){H.tagList=[];tagPaint();}});
 }
-H.setTag=v=>{v=validTag(v);if(v===H.tagId)return;H.tagId=v;tagSave();H.bustTagged();membersCache=new Map();tagPaint();window.dispatchEvent(new Event('hub:tag'));renderCurrent();};
+H.setTag=v=>{v=validTag(v);if(v===H.tagId)return;H.tagId=v;tagSave();tagPersist(H.team.Id,v);H.bustTagged();membersCache=new Map();tagPaint();window.dispatchEvent(new Event('hub:tag'));renderCurrent();};
 H.setTeam=id=>{
   if(Array.isArray(id))H.team=multiOf(id);
   else H.team=H.teams.find(t=>t.Id===id)||ALL;
