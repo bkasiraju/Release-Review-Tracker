@@ -46,17 +46,24 @@ async function getPref(sf, store) {
 }
 
 /** Saves one setting and keeps the others: the default team, or (when `planView` is given, an object or null) only the default planner view,
- *  or (when `tags` is given) only the Product Tag per team. */
-async function setPref(sf, store, defaultTeam, planView, tags) {
-  const viewOnly = planView !== undefined, tagsOnly = tags !== undefined;
-  if (!viewOnly && !tagsOnly && defaultTeam !== null && defaultTeam !== 'all' && !SF_ID.test(String(defaultTeam))) throw new Error('Unknown team');
-  const view = viewOnly ? cleanView(planView) : undefined, tg = tagsOnly ? cleanTags(tags) : undefined;
-  const key = await userKey(sf), cur = await store.get('settings', key);
-  let curTags = {}; try { curTags = cleanTags(cur && cur.tags); } catch (_) { /* dropped */ }
-  const next = { defaultTeam: cur && cur.defaultTeam || '', planView: cur && cur.planView || null, tags: curTags };
-  if (tagsOnly) next.tags = tg; else if (viewOnly) next.planView = view; else next.defaultTeam = defaultTeam || '';
-  await store.put('settings', key, next, cur ? cur.revision : null);
-  return { defaultTeam: next.defaultTeam || null, planView: next.planView || null, tags: next.tags };
+ *  or (when `tag` is given as {team, value}) only that one team's Product Tag, merged into the saved list (review r115.44: never replace
+ *  the whole list from a browser copy, which could be stale or not loaded yet). */
+async function setPref(sf, store, defaultTeam, planView, tag) {
+  const viewOnly = planView !== undefined, tagOnly = tag !== undefined;
+  if (!viewOnly && !tagOnly && defaultTeam !== null && defaultTeam !== 'all' && !SF_ID.test(String(defaultTeam))) throw new Error('Unknown team');
+  const view = viewOnly ? cleanView(planView) : undefined;
+  let one = null;
+  if (tagOnly) { const t = String(tag && tag.team || ''); if (!TEAM15.test(t)) throw new Error('Unknown team in the product tag setting'); one = { t, v: (cleanTags({ [t]: tag.value }))[t] || '' }; }
+  for (let i = 0; i < 3; i++) { // a revision clash (two tabs saving) is retried on a fresh read, so the merge never loses the other save
+    const key = await userKey(sf), cur = await store.get('settings', key);
+    let curTags = {}; try { curTags = cleanTags(cur && cur.tags); } catch (_) { /* dropped */ }
+    const next = { defaultTeam: cur && cur.defaultTeam || '', planView: cur && cur.planView || null, tags: curTags };
+    if (tagOnly) { const nt = { ...curTags }; if (one.v) nt[one.t] = one.v; else delete nt[one.t]; if (Object.keys(nt).length > TEAMS_MAX) throw new Error('Too many teams in the product tag setting'); next.tags = nt; }
+    else if (viewOnly) next.planView = view; else next.defaultTeam = defaultTeam || '';
+    try { await store.put('settings', key, next, cur ? cur.revision : null); }
+    catch (e) { if (!tagOnly || i === 2 || !/revision|conflict|changed/i.test(String(e && e.message))) throw e; continue; }
+    return { defaultTeam: next.defaultTeam || null, planView: next.planView || null, tags: next.tags };
+  }
 }
 
 module.exports = { getPref, setPref };

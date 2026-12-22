@@ -76,18 +76,20 @@ H.tag=()=>H.tagOn()?H.tagId:'';
 H.tagIds=()=>H.tag()?H.tag().split(','):[];
 H.tagName=()=>{const ns=H.tagIds().map(i=>(H.tagList.find(x=>x.id===i)||{}).name).filter(Boolean);return ns.length>2?ns[0]+' + '+(ns.length-1)+' more':ns.join(' + ');};
 const tagSave=()=>{TAGS.set(H.team.Id,H.tagId);}; /* r115.44: '' is kept too, so a cleared choice is not replaced by the saved one later in the visit */
-const LST='cfs.hub.tags',T15=id=>String(id||'').slice(0,15);let memTags=null,tagsLoad=null,tagsTimer=0;
+const LST='cfs.hub.tags',T15=id=>String(id||'').slice(0,15),tagsDirty=new Map(),tagsTimer=new Map();let memTags=null,tagsLoad=null,tagsFull=false; /* tagsFull: memTags holds the whole saved list (browser or backend read), so it may be written back to the browser */ /* tagsDirty: team -> value chosen this visit, so a late backend copy never undoes it (review r115.44) */
 const okTags=o=>{const r={};if(o&&typeof o==='object'&&!Array.isArray(o))for(const [k,v] of Object.entries(o).slice(0,200)){const t=validTag(v);if(/^[a-zA-Z0-9]{15}$/.test(k)&&t)r[k]=t;}return r;};
 /** This user's saved tags: this browser first; the backend copy only when the browser has none (blocked or cleared storage). */
 function loadTags(){if(tagsLoad)return tagsLoad;
-  if(storageOk){try{const raw=localStorage.getItem(LST);if(raw!=null)memTags=okTags(JSON.parse(raw));}catch{/* bad or blocked */}}
-  tagsLoad=memTags?Promise.resolve(memTags):call('pref-get',{}).then(r=>memTags=okTags(r&&r.tags),()=>memTags=memTags||{});
+  if(storageOk){try{const raw=localStorage.getItem(LST);if(raw!=null){memTags=okTags(JSON.parse(raw));tagsFull=true;}}catch{/* bad or blocked */}}
+  tagsLoad=memTags?Promise.resolve(memTags):call('pref-get',{}).then(r=>{const m=okTags(r&&r.tags);for(const [k,v] of tagsDirty)v?m[k]=v:delete m[k];memTags=m;tagsFull=true;tagsStore();return m;},()=>{const m={};for(const [k,v] of tagsDirty)if(v)m[k]=v;memTags=m;return m;}); /* a failed read is never written to the browser: a partial copy there would hide the backend one next time */
   return tagsLoad;}
 const savedTag=id=>memTags&&memTags[T15(id)]||'';
-/** Save the user's choice for this team (browser at once, backend copy 400 ms later, retried). An inactive tag dropped by the team check is not saved. */
-function tagPersist(id,v){if(!memTags)memTags={};const k=T15(id);if(!/^[a-zA-Z0-9]{15}$/.test(k))return;v?memTags[k]=v:delete memTags[k];
-  if(storageOk){try{localStorage.setItem(LST,JSON.stringify(memTags));}catch{storageOk=false;}}
-  clearTimeout(tagsTimer);tagsTimer=setTimeout(async()=>{for(let i=0;i<3;i++){try{await call('pref-set',{tags:memTags});return;}catch(e){if(i===2){if(!storageOk)window.toast?.('Could not save your product tag: '+e.message,true);return;}await new Promise(r=>setTimeout(r,700*(i+1)));}}},400);}
+function tagsStore(){if(storageOk&&memTags&&tagsFull){try{localStorage.setItem(LST,JSON.stringify(memTags));}catch{storageOk=false;}}}
+/** Save the user's choice for this team (browser at once, backend 400 ms later, retried). The backend merges this one team into the saved list
+ *  (pref-set {tagTeam, tag}), so a stale or not yet loaded browser copy never replaces the other teams' tags. An inactive tag dropped by the team check is not saved. */
+function tagPersist(id,v){const k=T15(id);if(!/^[a-zA-Z0-9]{15}$/.test(k))return;tagsDirty.set(k,v);
+  if(memTags){v?memTags[k]=v:delete memTags[k];tagsStore();}
+  clearTimeout(tagsTimer.get(k));tagsTimer.set(k,setTimeout(async()=>{for(let i=0;i<3;i++){try{await call('pref-set',{tagTeam:k,tag:tagsDirty.get(k)||''});return;}catch(e){if(i===2){if(!storageOk)window.toast?.('Could not save your product tag: '+e.message,true);return;}await new Promise(r=>setTimeout(r,700*(i+1)));}}},400));}
 function tagPaint(){
   const l=$('hub-tagl'),sel=$('hub-tag');if(!l||!sel)return;
   const show=H.tagOn()&&H.tagList.length>0;l.hidden=!show;if(!show)return;
@@ -108,7 +110,8 @@ function tagTeam(){
     const ok=want?want.split(',').filter(i=>H.tagList.some(t=>t.id===i)).join(','):'';
     if(ok!==H.tagId){H.tagId=ok;tagSave();H.bustTagged();membersCache=new Map();tagPaint();window.dispatchEvent(new Event('hub:tag'));renderCurrent();return;} /* r115.39: a saved tag that is no longer active also reaches Sprints */
     tagPaint();
-  }).catch(()=>{if(H.team.Id===id){H.tagList=[];tagPaint();}});
+  }).catch(()=>{if(H.team.Id!==id)return;H.tagList=[];const had=H.tagId;H.tagId='';tagPaint(); /* review r115.44: the picker is hidden when the tag list fails, so never keep a filter the user cannot see or clear (in memory only: the saved choice is kept) */
+    if(had){H.bustTagged();membersCache=new Map();window.dispatchEvent(new Event('hub:tag'));renderCurrent();}});
 }
 H.setTag=v=>{v=validTag(v);if(v===H.tagId)return;H.tagId=v;tagSave();tagPersist(H.team.Id,v);H.bustTagged();membersCache=new Map();tagPaint();window.dispatchEvent(new Event('hub:tag'));renderCurrent();};
 H.setTeam=id=>{

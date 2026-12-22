@@ -25,10 +25,13 @@ try:
         pg.on('pageerror', lambda e: errs.append(str(e)))
         def route(r):
             d = json.loads(r.request.post_data or '{}'); sent.append(d)
-            if d.get('action') == 'pref-set' and 'tags' in d:  # r115.44: the fixture has no signed-in user, so the per-user backend copy is answered here
-                PREF['tags'] = d['tags']; return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'defaultTeam': None, 'planView': None, 'tags': PREF['tags']}}))
+            if d.get('action') == 'pref-set' and 'tagTeam' in d:  # r115.44: the fixture has no signed-in user, so the per-user backend copy is answered here (one team merged, like backend/pref.js)
+                if d.get('tag'): PREF['tags'][d['tagTeam']] = d['tag']
+                else: PREF['tags'].pop(d['tagTeam'], None)
+                return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'defaultTeam': None, 'planView': None, 'tags': PREF['tags']}}))
             if d.get('action') == 'pref-get':
                 return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'defaultTeam': None, 'planView': None, 'tags': PREF['tags']}}))
+            if d.get('action') == 'hub-tags' and LIVE.get('fail'): return r.fulfill(status=500, content_type='application/json', body=json.dumps({'ok': False, 'error': 'GUS read failed'}))
             if d.get('action') == 'hub-tags': return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'tags': LIVE['tags']}}))
             if d.get('action') == 'sprint-initial':  # the fixture team has no sprints: give it two so a tag change can keep a non-default one
                 return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'sprints': SPRINTS, 'defaultSprintId': SPRINTS[0]['Id'], 'sprint': SPRINTS[0], 'members': []}}))
@@ -145,6 +148,20 @@ try:
         pg.wait_for_timeout(800)
         rd = [(d.get('action'), d.get('tagId')) for d in sent if d.get('action') in ('sprint-initial', 'sprint-data')]
         check(ok and rd and rd[-1][1] == TAGS[0]['id'], f'with browser storage cleared, the backend copy brings the tag back and the page (Sprints) reloads filtered ({rd})')
+        # review r115.44: a pick made with only the backend copy never wipes another team's saved tag (the backend merges one team at a time)
+        PREF['tags']['0TEEE0000000099'] = TAGS[1]['id']; pg.evaluate("localStorage.removeItem('cfs.hub.tags')"); pg.reload(); pg.wait_for_function('window.Hub && Hub.teams && Hub.teams.length>=2', timeout=20000)
+        pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids[0])); pg.wait_for_selector('#hub-tagl:not([hidden])', timeout=10000)
+        pg.select_option('#hub-tag', TAGS[1]['id']); pg.wait_for_timeout(900)
+        saved = pg.evaluate("JSON.parse(localStorage.getItem('cfs.hub.tags')||'null')")
+        check(PREF['tags'] == {k15: TAGS[1]['id'], '0TEEE0000000099': TAGS[1]['id']} and saved == PREF['tags'], f'a new pick is merged: the other team keeps its saved tag ({PREF["tags"]}, {saved})')
+        # review r115.44: when the team's tag list cannot be read, the hidden picker never leaves a saved filter on
+        LIVE['fail'] = True; pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids[1])); pg.wait_for_timeout(500); sent.clear()
+        pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids[0])); pg.wait_for_timeout(1800)
+        rd = [(d.get('action'), d.get('tagId')) for d in sent if d.get('action') in ('sprint-initial', 'sprint-data')]
+        check(pg.evaluate('Hub.tagId') == '' and pg.is_hidden('#hub-tagl') and rd and rd[-1][1] is None and PREF['tags'].get(k15) == TAGS[1]['id'], f'a failed tag list read clears the filter for now and keeps the saved choice ({rd})')
+        LIVE['fail'] = False; pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids[1])); pg.wait_for_timeout(500)
+        pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids[0])); pg.wait_for_function("Hub.tagId===%s" % json.dumps(TAGS[1]['id']), timeout=10000)
+        pg.select_option('#hub-tag', TAGS[0]['id']); pg.wait_for_timeout(600)
         for page, act in (('sprints', ('sprint-initial', 'sprint-data')), ('bugs', ('hub-bugs',)), ('tds', ('hub-tds',)), ('tests', ('hub-tests',))):
             pg.evaluate("Hub.go('%s')" % page); pg.wait_for_timeout(900); pg.wait_for_selector('#hub-tagl:not([hidden])', timeout=5000)
             pick = None
