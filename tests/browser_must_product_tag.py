@@ -29,6 +29,12 @@ try:
             if d.get('action') == 'sprint-data':
                 sp = next((x for x in SPRINTS if x['Id'] == d.get('sprintId')), SPRINTS[0])
                 return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'sprint': sp, 'members': []}}))
+            if d.get('action') == 'hub-people':  # r115.40 (user, 22 Dec 2026): the Team Hub roster follows the tag; leadership stays
+                return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'name': 'T', 'people': [
+                    {'id': '005xx0000000001AAA', 'name': 'Tagged Engineer', 'role': 'SMTS'}, {'id': '005xx0000000002AAA', 'name': 'Other Engineer', 'role': 'MTS'},
+                    {'id': '005xx0000000003AAA', 'name': 'Team Leader', 'role': 'Director', 'lead': True}]}}))
+            if d.get('action') == 'hub-members' and d.get('tagId'):
+                return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'members': [{'id': '005xx0000000001AAA', 'name': 'Tagged Engineer'}]}}))
             r.continue_()
         pg.route('**/api/handler', route)
         pg.goto(f'http://127.0.0.1:{port}/#/home'); pg.wait_for_function('window.Hub && Hub.teams && Hub.teams.length>=2', timeout=20000)
@@ -37,10 +43,25 @@ try:
         opts = pg.evaluate("[...document.querySelectorAll('#hub-tag option')].map(o=>o.textContent)")
         check(opts == ['All product tags', 'Kafka', 'Pulsar'], f'one team: the PRODUCT TAG select lists the team tags ({opts})')
         check(pg.evaluate("document.getElementById('hub-tagl').previousElementSibling===document.querySelector('label.hub-team')"), 'the tag select sits right after TEAM')
+        # r115.40 (user, 22 Dec 2026): shown after the Team dropdown, before Onboard Team, with the Team dropdown's size and fonts
+        box = "(s)=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect(),c=getComputedStyle(e);return [r.x,Math.round(r.height),c.fontSize,c.fontWeight]}"
+        tm, tg, ob = pg.evaluate(box, '.topbar-right .hub-team .cs-btn'), pg.evaluate(box, '.topbar-right .hub-tagl .cs-btn'), pg.evaluate(box, '.topbar-right .tm-open')
+        check(bool(tm and tg) and tm[0] < tg[0] and (not ob or tg[0] < ob[0]) and tm[1:] == tg[1:], f'PRODUCT TAG shows after TEAM, before Onboard Team, same height and font as TEAM ({tm}, {tg}, {ob and ob[0]})')
         sent.clear(); pg.select_option('#hub-tag', TAGS[0]['id']); pg.wait_for_timeout(800)
         home = [d for d in sent if d.get('action') == 'hub-home']
         check(home and all(d.get('tagId') == TAGS[0]['id'] for d in home), f'picking a tag reloads Team Hub with tagId ({[d.get("tagId") for d in home]})')
         check(pg.evaluate("document.getElementById('hub-tagl').classList.contains('on')"), 'an active tag is highlighted')
+        roster = "[...document.querySelectorAll('#hub-people li b')].map(b=>b.textContent)"
+        if pg.evaluate("!!document.querySelector('#hub-people')&&!!Hub.team.key"):
+            pg.wait_for_function("document.querySelectorAll('#hub-people li').length>0", timeout=10000); pg.wait_for_timeout(300)
+            got = pg.evaluate(roster); h3 = pg.evaluate("document.querySelector('#hub-people h3').textContent")
+            check(got == ['Tagged Engineer', 'Team Leader'] and 'Kafka' in h3 and '2 of 3' in h3, f'with a tag the Team Hub roster shows only people with tagged work, plus leaders ({got}, {h3!r})')
+            pg.select_option('#hub-tag', ''); pg.wait_for_timeout(800)
+            got = pg.evaluate(roster)
+            check(len(got) == 3, f'All product tags shows the whole roster again ({got})')
+            pg.select_option('#hub-tag', TAGS[0]['id']); pg.wait_for_timeout(800)
+        else:
+            check(False, 'the fixture team has a Team Hub roster (#hub-people with a group key)')
         sent.clear(); pg.evaluate("Hub.go('sprints')"); pg.wait_for_timeout(1500)
         si = [d for d in sent if d.get('action') in ('sprint-initial', 'sprint-data')]; sh = [d for d in sent if d.get('action') == 'sprint-history']
         check(si and all(d.get('tagId') == TAGS[0]['id'] for d in si), f'Sprints reads carry the tag ({[(d["action"], d.get("tagId")) for d in si]})')

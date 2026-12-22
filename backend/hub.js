@@ -372,7 +372,8 @@ async function getPeople(sf, slack, group, store) {
   const av = new Array(list.length).fill(null), end = Date.now() + AVATAR_WAIT; let next = 0;
   const worker = async () => { while (next < list.length && Date.now() < end) { const i = next++; av[i] = await within(slackAvatar(slack, list[i].Email, saved, fresh), Math.max(0, end - Date.now())); } };
   await Promise.all(Array.from({ length: Math.min(AVATAR_POOL, list.length) }, worker));
-  people.push(...list.map((u, i) => ({ id: u.Id, name: u.Name, role: u.Title || '', avatar: av[i] || null, alt: null })));
+  // lead: true for leadership, so a Product Tag filter on Team Hub keeps them (r115.40)
+  people.push(...list.map((u, i) => ({ id: u.Id, name: u.Name, role: u.Title || '', avatar: av[i] || null, alt: null, ...(leaderRank(u.Id) >= 0 || lead.includes(u.Id) ? { lead: true } : {}) })));
   if (store && Object.keys(fresh).length) { try { await within(store.put('settings', 'avatars', { map: { ...saved, ...fresh } }, rev), 1500); } catch (_) { /* a concurrent save will cover it next time */ } }
   return { name, people };
 }

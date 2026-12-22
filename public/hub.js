@@ -78,7 +78,7 @@ function tagPaint(){
   const l=$('hub-tagl'),sel=$('hub-tag');if(!l||!sel)return;
   const show=H.tagOn()&&H.tagList.length>0;l.hidden=!show;if(!show)return;
   sel.innerHTML=`<option value="">All product tags</option>`+H.tagList.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
-  sel.value=H.tagId;l.classList.toggle('on',!!H.tagId);
+  sel.value=H.tagId;l.classList.toggle('on',!!H.tagId);H.customSelect(sel); /* r115.40 (user, 22 Dec 2026): same dropdown as TEAM (size, list font) */
   const t=$('hub-team');if(t&&l.previousElementSibling!==t.closest('label'))t.closest('label').after(l);
 }
 H.tagPaint=tagPaint;
@@ -311,9 +311,14 @@ const rosterOf=g=>{if(!peopleByGroup.has(g)){try{const c=JSON.parse(localStorage
 function drawPeople(el){
   const box=el.querySelector('#hub-people');if(!box)return;
   const g=groupKey(H.team);if(!g){box.hidden=true;return;}
-  const paint=d=>{if(!box.isConnected||groupKey(H.team)!==g)return;
-    box.hidden=!d||!d.people.length;if(box.hidden)return;
-    box.innerHTML=`<h3>${esc(H.team!==ALL&&(H.team.short||H.team.Name)?(H.team.short||H.team.Name)+' Team':d.name)}</h3><ul>${d.people.map(p=>`<li><span class="hub-avatar" data-i="${esc(initials(p.name))}">${p.avatar?`<img src="${esc(p.avatar)}" alt="" decoding="async" ${p.alt&&p.alt!==p.avatar?`data-alt="${esc(p.alt)}"`:''} onerror="var a=this.dataset.alt;if(a){this.removeAttribute('data-alt');this.src=a;}else this.remove()">`:''}</span><b>${esc(p.name)}</b><small>${esc(p.role)}</small></li>`).join('')}</ul>`;};
+  // r115.40 (user, 22 Dec 2026): with a Product Tag, the roster shows only people assigned work with that tag (hub-members, last 180 days) plus leadership
+  const tag=H.tag(),tagged=tag?H.members().then(ms=>new Set(ms.map(m=>String(m.id).slice(0,15))),()=>null):null;
+  const paint0=(d,ids)=>{if(!box.isConnected||groupKey(H.team)!==g||H.tag()!==tag)return;
+    const people=d&&ids?d.people.filter(p=>p.lead||ids.has(String(p.id).slice(0,15))):d&&d.people,tn=ids?H.tagName():'';
+    box.hidden=!people||!people.length&&!tn;if(box.hidden)return;
+    box.innerHTML=`<h3>${esc(H.team!==ALL&&(H.team.short||H.team.Name)?(H.team.short||H.team.Name)+' Team':d.name)}${tn?` <small class="hub-people-tag">· ${esc(tn)} · ${people.length} of ${d.people.length}</small>`:''}</h3>${people.length?'':'<p class="hub-empty">No one on this team has work items with this product tag in the last 180 days.</p>'}<ul>${people.map(p=>`<li><span class="hub-avatar" data-i="${esc(initials(p.name))}">${p.avatar?`<img src="${esc(p.avatar)}" alt="" decoding="async" ${p.alt&&p.alt!==p.avatar?`data-alt="${esc(p.alt)}"`:''} onerror="var a=this.dataset.alt;if(a){this.removeAttribute('data-alt');this.src=a;}else this.remove()">`:''}</span><b>${esc(p.name)}</b><small>${esc(p.role)}</small></li>`).join('')}</ul>`;};
+  // with a tag, nothing paints until the tagged list is known, so the full roster never flashes; if hub-members fails, the full roster shows
+  const paint=d=>tagged?tagged.then(ids=>paint0(d,ids)):paint0(d,null);
   if(!peopleData||peopleData.g!==g){try{const c=JSON.parse(localStorage.getItem('hub-people2-'+g)||'null');if(c&&c.d)peopleData={g,d:c.d};}catch(_){}}
   if(peopleData&&peopleData.g===g)paint(peopleData.d);
   loadPeople(g).then(d=>paint(d),()=>{});
