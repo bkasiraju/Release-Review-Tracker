@@ -355,7 +355,7 @@ async function loadHistory(){
 }
 function applyData(d){S.sprint=d.sprint;S.members=d.members||[];S.sprintId=d.sprint?.Id||S.sprintId;renderGoal();renderDates();renderMetrics();renderMembers();renderModal();renderStandup();}
 async function loadTeam(teamId){
-  const my=++S.seq;S.sel.clear();renderMoveBar();S.teamId=teamId;S.history=null;S.members=[];S.open.clear();S.order=null;S.modal=null;renderModal();busy(true,'Loading sprint data from GUS…');
+  const my=++S.seq;S.sel.clear();renderMoveBar();S.teamId=teamId;S.tagK=window.Hub&&Hub.tag?Hub.tag():'';S.history=null;S.members=[];S.open.clear();S.order=null;S.modal=null;renderModal();busy(true,'Loading sprint data from GUS…');
   $('sp-chart').innerHTML='<div class="sp-loading">Loading trend…</div>';
   try{
     const d=await call('sprint-initial',{teamId});if(my!==S.seq)return;
@@ -380,7 +380,7 @@ async function show(){
   if(!S.pick)H.picklists().then(p=>{S.pick=p;if(S.members.length){renderMembers();renderStandup();}},()=>{});
   if(!H.hasTeam()){S.seq++;S.teamId='';S.members=[];$('sp-metrics').innerHTML='';$('sp-chart').innerHTML='';$('sp-trend-stats').innerHTML='';$('sp-standup').innerHTML='';
     $('sp-members').innerHTML='<div class="empty-state sp-empty"><h3>Select a team</h3><p>Pick a team in the filter at the top.</p></div>';$('sp-member-count').textContent='0';$('sp-row-count').textContent='';return;}
-  if(S.teamId!==H.team.Id)await loadTeam(H.team.Id);
+  if(S.teamId!==H.team.Id||(S.tagK||'')!==(H.tag?H.tag():''))await loadTeam(H.team.Id); /* r115.39: a Product Tag change reloads the sprint */
 }
 function setSubview(v){
   S.view=v;syncHash(v);$('sp-pulse').classList.toggle('hidden',v!=='pulse');$('sp-standup').classList.toggle('hidden',v!=='standup');
@@ -401,6 +401,7 @@ function reassign(id,uid){
 function bind(){
   document.querySelectorAll('[data-sp-view]').forEach(b=>b.onclick=()=>setSubview(b.dataset.spView));
   window.Hub.onTeam(()=>{if(document.body.dataset.hub==='sprints')show();});
+  window.addEventListener('hub:tag',()=>{if(document.body.dataset.hub==='sprints')show();}); /* r115.39: Sprints is a static page, so renderCurrent does not reach it */
   window.addEventListener('popstate',()=>{const hv=hashView();if(document.body.dataset.hub==='sprints'&&hv&&hv!==S.view)setSubview(hv);});
   window.Hub.bindEdit($('sp-panel-body'),(id,field,val)=>{
     if(field==='Assignee__c')reassign(id,val);

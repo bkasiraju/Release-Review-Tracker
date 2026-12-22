@@ -39,6 +39,12 @@ try:
         check(si and all(d.get('tagId') == TAGS[0]['id'] for d in si), f'Sprints reads carry the tag ({[(d["action"], d.get("tagId")) for d in si]})')
         check(all('tagId' not in d for d in sh), 'sprint history is never sent a tag (it is team-wide)')
         check(not pg.evaluate("Object.keys(localStorage).some(k=>k.startsWith('cfs.hub.tag'))"), 'the tag is session-only: nothing in localStorage')
+        for page, act in (('sprints', ('sprint-initial', 'sprint-data')), ('bugs', ('hub-bugs',)), ('tds', ('hub-tds',)), ('tests', ('hub-tests',))):
+            pg.evaluate("Hub.go('%s')" % page); pg.wait_for_timeout(900); pg.wait_for_selector('#hub-tagl:not([hidden])', timeout=5000)
+            sent.clear(); pg.select_option('#hub-tag', TAGS[1]['id']); pg.wait_for_timeout(1200)
+            got = [d.get('tagId') for d in sent if d.get('action') in act]
+            check(got and all(g == TAGS[1]['id'] for g in got), f'changing the tag on {page} reloads it with the new tag ({got})')
+            pg.select_option('#hub-tag', TAGS[0]['id']); pg.wait_for_timeout(600)
         pg.evaluate("Hub.go('home')"); pg.wait_for_timeout(400)
         pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids)); pg.wait_for_timeout(600)
         check(pg.is_hidden('#hub-tagl'), 'several teams: the tag select is hidden')
@@ -54,8 +60,10 @@ try:
             an = pg.evaluate("getComputedStyle(document.querySelector('.rail-tab')).animationName")
             check(an == 'railPull', f'the side-menu handle runs the pull animation ({an})')
             pg.wait_for_timeout(1400); pg.screenshot(path=str(Path('/tmp') / 'r115.39-rail.png'))
+            it = pg.evaluate("[getComputedStyle(document.querySelector('.rail-tab')).animationIterationCount, getComputedStyle(document.querySelector('.rail-tab'),'::after').animationIterationCount]")
+            check(it == ['4', '4'], f'the handle animation runs a few times and then stops (WCAG 2.2.2) ({it})')
             pg.evaluate("document.querySelector('.rail-edge').dispatchEvent(new MouseEvent('mouseenter'))"); pg.wait_for_timeout(150)
-            check(pg.evaluate("getComputedStyle(document.querySelector('.rail-tab')).animationName") == 'none', 'once the side menu opens the handle stops animating')
+            check(pg.evaluate("document.querySelector('.rail-edge').classList.contains('gone') && getComputedStyle(document.querySelector('.rail-tab')).animationName") == 'none', 'once the side menu opens (rail-edge.gone) the handle stops animating')
         else:
             check(False, 'the side-menu handle (.rail-tab) is on the page')
         rm = b.new_context(viewport={'width': 1500, 'height': 950}, reduced_motion='reduce').new_page()
