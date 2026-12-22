@@ -66,6 +66,41 @@ def must_tests():
             raise SystemExit(f'Deploy stopped: MUST {mode} tests failed. Fix them before deploying.')
 
 
+def git_head():
+    return subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+
+
+# Paths the daily jobs (order snapshot, plan backup) may change while a deploy runs; they are not in the applet package.
+DIRTY_OK = ('order-snapshots/', 'plan-backups/')
+
+
+def git_dirty():
+    out = subprocess.run(['git', 'status', '--porcelain'], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return [l[3:] for l in out.splitlines() if l.strip() and not l[3:].startswith(DIRTY_OK)]
+
+
+def check_verdict(path, head, dirty):
+    """r115.39: GUS Apps no longer takes the verdict (review-verdict is 404), so this is the gate before promote.
+    The saved independent review must approve, list no blocking issues, and name the exact commit being deployed;
+    the working tree must be clean, so the uploaded files are that commit."""
+    try:
+        v = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        raise RuntimeError('Staged but not activated: the review verdict at ' + str(path) + ' cannot be read as JSON.') from None
+    if not isinstance(v, dict):
+        raise RuntimeError('Staged but not activated: the review verdict is not a JSON object.')
+    if v.get('recommendation') not in ('Approve', 'ApproveWithCaveats'):
+        raise RuntimeError('Staged but not activated: the review verdict is ' + repr(v.get('recommendation')) + ', not an approval.')
+    if not isinstance(v.get('blockingIssues'), list) or v['blockingIssues']:
+        raise RuntimeError('Staged but not activated: the review verdict lists blocking issues.')
+    rc = v.get('reviewedCommit')
+    if not isinstance(rc, str) or len(rc) < 7 or not all(c in '0123456789abcdef' for c in rc.lower()) or not head.startswith(rc.lower()):
+        raise RuntimeError('Staged but not activated: the review verdict is for commit ' + repr(rc) + ', not ' + head[:7] + '. Review this commit.')
+    if dirty:
+        raise RuntimeError('Staged but not activated: uncommitted changes (' + ', '.join(dirty[:5]) + '); the deploy must be the reviewed commit.')
+    return v
+
+
 def main():
     must_tests()
     artifact = package()
@@ -97,9 +132,7 @@ def main():
         if not verdict_path.is_file():
             raise RuntimeError('Staged but not activated: no review verdict at ' + str(verdict_path) + '. Run an independent review of this build and save its verdict there.')
         json_headers = {**headers, 'Content-Type': 'application/json'}
-        verdict = json.loads(verdict_path.read_text())
-        if verdict.get('recommendation') not in ('Approve', 'ApproveWithCaveats') or verdict.get('blockingIssues'):
-            raise RuntimeError('Staged but not activated: the saved review verdict is not an approval without blocking issues.')
+        check_verdict(verdict_path, git_head(), git_dirty())
         try:
             unwrap(call(HOST + '/api/applets/' + SLUG + '/review-verdict', json_headers,
                         verdict_path.read_bytes(), method='POST'))
@@ -156,6 +189,6 @@ if __name__ == '__main__':
                 detail = json.loads(error.read() or b'{}').get('error')
             except Exception:
                 detail = None
-            message += f' HTTP {error.code}' + (f': {str(detail)[:300]}' if isinstance(detail, str) else '')
+            message += f' HTTP {error.code}' + (': ' + ' '.join(detail.split())[:300] if isinstance(detail, str) else '')
         print(message, file=sys.stderr)
         sys.exit(1)

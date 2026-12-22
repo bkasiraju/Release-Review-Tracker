@@ -371,10 +371,10 @@ async function loadSprint(sprintId){
 }
 /** r115.39: only the Product Tag changed: reload the sprint being viewed (not the default one), keep its open rows; clear the selection, because selected items may not carry the new tag. */
 async function reTag(){
-  const my=++S.seq;S.tagK=window.Hub&&Hub.tag?Hub.tag():'';S.sel.clear();renderMoveBar();S.modal=null;renderModal();
+  const my=++S.seq,tk=window.Hub&&Hub.tag?Hub.tag():'';S.sel.clear();renderMoveBar();S.modal=null;renderModal();
   if(!S.sprintId)return loadTeam(S.teamId);
   busy(true,'Loading sprint…');
-  try{const d=await call('sprint-data',{teamId:S.teamId,sprintId:S.sprintId});if(my!==S.seq)return;applyData(d);busy(false);if(!S.history)void loadHistory();else renderChart();}
+  try{const d=await call('sprint-data',{teamId:S.teamId,sprintId:S.sprintId});if(my!==S.seq)return;S.tagK=tk;applyData(d);busy(false); /* the tag counts as loaded only after success, so the next show() retries a failed reload */if(!S.history)void loadHistory();else renderChart();}
   catch(e){if(my!==S.seq)return;busy(false,'');window.toast?.('Sprint Insights: '+e.message,true);}
 }
 /** Deep links: #/sprints/pulse and #/sprints/standup open that view directly. */

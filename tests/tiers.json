@@ -29,7 +29,8 @@
       "suggest.test.js",
       "epic-brief.test.js",
       "plan-backup.test.js",
-      "product-tag.test.js"
+      "product-tag.test.js",
+      "deploy-gate.test.js"
     ],
     "browser": [
       "browser_must_planner.py",

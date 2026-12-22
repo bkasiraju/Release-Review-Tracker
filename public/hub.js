@@ -228,7 +228,7 @@ H.go=(id,opts={})=>{
 // ── Read cache: in-flight dedupe + short TTL so tab switches and reloads are instant; Refresh/saves bust it ──
 const READ=/^(hub-(home|tests|people|teams|bugs|sla|tds|rotation|champion|members|picklists)|sprint-(initial|history|data))$/,TTL=45000,cache=new Map();
 H.bust=()=>cache.clear();
-H.bustTagged=()=>{for(const k of [...cache.keys()])if(TAGGED.test(k.slice(0,k.indexOf('{'))))cache.delete(k);}; /* r115.39: a Product Tag change drops only the tagged reads (teams, people, picklists, sprint history stay cached) */
+H.bustTagged=()=>{for(const [k,v] of [...cache])if(TAGGED.test(v.a))cache.delete(k);}; /* r115.39: a Product Tag change drops only the tagged reads (teams, people, picklists, sprint history stay cached) */
 function installCache(){
   const raw=window.api;if(!raw||raw.__cached)return;
   const wrapped=(a,d={},m)=>{
@@ -236,7 +236,7 @@ function installCache(){
     if(!READ.test(a))return raw(a,d,m);
     const k=a+JSON.stringify(d),hit=cache.get(k);
     if(hit&&Date.now()-hit.t<TTL)return hit.p;
-    const p=raw(a,d,m);cache.set(k,{p,t:Date.now()});p.catch(()=>{if(cache.get(k)&&cache.get(k).p===p)cache.delete(k);});return p;
+    const p=raw(a,d,m);cache.set(k,{p,t:Date.now(),a});p.catch(()=>{if(cache.get(k)&&cache.get(k).p===p)cache.delete(k);});return p;
   };
   wrapped.__cached=true;window.api=wrapped;
   document.addEventListener('click',e=>{if(e.target.closest('[data-refresh],#sp-refresh'))H.bust();},true);
