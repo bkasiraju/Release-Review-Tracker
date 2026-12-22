@@ -24,3 +24,9 @@ test('members with a tag keep only people assigned work carrying that tag',async
     if(/GROUP BY Assignee__c/.test(q)){assert.match(q,new RegExp(`Product_Tag__c = '${TAG}'`));return {records:[{Assignee__c:'005A00000000002AAA'}]};}return {records:[]};}};
   const r=await hub.getMembers(sf,TEAM,TAG);assert.deepEqual(r.members.map(m=>m.id),['005A00000000002AAA']);
 });
+test('members with a tag keep the team leaders even without tagged work (r115.39 review)',async()=>{
+  const L=Object.values(require('../backend/teams.config').LEADER_IDS)[0];
+  const sf={async query(q){if(/ADM_Scrum_Team_Member__c/.test(q))return {records:[{Member_Name__c:'005A00000000001AAA',Member_Name__r:{Name:'A'}},{Member_Name__c:L,Member_Name__r:{Name:'Lead'}}]};
+    if(/GROUP BY Assignee__c/.test(q))return {records:[]};return {records:[]};}};
+  const r=await hub.getMembers(sf,TEAM,TAG);assert.deepEqual(r.members.map(m=>m.id),[L]);
+});

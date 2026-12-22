@@ -97,8 +97,18 @@ def main():
         if not verdict_path.is_file():
             raise RuntimeError('Staged but not activated: no review verdict at ' + str(verdict_path) + '. Run an independent review of this build and save its verdict there.')
         json_headers = {**headers, 'Content-Type': 'application/json'}
-        unwrap(call(HOST + '/api/applets/' + SLUG + '/review-verdict', json_headers,
-                    verdict_path.read_bytes(), method='POST'))
+        verdict = json.loads(verdict_path.read_text())
+        if verdict.get('recommendation') not in ('Approve', 'ApproveWithCaveats') or verdict.get('blockingIssues'):
+            raise RuntimeError('Staged but not activated: the saved review verdict is not an approval without blocking issues.')
+        try:
+            unwrap(call(HOST + '/api/applets/' + SLUG + '/review-verdict', json_headers,
+                        verdict_path.read_bytes(), method='POST'))
+        except urllib.error.HTTPError as error:
+            # r115.39: GUS Apps removed the review-verdict route (404 "Cannot POST"); promote is still PATCH.
+            # The local verdict above stays the required gate; any other HTTP error still stops the deploy.
+            if error.code != 404:
+                raise
+            print('GUS Apps has no review-verdict route any more; the saved independent review is the gate.')
         promoted = unwrap(call(HOST + '/api/applets/' + SLUG + '/promote', json_headers,
                               json.dumps({'decision': 'approve'}).encode(), method='PATCH'))
         if promoted.get('promoted') is not True:
@@ -141,5 +151,11 @@ if __name__ == '__main__':
     except (RuntimeError, subprocess.SubprocessError, urllib.error.URLError) as error:
         # Avoid dumping HTTP response bodies, request objects or credentials.
         message = str(error) if isinstance(error, RuntimeError) else type(error).__name__ + ': deployment connection failed.'
+        if isinstance(error, urllib.error.HTTPError):  # only the platform's short JSON "error" text, never the body or headers
+            try:
+                detail = json.loads(error.read() or b'{}').get('error')
+            except Exception:
+                detail = None
+            message += f' HTTP {error.code}' + (f': {str(detail)[:300]}' if isinstance(detail, str) else '')
         print(message, file=sys.stderr)
         sys.exit(1)

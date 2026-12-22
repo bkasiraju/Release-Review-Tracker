@@ -326,7 +326,7 @@ async function moveSelected(btn){
     const {next,current}=await nextSprint();
     if(!next){window.toast?.('No next sprint exists for this team yet. Create it in GUS first.',true);return;}
     const n=S.sel.size;
-    if(!await window.Hub.confirm({title:`Move ${n} work item${n>1?'s':''} to the next sprint?`,message:`Move ${n} work item${n>1?'s':''} from ${current.Name} to ${next.Name}?\n\nThis updates the Sprint field in GUS. Closed items are not moved.`,ok:'Move'}))return;
+    if(!await window.Hub.confirm({title:`Move ${n} work item${n>1?'s':''} to the next sprint?`,message:`Move ${n} work item${n>1?'s':''} from ${current.Name} to ${next.Name}?\n\nThis updates the Sprint field in GUS. Closed items are not moved.${window.Hub&&Hub.tagName&&Hub.tagName()?`\n\nProduct tag ${Hub.tagName()} is on: only the selected items move, not the team's other work.`:''}`,ok:'Move'}))return;
     btn.textContent='Moving…';
     const r=await call('sprint-move-next',{teamId:S.teamId,sprintId:S.sprintId,ids:[...S.sel]});
     S.sel.clear();nextCache.clear();
@@ -369,6 +369,14 @@ async function loadSprint(sprintId){
   try{const d=await call('sprint-data',{teamId:S.teamId,sprintId});if(my!==S.seq)return;applyData(d);busy(false);if(!S.history)void loadHistory();else renderChart();}
   catch(e){if(my!==S.seq)return;busy(false,'');window.toast?.('Sprint Insights: '+e.message,true);}
 }
+/** r115.39: only the Product Tag changed: reload the sprint being viewed (not the default one), keep its open rows; clear the selection, because selected items may not carry the new tag. */
+async function reTag(){
+  const my=++S.seq;S.tagK=window.Hub&&Hub.tag?Hub.tag():'';S.sel.clear();renderMoveBar();S.modal=null;renderModal();
+  if(!S.sprintId)return loadTeam(S.teamId);
+  busy(true,'Loading sprint…');
+  try{const d=await call('sprint-data',{teamId:S.teamId,sprintId:S.sprintId});if(my!==S.seq)return;applyData(d);busy(false);if(!S.history)void loadHistory();else renderChart();}
+  catch(e){if(my!==S.seq)return;busy(false,'');window.toast?.('Sprint Insights: '+e.message,true);}
+}
 /** Deep links: #/sprints/pulse and #/sprints/standup open that view directly. */
 const hashView=()=>(/^#\/sprints\/(pulse|standup)\b/.exec(location.hash)||[])[1]||null;
 function syncHash(v){if(document.body.dataset.hub==='sprints'&&hashView()!==v)history.replaceState(null,'','#/sprints/'+v);window.Hub?.syncUrl?.();}
@@ -380,7 +388,8 @@ async function show(){
   if(!S.pick)H.picklists().then(p=>{S.pick=p;if(S.members.length){renderMembers();renderStandup();}},()=>{});
   if(!H.hasTeam()){S.seq++;S.teamId='';S.members=[];$('sp-metrics').innerHTML='';$('sp-chart').innerHTML='';$('sp-trend-stats').innerHTML='';$('sp-standup').innerHTML='';
     $('sp-members').innerHTML='<div class="empty-state sp-empty"><h3>Select a team</h3><p>Pick a team in the filter at the top.</p></div>';$('sp-member-count').textContent='0';$('sp-row-count').textContent='';return;}
-  if(S.teamId!==H.team.Id||(S.tagK||'')!==(H.tag?H.tag():''))await loadTeam(H.team.Id); /* r115.39: a Product Tag change reloads the sprint */
+  if(S.teamId!==H.team.Id)await loadTeam(H.team.Id);
+  else if((S.tagK||'')!==(H.tag?H.tag():''))await reTag(); /* r115.39: a Product Tag change reloads the sprint being viewed */
 }
 function setSubview(v){
   S.view=v;syncHash(v);$('sp-pulse').classList.toggle('hidden',v!=='pulse');$('sp-standup').classList.toggle('hidden',v!=='standup');

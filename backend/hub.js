@@ -77,7 +77,7 @@ async function getMembers(sf, teamId, tag) {
   if (tagId(tag)) { // with a product tag: the people assigned work items carrying that tag in the last 180 days
     const who = new Set(); const rows = (await sf.query(`SELECT Assignee__c FROM ADM_Work__c WHERE Scrum_Team__c = '${teamId}'${tagAnd(tag)} AND Assignee__c != null AND LastModifiedDate >= LAST_N_DAYS:180 GROUP BY Assignee__c LIMIT 500`)).records || [];
     rows.forEach(r => who.add(String(r.Assignee__c).slice(0, 15)));
-    members = members.filter(m => who.has(String(m.id).slice(0, 15)));
+    members = members.filter(m => who.has(String(m.id).slice(0, 15)) || m.alloc || leaderRank(m.id) >= 0); // r115.39: leaders and must-allocate members stay
   }
   return { members };
 }

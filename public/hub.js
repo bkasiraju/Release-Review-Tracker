@@ -90,11 +90,11 @@ function tagTeam(){
   const id=H.team.Id;
   call('hub-tags',{teamId:id}).then(r=>{
     if(H.team.Id!==id)return;H.tagList=r.tags||[];
-    if(H.tagId&&!H.tagList.some(t=>t.id===H.tagId)){H.tagId='';tagSave();H.bust();membersCache=new Map();tagPaint();renderCurrent();return;}
+    if(H.tagId&&!H.tagList.some(t=>t.id===H.tagId)){H.tagId='';tagSave();H.bustTagged();membersCache=new Map();tagPaint();window.dispatchEvent(new Event('hub:tag'));renderCurrent();return;} /* r115.39: a saved tag that is no longer active also reaches Sprints */
     tagPaint();
   }).catch(()=>{if(H.team.Id===id){H.tagList=[];tagPaint();}});
 }
-H.setTag=v=>{v=validTag(v);if(v===H.tagId)return;H.tagId=v;tagSave();H.bust();membersCache=new Map();tagPaint();window.dispatchEvent(new Event('hub:tag'));renderCurrent();};
+H.setTag=v=>{v=validTag(v);if(v===H.tagId)return;H.tagId=v;tagSave();H.bustTagged();membersCache=new Map();tagPaint();window.dispatchEvent(new Event('hub:tag'));renderCurrent();};
 H.setTeam=id=>{
   if(Array.isArray(id))H.team=multiOf(id);
   else H.team=H.teams.find(t=>t.Id===id)||ALL;
@@ -228,6 +228,7 @@ H.go=(id,opts={})=>{
 // ── Read cache: in-flight dedupe + short TTL so tab switches and reloads are instant; Refresh/saves bust it ──
 const READ=/^(hub-(home|tests|people|teams|bugs|sla|tds|rotation|champion|members|picklists)|sprint-(initial|history|data))$/,TTL=45000,cache=new Map();
 H.bust=()=>cache.clear();
+H.bustTagged=()=>{for(const k of [...cache.keys()])if(TAGGED.test(k.slice(0,k.indexOf('{'))))cache.delete(k);}; /* r115.39: a Product Tag change drops only the tagged reads (teams, people, picklists, sprint history stay cached) */
 function installCache(){
   const raw=window.api;if(!raw||raw.__cached)return;
   const wrapped=(a,d={},m)=>{
