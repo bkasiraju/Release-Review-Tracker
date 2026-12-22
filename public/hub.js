@@ -309,7 +309,7 @@ let peopleData=null;
 const peopleByGroup=new Map();/** every roster loaded so far, keyed by group: loading another team's roster must not hide this one */
 const rosterOf=g=>{if(!peopleByGroup.has(g)){try{const c=JSON.parse(localStorage.getItem('hub-people2-'+g)||'null');if(c&&c.d)peopleByGroup.set(g,c.d);}catch(_){}}return peopleByGroup.get(g)||null;};
 /** r115.40 (user, 22 Dec 2026): Team Hub roster setting. "Show all" is session-only per group (memory); the hidden list is shared (hub-roster-save, revision-checked) and changes this card only. */
-const rosterAll=new Set();
+const rosterAll=new Set();let rosterFocus='';
 function rosterEdit(g,d,done,from){
   if(document.querySelector('.hub-ros-ov'))return;
   const hid=new Set(d.hidden||[]),id15=p=>String(p.id).slice(0,15);
@@ -325,7 +325,8 @@ function rosterEdit(g,d,done,from){
   const q=ov.querySelector('.hub-ros-q'),boxes=()=>[...ov.querySelectorAll('[data-ros-id]')],n=ov.querySelector('.hub-ros-n'),err=ov.querySelector('.hub-ros-err');
   const count=()=>{const off=boxes().filter(c=>!c.checked).length;n.textContent=`${boxes().length-off} shown · ${off} hidden`;};count();
   const close=()=>{ov.remove();window.removeEventListener('keydown',key,true);from&&from.isConnected&&from.focus();};
-  const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}
+  let busy=false;
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(!busy)close();}
     else if(e.key==='Tab'){const f=[...ov.querySelectorAll('input,button')].filter(x=>!x.disabled&&x.offsetParent),a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}}};
   window.addEventListener('keydown',key,true); /* window capture: the Hub's document Escape handler runs first otherwise */
   q.oninput=()=>{const s=q.value.trim().toLowerCase();ov.querySelectorAll('.hub-ros-list li').forEach(li=>{li.hidden=!!s&&!li.textContent.toLowerCase().includes(s);});};
@@ -334,12 +335,13 @@ function rosterEdit(g,d,done,from){
     if(b.dataset.rosSet!=null){boxes().forEach(c=>{if(!c.closest('li').hidden)c.checked=b.dataset.rosSet==='1';});count();return;}
     if(b.hasAttribute('data-ros-x')){close();return;}
     if(b.hasAttribute('data-ros-ok')){
-      const hidden=boxes().filter(c=>!c.checked).map(c=>c.dataset.rosId);ov.querySelectorAll('button').forEach(x=>x.disabled=true);err.hidden=true;
-      try{const r=await call('hub-roster-save',{group:g,hidden,revision:d.hiddenRev==null?null:d.hiddenRev});
-        Object.assign(d,{hidden:r.hidden,hiddenRev:r.hiddenRev,hiddenBy:r.hiddenBy,hiddenAt:r.hiddenAt});peopleByGroup.set(g,d);peopleData={g,d};peopleLoads.set(g,Promise.resolve(d)); /* the cached hub-people answer would repaint the old hidden list */
-        try{localStorage.setItem('hub-people2-'+g,JSON.stringify({d}));}catch(_){}
-        close();window.toast?.('Roster saved: '+(r.hidden.length?r.hidden.length+' hidden on the Team Hub card':'everyone shows'));done();}
-      catch(x){ov.querySelectorAll('button').forEach(y=>y.disabled=false);err.textContent='Could not save: '+x.message;err.hidden=false;}}};
+      const hidden=boxes().filter(c=>!c.checked).map(c=>c.dataset.rosId);ov.querySelectorAll('button').forEach(x=>x.disabled=true);err.hidden=true;busy=true;
+      try{const r=await call('hub-roster-save',{group:g,hidden,revision:d.hiddenRev==null?null:d.hiddenRev,teamId:H.team&&H.team.Id!=='all'?H.team.Id:''});
+        const cur=peopleByGroup.get(g)||d,fx={hidden:r.hidden,hiddenRev:r.hiddenRev,hiddenBy:r.hiddenBy,hiddenAt:r.hiddenAt}; /* review r115.40: merge into the newest roster, not the copy the dialog opened with */
+        Object.assign(cur,fx);Object.assign(d,fx);peopleByGroup.set(g,cur);peopleData={g,d:cur};peopleLoads.set(g,Promise.resolve(cur)); /* the cached hub-people answer would repaint the old hidden list */
+        try{localStorage.setItem('hub-people2-'+g,JSON.stringify({d:cur}));}catch(_){}
+        busy=false;close();window.toast?.('Roster saved: '+(r.hidden.length?r.hidden.length+' hidden on the Team Hub card':'everyone shows'));done();}
+      catch(x){busy=false;ov.querySelectorAll('button').forEach(y=>y.disabled=false);err.textContent='Could not save: '+x.message;err.hidden=false;}}};
   ov.querySelector('[data-ros-id]')?.focus();
 }
 function drawPeople(el){
@@ -356,8 +358,9 @@ function drawPeople(el){
     const ed=`<button type="button" class="hub-ros-ed" data-ros-ed aria-label="Edit roster: choose who shows on this card" title="Edit roster — choose who shows on this card (shared; display only)"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M3 14.5V17h2.5L15 7.5 12.5 5 3 14.5zM14 3.5 16.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>`;
     const sa=hidden.length?` <button type="button" class="hub-ros-sa" data-ros-all aria-pressed="${all}">${all?`Showing all · hide ${hidden.length} again`:`${hidden.length} hidden · Show all`}</button>`:'';
     box.innerHTML=`<h3>${esc(H.team!==ALL&&(H.team.short||H.team.Name)?(H.team.short||H.team.Name)+' Team':d.name)}${tn?` <small class="hub-people-tag">· ${esc(tn)} · ${people.length} of ${base.length}</small>`:off?' <small class="hub-people-tag">· product tag filter unavailable, showing everyone</small>':''}${sa}${ed}</h3>${people.length?'':`<p class="hub-empty">${tn?'No one shown on this card has work items with this product tag in the last 180 days.':'Everyone on this card is hidden. Use Show all or Edit roster.'}</p>`}<ul>${people.map(p=>`<li${all&&hid.has(String(p.id).slice(0,15))?' class="hub-ros-off" title="Hidden on this card (Edit roster)"':''}><span class="hub-avatar" data-i="${esc(initials(p.name))}">${p.avatar?`<img src="${esc(p.avatar)}" alt="" decoding="async" ${p.alt&&p.alt!==p.avatar?`data-alt="${esc(p.alt)}"`:''} onerror="var a=this.dataset.alt;if(a){this.removeAttribute('data-alt');this.src=a;}else this.remove()">`:''}</span><b>${esc(p.name)}</b><small>${esc(p.role)}</small></li>`).join('')}</ul>`;
+    if(rosterFocus===g){rosterFocus='';box.querySelector('[data-ros-all]')?.focus();} /* review r115.40: the repaint can be async (tag), so focus after it */
     box.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
-      if(b.hasAttribute('data-ros-all')){all?rosterAll.delete(g):rosterAll.add(g);drawPeople(el);box.querySelector('[data-ros-all]')?.focus();}
+      if(b.hasAttribute('data-ros-all')){all?rosterAll.delete(g):rosterAll.add(g);rosterFocus=g;drawPeople(el);}
       else if(b.hasAttribute('data-ros-ed'))rosterEdit(g,d,()=>drawPeople(el),b);};};
   // with a tag, nothing paints until the tagged list is known, so the full roster never flashes; if hub-members fails, the full roster shows
   const paint=d=>tagged?tagged.then(ids=>paint0(d,ids)):paint0(d,null);
@@ -368,9 +371,10 @@ function drawPeople(el){
 /** Fetch the team once per group, persist it, and pre-load every avatar image so the browser has it cached before it paints. */
 const peopleLoads=new Map();
 function loadPeople(g){
-  if(!peopleLoads.has(g))peopleLoads.set(g,call('hub-people',{group:g}).then(d=>{
+  if(!peopleLoads.has(g)){const pr=call('hub-people',{group:g}).then(d=>{
+    if(peopleLoads.get(g)!==pr)return peopleByGroup.get(g)||d; /* review r115.40: a roster save replaced this load, so its older answer must not repaint */
     peopleData={g,d};try{localStorage.setItem('hub-people2-'+g,JSON.stringify({d}));}catch(_){}peopleByGroup.set(g,d);setTimeout(()=>document.dispatchEvent(new Event('hub-people')),0);
-    d.people.forEach(p=>{if(p.avatar){const i=new Image();i.src=p.avatar;}});return d;},e=>{peopleLoads.delete(g);throw e;}));
+    d.people.forEach(p=>{if(p.avatar){const i=new Image();i.src=p.avatar;}});return d;},e=>{if(peopleLoads.get(g)===pr)peopleLoads.delete(g);throw e;});peopleLoads.set(g,pr);}
   return peopleLoads.get(g);
 }
 /** Avatar lookup for other pages (matched by GUS user id, then name); resolves once the team's people are loaded. */

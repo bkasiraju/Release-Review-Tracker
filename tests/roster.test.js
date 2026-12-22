@@ -28,3 +28,10 @@ test('hub-people returns the saved hidden list with the full roster (the card fi
   const d2 = await hub.getPeople(sf, null, G, { get: async () => { throw Error('down'); }, put: async () => ({}) });
   assert.deepEqual(d2.hidden, [], 'a failed setting read shows everyone');
 });
+test('a roster save is in the audit log (Team settings, who and how many, no names)', () => {
+  const audit = require('../backend/audit');
+  assert.ok(audit.audited('hub-roster-save') && audit.AREAS.includes('Team settings'));
+  const d = audit.describe('hub-roster-save', { group: G, teamId: 'a00xx0000000001AAA', hidden: [U2] }, { hidden: [U2] });
+  assert.equal(d.area, 'Team settings'); assert.match(d.summary, /1 hidden on the card/); assert.ok(!d.summary.includes(U2), 'ids are not in the summary');
+  assert.match(audit.describe('hub-roster-save', { group: G }, { hidden: [] }).summary, /everyone shows/);
+});

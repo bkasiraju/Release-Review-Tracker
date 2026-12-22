@@ -8,7 +8,7 @@
 const {randomUUID}=require('crypto');
 const SF_ID=/^[a-zA-Z0-9]{15,18}$/;
 const RETENTION_DAYS=180,MAX_EVENTS=1500,MERGE_MS=10*60e3,DAY=864e5,SHARED='shared';
-const AREAS=['Release plan','Epics & workstreams'];
+const AREAS=['Release plan','Epics & workstreams','Team settings'];
 const text=(v,max)=>String(v==null?'':v).replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const nm=o=>o&&typeof o==='object'?text(o.name||o.Name||o.label||o.title||o.subject||o.workName||'',120):'';
 const n=a=>Array.isArray(a)?a.length:0;
@@ -32,6 +32,7 @@ const RULES={
   'plan-create-workstream':{area:'Epics & workstreams',say:b=>'Created workstream'+q(nm(b.workstream))},
   'plan-backlog-assign':{area:'Epics & workstreams',say:(b,p)=>{const r=(p&&p.results||[]).filter(x=>x.ok).length;return `Pulled ${r} TD/CARR item(s) into an epic as workstreams`;}},
   'plan-move-workstream':{area:'Epics & workstreams',say:b=>'Moved workstream'+q(nm(b.workstream))},
+  'hub-roster-save':{area:'Team settings',say:(b,p)=>{const k=n(p&&p.hidden);return 'Edited the Team Hub roster'+q(text(b.group,40))+(k?`: ${k} hidden on the card`:': everyone shows');}}, /* r115.40 review: a shared display setting needs who-changed-what */
   'plan-delete-workstream':{area:'Epics & workstreams',say:b=>'Deleted workstream in GUS'+q(nm(b.workstream)),detail:why}
 };
 const audited=action=>Object.prototype.hasOwnProperty.call(RULES,action);
