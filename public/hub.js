@@ -67,11 +67,39 @@ H.syncUrl=()=>{
 /** A team choice from several team ids: a synthetic "all teams" narrowed to the ticked teams (one team when only one is valid). */
 const multiOf=id=>{const ts=id.map(i=>H.teams.find(t=>t.Id===i)).filter(Boolean);return ts.length>1?{Id:'all',Name:ts.map(t=>t.short||t.Name).join(', '),short:ts.length>2?(ts[0].short||ts[0].Name)+' + '+(ts.length-1)+' more':ts.map(t=>t.short||t.Name).join(' + '),multi:ts}:ts[0]||ALL;};
 H.hashTeams=()=>{const m=location.hash.match(/[?&]teams=([A-Za-z0-9,%]+)/);return m?decodeURIComponent(m[1]).split(',').filter(Boolean):[];};
+// ── Product Tag filter (r115.39, phase 1): narrows Team Hub, Sprints, Team Dependencies, Test Failures and Bugs to work items with this tag. Session-only (per team, in memory); sprint history stays team-wide (GUS sprint totals are not split by tag) ──
+const TAGS=new Map(),TAGGED_PAGES=/^(home|sprints|tds|tests|bugs)$/,TAGGED=/^(hub-(home|tests|bugs|bug-trend|bug-trend-items|sla|tds|members)|sprint-(initial|data))$/,validTag=v=>/^[a-zA-Z0-9]{15,18}$/.test(v||'')?v:'';
+H.tagId='';H.tagList=[];
+H.tagOn=()=>H.hasTeam()&&!H.team.multi&&TAGGED_PAGES.test(H.current||'home');
+H.tag=()=>H.tagOn()?H.tagId:'';
+H.tagName=()=>{const t=H.tag()&&H.tagList.find(x=>x.id===H.tag());return t?t.name:'';};
+const tagSave=()=>{H.tagId?TAGS.set(H.team.Id,H.tagId):TAGS.delete(H.team.Id);};
+function tagPaint(){
+  const l=$('hub-tagl'),sel=$('hub-tag');if(!l||!sel)return;
+  const show=H.tagOn()&&H.tagList.length>0;l.hidden=!show;if(!show)return;
+  sel.innerHTML=`<option value="">All product tags</option>`+H.tagList.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+  sel.value=H.tagId;l.classList.toggle('on',!!H.tagId);
+  const t=$('hub-team');if(t&&l.previousElementSibling!==t.closest('label'))t.closest('label').after(l);
+}
+H.tagPaint=tagPaint;
+/** Switch teams: restore this team's tag from this session at once (so the first draw is already filtered), then validate it against the team's active tags. */
+function tagTeam(){
+  const v=validTag(TAGS.get(H.team.Id));
+  H.tagId=H.hasTeam()&&!H.team.multi?v:'';H.tagList=[];tagPaint();
+  if(!H.hasTeam()||H.team.multi)return;
+  const id=H.team.Id;
+  call('hub-tags',{teamId:id}).then(r=>{
+    if(H.team.Id!==id)return;H.tagList=r.tags||[];
+    if(H.tagId&&!H.tagList.some(t=>t.id===H.tagId)){H.tagId='';tagSave();H.bust();membersCache=new Map();tagPaint();renderCurrent();return;}
+    tagPaint();
+  }).catch(()=>{if(H.team.Id===id){H.tagList=[];tagPaint();}});
+}
+H.setTag=v=>{v=validTag(v);if(v===H.tagId)return;H.tagId=v;tagSave();H.bust();membersCache=new Map();tagPaint();window.dispatchEvent(new Event('hub:tag'));renderCurrent();};
 H.setTeam=id=>{
   if(Array.isArray(id))H.team=multiOf(id);
   else H.team=H.teams.find(t=>t.Id===id)||ALL;
   H.syncUrl();
-  $('hub-team').value=H.team.Id;H.syncSelects();setCrumb();
+  $('hub-team').value=H.team.Id;H.syncSelects();setCrumb();tagTeam();
   window.dispatchEvent(new Event('hub:team'));
   for(const fn of listeners)fn(H.team);
   renderCurrent();
@@ -82,7 +110,7 @@ H.needTeam=el=>{
   return true;
 };
 let membersCache=new Map();
-H.members=async()=>{const id=H.team.Id;if(!membersCache.has(id))membersCache.set(id,call('hub-members',{teamId:id}).then(r=>r.members,e=>{membersCache.delete(id);throw e;}));return membersCache.get(id);};
+H.members=async()=>{const id=H.team.Id,k=id+'|'+H.tag();if(!membersCache.has(k))membersCache.set(k,call('hub-members',{teamId:id}).then(r=>r.members,e=>{membersCache.delete(k);throw e;}));return membersCache.get(k);};
 let picks;H.picklists=()=>picks||(picks=call('hub-picklists',{}).catch(e=>{picks=null;throw e;}));
 
 // ── Registry + router ───────────────────────────────────────────────────────
@@ -125,7 +153,8 @@ const GUS_LINKS={
 /** Keep the "Open in GUS" bar directly below the page heading (pages re-render their own markup). */
 let gusEl=null; // keep a handle: the planner re-renders its markup and would otherwise orphan the bar
 /** Top bar, after the theme toggle: TEAM, Onboard Team (hub-teams.js), then "Back to Team Hub" on every page but Team Hub (CSS order). Only when the top bar is hidden do they sit at the right end of the page bar. */
-function placeTeam(){
+function placeTeam(){placeTeam0();tagPaint();}
+function placeTeam0(){
   const t=document.querySelector('label.hub-team'),bar=$('dashboard-controls');let back=document.getElementById('pl-back');
   const want=H.current==='plan'?'':H.current==='home'?'hub':'1'; // '' = the planner draws its own (it checks unsaved changes)
   if(back&&(back.dataset.gen||'')!==want){back.remove();back=null;}
@@ -202,6 +231,7 @@ H.bust=()=>cache.clear();
 function installCache(){
   const raw=window.api;if(!raw||raw.__cached)return;
   const wrapped=(a,d={},m)=>{
+    if(TAGGED.test(a)&&d&&d.teamId&&H.team&&d.teamId===H.team.Id&&H.tag()&&!d.tagId)d={...d,tagId:H.tag()};
     if(!READ.test(a))return raw(a,d,m);
     const k=a+JSON.stringify(d),hit=cache.get(k);
     if(hit&&Date.now()-hit.t<TTL)return hit.p;
@@ -577,6 +607,7 @@ async function boot(){
     H.go(id);}});
   window.addEventListener('popstate',()=>{const m=location.hash.match(/^#\/([a-z]+)/);if(!m&&H.current)return;route();}); // an address-less popstate (a file download, a dialog closing) must never navigate away from the open page
   $('hub-team').addEventListener('change',e=>H.setTeam(e.target.value));
+  $('hub-tag').addEventListener('change',e=>H.setTag(e.target.value));
   try{
     const r=await call('hub-teams',{});H.teams=r.teams;H.groups=r.groups||null;
     $('hub-team').innerHTML=[ALL,...H.teams].map(t=>`<option value="${esc(t.Id)}"${t.short&&t.Name&&t.short!==t.Name?` data-full="${esc(t.Name)}"`:''}>${esc(t.short||t.Name)}</option>`).join('');
@@ -584,7 +615,7 @@ async function boot(){
     H.team=saved==='all'?(H.hashTeams().length>1?multiOf(H.hashTeams()):ALL):H.teams.find(t=>t.Id===saved)||H.teams.find(t=>t.Id===r.primaryTeamId)||H.teams[0]||ALL;
     $('hub-team').value=H.team.Id;$('hub-team').dataset.pref='1';H.customSelect($('hub-team'));
   }catch(e){window.toast?.('Team list unavailable: '+e.message,true);}
-  window.dispatchEvent(new Event('hub:team'));
+  tagTeam();window.dispatchEvent(new Event('hub:team'));
   H.standalone=/^#\/plan\?full/.test(location.hash);
   try{route();}finally{document.body.dataset.ready='1';}
   settle();

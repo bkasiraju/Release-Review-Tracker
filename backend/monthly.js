@@ -1,7 +1,6 @@
 'use strict';
 const {plainText}=require('./comments');
 const {validParagraph,validateClaims}=require('./executive');
-const {setTimeout,clearTimeout}=require('timers');
 const policy=require('./monthly-instructions');
 const clean=value=>plainText(String(value||'')).replace(/\bW-\d+\b\s*[-:—]?\s*/g,'').replace(/\b\d+\s*(?:work\s*items?|tickets?|stories|story\s*points?|SP)\b/gi,'delivery scope').replace(/\b(?:work\s*items?|tickets?|stories|story\s*points?)\b/gi,'delivery activity').replace(/\s+/g,' ').trim();
 function monthlyWork(work,month){

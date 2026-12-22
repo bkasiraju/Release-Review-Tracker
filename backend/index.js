@@ -93,14 +93,14 @@ async function handleRequest(ctx){
       case 'executive':payload=await service.executive(b);break;
       case 'slack-nudge':case 'slack-nudge-plan':{const {nudgeIds,prepareNudge,nudgePlan}=require('./nudge'),ids=nudgeIds(b),saved={};for(let i=0;i<ids.length;i+=100){const chunk=ids.slice(i,i+100);if(typeof store.getMany==='function'){for(const [id,e] of await store.getMany('epic',chunk))if(e)saved[id]=e;}else for(const id of chunk){const e=await store.get('epic',id);if(e)saved[id]=e;}}payload=action==='slack-nudge-plan'?await nudgePlan(gus,b,saved):await prepareNudge(gus,ctx.slack,b,saved);break;}
       case 'sprint-teams':payload=await sprint.getTeams(sf);break;
-      case 'sprint-initial':payload=await sprint.getInitial(sf,b.teamId);break;
+      case 'sprint-initial':payload=await sprint.getInitial(sf,b.teamId,b.tagId);break;
       case 'sprint-sprints':payload=await sprint.getSprints(sf,b.teamId);break;
-      case 'sprint-data':payload=await sprint.loadSprintData(sf,b.teamId,b.sprintId);break;
+      case 'sprint-data':payload=await sprint.loadSprintData(sf,b.teamId,b.sprintId,b.tagId);break;
       case 'sprint-next':payload=await sprint.getNextSprint(sf,b.teamId,b.sprintId);break;
       case 'sprint-move-next':payload=await sprint.moveToNextSprint(sf,b.teamId,b.sprintId,b.ids);break;
       case 'sprint-history':payload=await sprint.getHistory(sf,b.teamId);break;
       case 'hub-people':payload=await hub.getPeople(sf,ctx.slack,String(b.group||''),store);break;
-      case 'hub-tests':payload=await hub.getTests(sf,b.teamId);break;
+      case 'hub-tests':payload=await hub.getTests(sf,b.teamId,b.tagId);break;
       case 'post-users':payload=await post.searchUsers(sf,b.q);break;
       case 'post-slack':payload=await post.slackTarget(sf,ctx.slack,b.userId);{const sc=require('./slack-channels'),L=await sc.list(sf,store);payload.channels=L.teams.filter(t=>t.channel).map(t=>({teamId:t.teamId,team:t.name,name:t.channel.name||t.channel.id}));payload.canSend=!!payload.slackUserId&&payload.channels.length>0&&!!ctx.slack&&(typeof ctx.slack.postMessage==='function'||typeof ctx.slack.apiCall==='function');}break;
       case 'slack-channels':payload=await require('./slack-channels').list(sf,store);break;
@@ -126,12 +126,13 @@ async function handleRequest(ctx){
       case 'sal-edit':payload=await require('./actions').update(store,sf,b.teamId,b);break;
       case 'sal-eta':payload=await require('./actions').setEta(store,b.teamId,b);break;
       case 'sal-delete':payload=await require('./actions').remove(store,b.teamId,b);break;
-      case 'hub-members':payload=await hub.getMembers(sf,b.teamId);break;
-      case 'hub-home':payload=await hub.getHome(sf,b.teamId);break;
+      case 'hub-tags':payload=await hub.getTags(sf,b.teamId);break;
+      case 'hub-members':payload=await hub.getMembers(sf,b.teamId,b.tagId);break;
+      case 'hub-home':payload=await hub.getHome(sf,b.teamId,b.tagId);break;
       case 'hub-bugs':payload=await hub.getBugs(sf,b.teamId,b);break;
-      case 'hub-bug-trend':payload=await hub.getBugTrend(sf,b.teamId);break;
+      case 'hub-bug-trend':payload=await hub.getBugTrend(sf,b.teamId,b.tagId);break;
       case 'hub-bug-trend-items':payload=await hub.getBugTrendItems(sf,b.teamId,b);break;
-      case 'hub-sla':payload=await hub.getSla(sf,b.teamId);break;
+      case 'hub-sla':payload=await hub.getSla(sf,b.teamId,b.tagId);break;
       case 'hub-pd-alerts':payload=await require('./pagerduty').getAlerts(sf,ctx.slack,b.teamId,b.fresh===true);break;
       case 'hub-pd-thread':payload=await require('./pagerduty').getThread(sf,ctx.slack,b.teamId,b.ts);break;
       case 'hub-pd-summary':payload=await require('./pagerduty').summarize(sf,ctx.slack,b.teamId,b.ts,b.fresh===true);break;
@@ -195,7 +196,7 @@ async function handleRequest(ctx){
       case 'plan-delete-workstream':requireWhy(b);payload=await planner.deleteWorkstream(sf,b.teamId,b.workstream);break;
       case 'plan-move-project':payload=await planner.moveProject(sf,b.teamId,b.project);break;
       case 'plan-delete-project':requireWhy(b);payload=await planner.deleteProject(sf,b.teamId,b.project,store);break;
-      case 'hub-tds':payload=await hub.getTds(sf,b.teamId);break;
+      case 'hub-tds':payload=await hub.getTds(sf,b.teamId,b.tagId);break;
       case 'hub-picklists':payload=await hub.getPicklists(sf);break;
       case 'hub-rotation':payload=await hub.getRotation(store,b.teamId);break;
       case 'hub-rotation-save':payload=await hub.saveRotation(store,b.teamId,b.rota,b.revision);break;

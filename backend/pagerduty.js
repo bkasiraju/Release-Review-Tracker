@@ -2,9 +2,9 @@
 const { timebox } = require('./timebox');
 /**
  * PagerDuty alerts for the Trust Champion page, read from the team's PagerDuty Slack channel (the PagerDuty bot's posts).
- * Read-only. Needs the shared Slack bot to be a member of the channel (see slack-direct.js).
+ * Read-only, through the platform Slack interface only (GUS MIYO must be invited to the channel). r115.39: the bot-token fallback
+ * (raw https) was removed because GUS Apps now refuses backend modules outside the platform sf and slack interfaces.
  */
-const direct = require('./slack-direct');
 const SF_ID = /^[a-zA-Z0-9]{15,18}$/;
 const WORKSPACE = 'https://salesforce.enterprise.slack.com';
 const channels = () => { const cfg = require('./teams.config'); return cfg.all().filter(e => e.pagerduty).map(e => ({ like: cfg.reOf(e), id: e.pagerduty.id, name: e.pagerduty.name })); }; // built-in and app-added teams
@@ -41,7 +41,7 @@ function parseAlert(m, channel) {
   };
 }
 
-/** Read through the GUS MIYO platform helper (channel declared in manifest.json → slack.channels, bot invited); fall back to the shared bot token. */
+/** Read through the GUS MIYO platform helper (channel declared in manifest.json → slack.channels, bot invited). */
 async function readChannel(sf, slack, ch, oldest) {
   const asList = r => Array.isArray(r) ? r : (r && Array.isArray(r.messages)) ? r.messages : null;
   let miyoErr = null;
@@ -53,11 +53,8 @@ async function readChannel(sf, slack, ch, oldest) {
     try { const r = await slack.apiCall('conversations.history', { channel: ch.id, oldest: String(oldest), limit: 200 }); if (r && r.ok === false) throw new Error(r.error || 'slack_api_failed'); const l = asList(r); if (l) return l; }
     catch (e) { miyoErr = miyoErr || e; }
   }
-  try { return await direct.history(sf, ch.id, oldest); }
-  catch (e) {
-    if (miyoErr) throw new Error(`GUS MIYO could not read ${ch.name}: ${String(miyoErr.message || miyoErr).slice(0, 160)}. Make sure @GUS MIYO is invited to the channel.`);
-    throw new Error(slack ? `GUS MIYO could not read ${ch.name}. Make sure @GUS MIYO is invited to the channel.` : 'The platform Slack helper is not available in this runtime.');
-  }
+  if (miyoErr) throw new Error(`GUS MIYO could not read ${ch.name}: ${String(miyoErr.message || miyoErr).slice(0, 160)}. Make sure @GUS MIYO is invited to the channel.`);
+  throw new Error(slack ? `GUS MIYO could not read ${ch.name}. Make sure @GUS MIYO is invited to the channel.` : 'The platform Slack helper is not available in this runtime.');
 }
 
 async function channelFor(sf, teamId) {

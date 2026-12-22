@@ -28,14 +28,17 @@
       "riq-more.test.js",
       "suggest.test.js",
       "epic-brief.test.js",
-      "plan-backup.test.js"
+      "plan-backup.test.js",
+      "product-tag.test.js"
     ],
     "browser": [
       "browser_must_planner.py",
       "browser_goto_window.py",
       "browser_must_slides.py",
       "browser_must_slides_cache.py",
-      "browser_must_slides_download.py", "browser_must_v2mom_releases.py"
+      "browser_must_slides_download.py",
+      "browser_must_v2mom_releases.py",
+      "browser_must_product_tag.py"
     ]
   },
   "goodToHave": {

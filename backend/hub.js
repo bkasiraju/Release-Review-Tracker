@@ -23,6 +23,14 @@ function requireTeam(teamId) {
   if (!SF_ID.test(String(teamId || ''))) throw new Error('Unknown team');
   return teamId;
 }
+/** Optional Product Tag filter (a GUS ADM_Product_Tag__c id). Empty or invalid = all tags. */
+const tagId = v => { const t = String(v || '').trim(); return /^[a-zA-Z0-9]{15,18}$/.test(t) ? t : ''; };
+const tagAnd = (v, col = 'Product_Tag__c') => tagId(v) ? ` AND ${col} = '${tagId(v)}'` : '';
+/** The active product tags of a team, for the filter next to the team selector. */
+async function getTags(sf, teamId) {
+  requireTeam(teamId);
+  return { tags: ((await sf.query(`SELECT Id, Name FROM ADM_Product_Tag__c WHERE Team__c = '${teamId}' AND Active__c = true ORDER BY Name LIMIT 200`)).records || []).map(r => ({ id: r.Id, name: r.Name })) };
+}
 async function userId(sf) {
   let id = sf.userId;
   if (!id && typeof sf.identity === 'function') { try { const w = await sf.identity(); id = w.user_id || w.userId; } catch (_) { /* optional */ } }
@@ -45,7 +53,7 @@ async function getTeams(sf) {
   return { teams, primaryTeamId, groups: cfg.all().map(e => e.key) };
 }
 
-async function getMembers(sf, teamId) {
+async function getMembers(sf, teamId, tag) {
   requireTeam(teamId);
   const rows = (await sf.query(`SELECT Member_Name__c, Member_Name__r.Name, Role__c FROM ADM_Scrum_Team_Member__c WHERE Scrum_Team__c = '${teamId}' ORDER BY Member_Name__r.Name LIMIT 200`)).records || [];
   let members = rows.filter(r => r.Member_Name__r).map(r => ({ id: r.Member_Name__c, name: r.Member_Name__r.Name, role: r.Role__c || '' }));
@@ -65,7 +73,13 @@ async function getMembers(sf, teamId) {
     if (u) members.push({ id: u.Id, name: u.Name, role: 'Leader', alloc: true });
   }
   for (const m of members) if (must.includes(m.id)) m.alloc = true;
-  return { members: [...members.filter(m => leaderRank(m.id) < 0), ...members.filter(m => leaderRank(m.id) >= 0).sort((a, b) => leaderRank(a.id) - leaderRank(b.id))] };
+  members = [...members.filter(m => leaderRank(m.id) < 0), ...members.filter(m => leaderRank(m.id) >= 0).sort((a, b) => leaderRank(a.id) - leaderRank(b.id))];
+  if (tagId(tag)) { // with a product tag: the people assigned work items carrying that tag in the last 180 days
+    const who = new Set(); const rows = (await sf.query(`SELECT Assignee__c FROM ADM_Work__c WHERE Scrum_Team__c = '${teamId}'${tagAnd(tag)} AND Assignee__c != null AND LastModifiedDate >= LAST_N_DAYS:180 GROUP BY Assignee__c LIMIT 500`)).records || [];
+    rows.forEach(r => who.add(String(r.Assignee__c).slice(0, 15)));
+    members = members.filter(m => who.has(String(m.id).slice(0, 15)));
+  }
+  return { members };
 }
 
 // ── Bugs ────────────────────────────────────────────────────────────────────────
@@ -79,7 +93,7 @@ async function getBugs(sf, teamId, opts = {}) {
   const closed = opts.includeClosed ? '' : `AND Status__c NOT IN (${inList(CLOSED_STATUSES)}) AND (NOT Status__c LIKE 'Closed%') `;
   const res = await sf.query(
     `SELECT Id, Name, Subject__c, Status__c, Priority__c, Story_Points__c, Assignee__c, Assignee__r.Name, Found_In_Build__c, CreatedDate, Scrum_Team__c ` +
-    `FROM ADM_Work__c WHERE Scrum_Team__c = '${teamId}' AND RecordType.Name = 'Bug' AND Priority__c IN (${inList(pri)}) ${closed}` +
+    `FROM ADM_Work__c WHERE Scrum_Team__c = '${teamId}' AND RecordType.Name = 'Bug' AND Priority__c IN (${inList(pri)})${tagAnd(opts.tagId)} ${closed}` +
     `ORDER BY Priority__c ASC, CreatedDate ASC LIMIT 500`);
   return { bugs: (res.records || []).map(w => ({ id: w.Id, name: w.Name, subject: w.Subject__c || '', status: w.Status__c, priority: w.Priority__c, points: w.Story_Points__c, assigneeId: w.Assignee__c, assignee: (w.Assignee__r && w.Assignee__r.Name) || '', build: w.Found_In_Build__c || '', created: w.CreatedDate })), truncated: (res.records || []).length >= 500 };
 }
@@ -97,9 +111,9 @@ function computeBugTrend(created, closed, openNow, now = Date.now(), weeks = TRE
   for (let i = weeks - 1; i >= 0; i--) { out[i].backlog = Math.max(0, b); b -= out[i].opened - out[i].closed; }
   return out;
 }
-async function getBugTrend(sf, teamId) {
+async function getBugTrend(sf, teamId, tag) {
   requireTeam(teamId);
-  const base = `Scrum_Team__c = '${teamId}' AND RecordType.Name = 'Bug'`, since = `LAST_N_DAYS:${TREND_WEEKS * 7 + 7}`;
+  const base = `Scrum_Team__c = '${teamId}' AND RecordType.Name = 'Bug'${tagAnd(tag)}`, since = `LAST_N_DAYS:${TREND_WEEKS * 7 + 7}`;
   const openWhere = `${base} AND Status__c NOT IN (${inList(CLOSED_STATUSES)}) AND (NOT Status__c LIKE 'Closed%')`;
   const [c, d, o] = await Promise.all([
     sf.query(`SELECT CreatedDate FROM ADM_Work__c WHERE ${base} AND CreatedDate >= ${since} LIMIT 2000`),
@@ -122,7 +136,7 @@ async function getBugTrendItems(sf, teamId, opts = {}) {
   const lit = ms => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z'), f = kind === 'closed' ? 'Closed_On__c' : 'CreatedDate';
   const res = await sf.query(
     `SELECT Id, Name, Subject__c, Status__c, Priority__c, Story_Points__c, Assignee__c, Assignee__r.Name, Found_In_Build__c, CreatedDate FROM ADM_Work__c ` +
-    `WHERE Scrum_Team__c = '${teamId}' AND RecordType.Name = 'Bug' AND ${f} >= ${lit(t)} AND ${f} < ${lit(t + 7 * 864e5)} ORDER BY Priority__c ASC, CreatedDate ASC LIMIT 500`);
+    `WHERE Scrum_Team__c = '${teamId}' AND RecordType.Name = 'Bug'${tagAnd(opts.tagId)} AND ${f} >= ${lit(t)} AND ${f} < ${lit(t + 7 * 864e5)} ORDER BY Priority__c ASC, CreatedDate ASC LIMIT 500`);
   return { kind, start: opts.start, truncated: (res.records || []).length >= 500, bugs: (res.records || []).map(w => ({ id: w.Id, name: w.Name, subject: w.Subject__c || '', status: w.Status__c, priority: w.Priority__c, points: w.Story_Points__c, assigneeId: w.Assignee__c, assignee: (w.Assignee__r && w.Assignee__r.Name) || '', build: w.Found_In_Build__c || '', created: w.CreatedDate })) };
 }
 
@@ -169,16 +183,20 @@ function computeSla(rows, now = Date.now()) {
   }
   return SLA_CARDS.map(c => cards[c.id]);
 }
-async function getSla(sf, teamId) {
+async function getSla(sf, teamId, tag) {
   requireTeam(teamId);
   const res = await sf.query(
     `SELECT Id, Name, Subject__c, Status__c, Priority__c, Assignee__c, Assignee__r.Name, CreatedDate, RecordType.Name, Type__c, Number_of_Cases__c, Known_Issue_ID__c ` +
-    `FROM ADM_Work__c WHERE Scrum_Team__c = '${teamId}' AND RecordType.Name IN ('Bug','Investigation') AND Status__c NOT IN (${inList(CLOSED_STATUSES)}) AND (NOT Status__c LIKE 'Closed%') ORDER BY CreatedDate ASC LIMIT 2000`);
+    `FROM ADM_Work__c WHERE Scrum_Team__c = '${teamId}' AND RecordType.Name IN ('Bug','Investigation')${tagAnd(tag)} AND Status__c NOT IN (${inList(CLOSED_STATUSES)}) AND (NOT Status__c LIKE 'Closed%') ORDER BY CreatedDate ASC LIMIT 2000`);
   const rows = (res.records || []).map(w => ({ id: w.Id, name: w.Name, subject: w.Subject__c || '', status: w.Status__c, priority: w.Priority__c || '', assigneeId: w.Assignee__c || null, assignee: (w.Assignee__r && w.Assignee__r.Name) || '', created: w.CreatedDate,
     recordType: (w.RecordType && w.RecordType.Name) || '', type: w.Type__c || '', cases: w.Number_of_Cases__c || 0, knownIssue: w.Known_Issue_ID__c || '' }));
   return { cards: computeSla(rows), total: rows.length, truncated: (res.records || []).length >= 2000 };
 }
 
+/** Dependencies of a team; with a product tag, only those whose own side's user story carries that tag. */
+const tdWhere = (teamId, tag) => tagId(tag)
+  ? `((Dependent_Team__c = '${teamId}' AND Dependent_User_Story__r.Product_Tag__c = '${tagId(tag)}') OR (Provider_Team__c = '${teamId}' AND Provider_User_Story__r.Product_Tag__c = '${tagId(tag)}'))`
+  : `(Dependent_Team__c = '${teamId}' OR Provider_Team__c = '${teamId}')`;
 // Trust Champion per team, saved in GUS Apps.
 async function getChampion(store, teamId) {
   const doc = await store.get('settings', 'champion-' + requireTeam(teamId));
@@ -191,12 +209,12 @@ async function saveChampion(store, teamId, champion, expected) {
 }
 
 // ── Team Dependencies ───────────────────────────────────────────────────────────
-async function getTds(sf, teamId) {
+async function getTds(sf, teamId, tag) {
   requireTeam(teamId);
   const res = await sf.query(
     `SELECT Id, Name, Dependency_Status__c, Deliverable__c, Deliver_By__c, Notes__c, Target_Build__r.Name, Dependency_Size__c, Dependent_Team__c, Dependent_Team__r.Name, ` +
     `Provider_Team__c, Provider_Team__r.Name, Dependent_User_Story__c, Dependent_User_Story__r.Name, Provider_User_Story__c, Provider_User_Story__r.Name FROM ADM_Team_Dependency__c ` +
-    `WHERE (Dependent_Team__c = '${teamId}' OR Provider_Team__c = '${teamId}') AND Dependency_Status__c NOT IN ('Completed','Cancelled','Rejected','Closed','Never') ` +
+    `WHERE ${tdWhere(teamId, tag)} AND Dependency_Status__c NOT IN ('Completed','Cancelled','Rejected','Closed','Never') ` +
     `ORDER BY Deliver_By__c ASC NULLS LAST LIMIT 500`);
   const map = t => ({ id: t.Id, name: t.Name, status: t.Dependency_Status__c, deliverable: t.Deliverable__c || '', deliverBy: t.Deliver_By__c, notes: t.Notes__c || '', build: (t.Target_Build__r && t.Target_Build__r.Name) || '', size: t.Dependency_Size__c || '',
     dependentTeam: (t.Dependent_Team__r && t.Dependent_Team__r.Name) || '', providerTeam: (t.Provider_Team__r && t.Provider_Team__r.Name) || '',
@@ -207,14 +225,14 @@ async function getTds(sf, teamId) {
 }
 
 // ── Home summary (parallel, one round trip for the landing tiles) ───────────────
-async function getHome(sf, teamId) {
+async function getHome(sf, teamId, tag) {
   requireTeam(teamId);
   const safe = p => p.then(v => v, () => null);
   const [sprints, bugs, tds, members] = await Promise.all([
     safe(sf.query(`SELECT Id, Name, Start_Date__c, End_Date__c, Goals__c, Completion_Committed_Story_Points__c, Committed_Points__c, Committed_Story_Points_Completed__c FROM ADM_Sprint__c WHERE Scrum_Team__c = '${teamId}' AND Start_Date__c <= TODAY ORDER BY Start_Date__c DESC LIMIT 3`)),
-    safe(sf.query(`SELECT Priority__c p, COUNT(Id) c FROM ADM_Work__c WHERE Scrum_Team__c = '${teamId}' AND RecordType.Name = 'Bug' AND Priority__c IN ('P0','P1','P2') AND Status__c NOT IN (${inList(CLOSED_STATUSES)}) AND (NOT Status__c LIKE 'Closed%') GROUP BY Priority__c`)),
-    safe(sf.query(`SELECT Dependent_Team__c d, COUNT(Id) c FROM ADM_Team_Dependency__c WHERE (Dependent_Team__c = '${teamId}' OR Provider_Team__c = '${teamId}') AND Dependency_Status__c NOT IN ('Completed','Cancelled','Rejected','Closed','Never') GROUP BY Dependent_Team__c`)),
-    safe(sf.query(`SELECT COUNT(Id) c FROM ADM_Scrum_Team_Member__c WHERE Scrum_Team__c = '${teamId}'`))
+    safe(sf.query(`SELECT Priority__c p, COUNT(Id) c FROM ADM_Work__c WHERE Scrum_Team__c = '${teamId}' AND RecordType.Name = 'Bug'${tagAnd(tag)} AND Priority__c IN ('P0','P1','P2') AND Status__c NOT IN (${inList(CLOSED_STATUSES)}) AND (NOT Status__c LIKE 'Closed%') GROUP BY Priority__c`)),
+    safe(sf.query(`SELECT Dependent_Team__c d, COUNT(Id) c FROM ADM_Team_Dependency__c WHERE ${tdWhere(teamId, tag)} AND Dependency_Status__c NOT IN ('Completed','Cancelled','Rejected','Closed','Never') GROUP BY Dependent_Team__c`)),
+    tagId(tag) ? safe(getMembers(sf, teamId, tag).then(m => ({ records: [{ c: m.members.length }] }))) : safe(sf.query(`SELECT COUNT(Id) c FROM ADM_Scrum_Team_Member__c WHERE Scrum_Team__c = '${teamId}'`))
   ]);
   const t = new Date().toISOString().slice(0, 10), list = (sprints && sprints.records) || [];
   const cur = list.find(s => s.Start_Date__c <= t && s.End_Date__c >= t) || list[0] || null;
@@ -360,11 +378,11 @@ async function getPeople(sf, slack, group, store) {
 }
 
 // ── Test failures (Patch = scheduled for a patch build such as 264.5; Main = everything else) ──
-async function getTests(sf, teamId) {
+async function getTests(sf, teamId, tag) {
   requireTeam(teamId);
   const res = await sf.query(
     `SELECT Id, Name, Subject__c, Status__c, Assignee__c, Assignee__r.Name, Found_In_Build__r.Name, Scheduled_Build__r.Name, CreatedDate ` +
-    `FROM ADM_Work__c WHERE Scrum_Team__c = '${teamId}' AND Type__c = 'Test Failure' AND Status__c NOT IN (${inList(CLOSED_STATUSES)}) AND (NOT Status__c LIKE 'Closed%') ` +
+    `FROM ADM_Work__c WHERE Scrum_Team__c = '${teamId}' AND Type__c = 'Test Failure'${tagAnd(tag)} AND Status__c NOT IN (${inList(CLOSED_STATUSES)}) AND (NOT Status__c LIKE 'Closed%') ` +
     `ORDER BY CreatedDate ASC LIMIT 500`);
   const now = Date.now();
   const rows = (res.records || []).map(w => ({
@@ -401,4 +419,4 @@ async function getPicklists(sf) {
   return lists;
 }
 
-module.exports = { getBugTrend, getBugTrendItems, getTests, getPeople, getSla, getChampion, saveChampion, getTeams, getMembers, getBugs, getTds, getHome, getRotation, saveRotation, updateGus, getPicklists, requireTeam, patchRecord, WRITABLE, __test: { avatarCache, computeBugTrend, cleanRota, updateOne, computeSla } };
+module.exports = { getTags, tagId, tagAnd, getBugTrend, getBugTrendItems, getTests, getPeople, getSla, getChampion, saveChampion, getTeams, getMembers, getBugs, getTds, getHome, getRotation, saveRotation, updateGus, getPicklists, requireTeam, patchRecord, WRITABLE, __test: { avatarCache, computeBugTrend, cleanRota, updateOne, computeSla } };

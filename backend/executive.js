@@ -1,6 +1,5 @@
 'use strict';
 const {plainText}=require('./comments');
-const {setTimeout,clearTimeout}=require('timers');
 const compact=text=>plainText(String(text||'')).replace(/\s+/g,' ').trim();
 const sentenceList=text=>plainText(text||'').replace(/(?:^|\n|(?<=[.!?])\s+)(?:Accomplished|Accomplishments|Risks?(?:\s*\/\s*issues)?|Issues|Plan forward|Next steps|Latest progress)\s*:\s*/gi,' ').split(/\n+|(?<=[.!?])\s+(?=[A-Z])/).map(s=>s.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
 const workTerms=/\bwork\s*items?\b|\bW-\d+\b|\bstory\s*points?\b|\bstories\b|\btickets?\b|\b\d+\s*SP\b/i;

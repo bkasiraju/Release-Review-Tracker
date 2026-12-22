@@ -1,0 +1,68 @@
+"""MUST (r115.39): the Product Tag filter (phase 1) and the side-menu handle animation.
+User: "This slider bar/arrow animation must be improved so that users know there is a sidebar.. Show some cool floating or dragging animation".
+Product Tag: with one team, a PRODUCT TAG select sits beside TEAM; picking a tag sends tagId on the tagged Hub/Sprint reads (never on sprint
+history, which is team-wide and says so); several teams hide it and send no tag; the tag is session-only (nothing in localStorage) and comes back
+when the team is picked again. The fixture GUS stub has no product tags, so hub-tags is answered at the network layer. Fixture backend only."""
+import json, os, socket, subprocess, sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ROOT = Path(__file__).resolve().parent.parent
+fails = []
+def check(ok, what):
+    print(('PASS ' if ok else 'FAIL ') + what)
+    if not ok: fails.append(what)
+TAGS = [{'id': 'a1Bxx0000000001AAA', 'name': 'Kafka'}, {'id': 'a1Bxx0000000002AAA', 'name': 'Pulsar'}]
+with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
+srv = subprocess.Popen(['node', 'server.js', '--fixture'], cwd=ROOT, env={**os.environ, 'PORT': str(port)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+try:
+    srv.stdout.readline()
+    with sync_playwright() as p:
+        b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1500, 'height': 950}); pg = ctx.new_page(); errs, sent = [], []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        def route(r):
+            d = json.loads(r.request.post_data or '{}'); sent.append(d)
+            if d.get('action') == 'hub-tags': return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'tags': TAGS}}))
+            r.continue_()
+        pg.route('**/api/handler', route)
+        pg.goto(f'http://127.0.0.1:{port}/#/home'); pg.wait_for_function('window.Hub && Hub.teams && Hub.teams.length>=2', timeout=20000)
+        ids = pg.evaluate("Hub.teams.filter(t=>t.Id!=='all').slice(0,2).map(t=>t.Id)")
+        pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids[0])); pg.wait_for_selector('#hub-tagl:not([hidden])', timeout=10000)
+        opts = pg.evaluate("[...document.querySelectorAll('#hub-tag option')].map(o=>o.textContent)")
+        check(opts == ['All product tags', 'Kafka', 'Pulsar'], f'one team: the PRODUCT TAG select lists the team tags ({opts})')
+        check(pg.evaluate("document.getElementById('hub-tagl').previousElementSibling===document.querySelector('label.hub-team')"), 'the tag select sits right after TEAM')
+        sent.clear(); pg.select_option('#hub-tag', TAGS[0]['id']); pg.wait_for_timeout(800)
+        home = [d for d in sent if d.get('action') == 'hub-home']
+        check(home and all(d.get('tagId') == TAGS[0]['id'] for d in home), f'picking a tag reloads Team Hub with tagId ({[d.get("tagId") for d in home]})')
+        check(pg.evaluate("document.getElementById('hub-tagl').classList.contains('on')"), 'an active tag is highlighted')
+        sent.clear(); pg.evaluate("Hub.go('sprints')"); pg.wait_for_timeout(1500)
+        si = [d for d in sent if d.get('action') in ('sprint-initial', 'sprint-data')]; sh = [d for d in sent if d.get('action') == 'sprint-history']
+        check(si and all(d.get('tagId') == TAGS[0]['id'] for d in si), f'Sprints reads carry the tag ({[(d["action"], d.get("tagId")) for d in si]})')
+        check(all('tagId' not in d for d in sh), 'sprint history is never sent a tag (it is team-wide)')
+        check(not pg.evaluate("Object.keys(localStorage).some(k=>k.startsWith('cfs.hub.tag'))"), 'the tag is session-only: nothing in localStorage')
+        pg.evaluate("Hub.go('home')"); pg.wait_for_timeout(400)
+        pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids)); pg.wait_for_timeout(600)
+        check(pg.is_hidden('#hub-tagl'), 'several teams: the tag select is hidden')
+        sent.clear(); pg.evaluate("Hub.bust()"); pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids)); pg.wait_for_timeout(600)
+        check(all('tagId' not in d for d in sent), 'several teams: no tag is sent')
+        pg.evaluate("Hub.setTeam(%s)" % json.dumps(ids[0])); pg.wait_for_selector('#hub-tagl:not([hidden])', timeout=10000)
+        check(pg.input_value('#hub-tag') == TAGS[0]['id'], 'picking the team again brings its tag back for this session')
+        pg.select_option('#hub-tag', ''); pg.wait_for_timeout(300)
+        check(pg.input_value('#hub-tag') == '' and not pg.evaluate("document.getElementById('hub-tagl').classList.contains('on')"), 'All product tags clears the filter')
+        # side-menu handle: floats/pulls while idle, stops on hover and with reduced motion
+        has = pg.evaluate("!!document.querySelector('.rail-tab')")
+        if has:
+            an = pg.evaluate("getComputedStyle(document.querySelector('.rail-tab')).animationName")
+            check(an == 'railPull', f'the side-menu handle runs the pull animation ({an})')
+            pg.wait_for_timeout(1400); pg.screenshot(path=str(Path('/tmp') / 'r115.39-rail.png'))
+            pg.evaluate("document.querySelector('.rail-edge').dispatchEvent(new MouseEvent('mouseenter'))"); pg.wait_for_timeout(150)
+            check(pg.evaluate("getComputedStyle(document.querySelector('.rail-tab')).animationName") == 'none', 'once the side menu opens the handle stops animating')
+        else:
+            check(False, 'the side-menu handle (.rail-tab) is on the page')
+        rm = b.new_context(viewport={'width': 1500, 'height': 950}, reduced_motion='reduce').new_page()
+        rm.goto(f'http://127.0.0.1:{port}/#/home'); rm.wait_for_function('window.Hub && Hub.teams && Hub.teams.length>=2', timeout=20000)
+        check(rm.evaluate("(()=>{const t=document.querySelector('.rail-tab');return !t||getComputedStyle(t).animationName==='none';})()"), 'reduced motion: no handle animation')
+        check(not errs, f'no page errors ({errs[:1]})')
+        b.close()
+finally:
+    srv.kill()
+sys.exit(1 if fails else 0)
