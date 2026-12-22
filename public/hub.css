@@ -5458,7 +5458,7 @@ html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-btn:hover{
 html body:not(#_):not(#__) .topbar-right>.hub-tagl.on .cs-btn{border-color:#1b96ff!important;box-shadow:none!important;font-weight:600!important}
 html body:not(#_):not(#__) .topbar-right>.hub-tagl .cs-btn{max-width:200px}
 html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu{padding:4px!important;border:1px solid #dbe2ea!important;border-radius:8px!important;box-shadow:0 8px 20px rgba(15,23,42,.12)!important;max-height:300px;overflow:auto}
-html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu li{min-height:0!important;padding:4px 8px!important;font-size:12px!important;line-height:1.3!important;font-weight:400!important;gap:6px;border-radius:5px}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu li{min-height:24px!important;box-sizing:border-box;padding:4px 8px!important;font-size:12px!important;line-height:1.3!important;font-weight:400!important;gap:6px;border-radius:5px}
 html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu li.on{font-weight:600!important}
 html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu li[hidden]{display:none!important}
 html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu .cs-sl{padding:2px 2px 4px!important}

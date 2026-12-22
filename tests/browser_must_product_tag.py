@@ -61,7 +61,7 @@ try:
         pg.click('.hub-tagl .cs-btn'); pg.wait_for_timeout(200)
         check(pg.evaluate("document.activeElement&&document.activeElement.matches('.hub-tagl .cs-search')"), 'opening the tag list focuses its search box')
         li = pg.evaluate("(()=>{const l=document.querySelector('.hub-tagl .cs-menu li[data-i=\"1\"]'),c=getComputedStyle(l);return [Math.round(l.getBoundingClientRect().height),c.fontSize]})()")
-        check(li[0] <= 26 and li[1] == '12px', f'tag list rows are small ({li})')
+        check(24 <= li[0] <= 26 and li[1] == '12px', f'tag list rows are small but at least 24px (WCAG 2.5.8) ({li})')
         pg.keyboard.type('puls'); pg.wait_for_timeout(100)
         vis = pg.evaluate("[...document.querySelectorAll('.hub-tagl .cs-menu li[data-i]')].filter(l=>!l.hidden).map(l=>l.textContent.replace('✓',''))")
         check(vis == ['All product tags', 'Pulsar'], f'search filters the tag list ({vis})')
@@ -76,6 +76,12 @@ try:
             h3 = pg.evaluate("document.querySelector('#hub-people h3').textContent")
             check('Kafka + Pulsar' in h3, f'the roster heading names both tags ({h3!r})')
         check(pg.evaluate("[...document.getElementById('hub-tag').selectedOptions].map(o=>o.value).join(',')") == both, 'the hidden native select holds both tags')
+        pg.select_option('#hub-tag', ''); pg.wait_for_timeout(600)
+        # review r115.42: keyboard multi-select: Space ticks, Enter applies the ticked tags
+        pg.focus('.hub-tagl .cs-btn'); pg.keyboard.press('ArrowDown'); pg.wait_for_timeout(200); pg.focus('.hub-tagl .cs-btn')
+        for k in ('ArrowDown', 'Space', 'ArrowDown', 'Space', 'Enter'): pg.keyboard.press(k); pg.wait_for_timeout(80)
+        pg.wait_for_timeout(600)
+        check(pg.evaluate('Hub.tagId') == both, f'keyboard: Space ticks two tags and Enter applies both ({pg.evaluate("Hub.tagId")})')
         pg.select_option('#hub-tag', ''); pg.wait_for_timeout(600)
         sent.clear(); pg.select_option('#hub-tag', TAGS[0]['id']); pg.wait_for_timeout(800)
         home = [d for d in sent if d.get('action') == 'hub-home']

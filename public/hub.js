@@ -514,7 +514,7 @@ function tagPicker(sel){
     const on=cur(),nm=H.tagName()||'All product tags',all=[...sel.options].filter(o=>o.value&&on.has(o.value)).map(o=>o.text);
     btn.title=all.length>1?all.join(', '):'';btn.setAttribute('aria-label','Product tag: '+nm);
     btn.innerHTML=`<span>${esc(nm)}</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>`;
-    menu.innerHTML=`<li class="cs-sl" role="presentation"><input type="search" class="cs-search" placeholder="Search product tags" aria-label="Search product tags" autocomplete="off" value="${esc(tq)}"></li>`+[...sel.options].map((x,i)=>{const y=i?on.has(x.value):!on.size;
+    menu.innerHTML=`<li class="cs-sl" role="presentation"><input type="search" class="cs-search" placeholder="Search product tags" aria-label="Search product tags. Arrow keys move, Space ticks, Enter applies" autocomplete="off" value="${esc(tq)}"></li>`+[...sel.options].map((x,i)=>{const y=i?on.has(x.value):!on.size;
       return `<li role="option" data-i="${i}" aria-selected="${y}" class="${y?'on':''}"${i&&!hit(x)?' hidden':''}>${i?`<input type="checkbox" class="cs-ck" data-ck="${i}"${ms.has(x.value)?' checked':''} aria-label="Select ${esc(x.text)}" title="Tick several tags, then Apply">`:`<i aria-hidden="true">${y?'✓':''}</i>`}<span class="cs-t">${esc(x.text)}</span></li>`;}).join('')
       +(ms.size?`<li class="cs-ml" role="presentation"><span>${ms.size} tag${ms.size===1?'':'s'} ticked</span><button type="button" class="cs-clear" data-cs-clear>Clear</button><button type="button" class="cs-apply" data-cs-apply>Apply</button></li>`:'');
   };
@@ -537,6 +537,7 @@ function tagPicker(sel){
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!isOpen)return open();mark(v[Math.min(Math.max((p<0?0:p)+(e.key==='ArrowDown'?1:-1),0),v.length-1)]);}
     else if(e.key==='Home'&&isOpen){e.preventDefault();mark(v[0]);}else if(e.key==='End'&&isOpen){e.preventDefault();mark(v[v.length-1]);}
     else if(e.key===' '&&isOpen&&act>0){e.preventDefault();tick(act,!ms.has(sel.options[act].value));}
+    else if(e.key==='Enter'&&isOpen&&ms.size&&[...ms].sort().join(',')!==H.tagId){e.preventDefault();done([...ms].join(','));} /* review r115.42: Enter applies the ticked tags (keyboard multi-select); with nothing new ticked it picks the highlighted row */
     else if((e.key==='Enter'||e.key===' ')&&isOpen){e.preventDefault();pick(act);}
     else if(e.key==='Escape'&&isOpen){e.preventDefault();e.stopPropagation();close();}
     else if(e.key==='Tab')close();
