@@ -30,3 +30,19 @@ test('members with a tag keep the team leaders even without tagged work (r115.39
     if(/GROUP BY Assignee__c/.test(q))return {records:[]};return {records:[]};}};
   const r=await hub.getMembers(sf,TEAM,TAG);assert.deepEqual(r.members.map(m=>m.id),[L]);
 });
+test('r115.42: several tags become one IN list; any bad part means no tag (never a partial filter)',async()=>{
+  const T2='a1Bxx0000000002AAA';
+  assert.equal(hub.tagId(T2+','+TAG+','+TAG),[TAG,T2].sort().join(','),'deduped and sorted');
+  assert.equal(hub.tagAnd(TAG+','+T2),` AND Product_Tag__c IN ('${[TAG,T2].sort().join("','")}')`);
+  assert.equal(hub.tagAnd(TAG),` AND Product_Tag__c = '${TAG}'`,'one tag keeps the = form');
+  for(const bad of [TAG+",x' OR '1'='1",TAG+',short',Array(21).fill(TAG).map((t,i)=>t.slice(0,15)+String(i).padStart(3,'0')).join(','),[TAG,T2],',,'])assert.equal(hub.tagAnd(bad),'',String(bad).slice(0,40));
+  const c=rec();await hub.getTds(c.sf,TEAM,TAG+','+T2);assert.match(c.qs[0],/Dependent_User_Story__r\.Product_Tag__c IN \(/);assert.match(c.qs[0],/Provider_User_Story__r\.Product_Tag__c IN \(/);
+  const a=rec();await hub.getBugs(a.sf,TEAM,{tagId:TAG+','+T2});assert.match(a.qs[0],/Product_Tag__c IN \('/);
+});
+test('r115.42: sprint data with several tags filters both the sprint commitments and the work by the IN list',async()=>{
+  const T2='a1Bxx0000000002AAA',a=rec();
+  await require('../backend/sprint').loadSprintData(a.sf,TEAM,'a0Sxx0000000001AAA',TAG+','+T2).catch(()=>{});
+  const tagged=a.qs.filter(q=>/Product_Tag__c/.test(q));
+  assert.ok(tagged.some(q=>/Work__r\.Product_Tag__c IN \('/.test(q)),'commitments use the IN list');
+  assert.ok(tagged.length>=2&&tagged.every(q=>/Product_Tag__c IN \('/.test(q)&&!/Product_Tag__c = '/.test(q)),tagged.join('\n').slice(0,300));
+});

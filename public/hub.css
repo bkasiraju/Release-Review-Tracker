@@ -5449,3 +5449,20 @@ html body .hub-tagl.on .cs-btn{border-color:#1b96ff;box-shadow:0 0 0 2px rgba(27
 .hub-ros-err{color:#ba0517;font-size:13px;margin:8px 0 0}
 .hub-ros-acts{display:flex;align-items:center;gap:8px;margin-top:12px}
 .hub-ros-n{margin-right:auto;font-size:12px;color:var(--muted,#5a6472)}
+/* r115.42 (user, 22 Dec 2026: "the size of these dropdowns and borders must be minimal, and the dropdown values small"): TEAM and PRODUCT TAG share one compact look in the top bar: 28px, 12px text, a 1px border, no ring; small list rows. */
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl){gap:6px}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .tiny-label{font-size:10px!important;letter-spacing:.05em}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) :is(.cs-btn,select:not(.cs-native),.multi-trigger){height:28px!important;min-height:28px!important;padding:0 8px!important;font-size:12px!important;font-weight:500!important;border:1px solid #d3dbe5!important;border-radius:6px!important;box-shadow:none!important;outline-offset:1px;box-sizing:border-box;gap:4px}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-btn svg{width:12px;height:12px}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-btn:hover{border-color:#a9b8c9!important}
+html body:not(#_):not(#__) .topbar-right>.hub-tagl.on .cs-btn{border-color:#1b96ff!important;box-shadow:none!important;font-weight:600!important}
+html body:not(#_):not(#__) .topbar-right>.hub-tagl .cs-btn{max-width:200px}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu{padding:4px!important;border:1px solid #dbe2ea!important;border-radius:8px!important;box-shadow:0 8px 20px rgba(15,23,42,.12)!important;max-height:300px;overflow:auto}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu li{min-height:0!important;padding:4px 8px!important;font-size:12px!important;line-height:1.3!important;font-weight:400!important;gap:6px;border-radius:5px}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu li.on{font-weight:600!important}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu li[hidden]{display:none!important}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu .cs-sl{padding:2px 2px 4px!important}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu .cs-search{height:26px;font-size:12px;border-radius:6px;padding:0 7px}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu .cs-ck{width:13px;height:13px}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu .cs-ml{padding:5px 6px!important;font-size:11.5px!important;gap:6px}
+html body:not(#_):not(#__) .topbar-right>:is(.hub-team,.hub-tagl) .cs-menu .cs-ml button{height:24px;padding:0 8px;font-size:11.5px}

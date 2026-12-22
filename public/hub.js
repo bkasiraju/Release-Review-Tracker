@@ -68,17 +68,18 @@ H.syncUrl=()=>{
 const multiOf=id=>{const ts=id.map(i=>H.teams.find(t=>t.Id===i)).filter(Boolean);return ts.length>1?{Id:'all',Name:ts.map(t=>t.short||t.Name).join(', '),short:ts.length>2?(ts[0].short||ts[0].Name)+' + '+(ts.length-1)+' more':ts.map(t=>t.short||t.Name).join(' + '),multi:ts}:ts[0]||ALL;};
 H.hashTeams=()=>{const m=location.hash.match(/[?&]teams=([A-Za-z0-9,%]+)/);return m?decodeURIComponent(m[1]).split(',').filter(Boolean):[];};
 // ── Product Tag filter (r115.39, phase 1): narrows Team Hub, Sprints, Team Dependencies, Test Failures and Bugs to work items with this tag. Session-only (per team, in memory); sprint history stays team-wide (GUS sprint totals are not split by tag) ──
-const TAGS=new Map(),TAGGED_PAGES=/^(home|sprints|tds|tests|bugs)$/,TAGGED=/^(hub-(home|tests|bugs|bug-trend|bug-trend-items|sla|tds|members)|sprint-(initial|data))$/,validTag=v=>/^[a-zA-Z0-9]{15,18}$/.test(v||'')?v:'';
+const TAGS=new Map(),TAGGED_PAGES=/^(home|sprints|tds|tests|bugs)$/,TAGGED=/^(hub-(home|tests|bugs|bug-trend|bug-trend-items|sla|tds|members)|sprint-(initial|data))$/,validTag=v=>{const ps=String(typeof v==='string'?v:'').split(',').map(x=>x.trim()).filter(Boolean);return ps.length&&ps.length<=TAG_MAX&&ps.every(x=>/^[a-zA-Z0-9]{15,18}$/.test(x))?[...new Set(ps)].sort().join(','):'';},TAG_MAX=20; /* r115.42 (user, 22 Dec 2026): several tags = a sorted comma list (backend hub.tagIds, at most 20); any bad part = no filter */
 H.tagId='';H.tagList=[];
 H.tagOn=()=>H.hasTeam()&&!H.team.multi&&TAGGED_PAGES.test(H.current||'home');
 H.tag=()=>H.tagOn()?H.tagId:'';
-H.tagName=()=>{const t=H.tag()&&H.tagList.find(x=>x.id===H.tag());return t?t.name:'';};
+H.tagIds=()=>H.tag()?H.tag().split(','):[];
+H.tagName=()=>{const ns=H.tagIds().map(i=>(H.tagList.find(x=>x.id===i)||{}).name).filter(Boolean);return ns.length>2?ns[0]+' + '+(ns.length-1)+' more':ns.join(' + ');};
 const tagSave=()=>{H.tagId?TAGS.set(H.team.Id,H.tagId):TAGS.delete(H.team.Id);};
 function tagPaint(){
   const l=$('hub-tagl'),sel=$('hub-tag');if(!l||!sel)return;
   const show=H.tagOn()&&H.tagList.length>0;l.hidden=!show;if(!show)return;
   sel.innerHTML=`<option value="">All product tags</option>`+H.tagList.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
-  sel.value=H.tagId;l.classList.toggle('on',!!H.tagId);H.customSelect(sel);{const b=l.querySelector('.cs-btn'),o=sel.options[sel.selectedIndex];if(b)b.setAttribute('aria-label','Product tag: '+(o?o.text:'All product tags'));} /* r115.40 (user, 22 Dec 2026): same dropdown as TEAM (size, list font); the button names its purpose for screen readers */
+  const on=new Set(H.tagId?H.tagId.split(','):[]);[...sel.options].forEach(o=>{o.selected=o.value?on.has(o.value):!on.size;});l.classList.toggle('on',!!H.tagId);tagPicker(sel); /* r115.42 (user, 22 Dec 2026): searchable multi-select like TEAM; the hidden native multiple select stays the source of truth */
   const t=$('hub-team');if(t&&l.previousElementSibling!==t.closest('label'))t.closest('label').after(l);
 }
 H.tagPaint=tagPaint;
@@ -90,7 +91,8 @@ function tagTeam(){
   const id=H.team.Id;
   call('hub-tags',{teamId:id}).then(r=>{
     if(H.team.Id!==id)return;H.tagList=r.tags||[];
-    if(H.tagId&&!H.tagList.some(t=>t.id===H.tagId)){H.tagId='';tagSave();H.bustTagged();membersCache=new Map();tagPaint();window.dispatchEvent(new Event('hub:tag'));renderCurrent();return;} /* r115.39: a saved tag that is no longer active also reaches Sprints */
+    const ok=H.tagId?H.tagId.split(',').filter(i=>H.tagList.some(t=>t.id===i)).join(','):'';
+    if(ok!==H.tagId){H.tagId=ok;tagSave();H.bustTagged();membersCache=new Map();tagPaint();window.dispatchEvent(new Event('hub:tag'));renderCurrent();return;} /* r115.39: a saved tag that is no longer active also reaches Sprints */
     tagPaint();
   }).catch(()=>{if(H.team.Id===id){H.tagList=[];tagPaint();}});
 }
@@ -498,6 +500,51 @@ H.sortPeople=(list,nameOf=x=>x.name)=>[...list.filter(x=>H.leaderRank(nameOf(x))
 // one outside-click listener for every custom select (the planner re-creates its selects on each redraw)
 const csOpen=new Set();
 document.addEventListener('mousedown',e=>{for(const c of csOpen){if(!c.w.isConnected)csOpen.delete(c);else if(!c.w.contains(e.target))c.close();}});
+/** r115.42 (user, 22 Dec 2026): Product Tag picker, searchable and multi-select like TEAM. A click on a row picks that tag alone; tick several and Apply. Same .cs classes as customSelect; #hub-tag (a hidden multiple select) is the source of truth. */
+function tagPicker(sel){
+  if(sel._tp){sel._tp.sync();return;}
+  const w=document.createElement('div'),btn=document.createElement('button'),menu=document.createElement('ul');
+  w.className='cs cs-tag';btn.type='button';btn.className='cs-btn';btn.setAttribute('aria-haspopup','listbox');btn.setAttribute('aria-expanded','false');
+  menu.className='cs-menu';menu.setAttribute('role','listbox');menu.setAttribute('aria-multiselectable','true');menu.tabIndex=-1;
+  sel.classList.add('cs-native');sel.tabIndex=-1;sel.setAttribute('aria-hidden','true');sel.after(w);w.append(btn,menu);
+  let act=-1,tq='';const ms=new Set();
+  const cur=()=>new Set(H.tagId?H.tagId.split(','):[]),hit=o=>!tq||o.text.toLowerCase().includes(tq.toLowerCase());
+  const vis=()=>[...menu.querySelectorAll('li[data-i]')].filter(li=>!li.hidden);
+  const sync=()=>{
+    const on=cur(),nm=H.tagName()||'All product tags',all=[...sel.options].filter(o=>o.value&&on.has(o.value)).map(o=>o.text);
+    btn.title=all.length>1?all.join(', '):'';btn.setAttribute('aria-label','Product tag: '+nm);
+    btn.innerHTML=`<span>${esc(nm)}</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>`;
+    menu.innerHTML=`<li class="cs-sl" role="presentation"><input type="search" class="cs-search" placeholder="Search product tags" aria-label="Search product tags" autocomplete="off" value="${esc(tq)}"></li>`+[...sel.options].map((x,i)=>{const y=i?on.has(x.value):!on.size;
+      return `<li role="option" data-i="${i}" aria-selected="${y}" class="${y?'on':''}"${i&&!hit(x)?' hidden':''}>${i?`<input type="checkbox" class="cs-ck" data-ck="${i}"${ms.has(x.value)?' checked':''} aria-label="Select ${esc(x.text)}" title="Tick several tags, then Apply">`:`<i aria-hidden="true">${y?'✓':''}</i>`}<span class="cs-t">${esc(x.text)}</span></li>`;}).join('')
+      +(ms.size?`<li class="cs-ml" role="presentation"><span>${ms.size} tag${ms.size===1?'':'s'} ticked</span><button type="button" class="cs-clear" data-cs-clear>Clear</button><button type="button" class="cs-apply" data-cs-apply>Apply</button></li>`:'');
+  };
+  const mark=i=>{act=i;const lis=[...menu.querySelectorAll('li[data-i]')];lis.forEach(li=>li.classList.toggle('act',+li.dataset.i===i));const t=lis.find(li=>+li.dataset.i===i);t&&t.scrollIntoView({block:'nearest'});};
+  const open=()=>{w.classList.add('open');btn.setAttribute('aria-expanded','true');ms.clear();cur().forEach(v=>ms.add(v));tq='';sync();setTimeout(()=>{const si=menu.querySelector('.cs-search');if(si&&w.classList.contains('open'))si.focus();},0);mark(0);}; /* query when focusing: a repaint right after open replaces the box */
+  const close=()=>{w.classList.remove('open');btn.setAttribute('aria-expanded','false');};
+  const done=v=>{close();H.setTag(v);sync();btn.focus();};
+  const pick=i=>{const o=sel.options[i];if(o)done(i?o.value:'');};
+  const tick=(i,on)=>{const v=sel.options[i]&&sel.options[i].value;if(!v)return;if(on&&!ms.has(v)&&ms.size>=TAG_MAX){window.toast?.(`At most ${TAG_MAX} product tags`);}else on?ms.add(v):ms.delete(v);const q=menu.querySelector('.cs-search'),f=document.activeElement===q;sync();if(f)menu.querySelector('.cs-search').focus();mark(i);};
+  btn.onclick=()=>w.classList.contains('open')?close():open();
+  menu.onclick=e=>{if(e.target.closest('.cs-sl'))return;const ck=e.target.closest('[data-ck]');if(ck){e.stopPropagation();tick(+ck.dataset.ck,ck.checked);return;}
+    if(e.target.closest('[data-cs-clear]')){ms.clear();sync();return;}
+    if(e.target.closest('[data-cs-apply]')){done([...ms].join(','));return;}
+    const li=e.target.closest('li[data-i]');if(li)pick(+li.dataset.i);};
+  menu.addEventListener('input',e=>{if(!e.target.matches('.cs-search'))return;tq=e.target.value;[...menu.querySelectorAll('li[data-i]')].forEach(li=>{const i=+li.dataset.i;li.hidden=!!i&&!hit(sel.options[i]);});});
+  menu.addEventListener('keydown',e=>{if(!e.target.matches('.cs-search'))return;if(e.key==='Escape'){e.stopPropagation();close();btn.focus();}else if(e.key==='Enter'){e.preventDefault();if(ms.size&&!tq)return done([...ms].join(','));const li=vis().find(x=>+x.dataset.i>0)||vis()[0];if(li)pick(+li.dataset.i);}else if(e.key==='ArrowDown'||e.key==='Tab'){e.preventDefault();const li=vis()[0];if(li){mark(+li.dataset.i);btn.focus();}}});
+  menu.onmousemove=e=>{const li=e.target.closest('li[data-i]');if(li&&+li.dataset.i!==act)mark(+li.dataset.i);};
+  btn.onkeydown=e=>{
+    const isOpen=w.classList.contains('open'),v=vis().map(li=>+li.dataset.i),p=v.indexOf(act);
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!isOpen)return open();mark(v[Math.min(Math.max((p<0?0:p)+(e.key==='ArrowDown'?1:-1),0),v.length-1)]);}
+    else if(e.key==='Home'&&isOpen){e.preventDefault();mark(v[0]);}else if(e.key==='End'&&isOpen){e.preventDefault();mark(v[v.length-1]);}
+    else if(e.key===' '&&isOpen&&act>0){e.preventDefault();tick(act,!ms.has(sel.options[act].value));}
+    else if((e.key==='Enter'||e.key===' ')&&isOpen){e.preventDefault();pick(act);}
+    else if(e.key==='Escape'&&isOpen){e.preventDefault();e.stopPropagation();close();}
+    else if(e.key==='Tab')close();
+  };
+  const lab=sel.closest('label');if(lab)lab.addEventListener('click',e=>{e.preventDefault();if(!w.contains(e.target))btn.focus();});
+  csOpen.add({w,close});
+  sel._tp={sync,close};sync();
+}
 H.customSelect=sel=>{
   if(sel._cs){sel._cs.sync();return;}
   const w=document.createElement('div'),btn=document.createElement('button'),menu=document.createElement('ul');
@@ -659,7 +706,7 @@ async function boot(){
     H.go(id);}});
   window.addEventListener('popstate',()=>{const m=location.hash.match(/^#\/([a-z]+)/);if(!m&&H.current)return;route();}); // an address-less popstate (a file download, a dialog closing) must never navigate away from the open page
   $('hub-team').addEventListener('change',e=>H.setTeam(e.target.value));
-  $('hub-tag').addEventListener('change',e=>H.setTag(e.target.value));
+  $('hub-tag').addEventListener('change',e=>H.setTag([...e.target.selectedOptions].map(o=>o.value).filter(Boolean).join(',')));
   try{
     const r=await call('hub-teams',{});H.teams=r.teams;H.groups=r.groups||null;
     $('hub-team').innerHTML=[ALL,...H.teams].map(t=>`<option value="${esc(t.Id)}"${t.short&&t.Name&&t.short!==t.Name?` data-full="${esc(t.Name)}"`:''}>${esc(t.short||t.Name)}</option>`).join('');

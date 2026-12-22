@@ -94,7 +94,7 @@ async function loadSprintData(sf, teamId, sprintId, tag) {
       `SELECT Id, Item_Status__c, Committed_Story_Points__c, Work__c, Work__r.Name, Work__r.Subject__c, ` +
       `Work__r.Status__c, Work__r.Story_Points__c, Work__r.Priority__c, Work__r.RecordType.Name, ` +
       `Work__r.Assignee__c, Work__r.Assignee__r.Name, Work__r.QA_Engineer__c, Work__r.QA_Engineer__r.Name, Work__r.Epic__c, Work__r.Epic__r.Name, Work__r.Epic__r.Development_Lead__c, Work__r.Epic__r.Development_Lead__r.Name FROM ADM_Work_Commitment__c ` +
-      `WHERE Sprint__c = '${sprintId}' AND Sprint__r.Scrum_Team__c = '${teamId}'${tg ? ` AND Work__r.Product_Tag__c = '${tg}'` : ''} LIMIT 2000`),
+      `WHERE Sprint__c = '${sprintId}' AND Sprint__r.Scrum_Team__c = '${teamId}'${hub.tagAnd(tg, 'Work__r.Product_Tag__c')} LIMIT 2000`),
     // Work currently in the sprint: GUS's sprint wall "Current" total is the sum of its story points.
     queryAll(sf, `SELECT Story_Points__c FROM ADM_Work__c WHERE Sprint__c = '${sprintId}'${hub.tagAnd(tg)} LIMIT 2000`)
   ]);

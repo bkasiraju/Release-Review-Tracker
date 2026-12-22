@@ -1,4 +1,4 @@
-"""MUST (r115.39): the Product Tag filter (phase 1) and the side-menu handle animation.
+"""MUST (r115.39, multi-select r115.42): the Product Tag filter (phase 1) and the side-menu handle animation.
 User: "This slider bar/arrow animation must be improved so that users know there is a sidebar.. Show some cool floating or dragging animation".
 Product Tag: with one team, a PRODUCT TAG select sits beside TEAM; picking a tag sends tagId on the tagged Hub/Sprint reads (never on sprint
 history, which is team-wide and says so); several teams hide it and send no tag; the tag is session-only (nothing in localStorage) and comes back
@@ -55,6 +55,27 @@ try:
         sent.clear(); pg.click('.hub-tagl .cs-btn'); pg.click('.hub-tagl .cs-menu li[data-i="2"]'); pg.wait_for_timeout(800)
         al = pg.get_attribute('.hub-tagl .cs-btn', 'aria-label')
         check(pg.input_value('#hub-tag') == TAGS[1]['id'] and any(d.get('action') == 'hub-home' and d.get('tagId') == TAGS[1]['id'] for d in sent) and al == 'Product tag: Pulsar', f'picking a tag in the custom dropdown applies it and the button says "Product tag: …" ({al})')
+        pg.select_option('#hub-tag', ''); pg.wait_for_timeout(600)
+        # r115.42 (user, 22 Dec 2026): searchable multi-select like TEAM, compact (28px, 12px text, 1px border, no ring, small list rows)
+        check(tm and tm[1] <= 30 and tm[2] == '12px', f'TEAM and PRODUCT TAG are compact ({tm})')
+        pg.click('.hub-tagl .cs-btn'); pg.wait_for_timeout(200)
+        check(pg.evaluate("document.activeElement&&document.activeElement.matches('.hub-tagl .cs-search')"), 'opening the tag list focuses its search box')
+        li = pg.evaluate("(()=>{const l=document.querySelector('.hub-tagl .cs-menu li[data-i=\"1\"]'),c=getComputedStyle(l);return [Math.round(l.getBoundingClientRect().height),c.fontSize]})()")
+        check(li[0] <= 26 and li[1] == '12px', f'tag list rows are small ({li})')
+        pg.keyboard.type('puls'); pg.wait_for_timeout(100)
+        vis = pg.evaluate("[...document.querySelectorAll('.hub-tagl .cs-menu li[data-i]')].filter(l=>!l.hidden).map(l=>l.textContent.replace('✓',''))")
+        check(vis == ['All product tags', 'Pulsar'], f'search filters the tag list ({vis})')
+        pg.fill('.hub-tagl .cs-search', ''); pg.dispatch_event('.hub-tagl .cs-search', 'input')
+        pg.click('.hub-tagl .cs-menu [data-ck="1"]'); pg.click('.hub-tagl .cs-menu [data-ck="2"]')
+        ml = pg.text_content('.hub-tagl .cs-menu .cs-ml span')
+        sent.clear(); pg.click('.hub-tagl .cs-menu [data-cs-apply]'); pg.wait_for_timeout(900)
+        both = ','.join(sorted(t['id'] for t in TAGS)); al = pg.get_attribute('.hub-tagl .cs-btn', 'aria-label')
+        check(ml == '2 tags ticked' and pg.evaluate('Hub.tagId') == both and any(d.get('action') == 'hub-home' and d.get('tagId') == both for d in sent) and al == 'Product tag: Kafka + Pulsar', f'ticking two tags and Apply filters by both ({ml}, {al}, {[d.get("tagId") for d in sent if d.get("action") == "hub-home"]})')
+        if pg.evaluate("!!document.querySelector('#hub-people')"):
+            pg.wait_for_function("document.querySelectorAll('#hub-people li').length>0", timeout=10000); pg.wait_for_timeout(300)
+            h3 = pg.evaluate("document.querySelector('#hub-people h3').textContent")
+            check('Kafka + Pulsar' in h3, f'the roster heading names both tags ({h3!r})')
+        check(pg.evaluate("[...document.getElementById('hub-tag').selectedOptions].map(o=>o.value).join(',')") == both, 'the hidden native select holds both tags')
         pg.select_option('#hub-tag', ''); pg.wait_for_timeout(600)
         sent.clear(); pg.select_option('#hub-tag', TAGS[0]['id']); pg.wait_for_timeout(800)
         home = [d for d in sent if d.get('action') == 'hub-home']

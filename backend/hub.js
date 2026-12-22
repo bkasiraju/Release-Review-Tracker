@@ -24,8 +24,13 @@ function requireTeam(teamId) {
   return teamId;
 }
 /** Optional Product Tag filter (a GUS ADM_Product_Tag__c id). Empty or invalid = all tags. */
-const tagId = v => { const t = String(v || '').trim(); return /^[a-zA-Z0-9]{15,18}$/.test(t) ? t : ''; };
-const tagAnd = (v, col = 'Product_Tag__c') => tagId(v) ? ` AND ${col} = '${tagId(v)}'` : '';
+// r115.42 (user, 22 Dec 2026: "Product tag dropdown must be searchable and multiselect"): a tag value is one GUS id or a comma list of up to TAG_MAX ids.
+// Any part that is not a plain 15-18 character id makes the whole value no tag (never a partial filter built from junk).
+const TAG_MAX = 20, TAG_RE = /^[a-zA-Z0-9]{15,18}$/;
+const tagIds = v => { const parts = String(typeof v === 'string' ? v : '').split(',').map(s => s.trim()).filter(Boolean); if (!parts.length || parts.length > TAG_MAX || !parts.every(s => TAG_RE.test(s))) return []; return [...new Set(parts)].sort(); };
+const tagId = v => tagIds(v).join(',');
+const tagIn = v => { const ids = tagIds(v); return ids.length === 1 ? `= '${ids[0]}'` : `IN (${ids.map(i => `'${i}'`).join(',')})`; };
+const tagAnd = (v, col = 'Product_Tag__c') => tagIds(v).length ? ` AND ${col} ${tagIn(v)}` : '';
 /** The active product tags of a team, for the filter next to the team selector. */
 async function getTags(sf, teamId) {
   requireTeam(teamId);
@@ -195,7 +200,7 @@ async function getSla(sf, teamId, tag) {
 
 /** Dependencies of a team; with a product tag, only those whose own side's user story carries that tag. */
 const tdWhere = (teamId, tag) => tagId(tag)
-  ? `((Dependent_Team__c = '${teamId}' AND Dependent_User_Story__r.Product_Tag__c = '${tagId(tag)}') OR (Provider_Team__c = '${teamId}' AND Provider_User_Story__r.Product_Tag__c = '${tagId(tag)}'))`
+  ? `((Dependent_Team__c = '${teamId}' AND Dependent_User_Story__r.Product_Tag__c ${tagIn(tag)}) OR (Provider_Team__c = '${teamId}' AND Provider_User_Story__r.Product_Tag__c ${tagIn(tag)}))`
   : `(Dependent_Team__c = '${teamId}' OR Provider_Team__c = '${teamId}')`;
 // Trust Champion per team, saved in GUS Apps.
 async function getChampion(store, teamId) {
