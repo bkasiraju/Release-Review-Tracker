@@ -1,6 +1,6 @@
 {
   "version": "3.3.3-LIVE",
-  "label": "GOLDEN-LIVE BUILD",
+  "label": "PREVIOUS GOLDEN-LIVE BUILD (frozen)",
   "product": "ReleaseIQ",
   "artifact": "cfs-release-review-tracker.zip",
   "sha256": "4f5672d4438405525089e2f96bd47b862c96133a34de992a81d838374ffa8bdc",
@@ -15,10 +15,11 @@
   "productionUrl": "https://gus-apps.internal.salesforce.com/applets/cfs-release-review-tracker/",
   "designatedBy": "User",
   "designatedAt": "2026-12-06",
-  "status": "GOLDEN-LIVE BUILD: best working state and the rollback / reset target for the applet (r115.7 marked by the user 2026-12-07; r113 is the previous fixed golden)",
+  "status": "FROZEN at 9.0.0-GA r115.42 (archive commit 7b6ee58) on 2026-12-22, when the user designated 4.0.0-LIVE as the GOLDEN-LIVE BUILD. Tags v3.3.3-LIVE / GOLDEN-LIVE-BUILD-3.3.3 never move again; GOLDEN-LIVE-BUILD-3.3.3-r115.7 and -r113 stay fixed.",
   "rollback": "See ROLLBACK.md. Fastest: git checkout GOLDEN-LIVE-BUILD-3.3.3-r115.7 (fixed) or GOLDEN-LIVE-BUILD-3.3.3 (latest fold), verify releases/3.3.3-LIVE/SHA256SUMS, then run the gate and python3 scripts/deploy.py",
   "previousBaselineTag": "GOLDEN-LIVE-BUILD-2.2.2",
   "verification": "Fixture-backend MUST unit tests and MUST Playwright flows (planner flow incl. Suggestions inbox swipe removal and Go to row) with GUS calls mocked; independent code review; not verified against live GUS",
   "fixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r115.7",
-  "previousFixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r113"
+  "previousFixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r113",
+  "supersededBy": "4.0.0-LIVE"
 }
