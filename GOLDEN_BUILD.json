@@ -1,18 +1,18 @@
 {
   "version": "9.0.0-GA",
   "label": "GOLDEN BUILD",
-  "revision": "20261208-9.0.0-r115.20",
+  "revision": "20261222-9.0.0-r115.43",
   "manifest": "releases/9.0.0-GA/build.json",
-  "preferredRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3",
+  "preferredRollbackTag": "GOLDEN-LIVE-BUILD-4.0.0-r115.43",
   "immutable": false,
   "foldPolicy": "Further changes are folded into 9.0.0-GA only (revision bumped each time)",
   "designatedBy": "User",
   "previousBaselineTag": "GOLDEN-BUILD-9.0.0-GA",
   "datasetManifest": "GOLDEN_DATASET.json",
-  "liveVersion": "3.3.3-LIVE",
+  "liveVersion": "4.0.0-LIVE",
   "liveLabel": "GOLDEN-LIVE BUILD",
-  "liveManifest": "releases/3.3.3-LIVE/build.json",
-  "previousLiveTag": "GOLDEN-LIVE-BUILD-2.2.2",
-  "fixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r115.7",
-  "previousFixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r113"
+  "liveManifest": "releases/4.0.0-LIVE/build.json",
+  "previousLiveTag": "GOLDEN-LIVE-BUILD-3.3.3",
+  "fixedRollbackTag": "GOLDEN-LIVE-BUILD-4.0.0-r115.43",
+  "previousFixedRollbackTag": "GOLDEN-LIVE-BUILD-3.3.3-r115.7"
 }
