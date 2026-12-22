@@ -5403,12 +5403,13 @@ html body .pl-grid tr.pl-kid .pl-kidv{font-size:12px;color:#5b6b7b}
 #executive-panel .v2-rels-opt em{margin-left:auto;font-style:normal;font-size:11px;color:#6b4e00;background:#fff4d6;border:1px solid #f0d58a;border-radius:10px;padding:0 6px}
 
 /* r115.39: the side-menu handle is easy to notice — it floats, "pulls out" like a drawer being dragged, its chevron slides, and a soft ripple rings it. Transform/opacity only; 4 cycles (~14 s, WCAG 2.2.2), stops on hover/open and with reduced motion. */
-@keyframes railPull{0%,38%,100%{transform:translate(0,0)}12%{transform:translate(9px,-4px)}22%{transform:translate(3px,3px)}30%{transform:translate(6px,0)}}
+/* r115.41 (user, 22 Dec 2026: "broken bar floating, it must be seamless"): the tab stays attached to the left edge and grows like a drawer being pulled; no translate, no detached outline */
+@keyframes railPull{0%,40%,100%{width:22px}14%{width:32px}24%{width:25px}32%{width:29px}}
 @keyframes railChevGo{0%,38%,100%{transform:translateX(0);opacity:1}14%{transform:translateX(4px);opacity:.5}24%{transform:translateX(-2px);opacity:1}}
-@keyframes railRing{0%,8%{opacity:.7;transform:scale(1)}60%,100%{opacity:0;transform:scale(1.9,1.35)}}
-html body .rail-tab{position:relative;width:22px;height:84px;animation:railPull 3.4s cubic-bezier(.4,0,.2,1) .8s 4!important;will-change:transform}
+@keyframes railRing{0%,6%{opacity:0}16%{opacity:1}60%,100%{opacity:0}}
+html body .rail-tab{position:relative;left:0;margin-left:0;flex:none;width:22px;height:84px;animation:railPull 3.4s cubic-bezier(.4,0,.2,1) .8s 4!important;transform:none}
 html body .rail-tab svg{width:16px;height:16px;animation:railChevGo 3.4s ease-in-out .8s 4}
-html body .rail-tab::after{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid rgba(27,150,255,.75);pointer-events:none;opacity:0;transform-origin:left center;animation:railRing 3.4s ease-out .8s 4 both}
+html body .rail-tab::after{content:"";position:absolute;inset:0;border-radius:inherit;border:0;box-shadow:0 0 14px 3px rgba(27,150,255,.55);pointer-events:none;opacity:0;transform:none;animation:railRing 3.4s ease-out .8s 4 both}
 html body .rail-edge:hover .rail-tab,html body .rail-edge.gone .rail-tab,html body .rail-edge:hover .rail-tab svg,html body .rail-edge:hover .rail-tab::after,html body .rail-edge.gone .rail-tab::after{animation:none!important}
 @media(prefers-reduced-motion:reduce){html body .rail-tab,html body .rail-tab svg,html body .rail-tab::after{animation:none!important}}
 /* Product Tag filter (r115.39) sits beside TEAM */

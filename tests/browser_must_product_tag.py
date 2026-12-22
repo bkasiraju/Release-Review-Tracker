@@ -142,6 +142,15 @@ try:
             check(pg.evaluate("getComputedStyle(document.querySelector('.rail-tab'),'::after').opacity") == '0', 'with the animation off the ring is hidden, not a solid outline')
         else:
             check(False, 'the side-menu handle (.rail-tab) is on the page')
+        # r115.41 (user, 22 Dec 2026: "broken bar floating, it must be seamless"): while it animates the handle stays attached to the left edge
+        fp = b.new_context(viewport={'width': 1500, 'height': 950}).new_page()
+        fp.goto(f'http://127.0.0.1:{port}/#/home'); fp.wait_for_selector('.rail-tab', timeout=20000)
+        smp = fp.evaluate("""new Promise(r=>{const t=document.querySelector('.rail-tab'),edge=()=>document.querySelector('.rail-edge').getBoundingClientRect().left,out=[];const s=performance.now();
+          (function f(){const b=t.getBoundingClientRect(),c=getComputedStyle(t),a=getComputedStyle(t,'::after');out.push([Math.round((b.left-edge())*10)/10,Math.round(b.width),c.transform,a.borderTopWidth]);performance.now()-s<4200?setTimeout(f,60):r(out);})();})""")
+        widths = sorted({w for _, w, _, _ in smp})
+        check(all(abs(l) <= 0.5 and tr == 'none' and bw == '0px' for l, _, tr, bw in smp) and widths[-1] > widths[0], f'the handle stays flush with the left edge while it pulls (it widens, never moves or shows an outline) (left {sorted({x[0] for x in smp})}, widths {widths[0]}-{widths[-1]}, {sorted({x[2] for x in smp})[:2]}, {sorted({x[3] for x in smp})})')
+        fp.screenshot(path='/tmp/r115.41-rail.png', clip={'x': 0, 'y': 0, 'width': 120, 'height': 950})
+        fp.context.close()
         rm = b.new_context(viewport={'width': 1500, 'height': 950}, reduced_motion='reduce').new_page()
         rm.goto(f'http://127.0.0.1:{port}/#/home'); rm.wait_for_function('window.Hub && Hub.teams && Hub.teams.length>=2', timeout=20000)
         check(rm.evaluate("(()=>{const t=document.querySelector('.rail-tab');return !t||getComputedStyle(t).animationName==='none';})()"), 'reduced motion: no handle animation')
