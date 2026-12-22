@@ -78,7 +78,7 @@ function tagPaint(){
   const l=$('hub-tagl'),sel=$('hub-tag');if(!l||!sel)return;
   const show=H.tagOn()&&H.tagList.length>0;l.hidden=!show;if(!show)return;
   sel.innerHTML=`<option value="">All product tags</option>`+H.tagList.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
-  sel.value=H.tagId;l.classList.toggle('on',!!H.tagId);H.customSelect(sel); /* r115.40 (user, 22 Dec 2026): same dropdown as TEAM (size, list font) */
+  sel.value=H.tagId;l.classList.toggle('on',!!H.tagId);H.customSelect(sel);{const b=l.querySelector('.cs-btn'),o=sel.options[sel.selectedIndex];if(b)b.setAttribute('aria-label','Product tag: '+(o?o.text:'All product tags'));} /* r115.40 (user, 22 Dec 2026): same dropdown as TEAM (size, list font); the button names its purpose for screen readers */
   const t=$('hub-team');if(t&&l.previousElementSibling!==t.closest('label'))t.closest('label').after(l);
 }
 H.tagPaint=tagPaint;
@@ -308,15 +308,57 @@ const initials=n=>String(n).split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,2)
 let peopleData=null;
 const peopleByGroup=new Map();/** every roster loaded so far, keyed by group: loading another team's roster must not hide this one */
 const rosterOf=g=>{if(!peopleByGroup.has(g)){try{const c=JSON.parse(localStorage.getItem('hub-people2-'+g)||'null');if(c&&c.d)peopleByGroup.set(g,c.d);}catch(_){}}return peopleByGroup.get(g)||null;};
+/** r115.40 (user, 22 Dec 2026): Team Hub roster setting. "Show all" is session-only per group (memory); the hidden list is shared (hub-roster-save, revision-checked) and changes this card only. */
+const rosterAll=new Set();
+function rosterEdit(g,d,done,from){
+  if(document.querySelector('.hub-ros-ov'))return;
+  const hid=new Set(d.hidden||[]),id15=p=>String(p.id).slice(0,15);
+  const share=(H.teams||[]).filter(t=>t&&t.Id!=='all'&&groupKey(t)===g).map(t=>t.short||t.Name);
+  const ov=document.createElement('div');ov.className='hub-ros-ov';
+  ov.innerHTML=`<div class="hub-ros-dlg" role="dialog" aria-modal="true" aria-labelledby="hub-ros-h"><h3 id="hub-ros-h">Edit roster</h3>
+    <p class="hub-ros-note">Untick people to hide them on the Team Hub card. This is shared: everyone sees the same card${share.length>1?` for ${esc(share.join(', '))}`:''}. It changes this card only: Sprints, planner, owners, capacity and slides keep the full GUS team.${d.hiddenBy?` Last saved by ${esc(d.hiddenBy)}${d.hiddenAt?` on ${esc(new Date(d.hiddenAt).toLocaleString())}`:''}.`:''}</p>
+    <div class="hub-ros-bar"><input type="search" class="hub-ros-q" placeholder="Search people" aria-label="Search people"><button type="button" class="text-button" data-ros-set="1">Show everyone</button><button type="button" class="text-button" data-ros-set="0">Hide everyone</button></div>
+    <ul class="hub-ros-list">${d.people.map(p=>`<li><label><input type="checkbox" data-ros-id="${esc(id15(p))}"${hid.has(id15(p))?'':' checked'}> <b>${esc(p.name)}</b> <small>${esc(p.role||'')}${p.lead?' · leadership':''}</small></label></li>`).join('')}</ul>
+    <p class="hub-ros-err" role="alert" hidden></p>
+    <div class="hub-ros-acts"><span class="hub-ros-n" aria-live="polite"></span><button type="button" class="button" data-ros-x>Cancel</button><button type="button" class="button primary" data-ros-ok>Save</button></div></div>`;
+  document.body.append(ov);
+  const q=ov.querySelector('.hub-ros-q'),boxes=()=>[...ov.querySelectorAll('[data-ros-id]')],n=ov.querySelector('.hub-ros-n'),err=ov.querySelector('.hub-ros-err');
+  const count=()=>{const off=boxes().filter(c=>!c.checked).length;n.textContent=`${boxes().length-off} shown · ${off} hidden`;};count();
+  const close=()=>{ov.remove();window.removeEventListener('keydown',key,true);from&&from.isConnected&&from.focus();};
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}
+    else if(e.key==='Tab'){const f=[...ov.querySelectorAll('input,button')].filter(x=>!x.disabled&&x.offsetParent),a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}}};
+  window.addEventListener('keydown',key,true); /* window capture: the Hub's document Escape handler runs first otherwise */
+  q.oninput=()=>{const s=q.value.trim().toLowerCase();ov.querySelectorAll('.hub-ros-list li').forEach(li=>{li.hidden=!!s&&!li.textContent.toLowerCase().includes(s);});};
+  ov.onchange=count;
+  ov.onclick=async e=>{const b=e.target.closest('button');if(!b){if(e.target===ov)return;return;}
+    if(b.dataset.rosSet!=null){boxes().forEach(c=>{if(!c.closest('li').hidden)c.checked=b.dataset.rosSet==='1';});count();return;}
+    if(b.hasAttribute('data-ros-x')){close();return;}
+    if(b.hasAttribute('data-ros-ok')){
+      const hidden=boxes().filter(c=>!c.checked).map(c=>c.dataset.rosId);ov.querySelectorAll('button').forEach(x=>x.disabled=true);err.hidden=true;
+      try{const r=await call('hub-roster-save',{group:g,hidden,revision:d.hiddenRev==null?null:d.hiddenRev});
+        Object.assign(d,{hidden:r.hidden,hiddenRev:r.hiddenRev,hiddenBy:r.hiddenBy,hiddenAt:r.hiddenAt});peopleByGroup.set(g,d);peopleData={g,d};peopleLoads.set(g,Promise.resolve(d)); /* the cached hub-people answer would repaint the old hidden list */
+        try{localStorage.setItem('hub-people2-'+g,JSON.stringify({d}));}catch(_){}
+        close();window.toast?.('Roster saved: '+(r.hidden.length?r.hidden.length+' hidden on the Team Hub card':'everyone shows'));done();}
+      catch(x){ov.querySelectorAll('button').forEach(y=>y.disabled=false);err.textContent='Could not save: '+x.message;err.hidden=false;}}};
+  ov.querySelector('[data-ros-id]')?.focus();
+}
 function drawPeople(el){
   const box=el.querySelector('#hub-people');if(!box)return;
   const g=groupKey(H.team);if(!g){box.hidden=true;return;}
   // r115.40 (user, 22 Dec 2026): with a Product Tag, the roster shows only people assigned work with that tag (hub-members, last 180 days) plus leadership
-  const tag=H.tag(),tagged=tag?H.members().then(ms=>new Set(ms.map(m=>String(m.id).slice(0,15))),()=>null):null;
-  const paint0=(d,ids)=>{if(!box.isConnected||groupKey(H.team)!==g||H.tag()!==tag)return;
-    const people=d&&ids?d.people.filter(p=>p.lead||ids.has(String(p.id).slice(0,15))):d&&d.people,tn=ids?H.tagName():'';
-    box.hidden=!people||!people.length&&!tn;if(box.hidden)return;
-    box.innerHTML=`<h3>${esc(H.team!==ALL&&(H.team.short||H.team.Name)?(H.team.short||H.team.Name)+' Team':d.name)}${tn?` <small class="hub-people-tag">· ${esc(tn)} · ${people.length} of ${d.people.length}</small>`:''}</h3>${people.length?'':'<p class="hub-empty">No one on this team has work items with this product tag in the last 180 days.</p>'}<ul>${people.map(p=>`<li><span class="hub-avatar" data-i="${esc(initials(p.name))}">${p.avatar?`<img src="${esc(p.avatar)}" alt="" decoding="async" ${p.alt&&p.alt!==p.avatar?`data-alt="${esc(p.alt)}"`:''} onerror="var a=this.dataset.alt;if(a){this.removeAttribute('data-alt');this.src=a;}else this.remove()">`:''}</span><b>${esc(p.name)}</b><small>${esc(p.role)}</small></li>`).join('')}</ul>`;};
+  const tag=H.tag(),tid=H.team&&H.team.Id,tagged=tag?H.members().then(ms=>new Set(ms.map(m=>String(m.id).slice(0,15))),()=>null):null;
+  const paint0=(d,ids)=>{if(!box.isConnected||groupKey(H.team)!==g||H.tag()!==tag||(H.team&&H.team.Id)!==tid)return; /* review r115.40: same group, other team */
+    // r115.40 (user, 22 Dec 2026): Edit roster hides people on this card only (shared per team group); the Product Tag filter runs after it
+    const hid=new Set((d&&d.hidden)||[]),hidden=d?d.people.filter(p=>hid.has(String(p.id).slice(0,15))):[],all=rosterAll.has(g);
+    const base=d?(all?d.people:d.people.filter(p=>!hid.has(String(p.id).slice(0,15)))):null;
+    const people=base&&ids?base.filter(p=>p.lead||H.leaderRank(p.name)>=0||ids.has(String(p.id).slice(0,15))):base,tn=ids?H.tagName():'',off=tag&&!ids; /* leaderRank: rosters cached before r115.40 have no lead flag; off: the tagged list failed, so say the filter is not applied */
+    box.hidden=!d||!d.people.length;if(box.hidden)return;
+    const ed=`<button type="button" class="hub-ros-ed" data-ros-ed aria-label="Edit roster: choose who shows on this card" title="Edit roster — choose who shows on this card (shared; display only)"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M3 14.5V17h2.5L15 7.5 12.5 5 3 14.5zM14 3.5 16.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>`;
+    const sa=hidden.length?` <button type="button" class="hub-ros-sa" data-ros-all aria-pressed="${all}">${all?`Showing all · hide ${hidden.length} again`:`${hidden.length} hidden · Show all`}</button>`:'';
+    box.innerHTML=`<h3>${esc(H.team!==ALL&&(H.team.short||H.team.Name)?(H.team.short||H.team.Name)+' Team':d.name)}${tn?` <small class="hub-people-tag">· ${esc(tn)} · ${people.length} of ${base.length}</small>`:off?' <small class="hub-people-tag">· product tag filter unavailable, showing everyone</small>':''}${sa}${ed}</h3>${people.length?'':`<p class="hub-empty">${tn?'No one shown on this card has work items with this product tag in the last 180 days.':'Everyone on this card is hidden. Use Show all or Edit roster.'}</p>`}<ul>${people.map(p=>`<li${all&&hid.has(String(p.id).slice(0,15))?' class="hub-ros-off" title="Hidden on this card (Edit roster)"':''}><span class="hub-avatar" data-i="${esc(initials(p.name))}">${p.avatar?`<img src="${esc(p.avatar)}" alt="" decoding="async" ${p.alt&&p.alt!==p.avatar?`data-alt="${esc(p.alt)}"`:''} onerror="var a=this.dataset.alt;if(a){this.removeAttribute('data-alt');this.src=a;}else this.remove()">`:''}</span><b>${esc(p.name)}</b><small>${esc(p.role)}</small></li>`).join('')}</ul>`;
+    box.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+      if(b.hasAttribute('data-ros-all')){all?rosterAll.delete(g):rosterAll.add(g);drawPeople(el);box.querySelector('[data-ros-all]')?.focus();}
+      else if(b.hasAttribute('data-ros-ed'))rosterEdit(g,d,()=>drawPeople(el),b);};};
   // with a tag, nothing paints until the tagged list is known, so the full roster never flashes; if hub-members fails, the full roster shows
   const paint=d=>tagged?tagged.then(ids=>paint0(d,ids)):paint0(d,null);
   if(!peopleData||peopleData.g!==g){try{const c=JSON.parse(localStorage.getItem('hub-people2-'+g)||'null');if(c&&c.d)peopleData={g,d:c.d};}catch(_){}}
@@ -589,7 +631,7 @@ function loadOrbit(){
     el.className='ri-av';el.innerHTML=`<b><i>${esc(initials(p.name))}</i></b>`;
     if(p.avatar){const im=new Image();im.decoding='async';im.alt='';im.onload=()=>{const b=el.firstChild;if(b){im.className='ri-img';b.appendChild(im);requestAnimationFrame(()=>im.classList.add('in'));}};im.src=p.avatar;}});};
   let used=0;
-  const add=d=>{if(!d||!d.people)return;d.people.forEach(p=>{if(p.name&&H.leaderRank(p.name)<0&&!seen.has(p.name)){seen.set(p.name,p);if(used<N)fill(used++,p);}});};
+  const add=d=>{if(!d||!d.people)return;const hid=new Set(d.hidden||[]);d.people.forEach(p=>{if(p.name&&H.leaderRank(p.name)<0&&!hid.has(String(p.id).slice(0,15))&&!seen.has(p.name)){ /* r115.40: people hidden by Edit roster stay off the photo strip */seen.set(p.name,p);if(used<N)fill(used++,p);}});};
   const groups=GROUPS();
   // remember the strip so the next load can paint it (with its images already fetching) before any script runs
   const save=()=>{const l=[...seen.values()].filter(p=>p.avatar).slice(0,N).map(p=>({n:p.name,a:p.avatar}));if(l.length)try{localStorage.setItem('hub-boot-strip',JSON.stringify(l));}catch(_){}};

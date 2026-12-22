@@ -13,6 +13,7 @@ def check(ok, what):
     if not ok: fails.append(what)
 TAGS = [{'id': 'a1Bxx0000000001AAA', 'name': 'Kafka'}, {'id': 'a1Bxx0000000002AAA', 'name': 'Pulsar'}]
 LIVE = {'tags': TAGS}
+ROSTER = {'hidden': [], 'hiddenRev': None, 'hiddenBy': '', 'hiddenAt': ''}
 SPRINTS = [{'Id': 'a0Sxx0000000001AAA', 'Name': '2026.12a'}, {'Id': 'a0Sxx0000000002AAA', 'Name': '2026.11b'}]  # what hub-tags answers; the inactive-tag check swaps it
 with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
 srv = subprocess.Popen(['node', 'server.js', '--fixture'], cwd=ROOT, env={**os.environ, 'PORT': str(port)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -32,7 +33,10 @@ try:
             if d.get('action') == 'hub-people':  # r115.40 (user, 22 Dec 2026): the Team Hub roster follows the tag; leadership stays
                 return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'name': 'T', 'people': [
                     {'id': '005xx0000000001AAA', 'name': 'Tagged Engineer', 'role': 'SMTS'}, {'id': '005xx0000000002AAA', 'name': 'Other Engineer', 'role': 'MTS'},
-                    {'id': '005xx0000000003AAA', 'name': 'Team Leader', 'role': 'Director', 'lead': True}]}}))
+                    {'id': '005xx0000000003AAA', 'name': 'Team Leader', 'role': 'Director', 'lead': True}], **ROSTER}}))
+            if d.get('action') == 'hub-roster-save':  # r115.40 roster setting: shared hidden list, revision-checked
+                ROSTER.update({'hidden': d.get('hidden', []), 'hiddenRev': 'rev-2', 'hiddenBy': 'Test User', 'hiddenAt': '2026-12-22T10:00:00Z'})
+                return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': ROSTER}))
             if d.get('action') == 'hub-members' and d.get('tagId'):
                 return r.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'payload': {'members': [{'id': '005xx0000000001AAA', 'name': 'Tagged Engineer'}]}}))
             r.continue_()
@@ -47,6 +51,11 @@ try:
         box = "(s)=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect(),c=getComputedStyle(e);return [r.x,Math.round(r.height),c.fontSize,c.fontWeight]}"
         tm, tg, ob = pg.evaluate(box, '.topbar-right .hub-team .cs-btn'), pg.evaluate(box, '.topbar-right .hub-tagl .cs-btn'), pg.evaluate(box, '.topbar-right .tm-open')
         check(bool(tm and tg) and tm[0] < tg[0] and (not ob or tg[0] < ob[0]) and tm[1:] == tg[1:], f'PRODUCT TAG shows after TEAM, before Onboard Team, same height and font as TEAM ({tm}, {tg}, {ob and ob[0]})')
+        # review r115.40: the custom button and menu people actually click; the button names its purpose
+        sent.clear(); pg.click('.hub-tagl .cs-btn'); pg.click('.hub-tagl .cs-menu li[data-i="2"]'); pg.wait_for_timeout(800)
+        al = pg.get_attribute('.hub-tagl .cs-btn', 'aria-label')
+        check(pg.input_value('#hub-tag') == TAGS[1]['id'] and any(d.get('action') == 'hub-home' and d.get('tagId') == TAGS[1]['id'] for d in sent) and al == 'Product tag: Pulsar', f'picking a tag in the custom dropdown applies it and the button says "Product tag: …" ({al})')
+        pg.select_option('#hub-tag', ''); pg.wait_for_timeout(600)
         sent.clear(); pg.select_option('#hub-tag', TAGS[0]['id']); pg.wait_for_timeout(800)
         home = [d for d in sent if d.get('action') == 'hub-home']
         check(home and all(d.get('tagId') == TAGS[0]['id'] for d in home), f'picking a tag reloads Team Hub with tagId ({[d.get("tagId") for d in home]})')
@@ -59,6 +68,29 @@ try:
             pg.select_option('#hub-tag', ''); pg.wait_for_timeout(800)
             got = pg.evaluate(roster)
             check(len(got) == 3, f'All product tags shows the whole roster again ({got})')
+            pg.select_option('#hub-tag', TAGS[0]['id']); pg.wait_for_timeout(800)
+            # r115.40 (user, 22 Dec 2026): Edit roster hides people on the Team Hub card only; the tag filter runs after it
+            pg.click('#hub-people [data-ros-ed]'); pg.wait_for_selector('.hub-ros-ov', timeout=5000)
+            n = pg.evaluate("document.querySelectorAll('.hub-ros-ov [data-ros-id]:checked').length")
+            check(n == 3 and pg.evaluate("document.activeElement&&document.activeElement.matches('.hub-ros-ov [data-ros-id]')"), f'Edit roster lists everyone ticked and takes focus ({n})')
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+            check(pg.is_hidden('.hub-ros-ov') if pg.query_selector('.hub-ros-ov') else True, 'Escape closes Edit roster without saving')
+            sent.clear(); pg.click('#hub-people [data-ros-ed]'); pg.wait_for_selector('.hub-ros-ov')
+            pg.uncheck('.hub-ros-ov [data-ros-id="005xx0000000001"]'); pg.click('.hub-ros-ov [data-ros-ok]'); pg.wait_for_timeout(800)
+            sv = [d for d in sent if d.get('action') == 'hub-roster-save']
+            check(len(sv) == 1 and sv[0].get('hidden') == ['005xx0000000001'] and 'revision' in sv[0] and sv[0].get('revision') is None and sv[0].get('group'), f'Save sends the hidden ids with the revision ({sv})')
+            got = pg.evaluate(roster); h3 = pg.evaluate("document.querySelector('#hub-people h3').textContent")
+            check(got == ['Team Leader'] and '1 of 2' in h3 and '1 hidden' in h3, f'a hidden person leaves the card before the tag filter; N of M counts the shown people ({got}, {h3!r})')
+            pg.click('#hub-people [data-ros-all]'); pg.wait_for_timeout(500)
+            got = pg.evaluate(roster); off = pg.evaluate("[...document.querySelectorAll('#hub-people li.hub-ros-off b')].map(b=>b.textContent)")
+            check(got == ['Tagged Engineer', 'Team Leader'] and off == ['Tagged Engineer'], f'Show all brings hidden people back, dimmed ({got}, {off})')
+            pg.click('#hub-people [data-ros-all]'); pg.wait_for_timeout(300)
+            pg.select_option('#hub-tag', ''); pg.wait_for_timeout(800)
+            got = pg.evaluate(roster)
+            check(got == ['Other Engineer', 'Team Leader'], f'with All product tags the hidden person stays off the card ({got})')
+            check(not pg.evaluate("Object.keys(localStorage).some(k=>/ros|showall/i.test(k))"), 'Show all is session-only: nothing new in localStorage')
+            pg.click('#hub-people [data-ros-ed]'); pg.wait_for_selector('.hub-ros-ov'); pg.click('.hub-ros-ov [data-ros-set="1"]'); pg.click('.hub-ros-ov [data-ros-ok]'); pg.wait_for_timeout(800)
+            check(len(pg.evaluate(roster)) == 3 and ROSTER['hidden'] == [], 'Show everyone and Save clears the setting')
             pg.select_option('#hub-tag', TAGS[0]['id']); pg.wait_for_timeout(800)
         else:
             check(False, 'the fixture team has a Team Hub roster (#hub-people with a group key)')

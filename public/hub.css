@@ -5428,3 +5428,23 @@ html body .hub-tagl .cs-btn{font-size:13px!important;font-weight:500!important;h
 html body .hub-tagl .cs-btn span{font-size:inherit;font-weight:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html body .hub-tagl .cs-menu{max-height:320px;overflow:auto}
 html body .hub-tagl.on .cs-btn{border-color:#1b96ff;box-shadow:0 0 0 2px rgba(27,150,255,.2)}
+/* r115.40 (user, 22 Dec 2026): Team Hub roster setting (display only) */
+.hub-people h3{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.hub-people h3 .hub-ros-ed{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid var(--line,#d8dde6);border-radius:6px;background:#fff;color:var(--muted,#5a6472);cursor:pointer}
+.hub-people h3 .hub-ros-ed:hover,.hub-people h3 .hub-ros-ed:focus-visible{color:#0b5cab;border-color:#1b96ff}
+.hub-people h3 .hub-ros-sa{font:500 12px/1 inherit;padding:5px 9px;border:1px solid var(--line,#d8dde6);border-radius:999px;background:#f3f6fa;color:#0b5cab;cursor:pointer}
+.hub-people li.hub-ros-off{opacity:.5}
+.hub-ros-ov{position:fixed;inset:0;z-index:10050;background:rgba(8,20,40,.45);display:flex;align-items:center;justify-content:center}
+.hub-ros-dlg{background:#fff;border-radius:10px;width:min(560px,94vw);max-height:86vh;display:flex;flex-direction:column;padding:18px 20px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.hub-ros-dlg h3{margin:0 0 6px;font-size:17px}
+.hub-ros-note{font-size:13px;color:var(--muted,#5a6472);margin:0 0 10px}
+.hub-ros-bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.hub-ros-q{flex:1;height:32px;padding:0 10px;border:1px solid var(--line,#d8dde6);border-radius:6px;font-size:13px}
+.hub-ros-list{list-style:none;margin:0;padding:0;overflow:auto;flex:1;border:1px solid var(--line,#e5e9f0);border-radius:6px}
+.hub-ros-list li{padding:6px 10px;border-bottom:1px solid #f0f2f5;font-size:13px}
+.hub-ros-list li[hidden]{display:none}
+.hub-ros-list label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.hub-ros-list small{color:var(--muted,#5a6472)}
+.hub-ros-err{color:#ba0517;font-size:13px;margin:8px 0 0}
+.hub-ros-acts{display:flex;align-items:center;gap:8px;margin-top:12px}
+.hub-ros-n{margin-right:auto;font-size:12px;color:var(--muted,#5a6472)}

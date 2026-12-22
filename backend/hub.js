@@ -375,7 +375,25 @@ async function getPeople(sf, slack, group, store) {
   // lead: true for leadership, so a Product Tag filter on Team Hub keeps them (r115.40)
   people.push(...list.map((u, i) => ({ id: u.Id, name: u.Name, role: u.Title || '', avatar: av[i] || null, alt: null, ...(leaderRank(u.Id) >= 0 || lead.includes(u.Id) ? { lead: true } : {}) })));
   if (store && Object.keys(fresh).length) { try { await within(store.put('settings', 'avatars', { map: { ...saved, ...fresh } }, rev), 1500); } catch (_) { /* a concurrent save will cover it next time */ } }
-  return { name, people };
+  let ro = null; try { ro = store ? await within(store.get('settings', rosterKey(group)), 2000) : null; } catch (_) { /* the roster setting is optional: show everyone */ } // r115.40: people hidden on the Team Hub card (display only)
+  return { name, people, ...rosterOut(ro) };
+}
+
+// ── Team Hub roster setting (r115.40, user 22 Dec 2026): hide people on the Team Hub card only. Shared per team group, ids only (no names),
+// revision-checked. Never used for members, capacity, owners, Sprints or slides: those keep the full GUS lists.
+const ROSTER_MAX = 300, UID = /^005[a-zA-Z0-9]{12}([a-zA-Z0-9]{3})?$/;
+const rosterKey = group => { const g = String(group || ''); if (!/^[a-zA-Z0-9_-]{1,40}$/.test(g) || !groupOf(g)) throw new Error('Unknown team group.'); return 'roster-' + g.toLowerCase(); };
+const rosterOut = r => ({ hidden: (r && r.roster && Array.isArray(r.roster.hidden) ? r.roster.hidden : []).filter(i => UID.test(i)), hiddenRev: r ? r.revision : null, hiddenBy: (r && r.roster && r.roster.by) || '', hiddenAt: (r && r.roster && r.roster.at) || '' });
+async function rosterSave(store, b, by) {
+  const key = rosterKey(b.group);
+  if (!Array.isArray(b.hidden) || b.hidden.length > ROSTER_MAX) throw new Error(`Send up to ${ROSTER_MAX} people.`);
+  const hidden = [...new Set(b.hidden.map(i => String(i || '').trim()).map(i => i.slice(0, 15)))].filter(i => UID.test(i));
+  if (hidden.length !== new Set(b.hidden.map(i => String(i || '').trim().slice(0, 15))).size) throw new Error('Invalid user id.');
+  const cur = await store.get('settings', key);
+  if ((cur ? cur.revision : null) !== (b.revision == null ? null : b.revision)) throw new Error('The roster was changed in another window. Reload and try again.');
+  const roster = { hidden, by: String(by || '').slice(0, 120), at: new Date().toISOString() };
+  const saved = await store.put('settings', key, { id: key, roster }, cur ? cur.revision : null);
+  return rosterOut({ roster, revision: saved.revision });
 }
 
 // ── Test failures (Patch = scheduled for a patch build such as 264.5; Main = everything else) ──
@@ -420,4 +438,4 @@ async function getPicklists(sf) {
   return lists;
 }
 
-module.exports = { getTags, tagId, tagAnd, getBugTrend, getBugTrendItems, getTests, getPeople, getSla, getChampion, saveChampion, getTeams, getMembers, getBugs, getTds, getHome, getRotation, saveRotation, updateGus, getPicklists, requireTeam, patchRecord, WRITABLE, __test: { avatarCache, computeBugTrend, cleanRota, updateOne, computeSla } };
+module.exports = { rosterSave, getTags, tagId, tagAnd, getBugTrend, getBugTrendItems, getTests, getPeople, getSla, getChampion, saveChampion, getTeams, getMembers, getBugs, getTds, getHome, getRotation, saveRotation, updateGus, getPicklists, requireTeam, patchRecord, WRITABLE, __test: { rosterKey, avatarCache, computeBugTrend, cleanRota, updateOne, computeSla } };
