@@ -1993,6 +1993,171 @@
      "rows": 0
     }
    ]
+  },
+  {
+   "date": "2026-12-28",
+   "capturedAt": "2026-12-28T01:41:01.359Z",
+   "file": "plan-backups/2026-12-28.enc",
+   "sha256": "4e43165c439bbe230b7b1827cd6716cd89b931ed36fe634ddc5c1757683f60b3",
+   "fp": "87611f9f03f160fb6de14296b1b5b256de3250f724edb5a1aaa6d7e3cdb18f28",
+   "teams": [
+    {
+     "teamId": "a00EE00001ebcOcYAI",
+     "captured": true,
+     "epics": 23,
+     "rows": 475
+    },
+    {
+     "teamId": "a00EE00001SRzBtYAL",
+     "captured": true,
+     "epics": 8,
+     "rows": 86
+    },
+    {
+     "teamId": "a00EE000013VifPYAS",
+     "captured": true,
+     "epics": 16,
+     "rows": 26
+    },
+    {
+     "teamId": "a00EE00001jgupnYAA",
+     "captured": true,
+     "epics": 15,
+     "rows": 49
+    },
+    {
+     "teamId": "a00B0000003Wg3uIAC",
+     "captured": true,
+     "epics": 21,
+     "rows": 98
+    },
+    {
+     "teamId": "a00B0000000w2ksIAA",
+     "captured": true,
+     "epics": 12,
+     "rows": 72
+    },
+    {
+     "teamId": "a00B0000000ynQFIAY",
+     "captured": true,
+     "epics": 39,
+     "rows": 212
+    },
+    {
+     "teamId": "a00EE000019Q6liYAC",
+     "captured": true,
+     "epics": 0,
+     "rows": 0
+    },
+    {
+     "teamId": "a00EE00001aVpNaYAK",
+     "captured": true,
+     "epics": 13,
+     "rows": 227
+    },
+    {
+     "teamId": "a00EE00001l1tZxYAI",
+     "captured": true,
+     "epics": 22,
+     "rows": 139
+    },
+    {
+     "teamId": "a00EE00001bjV1sYAE",
+     "captured": true,
+     "epics": 6,
+     "rows": 41
+    },
+    {
+     "teamId": "a00EE00001kzY6eYAE",
+     "captured": true,
+     "epics": 39,
+     "rows": 309
+    },
+    {
+     "teamId": "a00EE00001wBJ2PYAW",
+     "captured": true,
+     "epics": 10,
+     "rows": 29
+    },
+    {
+     "teamId": "a00EE00000FDnogYAD",
+     "captured": true,
+     "epics": 51,
+     "rows": 624
+    },
+    {
+     "teamId": "a00EE00000FDbynYAD",
+     "captured": true,
+     "epics": 49,
+     "rows": 41
+    },
+    {
+     "teamId": "a00EE00001IJPZVYA5",
+     "captured": true,
+     "epics": 25,
+     "rows": 119
+    },
+    {
+     "teamId": "a00B0000000w4ZhIAI",
+     "captured": true,
+     "epics": 32,
+     "rows": 158
+    },
+    {
+     "teamId": "a00EE00001aouTKYAY",
+     "captured": true,
+     "epics": 19,
+     "rows": 75
+    },
+    {
+     "teamId": "a00B000000BVI0tIAH",
+     "captured": true,
+     "epics": 0,
+     "rows": 0
+    },
+    {
+     "teamId": "a00B000000EPiXiIAL",
+     "captured": true,
+     "epics": 9,
+     "rows": 73
+    },
+    {
+     "teamId": "a00EE000004IoTtYAK",
+     "captured": true,
+     "epics": 24,
+     "rows": 1
+    },
+    {
+     "teamId": "a00EE000024QbbhYAC",
+     "captured": true,
+     "epics": 0,
+     "rows": 0
+    },
+    {
+     "teamId": "a00EE00001cZM2VYAW",
+     "captured": true,
+     "epics": 0,
+     "rows": 0
+    },
+    {
+     "teamId": "a00EE00001w1i6qYAA",
+     "captured": true,
+     "epics": 12,
+     "rows": 63
+    },
+    {
+     "teamId": "a00EE00001w1hh0YAA",
+     "captured": true,
+     "epics": 19,
+     "rows": 85
+    },
+    {
+     "teamId": "a00B000000CPZihIAH",
+     "captured": true,
+     "epics": 9,
+     "rows": 0
+    }
+   ]
   }
  ]
 }
