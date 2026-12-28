@@ -1390,9 +1390,11 @@ function refreshFromGus(btn,auto){if(pulling)return pulling; // a second pull wh
   setGs('run');pulling=(async()=>{try{if(P.plan&&dedupeWs(P.plan))queueSave();P.pullFailed=0;await gusFlushBeforePull();await refreshFromGusRun(btn,auto);if(P.plan&&dedupeWs(P.plan)){queueSave();draw();}setGs(P.pullFailed?'err':'ok');}catch(e){setGs('err');throw e;}finally{pulling=null;}})();return pulling;}
 /** What Pull from GUS can sync, per entity. `on` marks the critical fields proposed by default; the rest are offered but unticked. */
 const SYNC_DEF={
-  p:{label:'Project',fields:[['pname','Title',1],['pmethod','V2MOM method',1],['pprog','Program',1],['pmove','Move into this team’s program (edits GUS)',1],['plink','Link an unlinked project to its GUS project',1]]},
-  e:{label:'Epic',fields:[['name','Name',1],['project','Project',1],['release','Planned release',1],['eowner','Owner (development lead)',1],...Object.keys(ROLES).map(k=>['erole_'+k,ROLES[k],1]),['epri','Priority',1],['esmart','SMART goal',0],['edesc','Description',0],['edoc','Technical document link',1],['etheme','Theme',1]]},
-  w:{label:'Workstreams (user stories)',fields:[['wname','Name',1],['wdays','Days / points',1],['wown','Owner',1],['wnew','New or linked workstreams',1],['wstat','Status',0]]}};
+  /* 4th item: 2 = an edit made on the dashboard is also sent to GUS (two-way); 1 = GUS to dashboard only; 0 = dashboard to GUS only (edits GUS). Shown beside each option. */
+  p:{label:'Project',fields:[['pname','Title',1,1],['pmethod','V2MOM method',1,1],['pprog','Program',1,1],['pmove','Move into this team’s program',1,0],['plink','Link an unlinked project to its GUS project',1,1]]},
+  e:{label:'Epic',fields:[['name','Name',1,2],['project','Project',1,2],['release','Planned release',1,2],['eowner','Owner (development lead)',1,2],...Object.keys(ROLES).map(k=>['erole_'+k,ROLES[k],1,2]),['epri','Priority',1,2],['esmart','SMART goal',0,2],['edesc','Description',0,2],['edoc','Technical document link',1,2],['etheme','Theme',1,1]]},
+  w:{label:'Workstreams (user stories)',fields:[['wname','Name',1,2],['wdays','Days / points',1,2],['wown','Owner',1,2],['wnew','New or linked workstreams',1,1],['wstat','Status',0,1]]}};
+const SYNC_DIR={2:['both ways','Changes made on the dashboard are also sent to GUS, and changes made in GUS are pulled to the dashboard.'],1:['1-way, from GUS','Changes made in GUS are pulled to the dashboard. The dashboard never writes this field to GUS.'],0:['1-way, to GUS','Sent from the dashboard to GUS only when you tick it.']};
 /** Identity fields that the dashboard already mirrors with GUS (edits go to GUS): a difference at first sight is a GUS change, so it is pulled. Other fields start from a quiet baseline. */
 const IDENT=new Set(['pname','pmethod','name','project','release']);
 // A linked project's title is read-only on the dashboard (renamed in GUS only), so GUS always wins; a stale baseline must never hide a rename.
@@ -1447,7 +1449,7 @@ async function pullEntry(btn){
   };
 }
 function syncFieldsDialog(btn){
-  const cur=syncSet(),sec=(k,open)=>{const d=SYNC_DEF[k];const rows=d.fields.map(([f,l])=>`<label class="pgs-f"><input type="checkbox" data-sf="${k}:${f}"${cur.has(f)?' checked':''}><span>${esc(l)}</span></label>`).join('');
+  const cur=syncSet(),sec=(k,open)=>{const d=SYNC_DEF[k];const rows=d.fields.map(([f,l,,dr])=>{const [dt,dh]=SYNC_DIR[dr]||SYNC_DIR[1];return `<label class="pgs-f" title="${esc(dh)}"><input type="checkbox" data-sf="${k}:${f}"${cur.has(f)?' checked':''}><span>${esc(l)} <small class="pgs-d">(${dt})</small></span></label>`;}).join('');
     return k==='w'?`<details class="pgs-sec"${open?' open':''}><summary>${esc(d.label)} <small>(collapsed — expand to choose)</small></summary><div class="pgs-grid">${rows}</div></details>`:`<div class="pgs-sec"><h4>${esc(d.label)}</h4><div class="pgs-grid">${rows}</div></div>`;};
   const el=openModal('Pull from GUS — what to sync',`<p class="note">Only items already on the dashboard are checked, and only fields that changed in GUS are brought over. Critical fields are proposed; tick more if needed.</p>${sec('p')}${sec('e')}${sec('w')}<div class="nd-actions"><button type="button" class="button" data-close>Cancel</button><button type="button" class="button primary" data-sfgo>Continue</button></div>`,btn);
   el.querySelector('[data-sfgo]').onclick=()=>{const o={p:[],e:[],w:[]};el.querySelectorAll('[data-sf]:checked').forEach(x=>{const [k,f]=x.dataset.sf.split(':');o[k].push(f);});
