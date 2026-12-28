@@ -1391,12 +1391,14 @@ function refreshFromGus(btn,auto){if(pulling)return pulling; // a second pull wh
 /** What Pull from GUS can sync, per entity. `on` marks the critical fields proposed by default; the rest are offered but unticked. */
 const SYNC_DEF={
   p:{label:'Project',fields:[['pname','Title',1],['pmethod','V2MOM method',1],['pprog','Program',1],['pmove','Move into this team’s program (edits GUS)',1],['plink','Link an unlinked project to its GUS project',1]]},
-  e:{label:'Epic',fields:[['name','Name',1],['project','Project',1],['release','Planned release',1],['eowner','Owner (development lead)',1],...Object.keys(ROLES).map(k=>['erole_'+k,ROLES[k],1]),['epri','Priority',1],['esmart','SMART goal',0],['edesc','Description',0],['edoc','Technical document link',1]]},
+  e:{label:'Epic',fields:[['name','Name',1],['project','Project',1],['release','Planned release',1],['eowner','Owner (development lead)',1],...Object.keys(ROLES).map(k=>['erole_'+k,ROLES[k],1]),['epri','Priority',1],['esmart','SMART goal',0],['edesc','Description',0],['edoc','Technical document link',1],['etheme','Theme',1]]},
   w:{label:'Workstreams (user stories)',fields:[['wname','Name',1],['wdays','Days / points',1],['wown','Owner',1],['wnew','New or linked workstreams',1],['wstat','Status',0]]}};
 /** Identity fields that the dashboard already mirrors with GUS (edits go to GUS): a difference at first sight is a GUS change, so it is pulled. Other fields start from a quiet baseline. */
 const IDENT=new Set(['pname','pmethod','name','project','release']);
 // A linked project's title is read-only on the dashboard (renamed in GUS only), so GUS always wins; a stale baseline must never hide a rename.
 const GUS_OWNED=new Set(['pname']);
+/** Epic themes compare as a set: case, order and ',' or ';' separators do not matter. GUS may hold several; the dashboard keeps them as one text joined with ', '. */
+const thKey=v=>String(Array.isArray(v)?v.join(','):v||'').split(/[,;]/).map(x=>x.trim().toLowerCase()).filter(Boolean).sort().join('|');
 const SYNC_ALIAS={wnews:'wnew',wlink:'wnew',wmove:'wnew',wgone:'wnew'};
 const syncSet=()=>{const saved=P.plan&&P.plan.syncFields,out=new Set();for(const k of Object.keys(SYNC_DEF))for(const [f,,on] of SYNC_DEF[k].fields)if(saved?(saved[k]||[]).includes(f):on)out.add(f);return out;};
 /** Pull from GUS: first offers every GUS epic tagged to the planned release (any team, any program) that is not on the dashboard yet, as a tick list (all ticked); then the usual diff of what is already on the dashboard. */
@@ -1432,7 +1434,7 @@ async function pullEntry(btn){
       // Epics with no project in GUS share one holding project (no name, so nothing is created in GUS for it); move each epic to a real project afterwards
       if(!pr){pr=g.projectId?{id:uid('p'),name:g.projectName||'GUS project',short:shortProj(g.projectName||''),theme:'',gusId:g.projectId,method:g.method||'',programId:g.programId||'',programName:g.programName||''}:{id:uid('p'),name:'',short:'No project yet',theme:'',gusId:'',method:'',programId:'',programName:''};pl.projects.push(pr);}
       const e=newEpic(pr.id);e.name=g.name;e.gusId=g.id;e.imported=true;e.foreign=!!(g.teamId&&k15(g.teamId)!==k15(H.team.Id));e.releaseId=g.releaseId;e.releaseName=g.releaseName;e.line='ABL';e.priority=g.priority!=null?g.priority:0;
-      e.owners=g.leadId?[g.leadId]:[];e.ownerNames=g.leadId?[g.leadName]:[];e.roles=g.roles||{};e.theme=e.theme||'';
+      e.owners=g.leadId?[g.leadId]:[];e.ownerNames=g.leadId?[g.leadName]:[];e.roles=g.roles||{};e.theme=Array.isArray(g.themes)?g.themes.join(', ').slice(0,200):(e.theme||'');
       let stories=[];try{stories=((await call('plan-epic-stories',{teamId:H.team.Id,epicId:g.id})).stories)||[];}catch(_){}
       if(stories.length)e.workstreams=stories.map(x=>{const m=P.members.find(u=>k15(u.id)===k15(x.assigneeId));return wsBase({id:uid('w'),name:x.name,priority:e.priority,engId:m?m.id:'',engName:m?m.name:x.assigneeName,engIds:m?[m.id]:[],engNames:m?[m.name]:(x.assigneeName?[x.assigneeName]:[]),days:x.days,sprint:'',line:e.line,storyId:x.id,storyNo:x.no});});
       else{noStories++;e.workstreams=g.points>0?[{id:uid('w'),name:'Planned in GUS',priority:e.priority,engId:'',engName:'',engIds:[],engNames:[],days:g.points,sprint:'',line:e.line}]:[];}
@@ -1441,7 +1443,7 @@ async function pullEntry(btn){
     try{await Promise.all([0,1].map(async()=>{while(i<chosen.length)await one(chosen[i++]);}));}
     catch(x){err.textContent=String(x&&x.message||x)+` ${done} imported before the error.`;err.hidden=false;if(!done){go.disabled=false;return;}}
     closeModal();if(!P.gsnap)snapGus();pl.epics.forEach(e=>{if(e.gusId)P.gsnap.set(e.gusId,JSON.stringify(gusSnap(e)));});
-    draw();queueSave();window.toast?.(`Imported ${done} epic${done===1?'':'s'} and their projects from GUS.${noStories?` ${noStories} had no user stories yet.`:''} Fill in the theme for each epic before Save to GUS.`,false);
+    draw();queueSave();window.toast?.(`Imported ${done} epic${done===1?'':'s'} and their projects from GUS.${noStories?` ${noStories} had no user stories yet.`:''} Epics with no theme in GUS need one before Save to GUS.`,false);
   };
 }
 function syncFieldsDialog(btn){
@@ -1509,6 +1511,8 @@ async function refreshFromGusRun0(btn,auto,dry){
      const txt=h=>{const d=document.createElement('div');d.innerHTML=String(h||'');return (d.textContent||'').replace(/\s+/g,' ').trim();};
      if(e.description&&txt(e.description)!==txt(g.descriptionHtml))ch.push({e,who,f:'edesc',label:'Description',from:txt(e.description).slice(0,120)||'—',to:txt(g.descriptionHtml).slice(0,120)||'—',g});
      {const gd=docOk(g.docUrl)?String(g.docUrl).trim():'',dd=docOk(e.doc)?String(e.doc).trim():'';if(gd&&gd!==dd)ch.push({e,who,f:'edoc',label:'Technical document link',from:dd||'—',to:gd||'—',g});else if(!gd&&dd&&g.docUrl!==undefined&&!(docPend||(docPend=cadPending())).has(e.id)){let sn={};try{sn=JSON.parse((P.gsnap&&P.gsnap.get(e.gusId))||'{}');}catch(_){}if((e.gf&&e.gf.bdoc===dd)||sn.doc===dd)ch.push({e,who,f:'edoc',docGone:true,unsure:true,label:'Technical document link removed in GUS',from:dd,to:'— (removed in GUS)',g});}} /* GUS had the dashboard link (baseline or last agreed) and has none now: reported, never cleared or re-sent without a person (r115.14) */ /* the epic document link is compared like the other epic fields (r115.13) */
+     /* r115.45: the themes GUS holds on the epic. A GUS epic with no theme (or a read that failed: themes undefined) never blanks the dashboard theme. */
+     if(Array.isArray(g.themes)&&g.themes.length&&thKey(g.themes)!==thKey(e.theme))ch.push({e,who,f:'etheme',label:'Theme',from:String(e.theme||'').trim()||'—',to:g.themes.join(', '),g});
      const ph=e.workstreams.length===1&&e.workstreams[0].name==='Planned in GUS'&&!e.workstreams[0].gusId&&!e.workstreams[0].storyId?e.workstreams[0]:null;
      if(ph&&g.points>0&&Math.abs((Number(ph.days)||0)-g.points)>0.001)ch.push({e,w:ph,who,f:'wdays',label:'Epic estimate (days)',from:String(ph.days||0),to:String(g.points),gw:{days:g.points}});}
     // Imported epics: their GUS user stories are workstreams (edits sent to GUS, r115.12), compared by story.
@@ -1567,6 +1571,7 @@ async function refreshFromGusRun0(btn,auto,dry){
       else if(/^erole_/.test(c.f)){const k=c.f.slice(6),gr=(g.roles||{})[k],m=gr&&P.members.find(u=>k15(u.id)===k15(gr.id));e.roles=e.roles||{};if(gr)e.roles[k]={id:m?m.id:gr.id,name:m?m.name:gr.name};else delete e.roles[k];}
       else if(c.f==='epri')e.priority=g.priority;
       else if(c.f==='esmart')e.smartGoal=g.smartGoal||'';
+      else if(c.f==='etheme')e.theme=(g.themes||[]).join(', ').slice(0,200);
       else if(c.f==='edesc')e.description=g.descriptionHtml||'';
       else if(c.f==='edoc'){if(docOk(g.docUrl))e.doc=String(g.docUrl).trim();else if(c.docGone){e.doc='';try{const sn=JSON.parse((P.gsnap&&P.gsnap.get(e.gusId))||'null');if(sn){sn.doc='';P.gsnap.set(e.gusId,JSON.stringify(sn));}}catch(_){}}}
       else if((c.f==='wnews'||c.f==='wnew')&&gw&&gw.gusId&&e.workstreams.some(x=>k15(x.gusId)===k15(gw.gusId)||k15(x.storyId)===k15(gw.gusId))){/* already on the epic: never add a copy */}
@@ -1598,7 +1603,7 @@ async function refreshFromGusRun0(btn,auto,dry){
       B={pname:[c.p,'name',()=>c.p.name,()=>c.g.name],pmethod:[c.p,'method',()=>c.p.method,()=>c.g.method],pprog:[c.p,'program',()=>K(c.p.programId),()=>K(c.g.programId)],
          name:[c.e,'name',()=>c.e.name,()=>c.g.name],project:[c.e,'project',()=>K(gusProj(c.e)),()=>K(c.g.projectId)],release:[c.e,'release',()=>c.e.releaseId,()=>c.g.releaseId],
          eowner:[c.e,'lead',()=>K((c.e.owners||[])[0]),()=>K(c.g.leadId)],...Object.fromEntries(Object.keys(ROLES).map(k=>['erole_'+k,[c.e,'role_'+k,()=>K(((c.e.roles||{})[k]||{}).id),()=>K(((c.g.roles||{})[k]||{}).id)]])),epri:[c.e,'priority',()=>String(c.e.priority==null?'':c.e.priority),()=>String(c.g.priority)],
-         esmart:[c.e,'smart',()=>flat0(c.e.smartGoal),()=>flat0(c.g.smartGoal)],edesc:[c.e,'desc',()=>txt0(c.e.description).slice(0,300),()=>txt0(c.g.descriptionHtml).slice(0,300)],edoc:[c.e,'doc',()=>docOk(c.e.doc)?String(c.e.doc).trim():'',()=>docOk(c.g.docUrl)?String(c.g.docUrl).trim():'']};
+         esmart:[c.e,'smart',()=>flat0(c.e.smartGoal),()=>flat0(c.g.smartGoal)],edesc:[c.e,'desc',()=>txt0(c.e.description).slice(0,300),()=>txt0(c.g.descriptionHtml).slice(0,300)],edoc:[c.e,'doc',()=>docOk(c.e.doc)?String(c.e.doc).trim():'',()=>docOk(c.g.docUrl)?String(c.g.docUrl).trim():''],etheme:[c.e,'theme',()=>thKey(c.e.theme),()=>thKey(c.g.themes)]};
       if(isStory)Object.assign(B,{wname:[c.w,'name',()=>c.w.name,()=>c.gw.name],wdays:[c.w,'days',()=>String(c.w.days||0),()=>String(c.gw.days)],wown:[c.w,'owner',()=>wsFirst(c.w),()=>K(c.gw.assigneeId)],wstat:[c.w,'status',()=>c.w.status||'',()=>gStat(c.gw.status)]});
       const b=B[c.f];if(!b||(['wname','wdays','wown','wstat'].includes(c.f)&&!isStory))return null;return {base:b[0]&&b[0].gf?b[0].gf['b'+b[1]]:undefined,dash:b[2](),gus:b[3](),o:b[0],k:b[1]};};
   // A GUS value the user was shown in the Pull dialog and did not apply (unticked or Cancel) is recorded per field as gf.x<field>. The automatic pull skips it, so the
@@ -1610,7 +1615,7 @@ async function refreshFromGusRun0(btn,auto,dry){
   // Only fields whose GUS value changed since the dashboard last saw them are reported; a first sighting or an unchanged GUS value is not a GUS change.
   {const want=syncSet();ch=ch.filter(c=>want.has(SYNC_ALIAS[c.f]||c.f));}
   // A field never seen before (no baseline) that differs is still shown in the Pull dialog, unticked, so a GUS edit is never hidden; the automatic pull leaves it alone.
-  ch=ch.filter(c=>{const x=bl(c);if(x&&x.base===undefined&&!IDENT.has(c.f)&&!GUS_OWNED.has(c.f))c.unsure=true;return true;}).filter(c=>{const x=bl(c);return !x||c.docGone||GUS_OWNED.has(c.f)||x.base===undefined||x.base!==x.gus;});
+  ch=ch.filter(c=>{const x=bl(c);if(x&&x.base===undefined&&!IDENT.has(c.f)&&!GUS_OWNED.has(c.f)&&!(c.f==='etheme'&&!String(c.e.theme||'').trim()))c.unsure=true;return true;}).filter(c=>{const x=bl(c);return !x||c.docGone||GUS_OWNED.has(c.f)||x.base===undefined||x.base!==x.gus;});
   if(dry)return ch.length; // Save to GUS asks only how many differences remain (nothing is applied or sent)
   // A linked workstream whose owner differs from GUS and that has no baseline: the dashboard owner is sent to GUS when there is evidence it is the newer edit (this browser edited it, or GUS still holds the generic team user). Otherwise the row is listed, unticked.
   const tuOwn=c=>c.f==='wown'&&c.w&&c.w.gusId&&c.gw&&!!wsEngs(c.w)[0]&&/team user\s*$/i.test(c.gw.assigneeName||'');/* GUS still holds the generic team user and the dashboard names a real owner: the Pull dialog defaults to Dashboard → GUS even when a baseline exists, and a person confirms it (r115.11) */
@@ -1625,6 +1630,7 @@ async function refreshFromGusRun0(btn,auto,dry){
     if(c.unsure||c.docGone||dismissed(c)||c.btlTag||tuOwn(c))return 'skip';   /* tuOwn: GUS holds the team user over a real dashboard owner, so the automatic Pull leaves it to a person (the dialog defaults it to Dashboard → GUS; r115.11) */ // a BTL epic in a GUS release: a person decides (never flipped to ABL or untagged quietly)
     if(c.f==='pname'||c.f==='pmethod'||c.f==='pgf'||c.f==='egf'||c.f==='wnew'||c.f==='wlink'||c.f==='wmove'||c.f==='wgone')return 'pull';
     if(c.f==='pmove')return 'skip'; // edits GUS: only on an explicit tick
+    if(c.f==='etheme'&&!String(c.e.theme||'').trim())return 'pull'; // nothing on the dashboard to lose: fill it from GUS
     if(['plink','wnews','wnew','wlink','wmove','wgone'].includes(c.f))return 'pull';
     {const x=bl(c);if(x){if(GUS_OWNED.has(c.f))return 'pull';if(x.base===undefined)return IDENT.has(c.f)?'pull':'skip';return x.base!==x.gus&&x.base===x.dash?'pull':'skip';}}
     if(c.w&&c.w.storyId&&!c.w.gusId)return 'skip';
@@ -1639,7 +1645,7 @@ async function refreshFromGusRun0(btn,auto,dry){
   const rebase=(applied)=>{let d=false;const keepAll=new Set(),keepF=new Map();ch.forEach((c,i)=>{if(applied&&applied.has(i))return;const x=bl(c);
       if(x&&x.o){if(!keepF.has(x.o))keepF.set(x.o,new Set());keepF.get(x.o).add('b'+x.k);}else{const o=c.w||c.e||c.p;if(o)keepAll.add(o);}});
     for(const p of gp){if(keepAll.has(p))continue;const g=gprj.get(k15(p.gusId));if(g&&mirrorGf(p,gfDrop({bname:g.name||'',bmethod:g.method||'',bprogram:k15(g.programId)},keepF.get(p))))d=true;}
-    for(const e of mine){if(keepAll.has(e))continue;const g=by.get(e.gusId);if(g&&mirrorGf(e,gfDrop({bname:g.name||'',bproject:k15(g.projectId),brelease:g.releaseId||'',blead:k15(g.leadId),...Object.fromEntries(Object.keys(ROLES).map(k=>['brole_'+k,k15(((g.roles||{})[k]||{}).id)])),bpriority:String(g.priority==null?'':g.priority),bsmart:flat0(g.smartGoal),bdesc:txt0(g.descriptionHtml).slice(0,300),bdoc:docOk(g.docUrl)?String(g.docUrl).trim():''},keepF.get(e))))d=true;}
+    for(const e of mine){if(keepAll.has(e))continue;const g=by.get(e.gusId);if(g&&mirrorGf(e,gfDrop({bname:g.name||'',bproject:k15(g.projectId),brelease:g.releaseId||'',blead:k15(g.leadId),...Object.fromEntries(Object.keys(ROLES).map(k=>['brole_'+k,k15(((g.roles||{})[k]||{}).id)])),bpriority:String(g.priority==null?'':g.priority),bsmart:flat0(g.smartGoal),bdesc:txt0(g.descriptionHtml).slice(0,300),bdoc:docOk(g.docUrl)?String(g.docUrl).trim():'',...(Array.isArray(g.themes)?{btheme:thKey(g.themes)}:{})},keepF.get(e))))d=true;}
     bq.forEach(([l,st])=>{if(!keepAll.has(l)&&wb(l,st,keepF.get(l)))d=true;});
     // Applied fields drop their dismissed marker.
     if(applied)ch.forEach((c,i)=>{if(!applied.has(i))return;const x=bl(c),k=dKey(x);if(k&&x.o.gf&&k in x.o.gf){const nv=Object.assign({},x.o.gf);delete nv[k];x.o.gf=nv;d=true;}});

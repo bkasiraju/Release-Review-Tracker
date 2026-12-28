@@ -282,9 +282,23 @@ test('createWorkstream makes a parent User Story with the R<release>_<team>_Work
 });
 
 test('listEpics returns the team epics for the add-existing picker',async()=>{
-  const sf={async query(q){if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};if(/FROM PPM_Program__c/.test(q))return {records:[{Id:PROG,Name:'MQ - 268'}]};assert.match(q,new RegExp(`Team__c = '${T}'`));return {records:[{Id:'a3QEE000002pXaH2AU',Name:'E1',Project__c:'a1PEE00000PRJ0001A',Project__r:{Name:'M1',V2MOM_Method__c:'meth',Program__c:PROG,Program__r:{Name:'MQ - 268'}},Planned_Release__c:REL,Planned_Release__r:{Name:'MQ 268'},Development_Lead__c:ENG,Development_Lead__r:{Name:'Ann'},Planned_Story_Points__c:12}]};}};
+  const sf={async query(q){if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};if(/FROM PPM_Program__c/.test(q))return {records:[{Id:PROG,Name:'MQ - 268'}]};if(/FROM ADM_Epic_Theme_Assignment__c/.test(q))return {records:[{Epic__c:'a3QEE000002pXaH2AU',Theme__r:{Name:'Resilience'}},{Epic__c:'a3QEE000002pXaH2AU',Theme__r:{Name:'HRP Core'}}]};assert.match(q,new RegExp(`Team__c = '${T}'`));return {records:[{Id:'a3QEE000002pXaH2AU',Name:'E1',Project__c:'a1PEE00000PRJ0001A',Project__r:{Name:'M1',V2MOM_Method__c:'meth',Program__c:PROG,Program__r:{Name:'MQ - 268'}},Planned_Release__c:REL,Planned_Release__r:{Name:'MQ 268'},Development_Lead__c:ENG,Development_Lead__r:{Name:'Ann'},Planned_Story_Points__c:12}]};}};
   const r=await plan.listEpics(sf,T);
-  assert.deepEqual(r.epics[0],{id:'a3QEE000002pXaH2AU',name:'E1',teamId:'',teamName:'',projectId:'a1PEE00000PRJ0001A',projectName:'M1',method:'meth',programId:PROG,programName:'MQ - 268',releaseId:REL,releaseName:'MQ 268',leadId:ENG,leadName:'Ann',points:12});
+  assert.deepEqual(r.epics[0],{id:'a3QEE000002pXaH2AU',name:'E1',teamId:'',teamName:'',projectId:'a1PEE00000PRJ0001A',projectName:'M1',method:'meth',programId:PROG,programName:'MQ - 268',releaseId:REL,releaseName:'MQ 268',leadId:ENG,leadName:'Ann',points:12,themes:['Resilience','HRP Core']});
+});
+
+test('refreshEpics returns the GUS epic themes; a failed theme read leaves themes undefined (never taken as none) (r115.45)',async()=>{
+  const EP='a0XEE00000EPC0001A',EP2='a0XEE00000EPC0002A';let fail=false;
+  const sf={async query(q){
+      if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};
+      if(/FROM ADM_Epic_Theme_Assignment__c/.test(q)){if(fail)throw new Error('no access');assert.match(q,/ORDER BY Theme__r.Name/);return {records:[{Epic__c:EP,Theme__r:{Name:'HRP Core'}},{Epic__c:EP,Theme__r:{Name:'Resilience'}},{Epic__c:EP,Theme__r:{Name:'Resilience'}}]};}
+      if(/FROM ADM_Epic__c WHERE Id IN/.test(q)&&/Description__c/.test(q))return {records:[{Id:EP,Name:'E'},{Id:EP2,Name:'E2'}]};
+      return {records:[]};}};
+  const r=await plan.refreshEpics(sf,T,[EP,EP2]);
+  assert.deepEqual(r.epics.find(e=>e.id===EP).themes,['HRP Core','Resilience']);
+  assert.deepEqual(r.epics.find(e=>e.id===EP2).themes,[]);
+  fail=true;const r2=await plan.refreshEpics(sf,T,[EP,EP2]);assert.equal(r2.epics[0].themes,undefined);
+  assert.equal(plan.cleanPlan({projects:[],epics:[{id:'e1',name:'E',theme:'A, '.repeat(40)}]}).epics[0].theme.length>80,true);
 });
 test('listEpics hides only names starting with two underscores (the _ must be escaped in SOQL LIKE)',async()=>{
   let epicQ='';const sf={async query(q){if(/FROM ADM_Scrum_Team__c/.test(q))return {records:[{Name:'Message Queue'}]};if(/FROM PPM_Program__c/.test(q))return {records:[]};if(/NOT Name LIKE/.test(q))epicQ=q;return {records:[]};}};

@@ -119,7 +119,7 @@ async function liveInSync(sf, plan, includeBtl) {
 }
 
 /** GUS-sourced read-only field values kept beside a linked project/epic/workstream (key -> plain text, as GUS stores them) so Pull from GUS can compare them. */
-const cleanGf = g => Object.fromEntries(Object.entries(g && typeof g === 'object' ? g : {}).filter(([k]) => /^[a-zA-Z]{1,24}$/.test(k)).slice(0, 28).map(([k, v]) => [k, text(v == null ? '' : v, 600)]));
+const cleanGf = g => Object.fromEntries(Object.entries(g && typeof g === 'object' ? g : {}).filter(([k]) => /^[a-zA-Z]{1,24}$/.test(k)).slice(0, 40).map(([k, v]) => [k, text(v == null ? '' : v, 600)]));
 const STATUS = ['Planned', 'In Progress', 'Completed', 'On Hold'];
 function cleanRow(s, j) {
   s = s && typeof s === 'object' ? s : {};
@@ -136,7 +136,7 @@ function cleanPlan(input) {
   const epics = (Array.isArray(p.epics) ? p.epics : []).slice(0, MAX.epics).map((x, i) => ({
     id: lid(x.id, i, 'e'), projectId: lid(x.projectId, 0, ''), name: text(x.name, 255), line: x.line === 'ABL' ? 'ABL' : 'BTL',
     priority: Number.isFinite(Number(x.priority)) && x.priority !== '' && x.priority != null ? Math.min(Math.max(Math.round(Number(x.priority)), 0), 9999) : null,
-    theme: text(x.theme, 80), hrp: text(x.hrp, 80), v2mom: text(x.v2mom, 80), estimate: days(x.estimate), status: STATUS.includes(x.status) ? x.status : '', doc: /^https?:\/\//i.test(String(x.doc || '')) ? text(x.doc, 300) : '', smartGoal: goalText(text(x.smartGoal, 2000)), description: richHtml(x.description), outcome: text(x.outcome, 500).replace(/\s+/g, ' ').trim(),
+    theme: text(x.theme, 200), hrp: text(x.hrp, 80), v2mom: text(x.v2mom, 80), estimate: days(x.estimate), status: STATUS.includes(x.status) ? x.status : '', doc: /^https?:\/\//i.test(String(x.doc || '')) ? text(x.doc, 300) : '', smartGoal: goalText(text(x.smartGoal, 2000)), description: richHtml(x.description), outcome: text(x.outcome, 500).replace(/\s+/g, ' ').trim(),
     actions: (Array.isArray(x.actions) ? x.actions : []).slice(0, 50).map((a, k) => ({ id: lid(a && a.id, k, 'a'), text: text(a && a.text, 300), ownerId: gid(a && a.ownerId), ownerName: text(a && a.ownerName, 80), eta: /^\d{4}-\d\d-\d\d$/.test(String(a && a.eta || '')) ? a.eta : '', done: !!(a && a.done) })).filter(a => a.text),
     ...(x.roles && typeof x.roles === 'object' ? { roles: cleanRoles(x.roles) } : {}),
     owners: (Array.isArray(x.owners) ? x.owners : []).map(gid).filter(Boolean).slice(0, 12), ownerNames: (Array.isArray(x.ownerNames) ? x.ownerNames : []).slice(0, 12).map(n => text(n, 80)),
@@ -919,6 +919,21 @@ async function epicScope(sf, teamId) {
 }
 
 // The team's epics already in GUS, so they can be added to the plan table instead of retyped.
+/** Themes GUS holds on epics (ADM_Epic_Theme_Assignment__c): epic Id -> theme names, sorted. null when the read fails, so a failed read is never taken as "no themes" (r115.45). */
+async function epicThemes(sf, ids) {
+  const list = [...new Set((ids || []).map(gid).filter(Boolean))];
+  if (!list.length) return new Map();
+  try {
+    const out = new Map();
+    for (let i = 0; i < list.length; i += 100) {
+      for (const r of (await sf.query(`SELECT Epic__c, Theme__r.Name FROM ADM_Epic_Theme_Assignment__c WHERE Epic__c IN (${list.slice(i, i + 100).map(x => `'${x}'`).join(',')}) ORDER BY Theme__r.Name LIMIT 2000`)).records || []) {
+        const n = String((r.Theme__r && r.Theme__r.Name) || '').trim(); if (!n) continue;
+        const a = out.get(r.Epic__c) || []; if (!a.includes(n)) a.push(n); out.set(r.Epic__c, a);
+      }
+    }
+    return out;
+  } catch (_) { return null; }
+}
 async function listEpics(sf, teamId, after, store, limit) {
   const lim = Math.max(25, Math.min(250, Math.floor(Number(limit)) || 250));
   planKey(teamId);
@@ -928,8 +943,8 @@ async function listEpics(sf, teamId, after, store, limit) {
   const cursor = /^[a-zA-Z0-9]{15,18}$/.test(String(after || '')) ? ` AND Id > '${after}'` : '';
   const scope = await epicScope(sf, teamId);
   const rows = (await sf.query(`SELECT Id, Name, Team__c, Team__r.Name, Project__c, Project__r.Name, Project__r.V2MOM_Method__c, Project__r.Program__c, Project__r.Program__r.Name, Planned_Release__c, Planned_Release__r.Name, Development_Lead__c, Development_Lead__r.Name, OwnerId, Owner.Name, Planned_Story_Points__c FROM ADM_Epic__c WHERE ${scope.where} AND (NOT Name LIKE '\\_\\_%')${cursor} ORDER BY Id LIMIT ${lim}`)).records || [];
-  const tprog = await teamProgram(sf, teamId);
-  return { epics: rows.filter(r => !dead.has(String(r.Id).slice(0, 15))).map(r => ownProject({ id: r.Id, name: r.Name, teamId: r.Team__c || '', teamName: (r.Team__r && r.Team__r.Name) || '', projectId: r.Project__c || '', projectName: (r.Project__r && r.Project__r.Name) || '', method: (r.Project__r && r.Project__r.V2MOM_Method__c) || '', programId: (r.Project__r && r.Project__r.Program__c) || '', programName: (r.Project__r && r.Project__r.Program__r && r.Project__r.Program__r.Name) || '', releaseId: r.Planned_Release__c || '', releaseName: (r.Planned_Release__r && r.Planned_Release__r.Name) || '', ...leadOf(r), points: Number(r.Planned_Story_Points__c) || 0 }, tprog)), next: rows.length >= lim ? String(rows[rows.length - 1].Id) : '' };
+  const tprog = await teamProgram(sf, teamId), th = await epicThemes(sf, rows.map(r => r.Id));
+  return { epics: rows.filter(r => !dead.has(String(r.Id).slice(0, 15))).map(r => ownProject({ ...(th ? { themes: th.get(r.Id) || [] } : {}), id: r.Id, name: r.Name, teamId: r.Team__c || '', teamName: (r.Team__r && r.Team__r.Name) || '', projectId: r.Project__c || '', projectName: (r.Project__r && r.Project__r.Name) || '', method: (r.Project__r && r.Project__r.V2MOM_Method__c) || '', programId: (r.Project__r && r.Project__r.Program__c) || '', programName: (r.Project__r && r.Project__r.Program__r && r.Project__r.Program__r.Name) || '', releaseId: r.Planned_Release__c || '', releaseName: (r.Planned_Release__r && r.Planned_Release__r.Name) || '', ...leadOf(r), points: Number(r.Planned_Story_Points__c) || 0 }, tprog)), next: rows.length >= lim ? String(rows[rows.length - 1].Id) : '' };
 }
 
 // The epic's owner as the planner shows it: the development lead, or the GUS record owner when no lead is set (queues are ignored).
@@ -1061,11 +1076,12 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
     if (extra.status === 'fulfilled') { const by = new Map(projects.map(x => [x.id, x])); for (const r of extra.value.records || []) { const x = by.get(r.Id); if (x) x.gf = { summary: plain(r.Project_Summary__c || ''), health: r.Project_Health__c || '', manager: (r.Project_Manager__r && r.Project_Manager__r.Name) || '', ranking: r.V2MOM_Priority_Ranking__c == null ? '' : String(r.V2MOM_Priority_Ranking__c) }; } }
     return { projects, projectsError };
   };
-  const [tprog, common, rowsR, docR, pr, wsR, stR] = await Promise.all([
+  const [tprog, common, rowsR, docR, thR, pr, wsR, stR] = await Promise.all([
     teamProgram(sf, teamId), commonProgram(sf).catch(() => null),
     list.length ? sf.query(`SELECT ${EPIC_SEL}, Priority__c, Description__c, Health__c, Planned_Start_Date__c, Planned_End_Date__c, Success_Criteria__c FROM ADM_Epic__c WHERE Id IN (${inl(list)})`) : Promise.resolve({ records: [] }),
     // the document link is read separately, so a missing or hidden field never fails the whole Pull (r115.12)
     list.length ? sf.query(`SELECT Id, Google_Doc_URL__c FROM ADM_Epic__c WHERE Id IN (${inl(list)})`).then(x => new Map((x.records || []).map(r => [r.Id, r.Google_Doc_URL__c || ''])), () => null) : Promise.resolve(null),
+    list.length ? epicThemes(sf, list) : Promise.resolve(new Map()),
     readProjects(),
     list.length ? epicWorkstreams(sf, teamId, list).then(x => x.byEpic, () => null) : Promise.resolve({}),
     list.length ? sf.query(`SELECT Id, Name, Subject__c, Epic__c, Status__c, Story_Points__c, Assignee__c, Assignee__r.Name FROM ADM_Work__c WHERE Epic__c IN (${inl(list)}) AND Parent__c = null AND Status__c NOT IN ('Never', 'Duplicate') ORDER BY Name LIMIT 2000`).then(x => x.records || [], () => null) : Promise.resolve([])]);
@@ -1091,7 +1107,7 @@ async function refreshEpics(sf, teamId, ids, projectIds) {
   const foreignProjects = [...foreign.values()];
   return { epics: rows.map(r => {
     const h = descHead(r.Description__c); // SMART goal and Outcome sit at the top; the description shown is the rest
-    return { ...ownProject(epicRow(r), tprog), priority: r.Priority__c == null ? null : Number(r.Priority__c), points: Number(r.Planned_Story_Points__c) || 0, gf: { health: r.Health__c || '', start: r.Planned_Start_Date__c || '', end: r.Planned_End_Date__c || '', success: plain(r.Success_Criteria__c || '') }, smartGoal: h.goal ? goalText(plain(h.goal)) : '', descriptionHtml: richHtml(h.rest, 30000), docUrl: docR ? (docR.get(r.Id) || '') : undefined }; // undefined when the read failed, so a failed read is never taken as a link removed in GUS
+    return { ...ownProject(epicRow(r), tprog), priority: r.Priority__c == null ? null : Number(r.Priority__c), points: Number(r.Planned_Story_Points__c) || 0, gf: { health: r.Health__c || '', start: r.Planned_Start_Date__c || '', end: r.Planned_End_Date__c || '', success: plain(r.Success_Criteria__c || '') }, smartGoal: h.goal ? goalText(plain(h.goal)) : '', descriptionHtml: richHtml(h.rest, 30000), docUrl: docR ? (docR.get(r.Id) || '') : undefined, ...(thR ? { themes: thR.get(r.Id) || [] } : {}) }; // undefined when the read failed, so a failed read is never taken as a link removed in GUS
   }), projects, projectsError, foreignProjects, workstreams, stories, wsOk, storiesOk, childOk };
 }
 
