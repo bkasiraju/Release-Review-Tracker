@@ -5472,3 +5472,29 @@ html body .pgs-f .pgs-d{font-size:11px;font-weight:400;color:#5c5c5c;white-space
 html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-it>.pl-sg-h{grid-column:1 / -1;grid-row:1}
 html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-it>.pl-sg-acts{grid-column:1 / -1;grid-row:2;align-self:start;flex-wrap:wrap;margin:4px 0 2px}
 html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-it>.pl-sg-ev{grid-column:1 / -1;grid-row:3}
+
+/* r115.47: the Suggestions dialog is 1px smaller throughout */
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .nd-head h2{font-size:20px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-sub{font-size:13px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-intro{font-size:12.5px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-mo{font-size:11px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-g{font-size:11px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-h>b{font-size:13px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-chip{font-size:10px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-ev{font-size:11.5px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx div.pl-sg-ev{font-size:11.5px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-evd{font-size:12px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-fix{font-size:11.5px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-lbl{font-size:11.5px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-lbl textarea{font-size:12px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-note{font-size:11px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-st{font-size:12.5px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-about{font-size:11px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-acts :is(button,.button){font-size:11.5px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-tools :is(button,.button){font-size:12px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-ft{font-size:11.5px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-ft>span{font-size:10px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-all{font-size:11.5px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-cnt{font-size:11.5px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-bulk :is(button,.button){font-size:11.5px!important}
+html:not([data-riq-none]) body:not(#_):not(#__) .pl-inbx .pl-sg-why{flex:none}
