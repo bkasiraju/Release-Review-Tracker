@@ -2975,6 +2975,7 @@ function sgActions(f){
   const b=(a,l,p)=>`<button type="button" class="button small${p?' primary':''}" data-sg-do="${a}" data-sg-key="${esc(f.key)}">${l}</button>`,e=f.epic&&findE(f.epic.id),out=[],a=sgPrimary(f);
   if(a)out.push(b(a,{draft:'Approve draft',owner:'Approve: owner '+esc(f.proposal&&f.proposal.value||''),effort:'Save effort to GUS',pull:'Open Pull from GUS',push:'Resend to GUS',untag:'Approve: remove from the GUS release'}[a],true));
   if(a!=='effort'&&sgEff(f,e))out.push(b('effort','Save effort to GUS'));   // other fields differ too: Pull from GUS stays first
+  if(a==='effort')out.push(b('effortpull','Sync Effort from GUS'));   // r115.47: the other direction. It only opens the Pull from GUS review: a person decides there, nothing changes on the dashboard by itself
   if(e)out.push(b('goto','Go to row'));
   out.push(b('dismiss','Dismiss'));
   return out.join('');
@@ -3105,6 +3106,7 @@ async function openInbox(opener){
       if(act==='pull'){closeModal();document.getElementById('pl-refresh-gus')?.click();return;}
       if(act==='push'){closeModal();cadPush(true);window.toast?.('Resending waiting edits to GUS.',false);return;}
       if(act==='effort'){await effortMany([f]);return;}
+      if(act==='effortpull'){closeModal();document.getElementById('pl-refresh-gus')?.click();window.toast?.('Review the GUS differences and choose, per row, whether the dashboard takes the GUS value or the dashboard value goes to GUS.',false);return;}
       if(act==='untag'){await untagMany([f]);return;}
       if(act==='owner'){await ownerMany([f]);return;}
       if(act==='draft'){await draftOne(f,true);return;}
